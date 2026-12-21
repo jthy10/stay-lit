@@ -1,4 +1,4 @@
-STAY LIT    /    NIGHTFALL v0.7.0    /    UE 5.9    /    Windows development build
+STAY LIT    /    BLACKWOOD v0.8.0    /    UE 5.9    /    Windows development build
 
 Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
 Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
@@ -16,14 +16,15 @@ Aim speed is a percentage of look speed while looking through the sights.
 Use the arrow keys to adjust both speeds or click the buttons. Settings save
 automatically. Reset restores 3.25x, 75% and normal vertical aiming. Rain defaults to 15%. Lower it to zero to mute it.
 
-Host    Press 2, then choose a map with 1 to 6. Play starts immediately.
-        Wait for "Invite copied". Send the entire copied line privately to
+Host    Press 2 to create a lobby. Click Copy lobby code when ready.
+        Send the entire copied line privately to
         your friend, including the # and the code. I copies it again.
+        Once your friend joins, select a map and start.
 Guest   Copy the complete invitation as text, open StayLit.exe, press 3.
         The game reads the clipboard when you select Join. Do not open the
         address in a browser. Allow a minute for Cloudflare to connect.
         If you see an error, press Esc, copy the current invite, then press 3.
-Solo    Press 1 and select a map with 1 to 6.
+Solo    Press 1 and select a map with 1 to 7.
 
 Hosting launches the bundled relay and a temporary public Cloudflare Quick
 Tunnel. Whoever has the complete invitation can claim the second slot.
@@ -51,7 +52,7 @@ A linked grid pulses every 25 seconds. Kills earn shared scrap.
 
 The Marksman costs 16 scrap at the supply station. Use 6 to equip it.
 Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same Nightfall build on both machines.
+Use the same Blackwood build on both machines.
 
 
 Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.
@@ -61,7 +62,7 @@ The CZ takes 1.78 seconds to reload and the Marksman takes 2.24 seconds.
 
 
 NIGHTFALL
-Click Mode on the home screen before starting Solo or Host. Extraction has
+Click Mode on the home screen for Solo or in the lobby for Host. Extraction has
 five waves and a 60-second escape. Endless keeps going, with a heavy every
 fifth wave and tougher enemies after wave five. The host chooses the mode.
 
@@ -80,3 +81,9 @@ release exists it downloads, verifies, closes the game, installs under your
 Windows account and restarts. Portable players also get the installed copy.
 Keep only one game instance open when updating. The Windows installer itself
 is unsigned. Use the GitHub Releases page if an update fails.
+
+BLACKWOOD COUNTY
+District 7 covers 240 by 240 metres with four forest shelters. Endless mode
+starts with 18 infected per wave, adding six per round up to 90. Clear them
+all to advance. Explore and fight together. In Settings, Music & ambience
+adjusts the adaptive score separately from rain.

@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**NIGHTFALL &nbsp; / &nbsp; EXTRACT IN FIVE WAVES OR STAY UNTIL THE LIGHTS GO OUT**
+**BLACKWOOD COUNTY &nbsp; / &nbsp; THE NIGHT IS GETTING WORSE**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -19,11 +19,19 @@ You have enough scrap to patch the generator or buy a shotgun. Your partner is d
 
 STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You each have a health bar. You share supplies and the consequences of every bad call.
 
-## Nightfall  ·  v0.7.0
+## Blackwood County · v0.8.0
+
+Explore a roughly 240 × 240 metre county with the Pine Ridge neighborhood at its center, four roadside shelters and woodland trails. **Blackwood County** is the seventh district and uses Endless survival. Each wave starts with 18 infected and grows by six per round, up to 90. Clear the entire horde to earn preparation time. Infected pursue living players across the county.
+
+**Private online lobbies.** Create a lobby from the title screen, copy its code and send it privately. Your friend copies the full code and clicks Join lobby. The host can choose the map and begin once both players are ready. The lobby supports two players.
+
+**Soundscape.** An original adaptive low-frequency score builds with combat, layered with wind and quiet rain. Footsteps respond to movement. Adjust music and ambience independently of rain in Settings.
+
+## Nightfall gameplay
 
 ![A co-op responder holding a CZ P-07 on Pine Ridge](media/partner.png)
 
-**One more wave?** Click **Mode** on the home screen before you choose Solo or Host. Extraction gives you five waves and a minute to escape. In Endless, a heavy arrives every fifth wave. After wave five, the infected get tougher each round. The host chooses for both players.
+**One more wave?** Click **Mode** on the home screen for solo or in the online lobby as host. Extraction gives you five waves and a minute to escape. In Endless, a heavy arrives every fifth wave. After wave five, the infected get tougher each round. The host chooses for both players.
 
 **Get your partner up.** You each start with 100 HP and recover after six seconds without damage. When your partner falls, get within 2.2 metres and hold **V** for 2.5 seconds. You have 25 seconds before they bleed out. If everyone goes down, the run ends.
 
@@ -60,18 +68,19 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 | 01 | Last Showing | 04 | Skybreak Relay |
 | 02 | Cul-de-Shock | 05 | Cinder Lane |
 | 03 | The Thirteenth Bell | 06 | **Pine Ridge** |
+| 07 | **Blackwood County** | | |
 
 ## Install and play
 
 1. **[Download the Windows installer](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)** and run **Stay-Lit-Pine-Setup.exe**.
 2. Click **Install**. Setup uses about 1 GB and creates Desktop and Start menu shortcuts for your Windows account.
-3. Click **Finish** to play or open **STAY LIT - Pine Ridge** from either shortcut. Choose **Solo survival → Pine Ridge** or host a room.
+3. Click **Finish** to play or open **STAY LIT - Pine Ridge** from either shortcut. Choose **Solo survival → Blackwood County** or create an online lobby.
 
-**Coming from v0.6.0?** Close the old game and run this installer once. Future releases can be installed from **Update game** on the title screen. Clicking it checks GitHub, downloads a newer release if available, verifies the developer signature, closes the game, installs and relaunches. Portable players get an installed copy. Keep only one instance open during updates.
+**Coming from v0.7.0?** Click **Update game** on the title screen. Coming from an earlier version? Close the game and run this installer once. Clicking it checks GitHub, downloads a newer release if available, verifies the developer signature, closes the game, installs and relaunches. Portable players get an installed copy. Keep only one instance open during updates.
 
 The Windows installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
 
-Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Nightfall-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
+Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Blackwood-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
 
 You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -81,7 +90,7 @@ Both players need the **same release** on separate PCs.
 
 | Host | Guest |
 | --- | --- |
-| Choose **Host Cloudflare room** and a district. Wait for **Invite copied**. Send the whole invitation privately, including the part after `#`. Press **I** to copy it again. | Copy the whole invitation as text. Launch the game and click **Join from clipboard**. Allow up to a minute for the room to connect. |
+| Choose **Create online lobby**. Click **Copy lobby code** once the code is ready. Send the whole code privately, including the part after `#`. When both players join, click **Select map and start** and choose a district. | Copy the whole invitation as text. Launch the game and click **Join lobby (paste code)**. Allow up to a minute for the lobby to connect. Wait for the host to start. |
 
 Hosting starts a temporary public Cloudflare Quick Tunnel to the game relay. Keep the host game running and the invitation private. Anyone with the complete invitation can claim the guest slot. Open **Esc → Leave session** to close the room. If a connection fails, host a fresh room and send the new invite.
 
@@ -100,7 +109,7 @@ Adjust look speed, aim sensitivity, and vertical inversion in **Settings**. Rain
 
 ## About this build
 
-**v0.7.0 · Nightfall · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
+**v0.8.0 · Blackwood County · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
 
 Contains horror, gunfire, and flashing light effects. This repository hosts the playable release and documentation. The editable Unreal project and raw assets are excluded.
 
