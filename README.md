@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**FIVE WAVES &nbsp; / &nbsp; ONE GENERATOR &nbsp; / &nbsp; SIXTY SECONDS TO GET OUT**
+**NIGHTFALL &nbsp; / &nbsp; EXTRACT IN FIVE WAVES OR STAY UNTIL THE LIGHTS GO OUT**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -17,9 +17,21 @@ You have enough scrap to patch the generator or buy a shotgun. Your partner is d
 
 **Who gets the scrap?**
 
-STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You share health, supplies, and the consequences of every bad call.
+STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You each have a health bar. You share supplies and the consequences of every bad call.
 
-## The Pine Ridge update
+## Nightfall  ·  v0.7.0
+
+![A co-op responder holding a CZ P-07 on Pine Ridge](media/partner.png)
+
+**One more wave?** Click **Mode** on the home screen before you choose Solo or Host. Extraction gives you five waves and a minute to escape. In Endless, a heavy arrives every fifth wave. After wave five, the infected get tougher each round. The host chooses for both players.
+
+**Get your partner up.** You each start with 100 HP and recover after six seconds without damage. When your partner falls, get within 2.2 metres and hold **V** for 2.5 seconds. You have 25 seconds before they bleed out. If everyone goes down, the run ends.
+
+**Chase the score.** Hits earn 10 points, or 40 for a headshot. Chain kills within four seconds for up to **5×** kill points. Every twelfth kill triggers 15 seconds of double combat points. A revive earns 250. Clearing a wave adds 500 to the team score and extraction adds 1,500. Scores reset each run.
+
+**Spend scrap at Supply.** Press **E**, then **7** to improve direct weapon damage. Each rank adds 25% of base damage. The three ranks cost 8, 12 and 16 shared scrap.
+
+## Pine Ridge
 
 ![A scoped Marksman rifle outside a house on Pine Ridge](media/ridge.png)
 
@@ -39,7 +51,7 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 
 **02 &nbsp; Give the wrench to someone you trust.** Kills earn shared scrap. Spend it on repairs, healing, defenses, or a new weapon. A teammate buying the Marksman can leave you short on repairs.
 
-**03 &nbsp; Know when to leave.** Survive wave five and the clock starts counting down from 60. More infected are coming. Follow the exit marker southwest. One player reaching extraction gets both of you out.
+**03 &nbsp; In Extraction, know when to leave.** Survive wave five and the clock starts counting down from 60. More infected are coming. Follow the exit marker southwest. One player reaching extraction gets both of you out.
 
 ## Pick your district
 
@@ -55,9 +67,11 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 2. Click **Install**. Setup uses about 1 GB and creates Desktop and Start menu shortcuts for your Windows account.
 3. Click **Finish** to play or open **STAY LIT - Pine Ridge** from either shortcut. Choose **Solo survival → Pine Ridge** or host a room.
 
-The installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
+**Coming from v0.6.0?** Close the old game and run this installer once. Future releases can be installed from **Update game** on the title screen. Clicking it checks GitHub, downloads a newer release if available, verifies the developer signature, closes the game, installs and relaunches. Portable players get an installed copy. Keep only one instance open during updates.
 
-Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
+The Windows installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
+
+Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Nightfall-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
 
 You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -82,16 +96,14 @@ Hosting starts a temporary public Cloudflare Quick Tunnel to the game relay. Kee
 | 5 / 6 | Arc Reel / Marksman | 7 / 8 / 9 | Boards / Torch / Barricade |
 | N | Start wave early as host | Esc / F11 | Menu / Fullscreen |
 
-Adjust look speed, aim sensitivity, and vertical inversion in **Mouse settings**. The clock keeps running while the menu is open.
+Adjust look speed, aim sensitivity, and vertical inversion in **Settings**. Rain starts at 15% of its previous volume. Set it to zero to mute rain separately. The clock keeps running while the menu is open.
 
 ## About this build
 
-**v0.6.0 · Pine Ridge · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
+**v0.7.0 · Nightfall · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
 
 Contains horror, gunfire, and flashing light effects. This repository hosts the playable release and documentation. The editable Unreal project and raw assets are excluded.
 
 [Full credits and asset licenses](CREDITS.txt) · [Player guide](PLAY.txt) · [Report a bug](https://github.com/jthy10/stay-lit/issues/new)
 
 When reporting a bug, include your district, wave, and whether you were host, guest, or solo. Keep invitations and private logs out of public issues.
-
-

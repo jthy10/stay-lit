@@ -1,4 +1,4 @@
-STAY LIT    /    NIGHT SHIFT PINE    /    UE 5.9    /    Windows development build
+STAY LIT    /    NIGHTFALL v0.7.0    /    UE 5.9    /    Windows development build
 
 Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
 Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
@@ -9,12 +9,12 @@ redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe
 PLAY TOGETHER
 Both players need this same extracted build on separate PCs. Click the menu buttons or use the number row.
 
-MOUSE
-Click Mouse settings on the title screen or after pressing Esc in a game.
+SETTINGS
+Click Settings on the title screen or after pressing Esc in a game.
 Look speed starts at 3.25 times the earlier version. Use + or - to adjust it.
 Aim speed is a percentage of look speed while looking through the sights.
 Use the arrow keys to adjust both speeds or click the buttons. Settings save
-automatically. Reset restores 3.25x, 75% and normal vertical aiming.
+automatically. Reset restores 3.25x, 75% and normal vertical aiming. Rain defaults to 15%. Lower it to zero to mute it.
 
 Host    Press 2, then choose a map with 1 to 6. Play starts immediately.
         Wait for "Invite copied". Send the entire copied line privately to
@@ -35,7 +35,7 @@ executable. Local ports 7777 and 7788 use UDP. The host relay uses TCP 8787.
 Run one copy per PC. Keep invitations and session logs private.
 
 SURVIVAL
-Keep your shared health and generator above zero for five waves. Leave through
+Stay alive and defend the generator through five waves in Extraction. Leave through
 the exit before time runs out. Either player can extract. N skips preparation
 for the host. The Esc menu leaves the clock running.
 WASD moves, mouse looks, Shift sprints, Ctrl crouches, Space jumps.
@@ -51,10 +51,32 @@ A linked grid pulses every 25 seconds. Kills earn shared scrap.
 
 The Marksman costs 16 scrap at the supply station. Use 6 to equip it.
 Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same Pine build on both machines.
+Use the same Nightfall build on both machines.
 
 
 Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.
 The generator, bench and exit remain in the central neighborhood. The new
 outer roads lead to six houses and two wooded areas. Reload with R.
 The CZ takes 1.78 seconds to reload and the Marksman takes 2.24 seconds.
+
+
+NIGHTFALL
+Click Mode on the home screen before starting Solo or Host. Extraction has
+five waves and a 60-second escape. Endless keeps going, with a heavy every
+fifth wave and tougher enemies after wave five. The host chooses the mode.
+
+Each player has 100 HP and recovers after six seconds without a hit. Hold V
+within 2.2 metres for 2.5 seconds to revive your partner. You have 25 seconds
+before they bleed out. If everyone is down, the run ends immediately.
+At Supply, option 7 upgrades your direct weapon damage by 25% per rank.
+The three ranks cost 8, 12 and 16 shared scrap. Scores are separate from scrap.
+Chain kills within four seconds for up to 5x kill points. Every 12 kills
+triggers 15 seconds of double combat points. Revives give 250 points.
+A cleared wave adds 500 team points. Extraction adds 1,500.
+
+UPDATE GAME
+On the home screen select Update game to check GitHub. If a newer signed
+release exists it downloads, verifies, closes the game, installs under your
+Windows account and restarts. Portable players also get the installed copy.
+Keep only one game instance open when updating. The Windows installer itself
+is unsigned. Use the GitHub Releases page if an update fails.
