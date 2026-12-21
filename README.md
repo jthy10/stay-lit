@@ -21,6 +21,8 @@ STAY LIT is a co-op survival shooter where the lights are part of your arsenal. 
 
 ## Nightmare · v0.10.0
 
+![Staged infected encounter showing the new round countdown and ranking HUD](media/nightmare.png)
+
 **Lobby rules.** The host cycles Recruit, Normal, Hardened or Nightmare and toggles Friendly fire before selecting a district. The guest sees the host settings. Difficulty scales enemy health, movement, damage, round size and spawn pressure. Friendly fire defaults off.
 
 **Match ranking.** Track personal score, hits, weapon accuracy, eliminations and headshots. Rating equals personal points plus 20 per headshot and an accuracy bonus of 10 per percentage point after five shots. A shotgun blast counts as one shot and at most one hit. Attacks against teammates do not count as accuracy hits. The live HUD shows each player position by rating.
