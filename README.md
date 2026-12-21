@@ -1,0 +1,91 @@
+<div align="center">
+
+# STAY LIT
+
+**FIVE WAVES &nbsp; / &nbsp; ONE GENERATOR &nbsp; / &nbsp; SIXTY SECONDS TO GET OUT**
+
+[![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Windows.zip)
+[![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
+
+![Two infected closing in at the Last Showing drive-in](media/infected.png)
+
+**First-person survival horror** &nbsp; · &nbsp; **Solo or 2-player online co-op** &nbsp; · &nbsp; **Windows PC**
+
+</div>
+
+You have enough scrap to patch the generator or buy a shotgun. Your partner is down the street with the last torch. The next wave starts in eight seconds.
+
+**Who gets the scrap?**
+
+STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You share health, supplies, and the consequences of every bad call.
+
+## The Pine Ridge update
+
+![A scoped Marksman rifle outside a house on Pine Ridge](media/ridge.png)
+
+Six houses. Two stretches of dark woods. A straight run down the middle that looks a lot safer from the porch.
+
+**Pine Ridge** doubles the width and depth of Cinder Lane. Cut through a kitchen to break line of sight, watch the street from a window, or take the long route through the trees. The generator and the supply station are still in the middle of town. Sooner or later, you have to come back.
+
+| Inside the houses | Beyond the streetlights |
+| --- | --- |
+| ![Kitchen under a hanging lamp](media/kitchen.png) | ![The tree line in the rain](media/grove.png) |
+
+*Captured in the Windows build. The close encounter at the drive-in was staged in-game.*
+
+## How to make it through the night
+
+**01 &nbsp; Build a live grid.** Run a line of torches from the generator to the receiver. Keep each gap under six metres and leave a clear path between torches. Every 25 seconds, a working grid hits nearby infected. Put the line where the horde will cross it.
+
+**02 &nbsp; Give the wrench to someone you trust.** Kills earn shared scrap. Spend it on repairs, healing, defenses, or a new weapon. A teammate buying the Marksman can leave you short on repairs.
+
+**03 &nbsp; Know when to leave.** Survive wave five and the clock starts counting down from 60. More infected are coming. Follow the exit marker southwest. One player reaching extraction gets both of you out.
+
+## Pick your district
+
+| # | District | # | District |
+| --- | --- | --- | --- |
+| 01 | Last Showing | 04 | Skybreak Relay |
+| 02 | Cul-de-Shock | 05 | Cinder Lane |
+| 03 | The Thirteenth Bell | 06 | **Pine Ridge** |
+
+## Install and play
+
+1. **[Download the Windows game ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Windows.zip)** from Releases. GitHub’s automatic source archives contain the storefront files only.
+2. Extract the entire ZIP into a writable folder. Keep the Engine and StayLit folders beside the launcher.
+3. Run **StayLit.exe** in the top folder. Choose **Solo survival → Pine Ridge** or host a room.
+
+You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+### Bring a friend
+
+Both players need the **same release** on separate PCs.
+
+| Host | Guest |
+| --- | --- |
+| Choose **Host Cloudflare room** and a district. Wait for **Invite copied**. Send the whole invitation privately, including the part after `#`. Press **I** to copy it again. | Copy the whole invitation as text. Launch the game and click **Join from clipboard**. Allow up to a minute for the room to connect. |
+
+Hosting starts a temporary public Cloudflare Quick Tunnel to the game relay. Keep the host game running and the invitation private. Anyone with the complete invitation can claim the guest slot. Open **Esc → Leave session** to close the room. If a connection fails, host a fresh room and send the new invite.
+
+### Controls
+
+| Input | Action | Input | Action |
+| --- | --- | --- | --- |
+| WASD / Mouse | Move / Look | Shift / Ctrl / Space | Sprint / Crouch / Jump |
+| Left click | Attack, repair or recover | Right click | Aim or place |
+| R / F | Reload / Flashlight | E | Supply station |
+| 1 / 2 | Pick / Wrench | 3 / 4 | CZ P-07 / Doorbell |
+| 5 / 6 | Arc Reel / Marksman | 7 / 8 / 9 | Boards / Torch / Barricade |
+| N | Start wave early as host | Esc / F11 | Menu / Fullscreen |
+
+Adjust look speed, aim sensitivity, and vertical inversion in **Mouse settings**. The clock keeps running while the menu is open.
+
+## About this build
+
+**v0.6.0 · Pine Ridge · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
+
+Contains horror, gunfire, and flashing light effects. This repository hosts the playable release and documentation. The editable Unreal project and raw assets are excluded.
+
+[Full credits and asset licenses](CREDITS.txt) · [Player guide](PLAY.txt) · [Report a bug](https://github.com/jthy10/stay-lit/issues/new)
+
+When reporting a bug, include your district, wave, and whether you were host, guest, or solo. Keep invitations and private logs out of public issues.

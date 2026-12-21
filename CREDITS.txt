@@ -1,0 +1,59 @@
+STAY LIT    /    PINE RIDGE    /    v0.6.0
+
+Character geometry adapted from the MetaHuman Character plugin in Unreal
+Engine 5.9 by Epic Games. Head and forearm meshes have been reprojected to
+the game's patient textures. The game uses its own eleven-joint character
+system. No MetaHuman facial driver or real-time facial performance is included.
+Unreal Engine and MetaHuman are trademarks of Epic Games, Inc.
+https://www.metahuman.com/license
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+CMU Graphics Lab Motion Capture Database, sequences 104_41, 104_42,
+120_22. BVH conversion by Bruce Hahne. Retargeted and looped for this game.
+https://mocap.cs.cmu.edu/
+https://github.com/una-dinosauria/cmu-mocap
+
+Poly Haven assets under CC0    https://polyhaven.com/license
+Asphalt by Charlotte Baglioni and Dario Barresi
+https://polyhaven.com/a/asphalt_01
+Metal plate by Rob Tuytel
+https://polyhaven.com/a/metal_plate_02
+Coarse rust by Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/rust_coarse_01
+Tree trunk by Jenelle van Heerden and Rico Cilliers
+https://polyhaven.com/a/dead_tree_trunk_02
+Coastal rocks by Rob Tuytel and Rico Cilliers
+https://polyhaven.com/a/coast_land_rocks_02
+Military crate by Jack Mava
+https://polyhaven.com/a/old_military_crate
+Road barrier by Amal Kumar
+https://polyhaven.com/a/concrete_road_barrier
+Tyre by MP
+https://polyhaven.com/a/old_tyre
+
+Doorbell and Arc Reel are original designs with Poly Haven surface detail.
+Patient face and wardrobe textures include original AI-generated art.
+Additional software licenses are in StayLit/Binaries/Win64/Tools.
+
+Facial performance adapted from Filmic Worlds, Colin shape data (CC0).
+https://filmicworlds.com/blog/solving-face-scans-for-arkit/
+Captured curves drive a subset of weighted facial movements on nearby infected.
+
+
+Weapon scan credits
+Pistol CZ P-07 gun by matousekfoto
+https://sketchfab.com/3d-models/pistol-cz-p-07-gun-90f88de7f5444e59933453a0853b9756
+Physically scanned Rifle (Low-Res) by The Alkemist 3
+https://sketchfab.com/3d-models/physically-scanned-rifle-low-res-266a5d4f19fc46418bdad562d6e9fa96
+Both licensed under Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes include alignment, scaling, Unreal material conversion, texture
+resolution limits, gloves, rifle cropping, mesh reduction and sight detail.
+
+
+Pine Ridge uses adapted MetaHuman hand geometry, original procedural foliage and interiors. The rifle combines cropped scan data with a custom receiver and optic.
+
+STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+
