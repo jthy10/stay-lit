@@ -1,4 +1,4 @@
-STAY LIT    /    OUTBREAK v0.9.0    /    UE 5.9    /    Windows development build
+STAY LIT    /    NIGHTMARE v0.10.0    /    UE 5.9    /    Windows development build
 
 Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
 Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
@@ -52,7 +52,7 @@ A linked grid pulses every 25 seconds. Kills earn shared scrap.
 
 The pistol, shotgun and assault rifle are available from the start.
 Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same Outbreak build on both machines.
+Use the same Nightmare build on both machines.
 
 
 Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.
@@ -84,7 +84,7 @@ is unsigned. Use the GitHub Releases page if an update fails.
 
 BLACKWOOD COUNTY
 District 7 covers 240 by 240 metres with four forest shelters. Endless mode
-starts with 18 infected per wave, adding six per round up to 90. Clear them
+starts with 18 infected per wave, adding six per round up to 120 depending on difficulty. Clear them
 all to advance. Explore and fight together. In Settings, Music & ambience
 adjusts the adaptive score separately from rain.
 OUTBREAK
@@ -92,3 +92,10 @@ Rounds begin automatically after a 15-second countdown. Endless requires
 clearing the whole horde. The next round starts after an 18-second break.
 On the results screen, the host can select Play another match together.
 Both players stay connected and restart in the same district.
+NIGHTMARE
+The host chooses difficulty and friendly fire in the lobby before selecting
+a map. Recruit lowers enemy pressure. Hardened and Nightmare increase it.
+Friendly fire starts OFF. Rating = personal points + 20 per headshot +
+accuracy percentage times 10 after 5 shots. Each shot can record one hit,
+including a shotgun blast. Attacks on friendly players do not count.
+Live match rank is based on rating. All stats reset with each match.

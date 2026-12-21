@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**OUTBREAK &nbsp; / &nbsp; EVERY ROUND COUNTS**
+**NIGHTMARE &nbsp; / &nbsp; EVERY SHOT COUNTS**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -19,7 +19,15 @@ You have enough scrap to patch the generator or buy a shotgun. Your partner is d
 
 STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You each have a health bar. You share supplies and the consequences of every bad call.
 
-## Outbreak · v0.9.0
+## Nightmare · v0.10.0
+
+**Lobby rules.** The host cycles Recruit, Normal, Hardened or Nightmare and toggles Friendly fire before selecting a district. The guest sees the host settings. Difficulty scales enemy health, movement, damage, round size and spawn pressure. Friendly fire defaults off.
+
+**Match ranking.** Track personal score, hits, weapon accuracy, eliminations and headshots. Rating equals personal points plus 20 per headshot and an accuracy bonus of 10 per percentage point after five shots. A shotgun blast counts as one shot and at most one hit. Attacks against teammates do not count as accuracy hits. The live HUD shows each player position by rating.
+
+**Combat.** Faster infected have a more pronounced running gait, forward body lean and stronger arm swing. Their attack sounds change with attack timing. Nightmare rounds can reach 120 infected. Facial animation updates only near players, ragdolls expire sooner and network updates and horde polling use less frequent intervals.
+
+## Outbreak gameplay
 
 Start with a pistol, shotgun and automatic rifle. Swap with **3**, **4** and **6** respectively. The rifle carries 30 rounds, the shotgun carries six and the pistol carries twelve.
 
@@ -29,7 +37,7 @@ When a match ends, the host can select **Play another match together**. Your com
 
 ## Blackwood County
 
-Explore a roughly 240 × 240 metre county with the Pine Ridge neighborhood at its center, four roadside shelters and woodland trails. **Blackwood County** is the seventh district and uses Endless survival. Each wave starts with 18 infected and grows by six per round, up to 90. Clear the entire horde to earn preparation time. Infected pursue living players across the county.
+Explore a roughly 240 × 240 metre county with the Pine Ridge neighborhood at its center, four roadside shelters and woodland trails. **Blackwood County** is the seventh district and uses Endless survival. Normal starts with 18 infected and grows by six per round. Nightmare starts with 32 and grows by ten. Endless waves cap at 120 infected. Clear the entire horde to earn preparation time. Infected pursue living players across the county.
 
 **Private online lobbies.** Create a lobby from the title screen, copy its code and send it privately. Your friend copies the full code and clicks Join lobby. The host can choose the map and begin once both players are ready. The lobby supports two players.
 
@@ -84,11 +92,11 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 2. Click **Install**. Setup uses about 1 GB and creates Desktop and Start menu shortcuts for your Windows account.
 3. Click **Finish** to play or open **STAY LIT - Pine Ridge** from either shortcut. Choose **Solo survival → Blackwood County** or create an online lobby.
 
-**Coming from v0.7.0 or v0.8.0?** Click **Update game** on the title screen. Coming from an earlier version? Close the game and run this installer once. Clicking it checks GitHub, downloads a newer release if available, verifies the developer signature, closes the game, installs and relaunches. Portable players get an installed copy. Keep only one instance open during updates.
+**Already on v0.7.0 or newer?** Click **Update game** on the title screen. Coming from an earlier version? Close the game and run this installer once. Clicking it checks GitHub, downloads a newer release if available, verifies the developer signature, closes the game, installs and relaunches. Portable players get an installed copy. Keep only one instance open during updates.
 
 The Windows installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
 
-Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Outbreak-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
+Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Nightmare-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
 
 You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -117,7 +125,7 @@ Adjust look speed, aim sensitivity, and vertical inversion in **Settings**. Rain
 
 ## About this build
 
-**v0.9.0 · Outbreak · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
+**v0.10.0 · Nightmare · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
 
 Contains horror, gunfire, and flashing light effects. This repository hosts the playable release and documentation. The editable Unreal project and raw assets are excluded.
 
