@@ -4,7 +4,7 @@
 
 **FIVE WAVES &nbsp; / &nbsp; ONE GENERATOR &nbsp; / &nbsp; SIXTY SECONDS TO GET OUT**
 
-[![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Windows.zip)
+[![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
 
 ![Two infected closing in at the Last Showing drive-in](media/infected.png)
@@ -51,9 +51,13 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 
 ## Install and play
 
-1. **[Download the Windows game ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Windows.zip)** from Releases. GitHub’s automatic source archives contain the storefront files only.
-2. Extract the entire ZIP into a writable folder. Keep the Engine and StayLit folders beside the launcher.
-3. Run **StayLit.exe** in the top folder. Choose **Solo survival → Pine Ridge** or host a room.
+1. **[Download the Windows installer](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)** and run **Stay-Lit-Pine-Setup.exe**.
+2. Click **Install**. Setup uses about 1 GB and creates Desktop and Start menu shortcuts for your Windows account.
+3. Click **Finish** to play or open **STAY LIT - Pine Ridge** from either shortcut. Choose **Solo survival → Pine Ridge** or host a room.
+
+The installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
+
+Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
 
 You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -89,3 +93,5 @@ Contains horror, gunfire, and flashing light effects. This repository hosts the 
 [Full credits and asset licenses](CREDITS.txt) · [Player guide](PLAY.txt) · [Report a bug](https://github.com/jthy10/stay-lit/issues/new)
 
 When reporting a bug, include your district, wave, and whether you were host, guest, or solo. Keep invitations and private logs out of public issues.
+
+
