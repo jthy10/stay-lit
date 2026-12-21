@@ -1,4 +1,4 @@
-STAY LIT    /    BLACKWOOD v0.8.0    /    UE 5.9    /    Windows development build
+STAY LIT    /    OUTBREAK v0.9.0    /    UE 5.9    /    Windows development build
 
 Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
 Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
@@ -42,7 +42,7 @@ for the host. The Esc menu leaves the clock running.
 WASD moves, mouse looks, Shift sprints, Ctrl crouches, Space jumps.
 F toggles your lamp. F11 toggles fullscreen. R reloads.
 Headshots deal double damage. 
-1 pick, 2 repair wrench, 3 CZ P-07, 4 Doorbell, 5 Arc Reel, 6 Marksman.
+1 pick, 2 repair wrench, 3 CZ P-07, 4 Shotgun, 5 Arc Reel, 6 Assault Rifle.
 7 boards, 8 torch, 9 reinforced barricade. Mouse wheel cycles owned equipment.
 Left click attacks, repairs the generator with scrap, or retrieves placed pieces.
 Right click aims a gun or places selected building supplies.
@@ -50,9 +50,9 @@ E near supply opens the shop. Click an item or press 1 to 6 to buy. E returns.
 Lay torches between the generator and receiver with gaps under six metres.
 A linked grid pulses every 25 seconds. Kills earn shared scrap.
 
-The Marksman costs 16 scrap at the supply station. Use 6 to equip it.
+The pistol, shotgun and assault rifle are available from the start.
 Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same Blackwood build on both machines.
+Use the same Outbreak build on both machines.
 
 
 Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.
@@ -87,3 +87,8 @@ District 7 covers 240 by 240 metres with four forest shelters. Endless mode
 starts with 18 infected per wave, adding six per round up to 90. Clear them
 all to advance. Explore and fight together. In Settings, Music & ambience
 adjusts the adaptive score separately from rain.
+OUTBREAK
+Rounds begin automatically after a 15-second countdown. Endless requires
+clearing the whole horde. The next round starts after an 18-second break.
+On the results screen, the host can select Play another match together.
+Both players stay connected and restart in the same district.
