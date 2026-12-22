@@ -12,12 +12,16 @@ DISTRICTS
 3 BLACKRIDGE     - Expanded county with two dense building blocks, dark alleyways,
                    shopfronts, weathered windows, utility clutter and county roads.
 Blackridge always uses Endless. The other two support Extraction and Endless.
+Hover a district card for an actual map preview, mode and difficulty details.
 
 SOLO OR CO-OP
 On the title screen choose Solo survival or create an online lobby. Both
-players need the same release on separate PCs. The host chooses the district,
+players need the same release on separate PCs. Set your saved display name on
+the title screen or inside a lobby. Both display names and connection status
+appear in the private lobby. The host chooses the district,
 mode, difficulty and friendly fire. Friendly fire defaults off.
-Host: create a lobby, click Copy lobby code, privately send the whole code.
+Host: create a lobby, click Copy lobby invitation, privately send the whole code.
+Choose the district when both players are connected.
 Guest: copy the full code, select Join lobby in the game. Allow up to a minute.
 Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave session closes it.

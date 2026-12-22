@@ -29,7 +29,7 @@ The objective panel indicates the current task, target distance and turn directi
 | 2 | Pinewood | Extraction, Endless |
 | 3 | Blackridge | Endless |
 
-Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Blackwood County. The map selection has been reduced to these three districts.
+Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Blackwood County. The map selection has been reduced to these three districts. Hover each district to see a real in-game preview, its setting and available modes.
 
 ## How to survive
 
@@ -37,6 +37,12 @@ Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Bl
 - Use the shared scrap to repair the generator, buy defenses and equipment, or upgrade weapon damage. Follow the objective marker to find the current target.
 - In Extraction, survive five rounds and reach the exit within sixty seconds. In Endless, clear the entire horde and prepare for the next round.
 - Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Both players need the same game version.
+
+## Main menu and private lobby
+
+![Redesigned main menu with a saved display name and mode descriptions](media/menu-main.png)
+
+Choose a display name on the main menu. It saves locally and appears to your teammate in the private lobby and during play. The lobby shows both players, connection status, the host-selected mode, difficulty and friendly-fire rules. The host can choose a district when both players are connected. Each mode and difficulty can be previewed in the menu with an explanation.
 
 ## Install and play
 
