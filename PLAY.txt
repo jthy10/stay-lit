@@ -1,108 +1,71 @@
-STAY LIT    /    BLACKWOOD CINEMA v0.12.1    /    UE 5.9    /    Windows development build
+STAY LIT   /   BLACKRIDGE v0.13.0   /   UE 5.9   /   WINDOWS
 
-Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
-Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
-only needed to develop the game. The first launch may pause to prepare shaders.
+Extract the entire ZIP to a writable folder and open StayLit.exe. For an
+installed copy, open the game from the Desktop or Start menu shortcut.
+A 64-bit Windows PC and DirectX 12 Shader Model 6 GPU are required.
 If Windows reports missing runtime DLLs, install Microsoft's x64 Visual C++
 redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe
 
-PLAY TOGETHER
-Both players need this same extracted build on separate PCs. Click the menu buttons or use the number row.
+DISTRICTS
+1 SKYBREAK RELAY - Exposed industrial relay and maintenance route.
+2 PINEWOOD       - Small woodland neighborhood with roadside service huts.
+3 BLACKRIDGE     - Expanded county with two dense building blocks, dark alleyways,
+                   shopfronts, weathered windows, utility clutter and county roads.
+Blackridge always uses Endless. The other two support Extraction and Endless.
+Hover a district card for an actual map preview, mode and difficulty details.
 
-SETTINGS
-Click Settings on the title screen or after pressing Esc in a game.
-Look speed starts at 3.25 times the earlier version. Use + or - to adjust it.
-Aim speed is a percentage of look speed while looking through the sights.
-Use the arrow keys to adjust both speeds or click the buttons. Settings save
-automatically. Reset restores 3.25x, 75% and normal vertical aiming.
-Settings > Graphics contains the Blackwood quality presets and individual
-post-processing switches. High and Melt My GPU use adaptive resolution.
-Melt My GPU and Cinematic enable hardware Lumen on supported GPUs.
-Cinematic runs at native resolution. If available video memory runs low,
-the game temporarily reduces the graphics quality to free rendering resources.
-The Blackwood presentation update applies in Blackwood County.
-Rain defaults to 15%. Lower it to zero to mute it.
+SOLO OR CO-OP
+On the title screen choose Solo survival or create an online lobby. Both
+players need the same release on separate PCs. Set your saved display name on
+the title screen or inside a lobby. Both display names and connection status
+appear in the private lobby. The host chooses the district,
+mode, difficulty and friendly fire. Friendly fire defaults off.
+Host: create a lobby, click Copy lobby invitation, privately send the whole code.
+Choose the district when both players are connected.
+Guest: copy the full code, select Join lobby in the game. Allow up to a minute.
+Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
+Only share the invitation with your teammate. Esc then Leave session closes it.
 
-Host    Press 2 to create a lobby. Click Copy lobby code when ready.
-        Send the entire copied line privately to
-        your friend, including the # and the code. I copies it again.
-        Once your friend joins, select a map and start.
-Guest   Copy the complete invitation as text, open StayLit.exe, press 3.
-        The game reads the clipboard when you select Join. Do not open the
-        address in a browser. Allow a minute for Cloudflare to connect.
-        If you see an error, press Esc, copy the current invite, then press 3.
-Solo    Press 1 and select a map with 1 to 7.
+FOLLOW THE OBJECTIVE
+The objective panel shows your current task, direction and distance. A diamond
+marks the current target in the world when it is in view. During preparation,
+link torches from the generator to the receiver, repair a damaged generator or
+visit Supply. In Endless, clear every infected to continue. In Extraction,
+survive five waves and follow the evacuation marker before the sixty seconds end.
+Lay torches no more than six metres apart. A connected grid pulses every 25 sec.
+Rounds begin automatically after fifteen seconds, with eighteen seconds between
+Endless rounds. N starts the next round early for the host.
 
-Hosting launches the bundled relay and a temporary public Cloudflare Quick
-Tunnel. Whoever has the complete invitation can claim the second slot.
-Keep the host game open. Esc then Q leaves the session. Q on the main menu
-exits. A new room generates a new invitation. No router changes are needed.
-Internet latency and interruptions can affect movement. If the room fails,
-restart the host and share a fresh invite. Leave Tools beside the inner game
-executable. Local ports 7777 and 7788 use UDP. The host relay uses TCP 8787.
-Run one copy per PC. Keep invitations and session logs private.
+CONTROLS
+WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
+1 pick, 2 wrench, 3 pistol, 4 shotgun, 5 Arc Reel, 6 assault rifle.
+7 boards, 8 torch, 9 reinforced barricade; mouse wheel cycles owned equipment.
+Left click attacks, repairs or retrieves; right click aims or places.
+R reloads. E near Supply opens the shop; E returns. V revives a nearby partner.
+Esc menu; F11 fullscreen. The clock continues while the menu is open.
 
-SURVIVAL
-Stay alive and defend the generator through five waves in Extraction. Leave through
-the exit before time runs out. Either player can extract. N skips preparation
-for the host. The Esc menu leaves the clock running.
-WASD moves, mouse looks, Shift sprints, Ctrl crouches, Space jumps.
-F toggles your lamp. F11 toggles fullscreen. R reloads.
-Headshots deal double damage. 
-1 pick, 2 repair wrench, 3 CZ P-07, 4 Shotgun, 5 Arc Reel, 6 Assault Rifle.
-7 boards, 8 torch, 9 reinforced barricade. Mouse wheel cycles owned equipment.
-Left click attacks, repairs the generator with scrap, or retrieves placed pieces.
-Right click aims a gun or places selected building supplies.
-E near supply opens the shop. Click an item or press 1 to 6 to buy. E returns.
-Lay torches between the generator and receiver with gaps under six metres.
-A linked grid pulses every 25 seconds. Kills earn shared scrap.
+FIGHT AND SURVIVE
+You start with a pistol, shotgun and rifle. Infected have varied appearances,
+pace, asymmetric gaits and spatial voices. Recruit is easier, while Hardened
+and Nightmare increase pressure. Heavy infected join later waves.
+Each player starts at 100 HP, recovering after six seconds without a hit.
+Hold V within 2.2 metres for 2.5 seconds to revive your partner before they bleed
+out. If everyone is down, the run ends. Host can start another match together.
+Spend shared scrap at Supply on healing, equipment and upgrades. Option 7 adds
+25% direct weapon damage per rank for 8, 12 and 16 scrap.
+Personal rating uses points, headshots and accuracy after at least five shots.
+An entire shotgun blast counts as one shot. The ranking resets each match.
 
-The pistol, shotgun and assault rifle are available from the start.
-Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same Blackwood Cinema build on both machines.
-
-
-Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.
-The generator, bench and exit remain in the central neighborhood. The new
-outer roads lead to six houses and two wooded areas. Reload with R.
-The CZ takes 1.78 seconds to reload and the Marksman takes 2.24 seconds.
-
-
-NIGHTFALL
-Click Mode on the home screen for Solo or in the lobby for Host. Extraction has
-five waves and a 60-second escape. Endless keeps going, with a heavy every
-fifth wave and tougher enemies after wave five. The host chooses the mode.
-
-Each player has 100 HP and recovers after six seconds without a hit. Hold V
-within 2.2 metres for 2.5 seconds to revive your partner. You have 25 seconds
-before they bleed out. If everyone is down, the run ends immediately.
-At Supply, option 7 upgrades your direct weapon damage by 25% per rank.
-The three ranks cost 8, 12 and 16 shared scrap. Scores are separate from scrap.
-Chain kills within four seconds for up to 5x kill points. Every 12 kills
-triggers 15 seconds of double combat points. Revives give 250 points.
-A cleared wave adds 500 team points. Extraction adds 1,500.
+SETTINGS AND AUDIO
+Look speed, aim speed, vertical inversion, rain and music/ambience are adjustable.
+Blackridge keeps its original layered ambience and offers Low, High, Melt My GPU
+and Cinematic graphics presets. High and Melt use adaptive resolution. If GPU
+memory runs low, the game temporarily lowers its active graphics quality.
+Recorded combat sounds now play spatially in all three districts, with weapon
+variations and distinct infected voices.
 
 UPDATE GAME
-On the home screen select Update game to check GitHub. If a newer signed
-release exists it downloads, verifies, closes the game, installs under your
-Windows account and restarts. Portable players also get the installed copy.
-Keep only one game instance open when updating. The Windows installer itself
-is unsigned. Use the GitHub Releases page if an update fails.
-
-BLACKWOOD COUNTY
-District 7 covers 240 by 240 metres with four forest shelters. Endless mode
-starts with 18 infected per wave, adding six per round up to 120 depending on difficulty. Clear them
-all to advance. Explore and fight together. In Settings, Music & ambience
-adjusts the adaptive score separately from rain.
-OUTBREAK
-Rounds begin automatically after a 15-second countdown. Endless requires
-clearing the whole horde. The next round starts after an 18-second break.
-On the results screen, the host can select Play another match together.
-Both players stay connected and restart in the same district.
-NIGHTMARE
-The host chooses difficulty and friendly fire in the lobby before selecting
-a map. Recruit lowers enemy pressure. Hardened and Nightmare increase it.
-Friendly fire starts OFF. Rating = personal points + 20 per headshot +
-accuracy percentage times 10 after 5 shots. Each shot can record one hit,
-including a shotgun blast. Attacks on friendly players do not count.
-Live match rank is based on rating. All stats reset with each match.
+Select Update game on the title screen. It checks GitHub, verifies the developer
+signature, closes the game, installs and restarts. Keep one instance open.
+The installer itself is unsigned by Windows. Use GitHub Releases for downloads:
+https://github.com/jthy10/stay-lit/releases/latest
