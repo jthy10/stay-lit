@@ -19,7 +19,13 @@ You have enough scrap to patch the generator or buy a shotgun. Your partner is d
 
 STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You each have a health bar. You share supplies and the consequences of every bad call.
 
-## Blackwood Cinema · v0.12.0
+## Blackwood Cinema · v0.12.1
+
+This maintenance update adds a video-memory fallback. If the GPU approaches its allocated memory budget, Blackwood County temporarily reduces the active graphics preset to leave space for new rendering resources. The Graphics menu shows when a preset has been reduced.
+
+The update also restores the adaptive score when starting another match and carries forward the Blackwood Cinema presentation improvements.
+
+### Blackwood Cinema · v0.12.0
 
 ![Blackwood County with scanned vegetation and weathered cabin siding](media/blackwood-cinema.png)
 
@@ -106,14 +112,14 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 ## Install and play
 
 1. **[Download the Windows installer](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)** and run **Stay-Lit-Pine-Setup.exe**.
-2. Click **Install**. Setup uses about 1 GB and creates Desktop and Start menu shortcuts for your Windows account.
+2. Click **Install**. Allow 4 GB of free space. Setup creates Desktop and Start menu shortcuts for your Windows account.
 3. Click **Finish** to play or open **STAY LIT - Pine Ridge** from either shortcut. Choose **Solo survival → Blackwood County** or create an online lobby.
 
 **Already on v0.7.0 or newer?** Click **Update game** on the title screen. Coming from an earlier version? Close the game and run this installer once. Clicking it checks GitHub, downloads a newer release if available, verifies the developer signature, closes the game, installs and relaunches. Portable players get an installed copy. Keep only one instance open during updates.
 
 The Windows installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
 
-Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-After-Dark-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
+Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Blackwood-Cinema-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
 
 You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -142,7 +148,7 @@ Adjust look speed, aim sensitivity, and vertical inversion in **Settings**. Rain
 
 ## About this build
 
-**v0.11.0 · After Dark · Windows development build** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
+**v0.12.1 · Blackwood Cinema · Windows development build** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
 
 Contains horror, gunfire, and flashing light effects. This repository hosts the playable release and documentation. The editable Unreal project and raw assets are excluded.
 

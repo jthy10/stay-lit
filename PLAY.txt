@@ -1,4 +1,4 @@
-STAY LIT    /    AFTER DARK v0.11.0    /    UE 5.9    /    Windows development build
+STAY LIT    /    BLACKWOOD CINEMA v0.12.1    /    UE 5.9    /    Windows development build
 
 Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
 Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
@@ -17,7 +17,9 @@ Use the arrow keys to adjust both speeds or click the buttons. Settings save
 automatically. Reset restores 3.25x, 75% and normal vertical aiming.
 Settings > Graphics contains the Blackwood quality presets and individual
 post-processing switches. High and Melt My GPU use adaptive resolution.
-Melt My GPU enables hardware Lumen on a supported DirectX 12 GPU.
+Melt My GPU and Cinematic enable hardware Lumen on supported GPUs.
+Cinematic runs at native resolution. If available video memory runs low,
+the game temporarily reduces the graphics quality to free rendering resources.
 The Blackwood presentation update applies in Blackwood County.
 Rain defaults to 15%. Lower it to zero to mute it.
 
@@ -57,7 +59,7 @@ A linked grid pulses every 25 seconds. Kills earn shared scrap.
 
 The pistol, shotgun and assault rifle are available from the start.
 Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same After Dark build on both machines.
+Use the same Blackwood Cinema build on both machines.
 
 
 Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.
