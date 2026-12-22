@@ -60,3 +60,6 @@ Blackwood recordings from Sonniss GameAudioGDC bundles (2015, 2016, 2019, 2020),
 
 STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+
+Blackwood Cinema vegetation and materials: Pine Tree 01, Weathered Planks, Weathered Peeling Timber, Wood Planks, Pine Bark, Forest Ground 03 and Worn Asphalt, Poly Haven CC0. https://polyhaven.com/a/pine_tree_01 and https://polyhaven.com/license
+Pines adapted using LOD2 geometry, original mapped textures, masked needles and Nanite instances. All existing collision proxies retained.

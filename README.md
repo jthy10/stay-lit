@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**AFTER DARK &nbsp; / &nbsp; LIGHT IS PRECIOUS**
+**BLACKWOOD CINEMA &nbsp; / &nbsp; LIGHT IS PRECIOUS**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -18,6 +18,14 @@ You have enough scrap to patch the generator or buy a shotgun. Your partner is d
 **Who gets the scrap?**
 
 STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You each have a health bar. You share supplies and the consequences of every bad call.
+
+## Blackwood Cinema · v0.12.0
+
+![Blackwood County with scanned vegetation and weathered cabin siding](media/blackwood-cinema.png)
+
+Blackwood now uses 115 detailed, masked, instanced Nanite pine models in three variants and physically scanned wood and forest ground surfaces. A fourth Cinematic graphics preset enables full-resolution hardware Lumen, finer virtual shadows and denser volumetric fog. High and Melt My GPU retain adaptive temporal resolution. Existing captured infected gait animations receive additional pose smoothing.
+
+At 1920×1080 on the RTX 3060 Ti, the tested opening encounter averaged 77.9 FPS on High and 69.9 FPS on Melt. Cinematic averaged 59.1 FPS in the outdoor outpost flashlight test. Performance varies according to the scene and enemy count.
 
 ## After Dark · v0.11.0
 
