@@ -1,4 +1,4 @@
-STAY LIT    /    NIGHTMARE v0.10.0    /    UE 5.9    /    Windows development build
+STAY LIT    /    AFTER DARK v0.11.0    /    UE 5.9    /    Windows development build
 
 Extract the entire ZIP to a writable folder. Open StayLit.exe in the top folder.
 Use a 64-bit Windows PC with a DirectX 12 Shader Model 6 GPU. The editor is
@@ -14,7 +14,12 @@ Click Settings on the title screen or after pressing Esc in a game.
 Look speed starts at 3.25 times the earlier version. Use + or - to adjust it.
 Aim speed is a percentage of look speed while looking through the sights.
 Use the arrow keys to adjust both speeds or click the buttons. Settings save
-automatically. Reset restores 3.25x, 75% and normal vertical aiming. Rain defaults to 15%. Lower it to zero to mute it.
+automatically. Reset restores 3.25x, 75% and normal vertical aiming.
+Settings > Graphics contains the Blackwood quality presets and individual
+post-processing switches. High and Melt My GPU use adaptive resolution.
+Melt My GPU enables hardware Lumen on a supported DirectX 12 GPU.
+The Blackwood presentation update applies in Blackwood County.
+Rain defaults to 15%. Lower it to zero to mute it.
 
 Host    Press 2 to create a lobby. Click Copy lobby code when ready.
         Send the entire copied line privately to
@@ -52,7 +57,7 @@ A linked grid pulses every 25 seconds. Kills earn shared scrap.
 
 The pistol, shotgun and assault rifle are available from the start.
 Deaths use local Chaos ragdolls. Body positions can vary between players.
-Use the same Nightmare build on both machines.
+Use the same After Dark build on both machines.
 
 
 Pine Ridge is district 6. Choose Solo survival or Host and then Pine Ridge.

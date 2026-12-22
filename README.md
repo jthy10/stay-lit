@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**NIGHTMARE &nbsp; / &nbsp; EVERY SHOT COUNTS**
+**AFTER DARK &nbsp; / &nbsp; LIGHT IS PRECIOUS**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -19,6 +19,13 @@ You have enough scrap to patch the generator or buy a shotgun. Your partner is d
 
 STAY LIT is a co-op survival shooter where the lights are part of your arsenal. Barricade a street, wire a path through the infected, and keep the generator alive until the evacuation clock starts. You each have a health bar. You share supplies and the consequences of every bad call.
 
+## After Dark · v0.11.0
+
+![Blackwood County after the updated lighting and material pass](media/after-dark.png)
+
+Blackwood County receives the first major presentation upgrade. Its existing terrain, objectives, weapons, wave rules and controls remain intact. The district uses hardware Lumen on supported GPUs in the Melt My GPU preset, photogrammetry-derived 4K asphalt, rain puddles, and Nanite static geometry. New flashlight and torch lighting, spatial infected voices, recorded weapon reports, surface footsteps, and interior acoustics reinforce the survival horror atmosphere.
+
+Open Settings → Graphics to select Low, High, or Melt My GPU, enable the FPS display, and toggle individual post-processing effects. High and Melt use adaptive temporal resolution to budget for 60 FPS. Other districts retain their existing presentation.
 ## Nightmare · v0.10.0
 
 ![Staged infected encounter showing the new round countdown and ranking HUD](media/nightmare.png)
@@ -98,7 +105,7 @@ Six houses. Two stretches of dark woods. A straight run down the middle that loo
 
 The Windows installer is unsigned, so Windows may display a publisher warning. [Verify the SHA-256 checksum](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) before running it. Uninstall from Windows Settings → Apps → Installed apps.
 
-Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Nightmare-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
+Prefer a portable copy? [Download the ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-After-Dark-Windows.zip), extract everything, and run **StayLit.exe**. GitHub’s automatic source archives contain documentation only.
 
 You'll need 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. No editor is required. Give the first launch time to prepare shaders. For missing Visual C++ runtime DLLs, use [Microsoft's x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -127,7 +134,7 @@ Adjust look speed, aim sensitivity, and vertical inversion in **Settings**. Rain
 
 ## About this build
 
-**v0.10.0 · Nightmare · Windows development preview** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
+**v0.11.0 · After Dark · Windows development build** built in Unreal Engine 5.9. Sessions are temporary. Rain may pass through roofs, and fallen bodies can land differently on each PC. The online experience depends on the host connection and tunnel availability.
 
 Contains horror, gunfire, and flashing light effects. This repository hosts the playable release and documentation. The editable Unreal project and raw assets are excluded.
 

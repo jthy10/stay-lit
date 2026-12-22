@@ -1,4 +1,4 @@
-STAY LIT    /    PINE RIDGE    /    v0.6.0
+STAY LIT    /    AFTER DARK    /    v0.11.0
 
 Character geometry adapted from the MetaHuman Character plugin in Unreal
 Engine 5.9 by Epic Games. Head and forearm meshes have been reprojected to
@@ -41,7 +41,7 @@ https://filmicworlds.com/blog/solving-face-scans-for-arkit/
 Captured curves drive a subset of weighted facial movements on nearby infected.
 
 
-Weapon scan credits
+STEEL    /    Scan credits
 Pistol CZ P-07 gun by matousekfoto
 https://sketchfab.com/3d-models/pistol-cz-p-07-gun-90f88de7f5444e59933453a0853b9756
 Physically scanned Rifle (Low-Res) by The Alkemist 3
@@ -54,6 +54,9 @@ resolution limits, gloves, rifle cropping, mesh reduction and sight detail.
 
 Pine Ridge uses adapted MetaHuman hand geometry, original procedural foliage and interiors. The rifle combines cropped scan data with a custom receiver and optic.
 
+Blackwood presentation pass: Asphalt 01, 4K diffuse, DirectX normal, AO/roughness/metallic maps. Charlotte Baglioni and Dario Barresi, Poly Haven CC0. https://polyhaven.com/a/asphalt_01
+
+Blackwood recordings from Sonniss GameAudioGDC bundles (2015, 2016, 2019, 2020), licensed for use in interactive media. Contributors: Coll Anderson, Glitchedtones, Levan Nadashvili, Wav Junction, Olivier Girardot, Pole Position Production, Articulated Sounds and Apple Hill Studios. Original filenames and mirror paths recorded in Pipeline/Blackwood/Audio/sources.json. Processed for mono spatial playback and edited into one-shots. https://sonniss.com/gameaudiogdc/
+
 STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
-
