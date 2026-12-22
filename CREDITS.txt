@@ -56,7 +56,7 @@ Pine Ridge uses adapted MetaHuman hand geometry, original procedural foliage and
 
 Blackwood presentation pass: Asphalt 01, 4K diffuse, DirectX normal, AO/roughness/metallic maps. Charlotte Baglioni and Dario Barresi, Poly Haven CC0. https://polyhaven.com/a/asphalt_01
 
-Blackwood recordings from Sonniss GameAudioGDC bundles (2015, 2016, 2019, 2020), licensed for use in interactive media. Contributors: Coll Anderson, Glitchedtones, Levan Nadashvili, Wav Junction, Olivier Girardot, Pole Position Production, Articulated Sounds and Apple Hill Studios. Original filenames and mirror paths recorded in Pipeline/Blackwood/Audio/sources.json. Processed for mono spatial playback and edited into one-shots. https://sonniss.com/gameaudiogdc/
+Blackwood recordings from Sonniss GameAudioGDC bundles (2015, 2016, 2019, 2020), licensed for use in interactive media. Contributors: Coll Anderson, Glitchedtones, Levan Nadashvili, Wav Junction, Olivier Girardot, Pole Position Production, Articulated Sounds and Apple Hill Studios. Original filenames and mirror paths recorded in Pipeline/Blackwood/Audio/sources.json. Processed for mono spatial playback and edited into one-shots. Blackridge combat variants are derived from the same licensed recordings, with discrete rifle shots, filtered tails and additional vocal excerpts. https://sonniss.com/gameaudiogdc/
 
 STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
