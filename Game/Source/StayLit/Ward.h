@@ -11,7 +11,7 @@ USTRUCT()
 struct FPart {
  GENERATED_BODY()
  UPROPERTY() FVector Point=FVector::ZeroVector;
- UPROPERTY() int32 Kind=0;
+ UPROPERTY() int32 Kind=0; int32 Wear=0;
 };
 UCLASS()
 class ALitMode : public AGameModeBase {
@@ -60,7 +60,8 @@ public:
  UPROPERTY() TObjectPtr<class UAudioComponent> Ambience;
  UPROPERTY() TObjectPtr<class UAudioComponent> BackgroundAmbience;
  int32 Constructed=-1,Seed=0;
- float Reinforce=0,Weather=0,RoundPoll=0;
+ float Reinforce=0,Weather=0,RoundPoll=0,PulsePoll=0;
+ TArray<TWeakObjectPtr<class UPrimitiveComponent>> GridHousing;int32 GridHousingDistrict=-99;
  UPROPERTY() TObjectPtr<class UAudioComponent> ScoreMusic;
  UPROPERTY() TObjectPtr<class UAudioComponent> MenuMusic;
  float ScoreTimer=0; int32 ScorePhase=-1;
@@ -151,7 +152,7 @@ public:
  UPROPERTY(Replicated) float Aid=0;
  UPROPERTY() TObjectPtr<USceneComponent> Carry;
  int RemoteTool=-1,RainLevel=15,MusicLevel=55; float FootClock=0;
- bool Endless=false,Helping=false,LastAssist=false;
+ bool Endless=false,Helping=false,LastAssist=false,GuideChecked=false;
  float Immunity=0,Recovery=0;
  FString PatchPath;
  FProcHandle Patch;
@@ -177,6 +178,7 @@ class ALitHUD: public AHUD {
  GENERATED_BODY()
 public:
  virtual void DrawHUD() override;
+ int32 LastGrid=-1;float AlarmUntil=-1;
  class UTexture2D* GetMapPreview(int32 ChoiceIndex);
  UPROPERTY() TArray<TObjectPtr<class UTexture2D>> MapPreviews;
  bool PreviewAttempted[4]={false,false,false,false};

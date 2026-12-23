@@ -13,6 +13,12 @@
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
 
+## Clear objectives · v0.14.1
+
+![The objective panel and torch marker](media/objective.png)
+
+The game now tells you what to do, how to do it and where. The top-right panel gives each step with its key, a marker shows where the next torch goes, and every tool explains itself while you hold it. **How to play** is on the title and pause menus and opens on first launch.
+
 ## Blackridge Town · v0.14.0
 
 ![Founders Square, Blackridge](media/blackridge-square.png)
@@ -39,7 +45,10 @@ Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Bl
 
 ## How to survive
 
-- Link the generator to the receiver with torches spaced under six metres. A working grid pulses every 25 seconds.
+- **Goal:** stay alive and keep the generator running. You lose if everyone goes down or it reaches 0%.
+- **Torch:** lead a line from the generator to the receiver, no more than six metres apart. A finished line blasts infected that come near it, then recharges for 25 seconds.
+- **Wrench:** left click the generator to repair 16% for 1 scrap. In Blackridge about one in four infected goes for it.
+- **Boards and barricades:** block doors and streets. Boards break in one hit, barricades in three.
 - Use the shared scrap to repair the generator, buy defenses and equipment, or upgrade weapon damage. Follow the objective marker to find the current target.
 - In Extraction, survive five rounds and reach the exit within sixty seconds. In Endless, clear the entire horde and prepare for the next round.
 - Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Both players need the same game version.
