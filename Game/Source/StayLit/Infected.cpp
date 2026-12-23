@@ -174,6 +174,10 @@ FVector AHollow::Feet() const{return GetActorLocation()-FVector(0,0,Hull->GetSca
 bool AHollow::Clear(const FVector& To) const{
  FHitResult H;return !GetWorld()->LineTraceSingleByObjectType(H,GetActorLocation()+FVector(0,0,Hull->GetScaledCapsuleHalfHeight()<50?0:40),To,FCollisionObjectQueryParams(ECC_WorldStatic));
 }
+// Over open air, whatever the shoulders may be resting on.
+bool AHollow::Hanging() const{
+ FHitResult Under;const FVector Sole=Feet()+FVector(0,0,20);return !GetWorld()->LineTraceSingleByObjectType(Under,Sole,Sole-FVector(0,0,85),FCollisionObjectQueryParams(ECC_WorldStatic));
+}
 // Hand over hand up a ladder or through a window: straight up, across, then gravity again.
 void AHollow::Scale(float D){
  const FVector F=Feet();const float Pull=Kind==Sprinter?230:Kind==Jogger?190:140;FVector P=GetActorLocation();
@@ -185,15 +189,17 @@ void AHollow::Scale(float D){
 void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
  const FVector Move=(Way*Speed+Push)*D;Push*=FMath::Exp(-5*D);if(Push.SizeSquared()<16)Push=FVector::ZeroVector;
  const FVector Before=GetActorLocation();FHitResult H;
+ // Slide along whatever is touched, so a slope and the rail beside it do not cancel each other out.
+ auto Slide=[&](FVector Left){for(int32 i=0;i<3&&!Left.IsNearlyZero(.01);i++){FHitResult Q;AddActorWorldOffset(Left,true,&Q);if(!Q.bBlockingHit)break;const FVector N=Q.ImpactNormal.Z>=.6?Q.ImpactNormal:Q.ImpactNormal.GetSafeNormal2D();if(N.IsNearlyZero())break;Left=FVector::VectorPlaneProject(Left*(1-Q.Time),N)+N*.25;}};
  if(!Move.IsNearlyZero(.001)){
   AddActorWorldOffset(Move,true,&H);
   if(H.bStartPenetrating)SetActorLocation(Before+(H.Normal+FVector(0,0,.2)).GetSafeNormal()*(H.PenetrationDepth+.6)+Move,false);
-  else if(H.bBlockingHit&&H.ImpactNormal.Z>=.6)AddActorWorldOffset(FVector::VectorPlaneProject(Move*(1-H.Time),H.ImpactNormal)+FVector(0,0,.3),true);
+  else if(H.bBlockingHit&&H.ImpactNormal.Z>=.6)Slide(FVector::VectorPlaneProject(Move*(1-H.Time),H.ImpactNormal)+FVector(0,0,.3));
   else if(H.bBlockingHit){
    if(H.GetComponent()&&(H.GetComponent()->ComponentHasTag(TEXT("Board"))||H.GetComponent()->ComponentHasTag(TEXT("Torch")))&&Mood==Hunting&&Cool<=0){Mark=H.GetComponent()->GetComponentLocation();Prey=nullptr;Become(Striking);return;}
    // Step over it: a small lift first, because a window or low doorway has no room for a full one.
-   const FVector Rest=Move*(1-H.Time),Low=GetActorLocation();FHitResult Skip,Over;bool Stepped=false;
-   for(const float Lift:{14.f,48.f}){
+   const FVector Rest=Move*(1-H.Time),Low=GetActorLocation();FHitResult Skip,Over;bool Stepped=false;const bool Dropping=Ledge&&Hanging(); // on the way down a hole: never climb back out
+   if(!Dropping)for(const float Lift:{14.f,48.f}){
     AddActorWorldOffset(FVector(0,0,Lift),true,&Skip);AddActorWorldOffset(Rest.GetSafeNormal2D()*FMath::Max(4.,Rest.Size2D()),true,&Over);
     if(!Over.bBlockingHit||Over.Time>=.5f){AddActorWorldOffset(FVector(0,0,-Lift-2),true,&Skip);Stepped=true;break;}
     SetActorLocation(Low,false);
@@ -201,11 +207,11 @@ void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
    if(!Stepped){
     // Caught on a post or the end of a rail: shuffle towards whichever side opens the way.
     const FVector Along=Rest.GetSafeNormal2D(),Side(-Along.Y,Along.X,0);FVector Slip=FVector::ZeroVector;
-    if(Stuck>.2f)for(const float Reach2:{10.f,22.f,36.f}){for(const int32 E:{-1,1}){
+    if(Stuck>.2f&&!Dropping)for(const float Reach2:{10.f,22.f,36.f}){for(const int32 E:{-1,1}){
      const FVector A=Low+Side*E*Reach2+FVector(0,0,3);FHitResult Q;FCollisionQueryParams Mine(NAME_None,false,this);
      if(!GetWorld()->SweepSingleByObjectType(Q,Low+FVector(0,0,3),A,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),Hull->GetCollisionShape(-2),Mine)&&!GetWorld()->SweepSingleByObjectType(Q,A,A+Along*26,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),Hull->GetCollisionShape(-1),Mine)){Slip=Side*E*FMath::Max(1.5,Move.Size2D());break;}}
      if(!Slip.IsZero())break;}
-    AddActorWorldOffset(Slip.IsZero()?FVector::VectorPlaneProject(Rest,H.ImpactNormal.GetSafeNormal2D()):Slip,true);
+    if(Slip.IsZero())Slide(FVector::VectorPlaneProject(Rest,H.ImpactNormal.GetSafeNormal2D())+H.ImpactNormal.GetSafeNormal2D()*.25);else Slide(Slip);
    }
   }
  }
@@ -213,6 +219,11 @@ void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
  FHitResult Floor;const bool Stood=Fall==0;const FVector Held=GetActorLocation();
  if(Stood){AddActorWorldOffset(FVector(0,0,-2-Move.Size2D()*1.1),true,&Floor);if(!Floor.bBlockingHit)SetActorLocation(Held,false);}
  if(!Stood||!Floor.bBlockingHit){Fall=FMath::Max(Fall-980*D,-1600.f);AddActorWorldOffset(FVector(0,0,Fall*D-1.5),true,&Floor);}
+ // Perched on the rim of a hole with nothing underneath: tip over the edge instead of hanging there.
+ if(Floor.bBlockingHit&&!Floor.bStartPenetrating){
+  const FVector Off=(GetActorLocation()-Floor.ImpactPoint)*FVector(1,1,0),Out=Off.GetSafeNormal();
+  if(Ledge&&Off.SizeSquared()>144&&Hanging())Slide(Out*(90*D+FMath::Max(0.,-(Move|Out))));
+ }
  if(Floor.bBlockingHit&&Floor.ImpactNormal.Z>.5)Fall=0;
  const float Gone=FVector::Dist2D(GetActorLocation(),Before);
  if(Speed>20){Stuck=Gone<Speed*D*.3f?Stuck+D:FMath::Max(0.f,Stuck-2*D);}
@@ -251,10 +262,20 @@ void AHollow::Act(float D,AField* S){
    if(!Field)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->GetController()){Field=*It;break;}
    auto Nav=S->TownNav.Get();const FVector From=Feet();
    const auto Sole=[](const AActor* A){auto R=Cast<ARunner>(A);return R?R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()):A->GetActorLocation();};
-   if(Nav&&Field&&!(Gap<700&&Nav->Sight(From,Field==S?Core-FVector(0,0,90):Sole(Field)))&&Nav->Next(Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds()),From,Go)){
+   // Jostled over a hole on the way past: let go if the floor below is the shorter way.
+   if(!Ledge&&Nav&&Field&&Fall==0&&Hanging()){
+    FHitResult Pit;const auto& Cost=Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds());
+    if(GetWorld()->LineTraceSingleByObjectType(Pit,Pos,Pos-FVector(0,0,1300),FCollisionObjectQueryParams(ECC_WorldStatic))){
+     const int32 Here=Nav->Find(From),Deep=Nav->Find(Pit.ImpactPoint);
+     if(Deep>=0&&Cost.IsValidIndex(Deep)&&Cost[Deep]!=FTownNav::Far&&(Here<0||Cost[Deep]<Cost[Here])){Ledge=true;Landing=Pos;}
+    }
+   }
+   // Once over the edge there is no changing its mind.
+   if(Ledge&&Hanging())Heading=(Landing-Pos).GetSafeNormal2D();
+   else if(Nav&&Field&&!(Gap<700&&Nav->Sight(From,Field==S?Core-FVector(0,0,90):Sole(Field)))&&Nav->Next(Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds()),From,Go)){
     Heading=(Go.To-Pos).GetSafeNormal2D();
     if(Go.Move==FTownNav::Climb&&Fall==0&&Mood==Hunting){Climbing=true;Landing=Go.To;Apex=Go.Apex;return;}
-    Ledge=Go.Move==FTownNav::Drop;
+    Ledge=Go.Move==FTownNav::Drop;if(Ledge)Landing=Go.To;
    }else Ledge=false;
    // Shoulders keep a pack apart, and each one drifts a little off the straight line.
    FVector Apart=FVector::ZeroVector;
@@ -265,6 +286,7 @@ void AHollow::Act(float D,AField* S){
   // Turning costs speed, so they swing wide instead of pivoting on the spot.
   Turn(Heading,Kind==Sprinter?6.f:Kind==Jogger?5.f:3.6f);const float Facing=float(GetActorForwardVector()|Heading);
   Way=(GetActorForwardVector()*.65+Heading*.35).GetSafeNormal2D();Speed*=FMath::GetMappedRangeValueClamped(FVector2f(-.2f,.8f),FVector2f(.15f,1.f),Facing);
+  if(Ledge&&FVector::Dist2D(Landing,Pos)<20&&Hanging())Speed=0;
   if(Speed<=0)Turn(Diff,6);
   if(Stuck>4){Stuck=0;S->Relocate(this);}
   break;}
@@ -434,6 +456,6 @@ void AHollow::Tick(float D){
  }
  if(S->Phase>=3)return;
  if(HasAuthority()){Think(D,S);Act(D,S);if(Health<=0)return;}
- if(GetNetMode()!=NM_DedicatedServer)Speak(D);
+ if(!Night::Hosting())Speak(D);
  Animate(D);
 }

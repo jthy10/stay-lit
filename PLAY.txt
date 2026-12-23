@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.17.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.19.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -7,23 +7,38 @@ If Windows reports missing runtime DLLs, install Microsoft's x64 Visual C++
 redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe
 
 DISTRICTS
-1 SKYBREAK RELAY - Exposed industrial relay and maintenance route.
-2 PINEWOOD       - Small woodland neighborhood with roadside service huts.
-3 BLACKRIDGE     - A whole town: Founders Square and its well, the market, the church and
-                   graveyard, the timber mill, streets of shops and homes, dark back
-                   alleys and 49 buildings you can enter.
+1 SKYBREAK RELAY - A listening station buried in a blizzard. Climb into the great radar
+                   dish, go down the missile silo, or take the tunnels between them.
+2 PINEWOOD       - A logging camp the fire went through. Burnt lodge, sawmill, fire
+                   lookout and quarry, joined by an old mine under your feet.
+3 BLACKRIDGE     - A whole town in the rain, from the sewers to the rooftops, with a
+                   sealed hospital, church, mill, market and 87 buildings to enter.
+Most buildings have more than one way in. Look for stairs, ladders, broken windows,
+manholes, roof bridges and holes in the floor. Stashes also turn up in the places that
+are hardest to reach. Infected can follow you to every floor and jump down after you.
 Blackridge always uses Endless. The other two support Extraction and Endless.
 Hover a district card for an actual map preview, mode and difficulty details.
 
 SOLO OR CO-OP
-On the title screen choose Solo survival or create an online lobby. Both
-players need the same release on separate PCs. Set your saved display name on
-the title screen or inside a lobby. Both display names and connection status
-appear in the private lobby. The host chooses the district,
-mode, difficulty and friendly fire. Friendly fire defaults off.
+On the title screen choose Solo survival or Multiplayer. Everyone needs the same
+release. Set your saved display name on the title screen or inside a lobby.
+
+MULTIPLAYER
+There is one public lobby for each map, for up to eight players. Pick a map to
+join its lobby, then select Ready. A match needs at least two players and starts
+ten seconds after everyone is ready. Cancel stops the countdown. If a match is
+already running you join it straight away. When it ends, everyone is back in the
+lobby. If your name is taken there, a number is added to it.
+The match runs on the server, not on a player's PC. More than half of the players
+have to press N to call a horde early. A player who bleeds out is back once that
+horde is beaten. Hordes grow with more than two players. Friendly fire is off.
+
+PRIVATE LOBBY FOR TWO
+Open Multiplayer, then Private lobby. The host chooses the district, mode,
+difficulty and friendly fire. Friendly fire defaults off.
 Host: create a lobby, click Copy lobby invitation, privately send the whole code.
 Choose the district when both players are connected.
-Guest: copy the full code, select Join lobby in the game. Allow up to a minute.
+Guest: copy the full code, select Join invite in the game. Allow up to a minute.
 Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave session closes it.
 
@@ -57,15 +72,15 @@ Barricade: a stronger wall for 2 boards. Takes three hits.
 Pickaxe: left click hits infected, or takes back your boards and torches.
 In Blackridge about one in four infected goes for the generator. A warning
 appears whenever it is losing power.
-The first horde comes after 75 seconds, later ones after 70. The host can press N to
-call it sooner.
+The first horde comes after 75 seconds, later ones after 70. Press N to call it
+sooner. In a private lobby only the host can.
 
 CONTROLS
 WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
 1 pick, 2 wrench, 3 pistol, 4 shotgun, 5 Arc Reel, 6 assault rifle.
 7 boards, 8 torch, 9 reinforced barricade; mouse wheel cycles owned equipment.
 Left click attacks, repairs or retrieves; right click aims or places.
-R reloads. E near Supply opens the shop, takes a stash or refuels the generator. V revives a nearby partner.
+R reloads. N calls the next horde. E near Supply opens the shop, takes a stash or refuels the generator. V revives a nearby partner.
 Esc menu; F11 fullscreen. The clock continues while the menu is open.
 
 FIGHT AND SURVIVE

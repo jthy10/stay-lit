@@ -79,7 +79,10 @@ struct FMapBuilder {
   const int CX=FMath::Clamp(int((Mid.X+12000)/Cell),0,Most),CY=FMath::Clamp(int((Mid.Y+12000)/Cell),0,Most);
   return Batches.FindOrAdd(((M*4+Band)*16+CX)*16+CY);
  }
+ const bool Blind=Hosting()||!FApp::CanEverRender(); // a headless match needs the colliders, not the pictures
+ uint32 Sum=0;                                // same on every machine, or players and server disagree about walls
  void Quad(int M,FVector A,FVector B,FVector C,FVector D,FColor T,float Tile=300){
+  if(Blind)return;
   A=F.TransformPosition(A);B=F.TransformPosition(B);C=F.TransformPosition(C);D=F.TransformPosition(D);
   FVector N=FVector::CrossProduct(B-A,C-A);if(!N.Normalize()){N=FVector::CrossProduct(C-A,D-A);if(!N.Normalize())return;}
   FVector U=FMath::Abs(N.Z)>.98?FVector::ForwardVector:FVector::CrossProduct(FVector::UpVector,N).GetSafeNormal();
@@ -90,6 +93,7 @@ struct FMapBuilder {
  }
  // A quad with its own texture coordinates: A and B at V=1, C and D at V=0; U runs from B to A.
  void Sheet(int M,FVector A,FVector B,FVector C,FVector D,FColor T,FVector2D U=FVector2D(0,1),FVector2D V=FVector2D(0,1)){
+  if(Blind)return;
   A=F.TransformPosition(A);B=F.TransformPosition(B);C=F.TransformPosition(C);D=F.TransformPosition(D);
   const FVector N=FVector::CrossProduct(B-A,C-A).GetSafeNormal();if(N.IsZero())return;
   FBatch& O=Bin(M,(A+C)*.5);const int S=O.P.Num();
@@ -141,6 +145,7 @@ struct FMapBuilder {
   B->SetupAttachment(Root);B->SetNetAddressable();B->SetBoxExtent(S*.5,false);
   B->SetRelativeLocationAndRotation(F.TransformPosition(C),(F.GetRotation()*Turn.Quaternion()).Rotator());
   B->SetCollisionProfileName(TEXT("BlockAll"));B->SetGenerateOverlapEvents(false);B->SetCanEverAffectNavigation(false);B->SetMobility(EComponentMobility::Movable);
+  {const FVector L=B->GetRelativeLocation(),A=B->GetRelativeRotation().Vector();for(double V:{L.X,L.Y,L.Z,S.X,S.Y,S.Z,A.X*400,A.Y*400,A.Z*400,double(Walk)})Sum=HashCombineFast(Sum,GetTypeHash(FMath::RoundToInt32(V)));}
   B->ComponentTags.Add(TEXT("DistrictBuilding"));if(Walk)B->ComponentTags.Add(TEXT("Floor"));if(Surface)B->ComponentTags.Add(Surface);
   B->RegisterComponent();
  }
@@ -495,7 +500,7 @@ struct FMapBuilder {
   for(int E:{-1,1})Box(M,(A+Z)*.5+FVector(0,E*(Wide*.5f-2),-9),FVector(L,5,32),Mix(C,.8f),160,Q);
   if(M!=TMetal&&M!=TRust)Box(TWood,(A+Z)*.5+FVector(0,0,-21),FVector(L,Wide-8,4),Mix(C,.5f),200,Q);
   Ramp(A,Z,Wide,Ring(M));
-  for(int E:{-1,1})if(Rails&(E<0?1:2))Rail(A+FVector(St+42,E*(Wide*.5f-4),4+42*Rise/Run),Z+FVector(0,E*(Wide*.5f-4),4),M==TWood?Mix(C,.8f):FColor(84,66,52),M==TWood?TWood:TRust,92);
+  for(int E:{-1,1})if(Rails&(E<0?1:2))Rail(A+FVector(St+42,E*(Wide*.5f+1),4+42*Rise/Run),Z+FVector(0,E*(Wide*.5f+1),4),M==TWood?Mix(C,.8f):FColor(84,66,52),M==TWood?TWood:TRust,92);
   if(Under){const float X=Run*.56f;Box(TWood,FVector(X,0,Rise*.56f*.5f-13),FVector(6,Wide,Rise*.56f-26),FColor(120,104,84),150);Solid(FVector(X,0,Rise*.56f*.5f-13),FVector(8,Wide,Rise*.56f-26),0,TEXT("Wood"));}
   if(R.FRand()<.4f)Stain(GDrag,FVector(-60,0,.5),90,200,90,Gore);
  }
@@ -906,6 +911,7 @@ struct FMapBuilder {
  }
  // A draped surface: Nu by Nv cells of P(u,v), smoothly lit. Flat parts take the second look.
  void Drape(int M,int Nu,int Nv,TFunctionRef<FVector(int,int)> P,FColor C,float Tile,int Top=-1,FColor Ct=FColor::White,float Flat=.70f){
+  if(Blind)return;
   TArray<FVector> G;TArray<float> Sh;G.Reserve((Nu+1)*(Nv+1));for(int j=0;j<=Nv;j++)for(int i=0;i<=Nu;i++)G.Add(F.TransformPosition(P(i,j)));
   auto At2=[&](int i,int j)->const FVector&{return G[FMath::Clamp(j,0,Nv)*(Nu+1)+FMath::Clamp(i,0,Nu)];};
   auto Nor=[&](int i,int j){return FVector::CrossProduct(At2(i+1,j)-At2(i-1,j),At2(i,j+1)-At2(i,j-1)).GetSafeNormal();};
@@ -976,6 +982,6 @@ struct FMapBuilder {
    if(Tier==1)C->SetCullDistance(6200);if(Tier==2){C->SetCullDistance(6800);C->SetTranslucentSortPriority(1);}
   }
   FinishLitter();Batches.Empty();
-  UE_LOG(LogTemp,Display,TEXT("MAP kit: %d interiors, %d lights, %d colliders, %d vertices in %d batches, %d ladders"),Interiors,LightCount,Colliders,Vertices,Pieces,Field->Ladders.Num());
+  UE_LOG(LogTemp,Display,TEXT("MAP kit: %d interiors, %d lights, %d colliders, %d vertices in %d batches, %d ladders, collision %08x"),Interiors,LightCount,Colliders,Vertices,Pieces,Field->Ladders.Num(),Sum);
  }
 };

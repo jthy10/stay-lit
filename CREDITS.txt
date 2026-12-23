@@ -92,3 +92,8 @@ Position Production, TS Sound, Audiobeast, Gamemaster Audio, Wav Junction, Fasci
 Coll Anderson, PMSFX, Olivier Girardot, Stuart Duffield, SculpTunes, Soundopolis and
 Glitchedtones. Every source file is listed in Pipeline/Guns/audio-sources.txt.
 Smoke, blood and bullet hole textures are original.
+
+LAYERED DISTRICTS    /    v0.19.0
+
+The rebuilt districts, their graffiti and grime sheet, weather, surfaces and ambient sounds are
+original work for STAY LIT, built on the game's existing credited textures.

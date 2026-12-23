@@ -7,11 +7,29 @@
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
 
-**First-person survival horror · Solo or two-player online co-op · Windows PC**
+**First-person survival horror · Solo or online co-op for up to eight · Windows PC**
 
 </div>
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
+
+## Three abandoned places · v0.19.0
+
+All three districts are rebuilt from the ground up, with basements, upper floors, rooftops and ways between them.
+
+- **Blackridge** is a drowned town. A quarantined hospital stands over it, 87 buildings are open, planks bridge the rooftops and a ring of sewers runs below the streets.
+- **Pinewood** is a logging camp the fire went through. Ash falls on a burnt lodge, a sawmill, a fire lookout you can climb and a quarry camp, and an old mine joins them all.
+- **Skybreak Relay** is a listening station lost in a blizzard. Climb into the great radar dish, circle down a missile silo, or follow the service tunnels past a room that is still recording.
+
+Climb ladders, vault through broken windows, drop through holes in the floor. Infected follow by stairs, windows, ladders and ledges to every floor. Each district has its own weather, light and sounds, and supply stashes are hidden in the places that are hardest to reach.
+
+## Multiplayer lobbies · v0.18.0
+
+![The Blackridge lobby counting down](media/lobby.png)
+
+Select **Multiplayer**, pick a map and you are in its lobby with everyone else who picked it. Press **Ready**. Once at least two players are there and all of them are ready, a ten second countdown starts the match. If a match is already running, you join it straight away. No invitations, no hosting, nothing to set up.
+
+Matches run on a dedicated server that decides movement, damage, ammunition and supplies, so nobody's own game can change them. Lobbies hold up to eight players and hordes grow with the group. A private lobby for you and one friend is still there, on the same page.
 
 ## Infected and gunplay · v0.17.0
 
@@ -63,7 +81,7 @@ The objective panel indicates the current task, target distance and turn directi
 | 2 | Pinewood | Extraction, Endless |
 | 3 | Blackridge | Endless |
 
-Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Blackwood County. The map selection has been reduced to these three districts. Hover each district to see a real in-game preview, its setting and available modes.
+Hover each district to see a real in-game preview, its setting and available modes.
 
 ## How to survive
 
@@ -76,7 +94,7 @@ Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Bl
 - **Boards and barricades:** block doors and streets. Boards break in one hit, barricades in three.
 - Use the shared scrap to repair the generator, buy defenses and equipment, or upgrade weapon damage. Follow the objective marker to find the current target.
 - In Extraction, survive five hordes and reach the exit within sixty seconds. In Endless, clear the entire horde and prepare for the next round.
-- Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Both players need the same game version.
+- Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Everyone needs the same game version.
 
 ## Main menu and private lobby
 
@@ -87,14 +105,15 @@ Choose a display name on the main menu. It saves locally and appears to your tea
 ## Install and play
 
 1. [Download the Windows installer](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe) and run **Stay-Lit-Pine-Setup.exe**. Allow 4 GB of free disk space.
-2. Launch STAY LIT and select Solo survival or Create online lobby.
-3. For online co-op, the host copies the entire lobby invitation. Share it privately. The guest copies the invitation and selects Join lobby. The host then selects the district, difficulty and mode.
+2. Launch STAY LIT and select **Solo survival** or **Multiplayer**.
+3. In Multiplayer, pick a map to join its public lobby and press **Ready**.
+4. To play with one friend only, open **Multiplayer**, then **Private lobby**. The host copies the entire invitation and shares it privately. The guest copies it and selects **Join invite**. The host then selects the district, difficulty and mode.
 
 Already installed? Select **Update game** on the title screen. The game checks GitHub, retries interrupted downloads, verifies the release signature, installs the update and restarts. The co-op tunnel runs without opening a console window. The Windows installer itself is unsigned. [Verify checksums](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) if needed.
 
 [Portable Windows ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Blackridge-Windows.zip) · [Release history](https://github.com/jthy10/stay-lit/releases)
 
-Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The first launch may pause while shaders prepare. Host sessions use a temporary public Cloudflare Quick Tunnel for the relay. Keep invitations private.
+Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The first launch may pause while shaders prepare. Private lobbies use a temporary public Cloudflare Quick Tunnel for the relay. Keep invitations private.
 
 ## Controls
 
@@ -105,7 +124,7 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 | R / F | Reload / Flashlight | E | Supply station, stash or refuel |
 | 1 / 2 | Pick / Wrench | 3 / 4 | Pistol / Shotgun |
 | 5 / 6 | Arc Reel / Rifle | 7 / 8 / 9 | Boards / Torch / Barricade |
-| N | Call the horde as host | V | Revive partner |
+| N | Call the next horde | V | Revive partner |
 | Esc / F11 | Menu / Fullscreen | Mouse wheel | Cycle gear |
 
 Settings include look and aim sensitivity, rain, music/ambience, FPS display, graphics presets, body motion, sensor noise and camera lens. Graphics quality adapts if video memory headroom becomes too low.

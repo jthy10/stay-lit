@@ -13,15 +13,15 @@ Name "${APP}"
 !endif
 OutFile "${RELEASE_DIR}\Stay-Lit-Pine-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\StayLitPine"
-BrandingText "STAY LIT    /    BLACKRIDGE    /    0.17.0"
-VIProductVersion "0.17.0.0"
+BrandingText "STAY LIT    /    BLACKRIDGE    /    0.19.0"
+VIProductVersion "0.19.0.0"
 VIAddVersionKey "ProductName" "STAY LIT"
 VIAddVersionKey "FileDescription" "STAY LIT - Blackridge Setup"
-VIAddVersionKey "FileVersion" "0.17.0"
+VIAddVersionKey "FileVersion" "0.19.0"
 VIAddVersionKey "LegalCopyright" "STAY LIT contributors. See CREDITS.txt."
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "STAY LIT$\r$\nBLACKRIDGE"
-!define MUI_WELCOMEPAGE_TEXT "Explore Blackridge Town with its market and well, plus Pinewood and Skybreak Relay. Hear the new menu theme and refined combat audio. Create a lobby and bring a friend.$\r$\n$\r$\nSetup installs the game for your Windows account and creates shortcuts on your desktop and in the Start menu.$\r$\n$\r$\nAllow 4 GB of space. Close the game before updating.$\r$\n$\r$\nHosting online co-op opens a temporary public Cloudflare tunnel to the game relay. Only share your invite with your teammate."
+!define MUI_WELCOMEPAGE_TEXT "Explore Blackridge Town with its market and well, plus Pinewood and Skybreak Relay. Hear the new menu theme and refined combat audio. Pick a map under Multiplayer and play with whoever is there, or create a private lobby for a friend.$\r$\n$\r$\nSetup installs the game for your Windows account and creates shortcuts on your desktop and in the Start menu.$\r$\n$\r$\nAllow 4 GB of space. Close the game before updating.$\r$\n$\r$\nHosting a private lobby opens a temporary public Cloudflare tunnel to the game relay. Only share your invite with your teammate."
 !define MUI_WELCOMEPAGE_BUTTON "Install"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -41,7 +41,7 @@ Section
  CreateShortCut "$DESKTOP\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe"
  CreateShortCut "$SMPROGRAMS\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.17.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.19.0"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\StayLit.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

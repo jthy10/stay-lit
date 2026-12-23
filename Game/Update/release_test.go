@@ -40,7 +40,7 @@ func TestRelease(t *testing.T) {
 	if verify(current, digest, sig) {
 		t.Fatal("tamper")
 	}
-	if version("v0.17.1") <= version(current) || version("v0.6.0") >= version(current) || version("v0.8.0-beta") != -1 {
+	if version("v0.19.1") <= version(current) || version("v0.6.0") >= version(current) || version("v0.8.0-beta") != -1 {
 		t.Fatal("version")
 	}
 }

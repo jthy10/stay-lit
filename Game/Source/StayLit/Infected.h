@@ -86,7 +86,7 @@ private:
  void Think(float D,AField* S);
  void Act(float D,AField* S);
  void Scale(float D);
- bool Clear(const FVector& To) const;
+ bool Hanging() const;bool Clear(const FVector& To) const;
  FVector Feet() const;
  void Walk(const FVector& Way,float Speed,float D,AField* S);
  void Animate(float D);

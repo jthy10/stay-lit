@@ -55,7 +55,7 @@ The CZ and Marksman reloads use separate support hand, magazine and action secti
 
 
 ## Windows releases
-Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer with sign.ps1 using its absolute path and the matching v-prefixed release tag. Publish the installer and matching .sig together. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
+Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer and the ZIP with sign.ps1 using their absolute paths and the matching v-prefixed release tag (build-release.ps1 does all of this). Publish both with their .sig files: players update from the installer, and the lobby server only installs a signed ZIP. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
 
 Blackwood Map6 is generated using Pipeline/Field/blackwood.cjs with the source
 Ward directory containing Map5.bin. The packaged Windows build also supports
@@ -114,3 +114,18 @@ Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), 
 Keep the raw Sonniss recordings out of the repository.
 
 Tests on a packaged build: -Arena=6 -LitSoak plays the loop by itself and logs moods, fuel, frame rate and any exposed spawn; add -SoakTime=seconds, -SoakRush for an immediate horde, -SoakQuiet to avoid fights or -SoakLook for screenshots.
+
+## Layered districts v0.19.0
+
+Source/StayLit/MapKit.inl is the shared construction kit (FMapBuilder): walls with real openings, slabs with holes, stairs, ladders, catwalks, tunnels, furniture, grime, litter and cliffs. BlackridgeTown.inl, PinewoodCamp.inl and SkybreakStation.inl each describe one district with it, from fixed seeds so that every machine builds the same place. Boxes tagged Floor are walkable; FTownNav keeps one node for each floor in a cell and links ladders, windows and drops. Atmosphere.inl runs weather, failing lights, swinging objects and the soundscape. The lobby server builds colliders only.
+
+Pipeline/Maps holds the original artwork and sound generators (marks.ps1, sounds.py) and import.py, which creates /Game/Night/Maps.
+
+Checks, each printed to the log:
+
+- -LitTest or -LitSoak prints ROUTE CHECK: places that are cut off or have no way in, and cells an infected could never leave.
+- -LitTest -LitSoak -FloorChase sends infected to every marked floor in turn. -ChasePart=0/4 runs one share, -ChaseAt=x,y,z repeats one place and names whatever blocks them.
+- -RouteMap=x,y,z prints a floor plan around a point.
+- -TownTour -TourFile=stops.txt visits "name x y z yaw pitch" lines and logs the frame rate.
+
+The uncooked project runs these with UnrealEditor-Cmd -game -NullRHI in seconds.
