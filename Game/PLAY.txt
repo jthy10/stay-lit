@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.14.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.14.1   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -27,15 +27,26 @@ Guest: copy the full code, select Join lobby in the game. Allow up to a minute.
 Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave session closes it.
 
-FOLLOW THE OBJECTIVE
-The objective panel shows your current task, direction and distance. A diamond
-marks the current target in the world when it is in view. During preparation,
-link torches from the generator to the receiver, repair a damaged generator or
-visit Supply. In Endless, clear every infected to continue. In Extraction,
-survive five waves and follow the evacuation marker before the sixty seconds end.
-Lay torches no more than six metres apart. A connected grid pulses every 25 sec.
-Rounds begin automatically after fifteen seconds, with eighteen seconds between
-Endless rounds. N starts the next round early for the host.
+YOUR GOAL
+Stay alive and keep the generator running. You lose if everyone goes down or
+the generator reaches 0%.
+Endless: kill every infected to finish a round. Each round is bigger.
+Extraction: survive five timed rounds, then reach the exit within 60 seconds.
+The panel at the top right always shows what to do next, how to do it, and where.
+A diamond marks the spot in the world. How to play is on the title and Esc menus.
+
+WHAT YOUR GEAR DOES
+Wrench: left click the generator to repair it, +16% for 1 scrap.
+Torch: right click places one. Lead a line from the generator to the receiver,
+no more than six metres apart. A finished line blasts infected that come near
+it, then recharges for 25 seconds.
+Boards: right click blocks a door or street for 1 board. Breaks in one hit.
+Barricade: a stronger wall for 2 boards. Takes three hits.
+Pickaxe: left click hits infected, or takes back your boards and torches.
+In Blackridge about one in four infected goes for the generator. A warning
+appears whenever it is losing power.
+The first round begins after 45 seconds, later ones after 18. The host can press
+N to start sooner.
 
 CONTROLS
 WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
