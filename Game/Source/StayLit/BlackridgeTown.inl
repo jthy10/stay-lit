@@ -817,7 +817,7 @@ struct FTownBuilder {
   for(FVector P:{FVector(5320,-2700,90),FVector(7600,-3000,90),FVector(5290,-1820,90)})Clutter(FVector(P.X,P.Y,0),P.Z);
  }
  void Finish(){
-  static const TCHAR* Paths[TOWN_SURFACES]={TEXT("Town/M_Brick.M_Brick"),TEXT("Town/M_Plaster.M_Plaster"),TEXT("Town/M_Siding.M_Siding"),TEXT("Town/M_Shingle.M_Shingle"),TEXT("Town/M_Cobble.M_Cobble"),TEXT("Town/M_Yard.M_Yard"),TEXT("M_Foundry.M_Foundry"),TEXT("NextIteration/M_weathered_planks.M_weathered_planks"),TEXT("M_Steel.M_Steel"),TEXT("Blackwood/M_Asphalt.M_Asphalt"),TEXT("Town/M_Glass.M_Glass"),TEXT("Town/M_Lit.M_Lit"),TEXT("M_Base.M_Base")};
+  static const TCHAR* Paths[TOWN_SURFACES]={TEXT("Town/M_Brick.M_Brick"),TEXT("Town/M_Plaster.M_Plaster"),TEXT("Town/M_Siding.M_Siding"),TEXT("Town/M_Shingle.M_Shingle"),TEXT("Town/M_Cobble.M_Cobble"),TEXT("Town/M_Yard.M_Yard"),TEXT("Render/M_Concrete.M_Concrete"),TEXT("NextIteration/M_weathered_planks.M_weathered_planks"),TEXT("Render/M_Metal.M_Metal"),TEXT("Blackwood/M_Asphalt.M_Asphalt"),TEXT("Town/M_Glass.M_Glass"),TEXT("Town/M_Lit.M_Lit"),TEXT("M_Base.M_Base")};
   static const int Layers[TOWN_SURFACES]={8,8,8,8,12,12,8,11,6,12,6,2,0};
   UMaterialInterface* Materials[TOWN_SURFACES];
   for(int i=0;i<TOWN_SURFACES;i++)Materials[i]=LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Night/"))+Paths[i]),nullptr,LOAD_NoWarn);

@@ -65,3 +65,5 @@ Blackwood Cinema vegetation and materials: Pine Tree 01, Weathered Planks, Weath
 Pines adapted using LOD2 geometry, original mapped textures, masked needles and Nanite instances. Pine collision is retained in the woodland and cleared from new urban lots.
 
 Blackridge Town main menu theme and interaction sounds are original compositions and synthesis for STAY LIT.
+
+Cinematic lighting pass: night HDRI and the added normal, roughness, occlusion and metalness maps are derived from the game's existing artwork and the credited gun scans.

@@ -33,14 +33,14 @@ func TestRelease(t *testing.T) {
 	if !verify(current, digest, sig) {
 		t.Fatal("invalid installer")
 	}
-	if verify("v0.14.1", digest, sig) {
+	if verify("v0.15.0", digest, sig) {
 		t.Fatal("replay")
 	}
 	digest[2] ^= 1
 	if verify(current, digest, sig) {
 		t.Fatal("tamper")
 	}
-	if version("v0.15.1") <= version(current) || version("v0.6.0") >= version(current) || version("v0.8.0-beta") != -1 {
+	if version("v0.16.1") <= version(current) || version("v0.6.0") >= version(current) || version("v0.8.0-beta") != -1 {
 		t.Fatal("version")
 	}
 }
