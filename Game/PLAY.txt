@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.15.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.16.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.

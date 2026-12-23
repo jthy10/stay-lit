@@ -250,12 +250,12 @@ struct FDistrictDetail {
   Details++;
  }
  void Finish(bool Blackridge){
-  if(Masonry.P.Num())Masonry.Draw(Root,8);
+  if(Masonry.P.Num())Masonry.Draw(Root,8,FVector::ZeroVector,0,false,Surface(TEXT("Concrete")));
   if(Timber.P.Num()){
    auto Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/NextIteration/M_weathered_planks.M_weathered_planks"),nullptr,LOAD_NoWarn);
    Timber.Draw(Root,11,FVector::ZeroVector,0,false,Material);
   }
-  if(Metal.P.Num())Metal.Draw(Root,6);
+  if(Metal.P.Num())Metal.Draw(Root,6,FVector::ZeroVector,0,false,Surface(TEXT("Metal")));
   if(Dark.P.Num())Dark.Draw(Root,0);
   if(Glow.P.Num())Glow.Draw(Root,2);
   if(Pavement.P.Num()){

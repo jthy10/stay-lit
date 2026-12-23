@@ -13,6 +13,12 @@
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
 
+## Cinematic lighting · v0.16.0
+
+![Blackridge lit by the new night sky](media/cinematic-town.png)
+
+Every district is now lit by one high dynamic range night sky. It drives the ambient light, the reflections and the color of the distance, and its moon sits where the moonlight comes from. Guns, infected, clothing, concrete, painted metal and glass have proper normal, roughness and metal maps. Contact shadows seat small objects on the ground, and mist lies low in the streets. Bloom, tone mapping and motion blur are retuned, and motion blur follows real movement. Turn **Motion blur** on or off in Graphics settings.
+
 ## Body camera · v0.15.0
 
 ![Rain-soaked Blackridge at night](media/bodycam-town.png)

@@ -92,3 +92,9 @@ Tests on a packaged build: -Arena=6 -LitTest -Vista with -TownTour visits every 
 Pipeline/Bodycam/materials.py builds the lens, flashlight beam, glove, asphalt and infected skin materials. The lens formula is repeated in Ward.cpp as LensPoint() so the crosshair and markers line up; change both together. Run Pipeline/Town/make-textures.py with Blender, then import-town.py in the editor, to rebuild the town surfaces.
 
 Tests on a packaged build: -Arena=6 -BodycamTest walks, sprints, aims and shoots, saving nine screenshots. -TourFrom= and -TourTo= limit -TownTour to some stops. -LitMenuTest -LitMenuPage=7 captures the graphics settings page. Editor runs write a SecurityToken into Config/DefaultEngine.ini; never commit it.
+
+## Cinematic lighting v0.16.0
+
+Pipeline/Render/make-maps.py (run in Blender) expands Art/ridge.png into the night HDRI and derives normal and occlusion/roughness/metal maps for the older atlases, faces and guns. Pipeline/Render/materials.py (Unreal Python commandlet) imports them to /Game/Night/Render and rebuilds the legacy materials in place. Sky() in Ward.cpp feeds the HDRI to the sky dome, sky light and height fog with one shared angle; change the moon direction and that angle together.
+
+Test runs with -LitTest accept -SkyLevel=, -SkyFill=, -FogLevel= and -MistLevel= to try lighting levels. -PostEffects= overrides the effect bits (1 bloom, 2 depth of field, 4 motion blur, 8 grading, 16 noise, 32 lens).
