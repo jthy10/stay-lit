@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.18.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.19.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -7,11 +7,15 @@ If Windows reports missing runtime DLLs, install Microsoft's x64 Visual C++
 redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe
 
 DISTRICTS
-1 SKYBREAK RELAY - Exposed industrial relay and maintenance route.
-2 PINEWOOD       - Small woodland neighborhood with roadside service huts.
-3 BLACKRIDGE     - A whole town: Founders Square and its well, the market, the church and
-                   graveyard, the timber mill, streets of shops and homes, dark back
-                   alleys and 49 buildings you can enter.
+1 SKYBREAK RELAY - A listening station buried in a blizzard. Climb into the great radar
+                   dish, go down the missile silo, or take the tunnels between them.
+2 PINEWOOD       - A logging camp the fire went through. Burnt lodge, sawmill, fire
+                   lookout and quarry, joined by an old mine under your feet.
+3 BLACKRIDGE     - A whole town in the rain, from the sewers to the rooftops, with a
+                   sealed hospital, church, mill, market and 87 buildings to enter.
+Most buildings have more than one way in. Look for stairs, ladders, broken windows,
+manholes, roof bridges and holes in the floor. Stashes also turn up in the places that
+are hardest to reach. Infected can follow you to every floor and jump down after you.
 Blackridge always uses Endless. The other two support Extraction and Endless.
 Hover a district card for an actual map preview, mode and difficulty details.
 

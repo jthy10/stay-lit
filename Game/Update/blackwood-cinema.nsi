@@ -13,11 +13,11 @@ Name "${APP}"
 !endif
 OutFile "${RELEASE_DIR}\Stay-Lit-Pine-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\StayLitPine"
-BrandingText "STAY LIT    /    BLACKRIDGE    /    0.18.0"
-VIProductVersion "0.18.0.0"
+BrandingText "STAY LIT    /    BLACKRIDGE    /    0.19.0"
+VIProductVersion "0.19.0.0"
 VIAddVersionKey "ProductName" "STAY LIT"
 VIAddVersionKey "FileDescription" "STAY LIT - Blackridge Setup"
-VIAddVersionKey "FileVersion" "0.18.0"
+VIAddVersionKey "FileVersion" "0.19.0"
 VIAddVersionKey "LegalCopyright" "STAY LIT contributors. See CREDITS.txt."
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "STAY LIT$\r$\nBLACKRIDGE"
@@ -41,7 +41,7 @@ Section
  CreateShortCut "$DESKTOP\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe"
  CreateShortCut "$SMPROGRAMS\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.18.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.19.0"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\StayLit.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

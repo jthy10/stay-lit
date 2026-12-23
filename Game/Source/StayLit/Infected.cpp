@@ -169,27 +169,68 @@ void AHollow::Think(float D,AField* S){
   if(!Best&&!Horde)Become(Waiting,4);
  }
 }
+FVector AHollow::Feet() const{return GetActorLocation()-FVector(0,0,Hull->GetScaledCapsuleHalfHeight());}
+// Nothing solid between this one and what it is reaching for.
+bool AHollow::Clear(const FVector& To) const{
+ FHitResult H;return !GetWorld()->LineTraceSingleByObjectType(H,GetActorLocation()+FVector(0,0,Hull->GetScaledCapsuleHalfHeight()<50?0:40),To,FCollisionObjectQueryParams(ECC_WorldStatic));
+}
+// Over open air, whatever the shoulders may be resting on.
+bool AHollow::Hanging() const{
+ FHitResult Under;const FVector Sole=Feet()+FVector(0,0,20);return !GetWorld()->LineTraceSingleByObjectType(Under,Sole,Sole-FVector(0,0,85),FCollisionObjectQueryParams(ECC_WorldStatic));
+}
+// Hand over hand up a ladder or through a window: straight up, across, then gravity again.
+void AHollow::Scale(float D){
+ const FVector F=Feet();const float Pull=Kind==Sprinter?230:Kind==Jogger?190:140;FVector P=GetActorLocation();
+ const FVector Off=(Landing-F)*FVector(1,1,0);
+ if(F.Z<Apex+3)P.Z+=FMath::Min(double(Pull*D),Apex+4-F.Z);
+ else{P+=Off.GetSafeNormal()*FMath::Min(double(Pull*D*1.2f),Off.Size());if(Off.Size()<8){Climbing=false;Fall=0;Steer=0;}}
+ SetActorLocation(P,false);if(!Off.IsNearlyZero(5))SetActorRotation(FRotator(0,Off.Rotation().Yaw,0));Stuck=0;
+}
 void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
  const FVector Move=(Way*Speed+Push)*D;Push*=FMath::Exp(-5*D);if(Push.SizeSquared()<16)Push=FVector::ZeroVector;
  const FVector Before=GetActorLocation();FHitResult H;
+ // Slide along whatever is touched, so a slope and the rail beside it do not cancel each other out.
+ auto Slide=[&](FVector Left){for(int32 i=0;i<3&&!Left.IsNearlyZero(.01);i++){FHitResult Q;AddActorWorldOffset(Left,true,&Q);if(!Q.bBlockingHit)break;const FVector N=Q.ImpactNormal.Z>=.6?Q.ImpactNormal:Q.ImpactNormal.GetSafeNormal2D();if(N.IsNearlyZero())break;Left=FVector::VectorPlaneProject(Left*(1-Q.Time),N)+N*.25;}};
  if(!Move.IsNearlyZero(.001)){
   AddActorWorldOffset(Move,true,&H);
   if(H.bStartPenetrating)SetActorLocation(Before+(H.Normal+FVector(0,0,.2)).GetSafeNormal()*(H.PenetrationDepth+.6)+Move,false);
-  else if(H.bBlockingHit&&H.ImpactNormal.Z<.6){
+  else if(H.bBlockingHit&&H.ImpactNormal.Z>=.6)Slide(FVector::VectorPlaneProject(Move*(1-H.Time),H.ImpactNormal)+FVector(0,0,.3));
+  else if(H.bBlockingHit){
    if(H.GetComponent()&&(H.GetComponent()->ComponentHasTag(TEXT("Board"))||H.GetComponent()->ComponentHasTag(TEXT("Torch")))&&Mood==Hunting&&Cool<=0){Mark=H.GetComponent()->GetComponentLocation();Prey=nullptr;Become(Striking);return;}
-   const FVector Rest=Move*(1-H.Time),Low=GetActorLocation();FHitResult Skip,Over;
-   AddActorWorldOffset(FVector(0,0,48),true,&Skip);AddActorWorldOffset(Rest.GetSafeNormal2D()*FMath::Max(4.,Rest.Size2D()),true,&Over);
-   if(Over.bBlockingHit&&Over.Time<.5f){SetActorLocation(Low,false);AddActorWorldOffset(FVector::VectorPlaneProject(Rest,H.ImpactNormal.GetSafeNormal2D()),true);}
-   else AddActorWorldOffset(FVector(0,0,-50),true,&Skip);
+   // Step over it: a small lift first, because a window or low doorway has no room for a full one.
+   const FVector Rest=Move*(1-H.Time),Low=GetActorLocation();FHitResult Skip,Over;bool Stepped=false;const bool Dropping=Ledge&&Hanging(); // on the way down a hole: never climb back out
+   if(!Dropping)for(const float Lift:{14.f,48.f}){
+    AddActorWorldOffset(FVector(0,0,Lift),true,&Skip);AddActorWorldOffset(Rest.GetSafeNormal2D()*FMath::Max(4.,Rest.Size2D()),true,&Over);
+    if(!Over.bBlockingHit||Over.Time>=.5f){AddActorWorldOffset(FVector(0,0,-Lift-2),true,&Skip);Stepped=true;break;}
+    SetActorLocation(Low,false);
+   }
+   if(!Stepped){
+    // Caught on a post or the end of a rail: shuffle towards whichever side opens the way.
+    const FVector Along=Rest.GetSafeNormal2D(),Side(-Along.Y,Along.X,0);FVector Slip=FVector::ZeroVector;
+    if(Stuck>.2f&&!Dropping)for(const float Reach2:{10.f,22.f,36.f}){for(const int32 E:{-1,1}){
+     const FVector A=Low+Side*E*Reach2+FVector(0,0,3);FHitResult Q;FCollisionQueryParams Mine(NAME_None,false,this);
+     if(!GetWorld()->SweepSingleByObjectType(Q,Low+FVector(0,0,3),A,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),Hull->GetCollisionShape(-2),Mine)&&!GetWorld()->SweepSingleByObjectType(Q,A,A+Along*26,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),Hull->GetCollisionShape(-1),Mine)){Slip=Side*E*FMath::Max(1.5,Move.Size2D());break;}}
+     if(!Slip.IsZero())break;}
+    if(Slip.IsZero())Slide(FVector::VectorPlaneProject(Rest,H.ImpactNormal.GetSafeNormal2D())+H.ImpactNormal.GetSafeNormal2D()*.25);else Slide(Slip);
+   }
   }
  }
- FHitResult Floor;Fall=FMath::Max(Fall-980*D,-1600.f);AddActorWorldOffset(FVector(0,0,Fall*D-1.5),true,&Floor);
+ // While on the ground the feet follow stairs and slopes down instead of hopping off them.
+ FHitResult Floor;const bool Stood=Fall==0;const FVector Held=GetActorLocation();
+ if(Stood){AddActorWorldOffset(FVector(0,0,-2-Move.Size2D()*1.1),true,&Floor);if(!Floor.bBlockingHit)SetActorLocation(Held,false);}
+ if(!Stood||!Floor.bBlockingHit){Fall=FMath::Max(Fall-980*D,-1600.f);AddActorWorldOffset(FVector(0,0,Fall*D-1.5),true,&Floor);}
+ // Perched on the rim of a hole with nothing underneath: tip over the edge instead of hanging there.
+ if(Floor.bBlockingHit&&!Floor.bStartPenetrating){
+  const FVector Off=(GetActorLocation()-Floor.ImpactPoint)*FVector(1,1,0),Out=Off.GetSafeNormal();
+  if(Ledge&&Off.SizeSquared()>144&&Hanging())Slide(Out*(90*D+FMath::Max(0.,-(Move|Out))));
+ }
  if(Floor.bBlockingHit&&Floor.ImpactNormal.Z>.5)Fall=0;
  const float Gone=FVector::Dist2D(GetActorLocation(),Before);
  if(Speed>20){Stuck=Gone<Speed*D*.3f?Stuck+D:FMath::Max(0.f,Stuck-2*D);}
- if(GetActorLocation().Z<-450)S->Relocate(this);
+ if(GetActorLocation().Z<-1400)S->Relocate(this);
 }
 void AHollow::Act(float D,AField* S){
+ if(Climbing){Cool-=D;Age+=D;Shock=FMath::Max(0.f,Shock-70*D);Scale(D);return;}
  const FVector Pos=GetActorLocation();Cool-=D;Hold-=D;Age+=D;Shock=FMath::Max(0.f,Shock-70*D);
  const FVector Core=S->Generator();auto Hunted=Cast<ARunner>(Prey.Get());
  auto Turn=[&](const FVector& Way,float Rate){if(!Way.IsNearlyZero())SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,Way.Rotation().Yaw,0),D,Rate));};
@@ -201,7 +242,7 @@ void AHollow::Act(float D,AField* S){
   break;
  case Roaming:{
   Way=(Goal-Pos).GetSafeNormal2D();Speed=Swift(true);
-  if((Steer-=D)<=0){Steer=.4f;if(S->TownNav.IsValid()&&!S->TownNav->Sight(FVector2D(Pos),FVector2D(Pos+Way*130)))Hold=0;}
+  if((Steer-=D)<=0){Steer=.4f;if(S->TownNav.IsValid()&&!S->TownNav->Sight(Feet(),Feet()+Way*130))Hold=0;}
   if(Hold<=0||Stuck>.6f||FVector::Dist2D(Goal,Pos)<60){Stuck=0;Become(Waiting,FMath::FRandRange(2.f,10.f));}
   Turn(Way,2.2f);break;}
  case Alert:
@@ -211,24 +252,41 @@ void AHollow::Act(float D,AField* S){
  case Staggered:if(Hold<=0)Become(Hunting);break;
  case Searching:
  case Hunting:{
-  const bool Search=Mood==Searching;FVector To=Search?Mark:Hunted?Hunted->GetActorLocation():Core;To.Z=Pos.Z;const FVector Diff=To-Pos;const double Gap=Diff.Size2D();
-  if(Search&&(Hold<=0||Gap<170||Stuck>2)){Stuck=0;Loud=false;Notice=.3f;Become(Waiting,FMath::FRandRange(2.f,5.f));break;}
-  const float Arm=(Hunted?118:150)*Reach;
-  if(!Search&&Gap<Arm+25&&Cool<=0&&(!Hunted||FMath::Abs(Hunted->GetActorLocation().Z-Pos.Z)<170)){Mark=Hunted?Hunted->GetActorLocation():Core;Become(Striking);break;}
-  Speed=Gap<Arm?0:Swift(Search&&!Loud);
+  const bool Search=Mood==Searching;FVector To=Search?Mark:Hunted?Hunted->GetActorLocation():Core;const double High=FMath::Abs(To.Z-Pos.Z);const FVector Aim=To;To.Z=Pos.Z;const FVector Diff=To-Pos;const double Gap=Diff.Size2D();
+  if(Search&&(Hold<=0||(Gap<170&&High<170)||Stuck>2)){Stuck=0;Loud=false;Notice=.3f;Become(Waiting,FMath::FRandRange(2.f,5.f));break;}
+  const float Arm=(Hunted?118:150)*Reach;const bool Touch=Gap<Arm+25&&High<170&&(!Hunted||Clear(Aim));
+  if(!Search&&Touch&&Cool<=0){Mark=Hunted?Hunted->GetActorLocation():Core;Become(Striking);break;}
+  Speed=Gap<Arm&&Touch?0:Swift(Search&&!Loud);
   if((Steer-=D)<=0){
-   Steer=.15f+.05f*FMath::Abs(Bias);Heading=Diff.GetSafeNormal2D();FVector Point;const AActor* Field=Search||Hunted?static_cast<const AActor*>(Hunted):S;
+   Steer=.15f+.05f*FMath::Abs(Bias);Heading=Diff.GetSafeNormal2D();FTownNav::FStep Go;const AActor* Field=Search||Hunted?static_cast<const AActor*>(Hunted):S;
    if(!Field)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->GetController()){Field=*It;break;}
-   if(S->TownNav.IsValid()&&Field&&!(Gap<700&&S->TownNav->Sight(FVector2D(Pos),FVector2D(To)))&&S->TownNav->Next(S->TownNav->Route(Field,Hunted?Hunted->GetActorLocation():Field==S?Core:Field->GetActorLocation(),GetWorld()->GetTimeSeconds()),Pos,Point))Heading=(Point-Pos).GetSafeNormal2D();
+   auto Nav=S->TownNav.Get();const FVector From=Feet();
+   const auto Sole=[](const AActor* A){auto R=Cast<ARunner>(A);return R?R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()):A->GetActorLocation();};
+   // Jostled over a hole on the way past: let go if the floor below is the shorter way.
+   if(!Ledge&&Nav&&Field&&Fall==0&&Hanging()){
+    FHitResult Pit;const auto& Cost=Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds());
+    if(GetWorld()->LineTraceSingleByObjectType(Pit,Pos,Pos-FVector(0,0,1300),FCollisionObjectQueryParams(ECC_WorldStatic))){
+     const int32 Here=Nav->Find(From),Deep=Nav->Find(Pit.ImpactPoint);
+     if(Deep>=0&&Cost.IsValidIndex(Deep)&&Cost[Deep]!=FTownNav::Far&&(Here<0||Cost[Deep]<Cost[Here])){Ledge=true;Landing=Pos;}
+    }
+   }
+   // Once over the edge there is no changing its mind.
+   if(Ledge&&Hanging())Heading=(Landing-Pos).GetSafeNormal2D();
+   else if(Nav&&Field&&!(Gap<700&&Nav->Sight(From,Field==S?Core-FVector(0,0,90):Sole(Field)))&&Nav->Next(Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds()),From,Go)){
+    Heading=(Go.To-Pos).GetSafeNormal2D();
+    if(Go.Move==FTownNav::Climb&&Fall==0&&Mood==Hunting){Climbing=true;Landing=Go.To;Apex=Go.Apex;return;}
+    Ledge=Go.Move==FTownNav::Drop;if(Ledge)Landing=Go.To;
+   }else Ledge=false;
    // Shoulders keep a pack apart, and each one drifts a little off the straight line.
    FVector Apart=FVector::ZeroVector;
    for(TActorIterator<AHollow> O(GetWorld());O;++O){if(*O==this||O->Health<=0)continue;const FVector Off=(Pos-O->GetActorLocation())*FVector(1,1,0);const double G=Off.Size();if(G<105)Apart+=(G>1?Off/G:FVector(Bias,1-Bias,0))*(1-G/105)*1.3;}
    const float Weave=FMath::Sin(Age*(.7f+.3f*FMath::Abs(Bias))+Bias*9)*(Gap>500?.22f:.06f);
-   Heading=(Heading+FVector::CrossProduct(FVector::UpVector,Heading)*Weave+Apart.GetClampedToMaxSize(.9)).GetSafeNormal2D();
+   Heading=(Heading+FVector::CrossProduct(FVector::UpVector,Heading)*(Ledge?0:Weave)+Apart.GetClampedToMaxSize(Ledge?.25:.9)).GetSafeNormal2D();
   }
   // Turning costs speed, so they swing wide instead of pivoting on the spot.
   Turn(Heading,Kind==Sprinter?6.f:Kind==Jogger?5.f:3.6f);const float Facing=float(GetActorForwardVector()|Heading);
   Way=(GetActorForwardVector()*.65+Heading*.35).GetSafeNormal2D();Speed*=FMath::GetMappedRangeValueClamped(FVector2f(-.2f,.8f),FVector2f(.15f,1.f),Facing);
+  if(Ledge&&FVector::Dist2D(Landing,Pos)<20&&Hanging())Speed=0;
   if(Speed<=0)Turn(Diff,6);
   if(Stuck>4){Stuck=0;S->Relocate(this);}
   break;}
@@ -240,7 +298,7 @@ void AHollow::Act(float D,AField* S){
   if(!Struck&&Still>=Length*.45f){
    Struck=true;
    if(Hunted){
-    if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Hunted->Immunity<=0&&Hunted->Life>0){
+    if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&Hunted->Immunity<=0&&Hunted->Life>0){
      static const int32 Bites[KindCount]={14,13,16,14,36,13,11};const float Skill[]={.7f,1,1.25f,1.55f};
      Hunted->Hurt(FMath::RoundToInt(Bites[Kind]*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);
     }
@@ -316,16 +374,19 @@ void AHollow::Animate(float D){
  auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance());if(!A)return;FInfectedPose& W=A->Want;const auto& All=Clips();
  // Clients see positions a few times a second, so the body glides between them.
  const FVector Truth=GetActorLocation(),Was=Seen;
- if(HasAuthority()){Seen.X=Truth.X;Seen.Y=Truth.Y;Seen.Z=FMath::Abs(Truth.Z-Seen.Z)>80?Truth.Z:FMath::FInterpTo(Seen.Z,Truth.Z,D,14);}
+ if(HasAuthority()){Seen.X=Truth.X;Seen.Y=Truth.Y;Seen.Z=FMath::Abs(Truth.Z-Seen.Z)>120?Truth.Z:FMath::FInterpTo(Seen.Z,Truth.Z,D,14);}
  else if(FVector::DistSquared(Truth,Seen)>90000)Seen=Truth;
  else FMath::CriticallyDampedSmoothing(Seen,SeenSpeed,Truth,FVector::ZeroVector,D,.11f);
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());const float Yaw=GetActorRotation().Yaw,Before=Mesh->GetComponentRotation().Yaw+(Rig?Rig->Face.Rotator().Yaw:0);
  const float Face=D<=0||HasAuthority()?Yaw:Before+FMath::FindDeltaAngleDegrees(Before,Yaw)*(1-FMath::Exp(-11*D));
  const FVector Ahead=FRotator(0,Face,0).Vector();const FVector Step=(Seen-Was)*FVector(1,1,0);
  const float Turned=FMath::Abs(FMath::FindDeltaAngleDegrees(Before,Face));
- const float Travelled=D>0?FMath::Max(float(Step.Size()),Turned*.28f):0;LastTravel=FMath::FInterpTo(LastTravel,D>0?float(Step.Size())/D:0,D,9);
+ const float Travelled=D>0?FMath::Max3(float(Step.Size()),Turned*.28f,Rise>.3f?float(FMath::Abs(Seen.Z-Was.Z))*.8f:0.f):0;LastTravel=FMath::FInterpTo(LastTravel,D>0?float(Step.Size())/D:0,D,9);
  Mesh->SetWorldLocationAndRotation(Seen-FVector(0,0,Hull->GetScaledCapsuleHalfHeight()+(Kind==Crawler||Limbs&Legless?-1:0)),FRotator(0,Face-(Rig?Rig->Face.Rotator().Yaw:0),0));
- int32 Clip=0;bool Timed=false;float Rate=1;const bool Low=Kind==Crawler||Limbs&Legless;
+ // Going straight up means climbing, so the crawl cycle is turned to face the rungs.
+ const float Lift=D>0?float(Seen.Z-Was.Z)/D:0;Rise=FMath::FInterpTo(Rise,Lift>70&&LastTravel<70?1.f:0.f,D,7);
+ if(Rise>.02f){const FQuat Up(FRotator(0,Face,0).RotateVector(FVector::RightVector),-Rise*1.35f);const FVector Base=Mesh->GetComponentLocation();Mesh->SetWorldLocationAndRotation(Base+Ahead*(-12*Rise)+FVector(0,0,24*Rise),Up*Mesh->GetComponentQuat());}
+ int32 Clip=0;bool Timed=false;float Rate=1;const bool Low=Kind==Crawler||Limbs&Legless||Rise>.5f;
  if(Mood==Lying||Mood==Rising){Clip=RiseClip+(Variation&1);Timed=true;Rate=Mood==Lying?0:1.35f;}
  else if(Mood==Feeding){Clip=FeedClip;Timed=true;Rate=0;}
  else if(Mood==Staggered)Clip=21+Take%2;

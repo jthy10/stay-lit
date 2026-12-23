@@ -114,3 +114,18 @@ Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), 
 Keep the raw Sonniss recordings out of the repository.
 
 Tests on a packaged build: -Arena=6 -LitSoak plays the loop by itself and logs moods, fuel, frame rate and any exposed spawn; add -SoakTime=seconds, -SoakRush for an immediate horde, -SoakQuiet to avoid fights or -SoakLook for screenshots.
+
+## Layered districts v0.19.0
+
+Source/StayLit/MapKit.inl is the shared construction kit (FMapBuilder): walls with real openings, slabs with holes, stairs, ladders, catwalks, tunnels, furniture, grime, litter and cliffs. BlackridgeTown.inl, PinewoodCamp.inl and SkybreakStation.inl each describe one district with it, from fixed seeds so that every machine builds the same place. Boxes tagged Floor are walkable; FTownNav keeps one node for each floor in a cell and links ladders, windows and drops. Atmosphere.inl runs weather, failing lights, swinging objects and the soundscape. The lobby server builds colliders only.
+
+Pipeline/Maps holds the original artwork and sound generators (marks.ps1, sounds.py) and import.py, which creates /Game/Night/Maps.
+
+Checks, each printed to the log:
+
+- -LitTest or -LitSoak prints ROUTE CHECK: places that are cut off or have no way in, and cells an infected could never leave.
+- -LitTest -LitSoak -FloorChase sends infected to every marked floor in turn. -ChasePart=0/4 runs one share, -ChaseAt=x,y,z repeats one place and names whatever blocks them.
+- -RouteMap=x,y,z prints a floor plan around a point.
+- -TownTour -TourFile=stops.txt visits "name x y z yaw pitch" lines and logs the frame rate.
+
+The uncooked project runs these with UnrealEditor-Cmd -game -NullRHI in seconds.

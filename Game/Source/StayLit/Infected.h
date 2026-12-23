@@ -77,12 +77,17 @@ private:
  UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Skins;
  FVector Seen=FVector::ZeroVector,SeenSpeed=FVector::ZeroVector,Goal=FVector::ZeroVector,Heading=FVector::ZeroVector,Push=FVector::ZeroVector,Mark=FVector::ZeroVector;
  TWeakObjectPtr<AActor> Prey;
+ FVector Landing=FVector::ZeroVector;float Apex=0;bool Climbing=false,Ledge=false;
+ float Rise=0;
  float Hold=0,Notice=0,Poll=0,Steer=0,Cool=0,Lost=0,Fall=0,Shock=0,LegHurt[2]={0,0},ArmHurt[2]={0,0},Voice=2,Still=0,Bias=0,Lean=0,Leg=80,Fade=.3f,Reach=1;
  float FeedTurn=1,Twitch=0;bool Struck=false,Loud=false;
  int32 Gait[3]={0,0,0};// stroll, travel, stand
  FSpring Torso,Skull;
  void Think(float D,AField* S);
  void Act(float D,AField* S);
+ void Scale(float D);
+ bool Hanging() const;bool Clear(const FVector& To) const;
+ FVector Feet() const;
  void Walk(const FVector& Way,float Speed,float D,AField* S);
  void Animate(float D);
  void Speak(float D);

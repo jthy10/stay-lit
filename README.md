@@ -13,6 +13,16 @@
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
 
+## Three abandoned places · v0.19.0
+
+All three districts are rebuilt from the ground up, with basements, upper floors, rooftops and ways between them.
+
+- **Blackridge** is a drowned town. A quarantined hospital stands over it, 87 buildings are open, planks bridge the rooftops and a ring of sewers runs below the streets.
+- **Pinewood** is a logging camp the fire went through. Ash falls on a burnt lodge, a sawmill, a fire lookout you can climb and a quarry camp, and an old mine joins them all.
+- **Skybreak Relay** is a listening station lost in a blizzard. Climb into the great radar dish, circle down a missile silo, or follow the service tunnels past a room that is still recording.
+
+Climb ladders, vault through broken windows, drop through holes in the floor. Infected follow by stairs, windows, ladders and ledges to every floor. Each district has its own weather, light and sounds, and supply stashes are hidden in the places that are hardest to reach.
+
 ## Multiplayer lobbies · v0.18.0
 
 ![The Blackridge lobby counting down](media/lobby.png)
@@ -71,7 +81,7 @@ The objective panel indicates the current task, target distance and turn directi
 | 2 | Pinewood | Extraction, Endless |
 | 3 | Blackridge | Endless |
 
-Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Blackwood County. The map selection has been reduced to these three districts. Hover each district to see a real in-game preview, its setting and available modes.
+Hover each district to see a real in-game preview, its setting and available modes.
 
 ## How to survive
 
