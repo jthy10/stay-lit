@@ -22,7 +22,7 @@ import (
 	"unsafe"
 )
 
-const current = "v0.14.1"
+const current = "v0.15.0"
 const public = "pJQBihnidvLt8Rl95itVIpijGNAuWKPG1kubNIrMtLFXa3LpO/p2Vr3lUh15wvRRqd3JLHhEVEyxR5kVlt3slLHsWe6S02NuZZjsVV6tTfTacAWiLGjfh3fWmQ2RXqgfzYOg18/SnQHRvPPkFVepXausDw1k6BYKivT/YIPd8e6A81vuaq1VQN9QHRMXWoHV85CgoajsO1IE7PradhSj8WrCpoeD4duaN8iMzB8eh/CHUujAvx8JaJk3+eeVOkDCR8aULTXoNDGPJCPJl2OweY8BPdP+UDW4gqBK7OgJZdnU8SDgvWw3ewEY91lRsOgifUALIPGbp0KzM1gD6t07a6khi23oz7yoffwazM+1+reEi3Q4VqDtnESoXEsEdOyvRj7mL127u89lwXP/fsDdl6qvj991aRin03P/91006lMCF8cW5n5xK1RDkEUFQebIZosVQkRVJYXJxg9chbNUBhXETGr/w2GjONVNc+AW2wooPyeSdnJEzx0pShKHTroF"
 const file = "Stay-Lit-Pine-Setup.exe"
 

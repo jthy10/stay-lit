@@ -111,7 +111,7 @@ public:
  UPROPERTY() TObjectPtr<class UPointLightComponent> WeaponFill;
  bool BlackwoodPresentation=false;
  int32 GraphicsPreset=1;
- int32 PostEffects=0x39;
+ int32 PostEffects=0x3D;
  bool ShowFPS=true;
  float GraphicsMemoryPoll=0;
  bool GraphicsMemoryReduced=false;
@@ -121,6 +121,16 @@ public:
  float AcousticPoll=0;
  UPROPERTY() TObjectPtr<class UReverbEffect> RoomReverb;
  void ApplyPresentation();
+ // Chest-camera rig: the weapon leads, and the camera follows with weight.
+ bool FullMotion=true;
+ float LensWarp=0,LeadYaw=0,LeadPitch=0,Gait=0,StrideAmount=0,Lean=0,Surge=0,LastForward=0;
+ float EyeHeight=162,Dip=0,DipSpeed=0,FallSpeed=0,Trauma=0,Punch=0,PunchTarget=0,Blocked=0,LightPoll=0;
+ int32 LastFootfall=0;uint8 GaitMode=0;bool Grounded=true;
+ UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> LensMaterial;
+ UFUNCTION(Server,Reliable) void SetGait(uint8 Mode);
+ void ApplyGait(uint8 Mode);
+ void ShadowLights();
+ FVector2D LensPoint(FVector2D Screen,FVector2D Size) const;
  UPROPERTY() TObjectPtr<USceneComponent> View;
  UPROPERTY() TObjectPtr<USceneComponent> Body;
  UPROPERTY(Replicated) int32 Owned=47;
