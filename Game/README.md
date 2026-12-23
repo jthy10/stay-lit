@@ -1,0 +1,88 @@
+# Stay Lit • After Dark v0.11.0
+
+Open **Editor.cmd** on the development PC to use the copy of Unreal 5.9 on D. Use this project folder for development. The source archive includes the project files without build caches. The first editor launch from source compiles the native module. For a game session use **Play → Standalone Game** or the distributed Windows build.
+
+The level asset DriveIn is intentionally empty in the viewport. AField loads one of the seven districts after selection. The project uses a custom binary mesh reader and procedural components. Look in Source/StayLit/Ward.cpp for map construction, wave rules, player controls, enemy movement and HUD. Content/Night holds the Unreal materials, sound waves and textures. Content/Ward contains meshes, collision shapes, lights, equipment and joint data. Editing the binary meshes requires regenerating them or changing the loader.
+
+## Building
+
+Use the UE 5.9 installed engine, Visual Studio 2022 Build Tools with MSVC 14.44 and Windows SDK 10.0.26100. Close the editor before running Package.cmd. It targets Windows Development and copies the relay tools beside the inner executable. The script uses a project-local DDC and in-process shader compilation because the default shader-worker cook stalled on this machine with the new ray-tracing permutations. On another machine edit the engine path in both scripts. Keep the packaged game folder intact.
+
+The supplied Tools directory already contains the relay. To rebuild it in Relay with Go installed run `go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayRelay.exe .`. The join helper uses authenticated WebSockets and preserves datagram boundaries. If Windows cannot resolve a new trycloudflare.com hostname, the helper asks Cloudflare DNS over HTTPS for its public address and verifies the original hostname in TLS. The public tunnel ends when the host leaves or the game exits. Test co-op using packaged games on separate PCs. Editor play sessions share engine process state and do not have the packaged helper path.
+
+## Art sources
+
+Pipeline/convert.gd is an offline exporter for the backed-up Godot source. It expects a working copy of that project with imported assets and writes to D:/StayLitUE/Content/Ward. Pipeline/prepare.py is an Unreal Python import script for the source Art folder. It skips existing material assets. Pipeline/responder.cjs generates the teammate mesh with Node and an output filename argument. These are reference tools for regenerating content. Normal builds use the included converted files directly.
+
+## Motion art pass
+
+The additional source maps in Pipeline/Ultra were created using OpenAI image generation for this project. They provide two adult infected faces and work clothing, four building fronts, and material samples for metal, canvas and masonry. The game uses them on three-dimensional geometry. These characters have a procedural joint rig, two face textures across five infected types and animated falls. Motion adds geometry adapted from the MetaHuman Character plugin and retargeted body motion. Falls are procedural. Rain uses a GPU material and pavement ripple geometry. The rain volume is shared across the level and can pass through roofs. The observatory utility deck is visual scenery under the fall hazards. Perimeter buildings are scenery.
+
+To regenerate the underlying Ultra geometry use Node with the previous UE5 source archive's unmodified Content/Ward directory as the first path and a fresh destination as the second. The responder file is reused unchanged. Keep it in the destination. Avoid running the generator on its own output.
+
+    node Pipeline/Ultra/detail.cjs ORIGINAL_WARD_DIRECTORY Content/Ward
+
+The Python material generators surfaces.py and drizzle.py run through UE PythonScriptPlugin in an editor project with EditorScriptingUtilities. Keep the source PNG files beside surfaces.py. The original district texture must already exist at /Game/Night/district. The packaged binary and editable project already include the cooked or imported content as appropriate. No generation step is needed to play.
+
+The included Windows scripts target this computer's UE 5.9 installation. Package.cmd builds to Builds/Windows. For distribution use the packaged game ZIP, which includes the support tools and excludes test logs and symbols. See PLAY.txt for gameplay and multiplayer instructions.
+
+
+## Motion assets
+
+This project includes the converted meshes, Gait.bin and imported materials. No asset generation is required for a normal build. Keep the project and Epic-derived source content private. Share the packaged Windows build for play. See CREDITS.txt for licenses and source links.
+
+Pipeline/Field holds the conversion scripts. They require the external inputs listed in the scripts. Use head.py in the Unreal editor with MetaHuman Character and Python enabled, then anatomy.py in Blender with those exports and the Poly Haven models. Run motion.py using NumPy with the three CMU BVH sequences. Copy Gait.bin to Content/Ward and regenerate the meshes with the Ultra version as input.
+
+    node Pipeline/Field/dress.cjs ../UltraSource/Content/Ward Content/Ward
+
+scans.py imports the surface maps in an Unreal editor project. Preserve the material order in Ward.cpp if replacing the surfaces. The weapon geometry is authored in the original game and Ultra generators. New surface maps are applied in dress.cjs.
+
+
+Cinder Lane is district five. Regenerate Map4.bin from this directory with node Pipeline/Field/lane.cjs ../MotionSource/Content/Ward Content/Ward after placing the five processed Poly Haven .dat models beside lane.cjs. Deaths use 11 rigid bodies and 10 Chaos constraints. The server replicates the hit and each client simulates the fall locally.
+The Colin capture file from Filmic Worlds feeds curve.py. Run express.py on Face.fbx to export the vertex weights. Both scripts run in Blender. Copy Act.bin and Expression.bin into Content/Ward. AnimateFace uses a subset of the recorded channels blended with combat cues.
+
+For the scan assets run weapon.py with Blender and then node Pipeline/Field/steel.cjs . Content/Ward from the project root. The textures are already imported. To reimport, extract the embedded JPEGs as cz0.jpg, cz1.jpg and long0.jpg beside steel.py and run in an Unreal Python editor project. See CREDITS.txt for attribution.
+
+
+## Pine Ridge
+
+The sixth map is a separate district. After the earlier generation passes run the following commands from the project folder. Keep the converted .dat inputs beside both generators. palm.py can regenerate the hand input files in Blender from the Epic template export Body.fbx. Keep Epic-derived sources private.
+
+    node Pipeline/Field/pine.cjs ../MotionSource/Content/Ward Content/Ward
+    node Pipeline/Field/rigged.cjs . Content/Ward
+
+The CZ and Marksman reloads use separate support hand, magazine and action sections with the server reload timer driving playback. Other weapons retain their original animation. The rifle uses a rebuilt center section, rail and optic alongside the remaining scan. The six interiors share a modular layout with different furnishings. The local two-instance test selects Pine Ridge.
+
+
+## Windows releases
+Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer with sign.ps1 using its absolute path and the matching v-prefixed release tag. Publish the installer and matching .sig together. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
+
+Blackwood Map6 is generated using Pipeline/Field/blackwood.cjs with the source
+Ward directory containing Map5.bin. The packaged Windows build also supports
+Map6.bin as a loose file under StayLit/Content/Ward. The pre-match lobby
+uses the same two-player Cloudflare relay protocol as Nightfall.
+
+## Blackridge v0.13.0
+
+Playable district IDs are 3 (Skybreak Relay), 5 (Pinewood) and 6 (Blackridge).
+The original IDs are retained for map geometry, replication and test tooling.
+The other four map binaries are removed from the active project. Runtime
+architecture and collision are authored in Source/StayLit/DistrictDetail.inl.
+
+To regenerate the 17 combat WAVs from the locally licensed source recordings:
+
+    node Pipeline/Blackwood/combat-audio.cjs
+
+The runtime reads these fixed-format mono PCM WAVs from Content/Ward/CombatAudio.
+The existing cooked Ambience and Rain sound assets remain the Blackridge audio bed.
+
+The main menu displays captured PNG previews from Content/Ward/MenuPreviews.
+Use the packaged game with -Arena=3, 5 or 6, -LitTest -Vista and
+-ExecCmds="ShowHUD" to capture HUD-free map images. Display names are saved
+locally in Saved/StayLitProfile.ini and replicated by the authoritative host.
+
+## Blackridge Town v0.14.0
+
+Source/StayLit/BlackridgeTown.inl plans and builds the town. TownPlan() lays out streets and lots from fixed seeds, so host and guests always match; FTownBuilder makes the geometry and collision; FTownNav rasterises the collision and routes the infected. Surfaces are generated by Pipeline/Town/make-textures.py and imported with import-town.py. The menu theme is composed by Pipeline/Town/make-theme.py and imported with Pipeline/Blackwood/import-combat-menu-audio.py.
+
+Tests on a packaged build: -Arena=6 -LitTest -Vista with -TownTour visits every quarter, saves screenshots and logs FPS; -TownChase measures how well the infected reach the player. Update/build-release.ps1 turns Builds/Windows into the signed installer, ZIP and checksums.
