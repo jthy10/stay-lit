@@ -23,7 +23,7 @@ void AField::Howl_Implementation(FVector_NetQuantize From){if(auto F=AGunFX::Get
 // ---- supplies
 void AField::BuildSupplies(){
  for(auto C:Stashes)if(C.IsValid())C->DestroyComponent();
- Stashes.Reset();if(GetNetMode()==NM_DedicatedServer)return;
+ Stashes.Reset();if(Hosting())return;
  auto Crate=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/NextIteration/M_weathered_planks.M_weathered_planks"),nullptr,LOAD_NoWarn);
  for(const auto& S:Supplies){
   if(S.Taken)continue;

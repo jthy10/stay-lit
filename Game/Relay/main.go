@@ -34,9 +34,14 @@ var folder string
 
 func status(s string) { os.WriteFile(filepath.Join(folder, "status.txt"), []byte(s), 0600) }
 func main() {
-	mode := flag.String("mode", "", "host, public or join")
+	mode := flag.String("mode", "", "host, public, join or lobby")
+	server := flag.String("server", "", "lobby server, for testing")
 	dir := flag.String("dir", "", "per-session local folder")
 	flag.Parse()
+	if *mode == "lobby" {
+		lobby(context.Background(), *server)
+		return
+	}
 	folder = *dir
 	if folder == "" {
 		return
