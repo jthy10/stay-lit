@@ -267,39 +267,5 @@ struct FDistrictDetail {
 };
 
 static void DressDistrict(AField* Field){
- FDistrictDetail Detail{Field->GetWorld(),Field->GetRootComponent()};
- const bool Blackridge=Field->District==6;
- if(Blackridge){
-  BuildTown(Field);
- }else if(Field->District==5){
-  // Fit smaller sheds into actual clearings between the existing six homes.
-  // The outermost forest is not walkable in every direction, so verify each lot.
-  const FVector2D Lots[]={
-   {-2700,-2700},{-2700,-1900},{-1900,-1900},{-1100,-1900},
-   {1300,-2300},{2100,-2300},{2900,-1900},{2900,-2700},
-   {-1100,1700},{1300,1700},{2100,1700},{2900,2500},
-   {-2700,2900},{2900,2900},{1300,-1500},{-2700,-1500}
-  };
-  int32 Placed=0;
-  for(int32 Index=0;Index<UE_ARRAY_COUNT(Lots)&&Placed<8;Index++){
-   const FVector2D Lot=Lots[Index];
-   if(Detail.Building(Lot,FVector(355,280,270),Lot.Y>0?-1:1,Index))Placed++;
-  }
-  const FVector2D Homes[]={{-634,-1010},{2240,-1260},{-1720,-2670},{634,1010},{-2240,1260},{1720,2670}};
-  for(int32 Index=0;Index<UE_ARRAY_COUNT(Homes);Index++){
-   const FVector2D Home=Homes[Index];
-   for(int32 Side:{-1,1})Detail.Utility(Home+FVector2D(Side*555,Home.Y>0?-330:330),Index);
-  }
- }else if(Field->District==3){
-  // Keep the exposed relay route open; add believable maintenance equipment
-  // and industrial silhouettes on the broad ground around the relay.
-  for(int32 Side:{-1,1})for(int32 Slot:{-2,-1,1,2}){
-   Detail.Utility(FVector2D(Slot*430,Side*1220),Slot+3);
-  }
-  Detail.RelayTower(FVector2D(1450,-1550),0); Detail.RelayTower(FVector2D(550,1450),1);
- }
- for(int32 Side:{-1,1})for(int32 Slot=0;Slot<5;Slot++){
-  Detail.Utility(FVector2D(-1380+Slot*630,Side*(Field->District==3?680:1540)),Slot+(Side>0?2:0));
- }
- Detail.Finish(Blackridge);
+ if(Field->District==6)BuildTown(Field);else if(Field->District==5)BuildPinewood(Field);else BuildSkybreak(Field);
 }

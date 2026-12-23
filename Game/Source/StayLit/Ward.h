@@ -5,9 +5,11 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
 #include "Infected.h"
+#include "TownNav.h"
+#include "Climb.h"
 #include "Ward.generated.h"
 
-namespace Night { struct FTownNav; }
+namespace Night{struct FAtmosphere;}
 USTRUCT()
 struct FPart {
  GENERATED_BODY()
@@ -85,7 +87,7 @@ public:
  void Smash(const FVector& Point);
  void Fresh();
  FVector Generator() const;
- double Closest() const {return District==6?1900:District==5?1400:1000;}
+ double Closest() const {return District==6?1700:1250;}
  float Heat=0,Calm=0,Relax=0,PulseAngle=0,Leak=0,Census=0;
  int32 PulseLeft=0,Misses=0,Spawned=0,Exposed=0;
  UPROPERTY() TArray<TObjectPtr<UObject>> Loaded;
@@ -110,15 +112,20 @@ public:
  float ScoreTimer=0; int32 ScorePhase=-1;
  TArray<FVector> Lights;
  TSharedPtr<Night::FTownNav> TownNav;
- TWeakObjectPtr<USceneComponent> Rainfall;
- float RoofPoll=0;
+ // What the district builder left behind for play: climbs, ladders, good hiding places for
+ // stashes, holes the infected crawl out of, and floors that must stay reachable.
+ TArray<Night::FHop> Hops;
+ TArray<Night::FLadder> Ladders;
+ TArray<FVector> Caches,Entries,Checks;
+ TSharedPtr<Night::FAtmosphere> Air;
+ void CheckRoutes();
  TArray<TWeakObjectPtr<USceneComponent>> Extras;
 };
 UCLASS()
 class ARunner : public ACharacter {
  GENERATED_BODY()
 public:
- ARunner();
+ ARunner(const FObjectInitializer& Init);
  UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
  UPROPERTY() TObjectPtr<class USpotLightComponent> Lamp;
  UPROPERTY() TObjectPtr<class UPointLightComponent> WeaponFill;

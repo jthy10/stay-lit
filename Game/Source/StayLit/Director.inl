@@ -46,30 +46,31 @@ void AField::BuildSupplies(){
 void AField::PlaceSupplies(){
  Supplies.Reset();if(!TownNav.IsValid())return;
  int32 Players=0;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())Players++;
- const auto Cost=TownNav->Route(this,Gen,GetWorld()->GetTimeSeconds());
- const double Near=District==6?3600:District==5?1500:900,FarOut=District==6?8500:District==5?4200:2600;const int32 Want=3+(Players>1?1:0);
- TArray<int32> Spots;
+ const auto Cost=TownNav->Route(this,Gen-FVector(0,0,90),GetWorld()->GetTimeSeconds());
+ const double Near=District==6?3600:2300,FarOut=District==6?9500:6500;const int32 Want=3+(Players>1?1:0);
+ TArray<int32> Spots,Hidden;
+ // Basements, roofs and landmarks first: worth the trip, and never empty handed.
+ for(const FVector& P:Caches){const int32 C=TownNav->Find(P,2,80);if(C>=0&&Cost[C]!=FTownNav::Far&&Cost[C]*FTownNav::Unit>Near*.7)Hidden.Add(C);}
  for(int32 C=0;C<Cost.Num();C++){
-  const double Walk=Cost[C]*15.;if(TownNav->Shut[C]||Cost[C]==FTownNav::Far||Walk<Near||Walk>FarOut)continue;
-  const int32 X=C%FTownNav::N,Y=C/FTownNav::N;if(X<3||Y<3||X>FTownNav::N-4||Y>FTownNav::N-4)continue;
+  const double Walk=Cost[C]*FTownNav::Unit;if(Cost[C]==FTownNav::Far||Walk<Near||Walk>FarOut)continue;
   // Against a wall but with room to stand, so a stash never plugs a passage.
-  int32 Walls=0;for(int32 j=-1;j<=1;j++)for(int32 i=-1;i<=1;i++)Walls+=TownNav->Shut[C+j*FTownNav::N+i];
-  if(Walls>=2&&Walls<=4)Spots.Add(C);
+  int32 Walls=0;for(int32 Q:TownNav->Nodes[C].Next)Walls+=Q<0;if(Walls>=2&&Walls<=4)Spots.Add(C);
  }
- for(int32 Try=0;Try<900&&Supplies.Num()<Want&&Spots.Num();Try++){
-  const FVector2D At=FTownNav::Centre(Spots[FMath::RandHelper(Spots.Num())]);bool Free=FVector2D::Distance(At,FVector2D(Bench))>700&&FVector2D::Distance(At,FVector2D(Exit))>400;
-  for(const auto& S:Supplies)Free&=FVector2D::Distance(At,FVector2D(S.Point))>(Try<600?(District==6?3200:1300):700);
-  FHitResult Floor;if(!Free||!GetWorld()->LineTraceSingleByObjectType(Floor,FVector(At,220),FVector(At,-150),FCollisionObjectQueryParams(ECC_WorldStatic))||Floor.ImpactPoint.Z>60||Floor.bStartPenetrating)continue;
+ for(int32 Try=0;Try<900&&Supplies.Num()<Want&&Spots.Num()+Hidden.Num();Try++){
+  const bool Deep=Hidden.Num()&&(Spots.IsEmpty()||(Try<300&&Supplies.Num()%3!=2));
+  const FVector At=TownNav->Point(Deep?Hidden[FMath::RandHelper(Hidden.Num())]:Spots[FMath::RandHelper(Spots.Num())]);bool Free=FVector2D::Distance(FVector2D(At),FVector2D(Bench))>700&&FVector2D::Distance(FVector2D(At),FVector2D(Exit))>400;
+  for(const auto& S:Supplies)Free&=FVector::Dist(At,S.Point)>(Try<600?(District==6?3200:1700):700);
+  FHitResult Floor;if(!Free||!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,70),At-FVector(0,0,60),FCollisionObjectQueryParams(ECC_WorldStatic))||Floor.bStartPenetrating)continue;
   FSupply S;S.Point=Floor.ImpactPoint;S.Kind=Supplies.Num()%3;Supplies.Add(S);
  }
  BuildSupplies();ForceNetUpdate();
  // Each stash has company: some asleep on the ground, some feeding, some just standing.
  for(const auto& S:Supplies)for(int32 i=0;i<FMath::Min(5,2+Wave/2);i++){
-  const double A=FMath::FRandRange(0.f,2*PI),R=FMath::FRandRange(130.f,560.f);const FVector P=S.Point+FVector(FMath::Cos(A),FMath::Sin(A),0)*R;const int32 C=FTownNav::Cell(P);
-  if(TownNav->Shut[C]||Cost[C]==FTownNav::Far||!TownNav->Sight(FVector2D(P),FVector2D(S.Point))||!Unseen(P,Closest()*.7))continue;
-  auto Z=Spawn(P,PickKind(false),i==0?Feeding:FMath::FRand()<.4f?Lying:Waiting,false);if(Z)Z->SetActorRotation(FRotator(0,FMath::FRandRange(0.f,360.f),0));
+  const double A=FMath::FRandRange(0.f,2*PI),R=FMath::FRandRange(130.f,560.f);const FVector Q=S.Point+FVector(FMath::Cos(A),FMath::Sin(A),0)*R;const int32 C=TownNav->Find(Q,0,60);
+  if(C<0||Cost[C]==FTownNav::Far||!TownNav->Sight(Q,S.Point)||!Unseen(TownNav->Point(C),Closest()*.7))continue;
+  auto Z=Spawn(TownNav->Point(C),PickKind(false),i==0?Feeding:FMath::FRand()<.4f?Lying:Waiting,false);if(Z)Z->SetActorRotation(FRotator(0,FMath::FRandRange(0.f,360.f),0));
  }
- UE_LOG(LogTemp,Display,TEXT("DIRECTOR supplies %d of %d from %d spots"),Supplies.Num(),Want,Spots.Num());
+ UE_LOG(LogTemp,Display,TEXT("DIRECTOR supplies %d of %d from %d spots and %d hiding places"),Supplies.Num(),Want,Spots.Num(),Hidden.Num());
 }
 // ---- spawning
 // True only when no survivor, up or down, could see someone standing there or is close by.
@@ -85,13 +86,19 @@ bool AField::Unseen(const FVector& Feet,double Min) const{
 bool AField::FindSpawn(const FVector& Around,double Min,double Max,float Heading,FVector& Out){
  if(!TownNav.IsValid())return false;
  const AActor* Field=this;FVector Root=Gen;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()&&FVector::DistSquared2D(R->GetActorLocation(),Around)<100){Field=*R;Root=Around;}
- const auto& Cost=TownNav->Route(Field,Root,GetWorld()->GetTimeSeconds());
- for(int32 Try=0;Try<16;Try++){
-  const float A=Heading<0?FMath::FRandRange(0.f,2*PI):Heading+FMath::FRandRange(-.6f,.6f);const double R=FMath::Sqrt(FMath::FRandRange(Min*Min,Max*Max));
-  const int32 C=FTownNav::Cell(Around+FVector(FMath::Cos(A),FMath::Sin(A),0)*R);const FVector2D At=FTownNav::Centre(C);
-  if(TownNav->Shut[C]||Cost[C]==FTownNav::Far||Cost[C]*15.>Max*2.1||FVector2D::Distance(At,FVector2D(Around))<Min*.95)continue;
-  FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,FVector(At,200),FVector(At,-150),FCollisionObjectQueryParams(ECC_WorldStatic))||Floor.ImpactNormal.Z<.65||Floor.ImpactPoint.Z>90)continue;
-  const FVector P=Floor.ImpactPoint;if(GetWorld()->OverlapBlockingTestByChannel(P+FVector(0,0,94),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(37,87))||!Unseen(P,Closest()))continue;
+ const auto& Cost=TownNav->Route(Field,Root-FVector(0,0,90),GetWorld()->GetTimeSeconds());
+ for(int32 Try=0;Try<18;Try++){
+  int32 C=-1;
+  // Every third look goes to a drain, cellar or broken window, whichever floor it is on.
+  if(Try%3==0&&Entries.Num()){const FVector& E=Entries[FMath::RandHelper(Entries.Num())];const double G=FVector::Dist2D(E,Around);if(G>Min&&G<Max*1.25)C=TownNav->Find(E,2,80);}
+  else{
+   const float A=Heading<0?FMath::FRandRange(0.f,2*PI):Heading+FMath::FRandRange(-.6f,.6f);const double R=FMath::Sqrt(FMath::FRandRange(Min*Min,Max*Max));
+   const FVector Spot=Around+FVector(FMath::Cos(A),FMath::Sin(A),0)*R;if(FMath::Max(FMath::Abs(Spot.X),FMath::Abs(Spot.Y))>FTownNav::Half)continue;
+   const int32 Q=FTownNav::Cell(Spot),Floors=TownNav->First[Q+1]-TownNav->First[Q];if(Floors)C=TownNav->First[Q]+FMath::RandHelper(Floors);
+  }
+  if(C<0||Cost[C]==FTownNav::Far||Cost[C]*FTownNav::Unit>Max*2.4)continue;const FVector At=TownNav->Point(C);if(FVector::Dist2D(At,Around)<Min*.95)continue;
+  FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,60),At-FVector(0,0,60),FCollisionObjectQueryParams(ECC_WorldStatic))||Floor.ImpactNormal.Z<.65||Floor.bStartPenetrating)continue;
+  const FVector P=Floor.ImpactPoint;if(GetWorld()->OverlapBlockingTestByChannel(P+FVector(0,0,95),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87))||!Unseen(P,Closest()))continue;
   Out=P;return true;
  }
  return false;
@@ -112,10 +119,10 @@ int32 AField::PickKind(bool Horde) const{
  float Roll=0;for(float O:Odds)Roll+=O;Roll*=FMath::FRand();for(int32 i=0;i<7;i++)if((Roll-=Odds[i])<=0)return i;return Walker;
 }
 void AField::Relocate(AHollow* Z){
- const FVector Feet=Z->GetActorLocation()-FVector(0,0,90);if(Feet.Z>-300&&!Unseen(Feet,900))return;
+ const FVector Feet=Z->GetActorLocation()-FVector(0,0,90);if(Feet.Z>-1200&&!Unseen(Feet,900))return;
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);
  FVector P;if(Up.Num()&&FindSpawn(Up[FMath::RandHelper(Up.Num())]->GetActorLocation(),Closest(),Closest()*2.2,-1,P))Z->SetActorLocation(P+FVector(0,0,Z->Hull->GetScaledCapsuleHalfHeight()+4),false,nullptr,ETeleportType::TeleportPhysics);
- else if(Feet.Z<-300)Z->Destroy();
+ else if(Feet.Z<-1200)Z->Destroy();
 }
 void AField::Noise(const FVector& Point,float Loudness){if(HasAuthority())for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Hear(Point,Loudness);}
 void AField::Killed(AHollow* Z){
@@ -151,10 +158,10 @@ void AField::Direct(float D){
 }
 void AField::Quiet(float D){
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);if(Up.IsEmpty())return;
- FVector P;if(!FindSpawn(Up[FMath::RandHelper(Up.Num())]->GetActorLocation(),Closest()*1.1,District==6?6500:3400,-1,P))return;
+ FVector P;if(!FindSpawn(Up[FMath::RandHelper(Up.Num())]->GetActorLocation(),Closest()*1.1,District==6?6000:4200,-1,P))return;
  const float Roll=FMath::FRand();const int32 Size=Roll<.3f?1:Roll<.7f?2:3;const uint8 First=Roll<.22f?Feeding:Roll<.45f?Lying:Roll<.7f?Roaming:Waiting;
  for(int32 i=0;i<Size;i++){
-  const FVector At=P+(i?FRotator(0,i*150+Roll*360,0).Vector()*FMath::FRandRange(90.f,190.f):FVector::ZeroVector);if(i&&(TownNav->Shut[FTownNav::Cell(At)]||!Unseen(At,Closest())))continue;
+  const FVector At=P+(i?FRotator(0,i*150+Roll*360,0).Vector()*FMath::FRandRange(90.f,190.f):FVector::ZeroVector);if(i&&(TownNav->Find(At,0,40)<0||!TownNav->Sight(P,At)||!Unseen(At,Closest())))continue;
   if(auto Z=Spawn(At,PickKind(false),First==Roaming?uint8(Waiting):First,false)){if(First==Feeding&&i)Z->SetActorRotation((P-At).Rotation());}
  }
 }

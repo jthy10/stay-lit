@@ -1,0 +1,80 @@
+// The living part of a district: weather that follows whoever is watching, lights that fail,
+// things that swing, and a soundscape of beds, sources and distant events.
+static USoundBase* MapSound(const FString& Name){return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);}
+void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
+ auto World=Field->GetWorld();Clock+=D;const int Map=Field->District;const FVector Eye=Viewer->GetPawnViewLocation(),Feet=Viewer->GetActorLocation()-FVector(0,0,90);
+ const auto Runner=Cast<ARunner>(Viewer);const float Loud=Runner?Runner->RainLevel/15.f:1.f;
+ if((Poll-=D)<=0){
+  Poll=.2f;Below=Feet.Z<-140;FCollisionQueryParams Skip(NAME_None,false,Viewer);FHitResult H;int Hits=0;bool Roof=false;
+  for(int i=0;i<5;i++){const FVector Way=i?FVector(i==1?.8:i==2?-.8:0,i==3?.8:i==4?-.8:0,1):FVector(0,0,1);if(World->LineTraceSingleByObjectType(H,Eye,Eye+Way*650,FCollisionObjectQueryParams(ECC_WorldStatic),Skip)){Hits++;Roof|=!i;}}
+  CoverGoal=Below?1:Hits/5.f;
+  if(Falling.IsValid()){
+   const bool Rain=Map==6;Falling->SetVisibility(!(Roof&&Hits>2)&&!Below,true);
+   Falling->SetWorldLocation(Rain?FVector(FMath::GridSnap(Eye.X,400.),FMath::GridSnap(Eye.Y,400.),Feet.Z>140?Feet.Z+2:2.8):FVector(Eye.X,Eye.Y,Feet.Z-60));
+  }
+  const auto Near=[&](const FVector& P,double R){return FVector::DistSquared(P,Eye)<R*R;};
+  if(Loud>0)for(auto& S:Sources){
+   if((S.Next-=.2f)>0)continue;const bool Bell=S.Kind==FAtmosphere::Bell;if(!Near(S.P,Bell?7000:1700)){S.Next=FMath::FRandRange(.2f,1.4f);continue;}
+   static const TCHAR* Names[]={TEXT("Drip%d"),TEXT("Creak%d"),TEXT("Wood%d"),TEXT("Buzz"),TEXT("Flies"),TEXT("Radio%d"),TEXT("Bell"),TEXT("Ping%d"),TEXT("Embers")};static const int Takes[]={4,3,3,0,0,2,0,2,0};
+   static const float Gap0[]={.7f,5,6,0,0,14,24,9,0},Gap1[]={3.4f,16,19,0,0,34,60,20,0},Level[]={.30f,.34f,.36f,.13f,.24f,.32f,.5f,.4f,.34f};
+   const FString Name=Takes[S.Kind]?FString::Printf(TEXT("%s%d"),*FString(Names[S.Kind]).LeftChop(2),FMath::RandRange(0,Takes[S.Kind]-1)):FString(Names[S.Kind]);auto Wave=MapSound(Name);if(!Wave){S.Next=1e9f;continue;}
+   const bool Loop=Gap1[S.Kind]<=0;
+   // Beds are looping recordings, so each visit plays a short stretch and fades.
+   auto C=UGameplayStatics::SpawnSoundAtLocation(Field,Wave,S.P,FRotator::ZeroRotator,Level[S.Kind]*FMath::Min(Loud,1.6f),FMath::FRandRange(.9f,1.1f),0,Spatial(Field,Bell?6500:1500));
+   if(C&&Loop){C->FadeIn(.3f,1);C->FadeOut(6.4f,0);S.Next=5.6f;}else S.Next=FMath::FRandRange(Gap0[S.Kind],Gap1[S.Kind]);
+  }
+  // Something far off, now and then.
+  if((Event-=.2f)<=0&&Loud>0){
+   Event=FMath::FRandRange(11.f,27.f);TArray<FString> Pool;
+   if(CoverGoal>.7f)Pool={TEXT("Creak0"),TEXT("Creak1"),TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),Below?TEXT("Drip2"):TEXT("Creak2")};
+   else if(Map==6)Pool={TEXT("Siren"),TEXT("Creak1"),TEXT("Wood1"),TEXT("Bell")};else if(Map==5)Pool={TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),TEXT("Creak0")};else Pool={TEXT("Ping0"),TEXT("Ping1"),TEXT("Creak0"),TEXT("Creak2"),TEXT("Radio1")};
+   const float A=FMath::FRandRange(0.f,2*PI),R=CoverGoal>.7f?700:2600;if(auto Wave=MapSound(Pool[FMath::RandHelper(Pool.Num())]))UGameplayStatics::SpawnSoundAtLocation(Field,Wave,Eye+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,CoverGoal>.7f?180:300),FRotator::ZeroRotator,.5f*FMath::Min(Loud,1.5f),FMath::FRandRange(.86f,1.04f),0,Spatial(Field,5200));
+  }
+ }
+ Cover=FMath::FInterpTo(Cover,CoverGoal,D,2.4f);
+ // Open sky stops at the door: indoors is lit by lamps, windows and your own torch.
+ if(Fill.IsValid())Fill->SetIntensity(FillPower*FMath::Lerp(1.f,Below?.13f:.40f,Cover));
+ if(Map==6&&(Storm-=D)<=0){Storm=FMath::FRandRange(16.f,44.f);Flash=1;const float Wait=FMath::FRandRange(.5f,2.8f);TWeakObjectPtr<AField> Weak(Field);const float V=(Cover>.7f?.34f:.62f)*FMath::Min(Loud,1.6f);FTimerHandle T;World->GetTimerManager().SetTimer(T,FTimerDelegate::CreateLambda([Weak,V](){if(Weak.IsValid())if(auto W=MapSound(FMath::RandBool()?TEXT("Thunder0"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(Weak.Get(),W,V,FMath::FRandRange(.85f,1.05f));}),Wait,false);}
+ if(Scatter.IsValid()){
+  Flash=FMath::Max(0.f,Flash-D*2.3f);const float Bolt=Flash>.72f||(Flash>.3f&&Flash<.5f)?Flash:0;
+  Scatter->SetIntensity(ScatterPower*(1-(Below?1.f:.8f)*Cover)+Bolt*(Below?0.f:FMath::Lerp(5.5f,.8f,Cover)));
+ }
+ for(auto& L:Flickers){
+  auto C=L.L.Get();if(!C||FVector::DistSquared(C->GetComponentLocation(),Eye)>FMath::Square(5600.))continue;const float T=Clock+L.Seed;float K=1;
+  switch(L.Mode){
+   case 1:{const float N=FMath::PerlinNoise1D(T*1.7f);K=N>.28f?(FMath::Frac(T*17)<.5f?.12f:.9f):1;break;}                    // loose tube
+   case 2:{const float N=FMath::PerlinNoise1D(T*.6f+4);K=N>.18f?FMath::Clamp(.4f+FMath::PerlinNoise1D(T*23)*1.2f,.02f,1.f):1;break;} // failing ballast
+   case 3:K=.42f+.36f*FMath::Sin(T*.9f)+(FMath::PerlinNoise1D(T*9)>.42f?-.4f:0);break;                                    // dying supply
+   case 4:K=1+.13f*FMath::Sin(T*13)+.09f*FMath::Sin(T*29.7f)+.2f*FMath::PerlinNoise1D(T*4);break;                          // flame
+   default:K=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*2.1f)),4.f);                                                          // beacon
+  }
+  C->SetIntensity(L.Power*FMath::Max(0.f,K));
+ }
+ const float Wind=(Map==3?1.7f:1.f)*FMath::Lerp(1.f,.45f,Cover)*(1+.6f*FMath::PerlinNoise1D(Clock*.23f));
+ for(auto& S:Swings){
+  auto C=S.C.Get();if(!C||FVector::DistSquared(C->GetComponentLocation(),Eye)>FMath::Square(4600.))continue;
+  const float T=(Clock+S.Seed)*S.Rate*2.2f,A=S.Amp*Wind;FRotator Q=S.Base;
+  if(S.Mode==2)Q.Yaw+=A*3*FMath::Sin(T*.5f);else if(S.Mode==1)Q=(S.Base.Quaternion()*FRotator(0,0,A*FMath::Sin(T)).Quaternion()).Rotator();
+  else Q=(S.Base.Quaternion()*FRotator(A*FMath::Sin(T)*.6f,A*.4f*FMath::Sin(T*.31f),A*FMath::Sin(T*.83f+1)).Quaternion()).Rotator();
+  C->SetRelativeRotation(Q);
+ }
+ // Two beds cross over at the threshold: weather outside, a low room tone underneath.
+ auto Bed=[&](TWeakObjectPtr<UAudioComponent>& Slot,const TCHAR* Name,float Volume){
+  auto C=Slot.Get();if(!C||!C->IsPlaying()){if(auto W=MapSound(Name)){C=UGameplayStatics::SpawnSound2D(Field,W,1,1,FMath::FRandRange(0.f,3.f));Slot=C;}}if(C)C->SetVolumeMultiplier(FMath::Max(.001f,Volume));
+ };
+ Bed(Outside,Map==6?TEXT("Rain"):Map==5?TEXT("Embers"):TEXT("Blizzard"),Loud*(Map==6?.30f:Map==5?.34f:.36f)*(Below?.06f:FMath::Lerp(1.f,.34f,Cover)));
+ Bed(Under,Below||Cover>.6f?TEXT("Below"):TEXT("Wind"),Loud*(Below?.34f:.17f)*FMath::Lerp(Map==6?.35f:.8f,1.f,Cover));
+}
+USoundAttenuation* FAtmosphere::Spatial(UObject* Owner,float Range){
+ auto Settings=NewObject<USoundAttenuation>(Owner);auto& A=Settings->Attenuation;A.bAttenuate=A.bSpatialize=true;A.AttenuationShapeExtents=FVector(120,0,0);A.FalloffDistance=Range;A.bEnableOcclusion=true;A.OcclusionTraceChannel=ECC_Visibility;A.OcclusionLowPassFilterFrequency=1700;A.OcclusionVolumeAttenuation=.5f;A.OcclusionInterpolationTime=.2f;A.bEnableReverbSend=true;A.ReverbWetLevelMin=.1f;A.ReverbWetLevelMax=.4f;return Settings;
+}
+// Snow or ash around the viewer; the material makes it fall and drift.
+static UProceduralMeshComponent* Flurry(USceneComponent* Root,const TCHAR* Look,int Count,float Size){
+ FRandomStream R(4417);FBatch G;
+ for(int i=0;i<Count;i++){
+  const uint8 B=uint8(R.RandRange(0,255));const FVector P(R.FRandRange(-1500,1500),R.FRandRange(-1500,1500),900-B/255.*900);const FColor C(uint8(R.RandRange(0,255)),uint8(R.RandRange(0,255)),B);const float S=Size*R.FRandRange(.5f,1.5f),A=R.FRandRange(0,6.28f);
+  const FVector X(FMath::Cos(A)*S,FMath::Sin(A)*S,0),Z(0,0,S);const int J=G.P.Num();
+  G.P.Append({P-X-Z,P+X-Z,P-X+Z,P+X+Z});G.UV.Append({FVector2D(0,0),FVector2D(1,0),FVector2D(0,1),FVector2D(1,1)});for(int k=0;k<4;k++){G.N.Add(FVector::UpVector);G.C.Add(C);}G.I.Append({J,J+1,J+2,J+2,J+1,J+3});
+ }
+ return G.Draw(Root,14,FVector::ZeroVector,0,false,LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/M_%s.M_%s"),Look,Look)));
+}
