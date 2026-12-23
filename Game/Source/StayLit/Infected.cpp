@@ -1,0 +1,400 @@
+#include "Infected.h"
+#include "Ward.h"
+#include "Mocap.h"
+#include "GunFX.h"
+#include "TownNav.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/Texture2D.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
+using namespace Night;
+// Clip numbers in Mocap.bin, grouped by what they are for.
+static constexpr int32 CrawlClip=20,HookClip=28,RiseClip=31,FeedClip=33;
+static const TArray<int32> Travels[KindCount]={{0,1,2,3},{4,5,6,7},{8,10,11,12},{14,15,16},{12},{17,18,19},{CrawlClip}};
+static const TArray<int32> Strolls={0,1,3,8,10,11};
+static const float Targets[KindCount]={62,80,122,248,112,430,64};
+static const TCHAR* Bodies[]={TEXT("Delivery_Male_01"),TEXT("Male_Adult_08"),TEXT("Female_Adult_01"),TEXT("Male_Adult_14"),TEXT("Medical_Female_01"),TEXT("Business_Male_06"),TEXT("Female_Adult_08"),TEXT("Male_Adult_18"),TEXT("Police_Male_06"),TEXT("Construction_Male_04")};
+static USkeletalMesh* BodyMesh(int32 i){return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/%s.%s"),Bodies[i],Bodies[i]));}
+static UTexture* BodyTexture(int32 i,const TCHAR* Part){const FString N=FString::Printf(TEXT("T_%s_%s"),Bodies[i],Part);return LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/Textures/%s.%s"),*N,*N),nullptr,LOAD_NoWarn);}
+void AHollow::Preload(UObject* Owner,TArray<TObjectPtr<UObject>>& Keep){
+ if(Keep.Num())return;Clips();
+ for(int32 i=0;i<UE_ARRAY_COUNT(Bodies);i++){auto M=BodyMesh(i);Keep.Add(M);FRig::For(M);for(auto P:{TEXT("body_D"),TEXT("body_N"),TEXT("head_D"),TEXT("head_N"),TEXT("opacity_D")})Keep.Add(BodyTexture(i,P));}
+}
+AHollow::AHollow(){
+ PrimaryActorTick.bCanEverTick=true;bReplicates=true;SetReplicateMovement(true);
+ Hull=CreateDefaultSubobject<UCapsuleComponent>(TEXT("Hull"));SetRootComponent(Hull);
+ Hull->InitCapsuleSize(34,89);Hull->SetCollisionProfileName(TEXT("BlockAllDynamic"));Hull->SetGenerateOverlapEvents(false);
+ for(auto C:{ECC_Pawn,ECC_Visibility,ECC_Camera,ECC_WorldDynamic,ECC_PhysicsBody})Hull->SetCollisionResponseToChannel(C,ECR_Ignore);
+ Mesh=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));Mesh->SetupAttachment(Hull);
+ Mesh->SetUsingAbsoluteLocation(true);Mesh->SetUsingAbsoluteRotation(true);Mesh->SetUsingAbsoluteScale(true);
+ Mesh->SetGenerateOverlapEvents(false);Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);Mesh->bReceivesDecals=false;
+ SetNetUpdateFrequency(20);SetMinNetUpdateFrequency(8);SetNetCullDistanceSquared(FMath::Square(30000.));
+}
+void AHollow::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
+ Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+ DOREPLIFETIME(AHollow,Kind);DOREPLIFETIME(AHollow,Variation);DOREPLIFETIME(AHollow,Health);DOREPLIFETIME(AHollow,Mood);DOREPLIFETIME(AHollow,Take);
+ DOREPLIFETIME(AHollow,Limbs);DOREPLIFETIME(AHollow,Wounds);DOREPLIFETIME(AHollow,Impact);DOREPLIFETIME(AHollow,ImpactPart);
+}
+void AHollow::BeginPlay(){Super::BeginPlay();Mesh->AddTickPrerequisiteActor(this);Seen=GetActorLocation();if(Kind>=0)Make();}
+void AHollow::Make(){
+ if(Kind<0||Mesh->GetSkeletalMeshAsset()||Clips().IsEmpty())return;
+ Kind=FMath::Clamp(Kind,0,KindCount-1);
+ // Neighbouring seeds start out alike, so scramble them before the first pick.
+ FRandomStream R(int32(HashCombine(GetTypeHash(Variation*2654435),GetTypeHash(Kind*977+5))));for(int32 i=0;i<4;i++)R.FRand();
+ const int32 Body=Kind==Brute?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
+ auto Asset=BodyMesh(Body);if(!Asset)return;
+ Mesh->SetSkeletalMeshAsset(Asset);Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());
+ const float Size=Kind==Brute?1.24f:R.FRandRange(.94f,1.06f);Mesh->SetWorldScale3D(FVector(Size));
+ // The server needs exact bodies for hits even when nobody is looking.
+ Mesh->VisibilityBasedAnimTickOption=HasAuthority()?EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones:EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+ if(HasAuthority()){
+  Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);Mesh->SetCollisionObjectType(ECC_PhysicsBody);Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);Mesh->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+ }
+ auto Flesh=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Infected/M_Infected.M_Infected"));auto Hair=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Infected/M_InfectedHair.M_InfectedHair"));
+ const auto Rig=FRig::For(Asset);const FVector Ahead=Rig?Rig->Face.GetForwardVector():FVector::ForwardVector,Side=Rig?Rig->Face.GetRightVector():FVector::RightVector;
+ const FLinearColor Cloths[]={FLinearColor(1,1,1),FLinearColor(.62,.66,.72),FLinearColor(.75,.62,.5),FLinearColor(.5,.52,.48),FLinearColor(.85,.8,.74),FLinearColor(.45,.42,.44)};
+ const FLinearColor Cloth=Cloths[R.RandHelper(6)]*R.FRandRange(.5f,.85f),Skin=FMath::Lerp(FLinearColor(1,.97,.9),FLinearColor(.70,.80,.72),R.FRand())*R.FRandRange(.72f,1.05f);
+ const float Seed=R.FRandRange(0.f,20.f),Gore=R.FRandRange(.65f,1.15f);const auto Names=Mesh->GetMaterialSlotNames();
+ for(int32 i=0;i<Names.Num();i++){
+  const FString Name=Names[i].ToString();const bool IsHair=Name.Contains(TEXT("opacity")),IsHead=Name.Contains(TEXT("head"));
+  if(Name.Contains(TEXT("helmet"))||Name.Contains(TEXT("tools"))){Mesh->ShowMaterialSection(i,i,false,0);continue;}
+  auto M=UMaterialInstanceDynamic::Create(IsHair?Hair:Flesh,this);Mesh->SetMaterial(i,M);
+  if(auto T=BodyTexture(Body,IsHair?TEXT("opacity_D"):IsHead?TEXT("head_D"):TEXT("body_D")))M->SetTextureParameterValue(TEXT("Color"),T);
+  if(IsHair)continue;
+  if(auto T=BodyTexture(Body,IsHead?TEXT("head_N"):TEXT("body_N")))M->SetTextureParameterValue(TEXT("Normal"),T);
+  M->SetScalarParameterValue(TEXT("Seed"),Seed);M->SetScalarParameterValue(TEXT("Gore"),Gore);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetVectorParameterValue(TEXT("Flesh"),Skin);
+  M->SetVectorParameterValue(TEXT("Forward"),FLinearColor(Ahead));M->SetVectorParameterValue(TEXT("Right"),FLinearColor(Side));Skins.Add(M);
+ }
+ Leg=(Rig?Rig->Leg:80)*Size;Reach=Size;
+ Gait[0]=Strolls[R.RandHelper(Strolls.Num())];Gait[1]=Travels[Kind][R.RandHelper(Travels[Kind].Num())];Gait[2]=23+R.RandHelper(5);
+ Pace=FMath::Clamp(Targets[Kind]*R.FRandRange(.9f,1.12f)/Natural(Gait[1]),.75f,1.65f);
+ Bias=R.FRandRange(-1.f,1.f);Lean=R.FRandRange(Kind>=Jogger&&Kind!=Crawler?2.f:-2.f,11.f);Voice=R.FRandRange(.5f,7.f);Poll=R.FRandRange(0.f,.4f);Twitch=R.FRandRange(0.f,100.f);
+ if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){
+  A->Want.Girth=Kind==Brute?1.24f:R.FRandRange(.86f,1.2f);A->Want.Limbs=Kind==Brute?1.18f:R.FRandRange(.86f,1.08f);A->Want.Jaw=R.FRandRange(.05f,.6f);
+  A->Want.Clip=Gait[2];A->Want.Frame=R.FRandRange(0.f,80.f);A->Want.Fade=1;
+ }
+ if(Kind==Crawler||Limbs&Legless)Lower();
+ Shown=255;ShowWounds();Animate(0);
+}
+FVector AHollow::Chest() const{return GetActorLocation()+FVector(0,0,Mood==Lying||Limbs&Legless||Kind==Crawler?-10:35);}
+FVector AHollow::SkullPoint() const{
+ const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());if(!Rig)return Chest();
+ const FTransform T=Mesh->GetBoneTransform(Rig->Bone[SHead]),N=Mesh->GetBoneTransform(Rig->Bone[SNeck]);
+ return T.GetLocation()+(T.GetLocation()-N.GetLocation()).GetSafeNormal()*7*Reach;
+}
+float AHollow::Natural(int32 Clip) const{const FClip& C=Clips()[Clip];return FMath::Max(5.f,C.Distance*Leg*30/C.Frames);}
+int32 AHollow::PickClip(float Speed) const{
+ if(Kind==Crawler||Limbs&Legless)return CrawlClip;
+ if(Speed<7)return Gait[2];
+ if(Limbs&(LeftLeg|RightLeg))return (Limbs&LeftLeg?4:5)+(Variation&1?2:0);
+ return Mood==Roaming||(Mood==Searching&&!Loud)?Gait[0]:Gait[1];
+}
+float AHollow::Swift(bool Stroll) const{
+ auto S=GetWorld()->GetGameState<AField>();const float Skill=.92f+.05f*(S?S->Difficulty:1);
+ if(Kind==Crawler||Limbs&Legless)return Natural(CrawlClip)*1.65f*Skill;
+ if(Limbs&(LeftLeg|RightLeg)){const int32 C=(Limbs&LeftLeg?4:5)+(Variation&1?2:0);return FMath::Min(Natural(C)*1.6f,Natural(Gait[1])*Pace)*Skill;}
+ return Stroll?Natural(Gait[0])*1.05f:Natural(Gait[1])*Pace*Skill;
+}
+void AHollow::Lower(){
+ if(Hull->GetUnscaledCapsuleHalfHeight()<40)return;
+ Hull->SetCapsuleSize(34,34.5f);if(HasAuthority())SetActorLocation(GetActorLocation()-FVector(0,0,54.5),false,nullptr,ETeleportType::TeleportPhysics);
+}
+void AHollow::Lamed(){if(Limbs&Legless){Fade=.5f;Lower();}if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){A->Want.Hang[0]=Limbs&LeftArm?1:0;A->Want.Hang[1]=Limbs&RightArm?1:0;}}
+void AHollow::ShowWounds(){
+ static const FName Slots_[]={TEXT("Wound0"),TEXT("Wound1"),TEXT("Wound2"),TEXT("Wound3"),TEXT("Wound4"),TEXT("Wound5")};
+ for(auto M:Skins)for(int32 i=0;i<FMath::Min(6,Wounds.Num());i++)M->SetVectorParameterValue(Slots_[i],FLinearColor(Wounds[i].Point.X,Wounds[i].Point.Y,Wounds[i].Point.Z,Wounds[i].Size*.1f));
+}
+void AHollow::Moved(){}
+void AHollow::Become(uint8 Next,float Time){
+ Mood=Next;Hold=Time;Struck=false;Still=0;
+ if(Next==Striking||Next==Staggered||Next==Rising)Take=uint8(Take+1+FMath::RandRange(0,1));
+ if(Next==Rising)Hold=Clips()[RiseClip+(Variation&1)].Frames/(30*1.35f);
+}
+void AHollow::Rouse(const FVector& Point,bool Known){
+ if(Health<=0||!HasAuthority())return;
+ Mark=Point;Loud=Loud||Known;Notice=1;
+ if(Mood==Lying){Become(Rising);return;}
+ if(Mood<Alert)Become(Alert,FMath::FRandRange(.35f,1.15f));
+ else if(Mood==Searching&&Known)Become(Hunting);
+}
+void AHollow::Hear(const FVector& Point,float Loudness){
+ if(Health<=0||Mood>=Hunting)return;
+ const float Near=1-FVector::Dist(Point,GetActorLocation())/Loudness;if(Near<=0)return;
+ if(Mood==Lying&&Near<.3f)return;
+ Notice+=Near*1.5f;Mark=Point;
+ if(Notice>.42f+.4f*FMath::Abs(Bias))Rouse(Point+FVector(FMath::FRandRange(-300.f,300.f),FMath::FRandRange(-300.f,300.f),0)*(1-Near),Near>.5f);
+}
+bool AHollow::Sees(const ARunner* R) const{
+ FHitResult H;const FVector Eyes=GetActorLocation()+FVector(0,0,Mood==Lying||Hull->GetUnscaledCapsuleHalfHeight()<40?10:70);
+ return !GetWorld()->LineTraceSingleByObjectType(H,Eyes,R->GetActorLocation()+FVector(0,0,R->bIsCrouched?20:55),FCollisionObjectQueryParams(ECC_WorldStatic));
+}
+// Sight, light and company, a few times a second.
+void AHollow::Think(float D,AField* S){
+ if((Poll-=D)>0)return;
+ const FVector Pos=GetActorLocation();double Near=1e9;ARunner* Best=nullptr;bool InView=false;float Gain=0;
+ for(TActorIterator<ARunner> It(GetWorld());It;++It){
+  if(It->Life<=0||!It->GetController())continue;const FVector To=It->GetActorLocation()-Pos;const double Dist=To.Size();
+  float Range=It->bIsCrouched?900:It->GetVelocity().SizeSquared2D()>260000?2300:1700;if(It->LampOn)Range+=800;
+  if(Mood==Lying)Range=520;else if(Mood==Feeding)Range*=.5f;else if(Mood>=Alert)Range=4200;
+  bool Spotted=false;
+  if(Dist<Range&&(Mood>=Alert||Mood==Lying||Dist<240||(GetActorForwardVector()|To.GetSafeNormal())>.1)&&Sees(*It)){
+   Spotted=true;Gain=FMath::Max(Gain,float(1-Dist/Range)*2.4f+.3f);
+   // Shining the torch straight at one is a sure way to be noticed.
+   if(It->LampOn&&Dist<2600&&(It->GetBaseAimRotation().Vector()|-To.GetSafeNormal())>.93)Gain+=1.6f;
+  }
+  if(Spotted!=InView?Spotted:Dist<Near){Near=Dist;Best=*It;InView=Spotted;}
+ }
+ const float Step=Near>7000?.9f:.24f;Poll=Step*FMath::FRandRange(.85f,1.15f);
+ if(Mood<Alert){
+  Notice=FMath::Max(0.f,Notice+(Gain>0?Gain:-.25f)*Step*(Mood==Lying?.5f:1.f));
+  if(Notice>=1&&Best){
+   Prey=Best;Rouse(Best->GetActorLocation(),true);
+   for(TActorIterator<AHollow> O(GetWorld());O;++O)if(*O!=this&&O->Health>0&&O->Mood<Alert&&FVector::Dist(O->GetActorLocation(),Pos)<850)O->Notice+=FMath::FRandRange(.1f,.75f);
+  }
+  return;
+ }
+ if(InView){Lost=0;Prey=Best;Mark=Best->GetActorLocation();if(Mood==Searching){Loud=true;Become(Hunting);}}
+ else Lost+=Step;
+ if(Mood==Hunting){
+  // One in four of a horde goes for the generator unless someone is close enough to grab.
+  const bool Saboteur=Horde&&Variation%4==0&&!(InView&&Near<700);
+  if(Saboteur)Prey=nullptr;else if(Horde||!Prey.IsValid()||Cast<ARunner>(Prey.Get())->Life<=0)Prey=Best;
+  if(!Horde&&Lost>10){Loud=false;Lost=0;Become(Searching,FMath::FRandRange(5.f,10.f));}
+  if(!Best&&!Horde)Become(Waiting,4);
+ }
+}
+void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
+ const FVector Move=(Way*Speed+Push)*D;Push*=FMath::Exp(-5*D);if(Push.SizeSquared()<16)Push=FVector::ZeroVector;
+ const FVector Before=GetActorLocation();FHitResult H;
+ if(!Move.IsNearlyZero(.001)){
+  AddActorWorldOffset(Move,true,&H);
+  if(H.bStartPenetrating)SetActorLocation(Before+(H.Normal+FVector(0,0,.2)).GetSafeNormal()*(H.PenetrationDepth+.6)+Move,false);
+  else if(H.bBlockingHit&&H.ImpactNormal.Z<.6){
+   if(H.GetComponent()&&(H.GetComponent()->ComponentHasTag(TEXT("Board"))||H.GetComponent()->ComponentHasTag(TEXT("Torch")))&&Mood==Hunting&&Cool<=0){Mark=H.GetComponent()->GetComponentLocation();Prey=nullptr;Become(Striking);return;}
+   const FVector Rest=Move*(1-H.Time),Low=GetActorLocation();FHitResult Skip,Over;
+   AddActorWorldOffset(FVector(0,0,48),true,&Skip);AddActorWorldOffset(Rest.GetSafeNormal2D()*FMath::Max(4.,Rest.Size2D()),true,&Over);
+   if(Over.bBlockingHit&&Over.Time<.5f){SetActorLocation(Low,false);AddActorWorldOffset(FVector::VectorPlaneProject(Rest,H.ImpactNormal.GetSafeNormal2D()),true);}
+   else AddActorWorldOffset(FVector(0,0,-50),true,&Skip);
+  }
+ }
+ FHitResult Floor;Fall=FMath::Max(Fall-980*D,-1600.f);AddActorWorldOffset(FVector(0,0,Fall*D-1.5),true,&Floor);
+ if(Floor.bBlockingHit&&Floor.ImpactNormal.Z>.5)Fall=0;
+ const float Gone=FVector::Dist2D(GetActorLocation(),Before);
+ if(Speed>20){Stuck=Gone<Speed*D*.3f?Stuck+D:FMath::Max(0.f,Stuck-2*D);}
+ if(GetActorLocation().Z<-450)S->Relocate(this);
+}
+void AHollow::Act(float D,AField* S){
+ const FVector Pos=GetActorLocation();Cool-=D;Hold-=D;Age+=D;Shock=FMath::Max(0.f,Shock-70*D);
+ const FVector Core=S->Generator();auto Hunted=Cast<ARunner>(Prey.Get());
+ auto Turn=[&](const FVector& Way,float Rate){if(!Way.IsNearlyZero())SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,Way.Rotation().Yaw,0),D,Rate));};
+ FVector Way=FVector::ZeroVector;float Speed=0;
+ switch(Mood){
+ case Lying:case Feeding:break;
+ case Waiting:
+  if(Hold<=0){if(FMath::FRand()<.6f){Goal=Pos+FRotator(0,FMath::FRandRange(0.f,360.f),0).Vector()*FMath::FRandRange(250.f,1100.f);Become(Roaming,FMath::FRandRange(5.f,14.f));}else Hold=FMath::FRandRange(3.f,9.f);}
+  break;
+ case Roaming:{
+  Way=(Goal-Pos).GetSafeNormal2D();Speed=Swift(true);
+  if((Steer-=D)<=0){Steer=.4f;if(S->TownNav.IsValid()&&!S->TownNav->Sight(FVector2D(Pos),FVector2D(Pos+Way*130)))Hold=0;}
+  if(Hold<=0||Stuck>.6f||FVector::Dist2D(Goal,Pos)<60){Stuck=0;Become(Waiting,FMath::FRandRange(2.f,10.f));}
+  Turn(Way,2.2f);break;}
+ case Alert:
+  Turn(Mark-Pos,4);if(Hold<=0)Become(Loud||Horde?Hunting:Searching,FMath::FRandRange(9.f,15.f));
+  break;
+ case Rising:if(Hold<=0)Become(Loud||Horde?Hunting:Searching,12);break;
+ case Staggered:if(Hold<=0)Become(Hunting);break;
+ case Searching:
+ case Hunting:{
+  const bool Search=Mood==Searching;FVector To=Search?Mark:Hunted?Hunted->GetActorLocation():Core;To.Z=Pos.Z;const FVector Diff=To-Pos;const double Gap=Diff.Size2D();
+  if(Search&&(Hold<=0||Gap<170||Stuck>2)){Stuck=0;Loud=false;Notice=.3f;Become(Waiting,FMath::FRandRange(2.f,5.f));break;}
+  const float Arm=(Hunted?118:150)*Reach;
+  if(!Search&&Gap<Arm+25&&Cool<=0&&(!Hunted||FMath::Abs(Hunted->GetActorLocation().Z-Pos.Z)<170)){Mark=Hunted?Hunted->GetActorLocation():Core;Become(Striking);break;}
+  Speed=Gap<Arm?0:Swift(Search&&!Loud);
+  if((Steer-=D)<=0){
+   Steer=.15f+.05f*FMath::Abs(Bias);Heading=Diff.GetSafeNormal2D();FVector Point;const AActor* Field=Search||Hunted?static_cast<const AActor*>(Hunted):S;
+   if(!Field)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->GetController()){Field=*It;break;}
+   if(S->TownNav.IsValid()&&Field&&!(Gap<700&&S->TownNav->Sight(FVector2D(Pos),FVector2D(To)))&&S->TownNav->Next(S->TownNav->Route(Field,Hunted?Hunted->GetActorLocation():Field==S?Core:Field->GetActorLocation(),GetWorld()->GetTimeSeconds()),Pos,Point))Heading=(Point-Pos).GetSafeNormal2D();
+   // Shoulders keep a pack apart, and each one drifts a little off the straight line.
+   FVector Apart=FVector::ZeroVector;
+   for(TActorIterator<AHollow> O(GetWorld());O;++O){if(*O==this||O->Health<=0)continue;const FVector Off=(Pos-O->GetActorLocation())*FVector(1,1,0);const double G=Off.Size();if(G<105)Apart+=(G>1?Off/G:FVector(Bias,1-Bias,0))*(1-G/105)*1.3;}
+   const float Weave=FMath::Sin(Age*(.7f+.3f*FMath::Abs(Bias))+Bias*9)*(Gap>500?.22f:.06f);
+   Heading=(Heading+FVector::CrossProduct(FVector::UpVector,Heading)*Weave+Apart.GetClampedToMaxSize(.9)).GetSafeNormal2D();
+  }
+  // Turning costs speed, so they swing wide instead of pivoting on the spot.
+  Turn(Heading,Kind==Sprinter?6.f:Kind==Jogger?5.f:3.6f);const float Facing=float(GetActorForwardVector()|Heading);
+  Way=(GetActorForwardVector()*.65+Heading*.35).GetSafeNormal2D();Speed*=FMath::GetMappedRangeValueClamped(FVector2f(-.2f,.8f),FVector2f(.15f,1.f),Facing);
+  if(Speed<=0)Turn(Diff,6);
+  if(Stuck>4){Stuck=0;S->Relocate(this);}
+  break;}
+ case Striking:{
+  const float Rate=Kind==Sprinter?1.55f:Kind==Brute?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
+  if(!Struck&&Still==0)Hold=Length;Still+=D;Turn((Hunted?Hunted->GetActorLocation():Mark)-Pos,Still<Length*.4f?7.f:1.5f);
+  const FVector To=(Hunted?Hunted->GetActorLocation():Mark)-Pos;
+  if(Still<Length*.45f&&To.Size2D()>85*Reach){Way=GetActorForwardVector();Speed=FMath::Min(150.f,Swift(false)*.75f);}
+  if(!Struck&&Still>=Length*.45f){
+   Struck=true;
+   if(Hunted){
+    if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Hunted->Immunity<=0&&Hunted->Life>0){
+     static const int32 Bites[KindCount]={14,13,16,14,36,13,11};const float Skill[]={.7f,1,1.25f,1.55f};
+     Hunted->Hurt(FMath::RoundToInt(Bites[Kind]*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);
+    }
+   }else if(Mark.Equals(Core,5)){if(To.Size2D()<230)S->Batter(Kind==Brute?9:S->District==6?3:6);}
+   else S->Smash(Mark);
+  }
+  if(Hold<=0){Cool=Kind==Brute?1.1f:FMath::FRandRange(.15f,.7f);Become(Hunting);}
+  break;}
+ }
+ if(Mood<Alert&&Speed==0&&Fall==0&&Push.IsZero()&&Age>1)return;
+ Walk(Way,Speed,D,S);
+}
+void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
+ if(Health<=0||!HasAuthority())return;
+ Health-=Damage;Shock+=Damage;Notice=1;Loud=true;
+ auto S=GetWorld()->GetGameState<AField>();
+ if(Health<=0){
+  Impact=Way.GetSafeNormal()*FMath::Clamp(150.f+Shock*4,220.f,900.f);ImpactPart=Part;
+  if(S)S->Killed(this);
+  SetReplicateMovement(false);SetLifeSpan(26);ForceNetUpdate();Collapse();return;
+ }
+ const float Limit=Kind==Brute?170:Kind==Sprinter?38:46;
+ if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
+  Push+=Way.GetSafeNormal2D()*FMath::Min(330.f,90+Shock*1.6f);Shock*=.3f;Become(Staggered,FMath::FRandRange(.5f,.85f));
+ }else if(Mood<Alert)Rouse(GetActorLocation()-Way*900,true);
+ ForceNetUpdate();
+}
+uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Damage,bool& Head,float Distance){
+ const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());int32 Slot=SSpine1,Bone=Mesh->GetBoneIndex(H.BoneName);
+ if(Rig&&Bone!=INDEX_NONE)Slot=Rig->SlotOf(Bone);
+ // The skull is judged by distance because small bones share a body with their neighbours.
+ Head=FVector::Dist(H.ImpactPoint,SkullPoint())<15.5f*Reach;if(Head)Slot=SHead;else if(Slot==SHead)Slot=SNeck;
+ const bool Left=Slot==SThighL||Slot==SCalfL||Slot==SFootL,LegHit=Slot>=SThighL,ArmHit=Slot>=SArmL&&Slot<=SHandR&&Slot!=SClavicleR;
+ if(Rig&&Wounds.Num()<6&&(Tool!=3||FMath::FRand()<.4f)){
+  const int32 B=Bone!=INDEX_NONE&&!Head?Bone:Rig->Bone[Slot];FWoundMark W;W.Point=Rig->Rest[B].TransformPosition(Mesh->GetBoneTransform(B).InverseTransformPosition(H.ImpactPoint));W.Size=uint8((Tool==3?5.2f:Head?4.6f:3.6f)*10);Wounds.Add(W);ShowWounds();
+ }
+ float Real=Damage;
+ if(Head){Real=Damage*(Tool==3?2.6f:3);if(Kind!=Brute&&Tool!=3)Real=FMath::Max(Real,float(Health));}
+ else if(LegHit){
+  Real*=.7f;const int32 s=Left?0:1;LegHurt[s]+=Damage;const uint8 Bit=Left?LeftLeg:RightLeg;
+  if(Kind!=Crawler&&Kind!=Brute&&!(Limbs&Legless)){
+   const uint8 Was=Limbs;
+   if(LegHurt[s]>=30)Limbs|=Bit;
+   if(LegHurt[s]>=86||(Limbs&LeftLeg&&Limbs&RightLeg))Limbs|=Legless;
+   if(Limbs!=Was){Lamed();if(Limbs&Legless&&Health>Real){Mood=Hunting;Hold=0;}}
+  }
+ }else if(ArmHit){
+  Real*=.6f;const int32 s=Slot<=SHandL?0:1;ArmHurt[s]+=Damage;if(ArmHurt[s]>=48&&Kind!=Brute){Limbs|=s?RightArm:LeftArm;Lamed();}
+ }
+ const int32 Dealt=FMath::Max(1,FMath::RoundToInt(Real));Hit(Dealt,Way,uint8(Slot));
+ if(Health>0)Flinch(uint8(Slot),Way,uint8(FMath::Clamp(Damage*1.4f,8.f,90.f)));
+ return uint8(Slot);
+}
+void AHollow::Flinch_Implementation(uint8 Part,FVector_NetQuantizeNormal Way,uint8 Force){
+ if(Health<=0)return;
+ const FVector L=GetActorRotation().UnrotateVector(Way);const float K=Force*(Kind==Brute?2.6f:6.5f);
+ if(Part==SHead||Part==SNeck){Skull.Speed+=FVector3f(-L.X*K*1.2f,L.Y*K,L.Y*K*.6f);Torso.Speed+=FVector3f(-L.X*K*.35f,0,0);}
+ else if(Part>=SThighL)Torso.Speed+=FVector3f(-K*.55f,0,(Part<SThighR?-1:1)*K*.5f);
+ else{const float Side=Part>=SClavicleR?1.f:Part>=SClavicleL?-1.f:FMath::Sign(Bias)*.35f;Torso.Speed+=FVector3f(-L.X*K*.8f,L.X*Side*K*1.1f,L.Y*K*.7f);Skull.Speed+=FVector3f(L.X*K*.5f,0,0);}
+ const float Cap=520;for(auto P:{&Torso,&Skull})P->Speed=P->Speed.GetClampedToMaxSize(Cap);
+ if(auto F=AGunFX::Get(this))if(FMath::FRand()<.45f&&Voice<4.5f){Voice=5.5f;F->At(F->Vary(TEXT("Pain"),3),SkullPoint(),.75f,1-.06f*Bias);}
+}
+void AHollow::Speak(float D){
+ auto F=AGunFX::Get(this);auto PC=GetWorld()->GetFirstPlayerController();if(!F||!PC||!PC->PlayerCameraManager)return;
+ Voice-=D;if(Voice>0||FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation())>FMath::Square(3600.))return;
+ const float Pitch=(Kind==Brute?.72f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
+ if(Mood==Lying){Voice=8;return;}
+ if(Mood==Feeding){Voice=FMath::FRandRange(2.2f,3.6f);F->At(F->Vary(TEXT("Feed"),3),Mouth-FVector(0,0,60),.6f,Pitch);return;}
+ if(Mood>=Hunting&&FMath::FRand()<.6f){Voice=FMath::FRandRange(3.5f,9.f);F->At(F->Vary(TEXT("ZombieGroan"),4),Mouth,.5f,Pitch);}
+ else{Voice=FMath::FRandRange(5.f,14.f);F->At(F->Vary(TEXT("Idle"),4),Mouth,Mood>=Hunting?.7f:.5f,Pitch);}
+}
+void AHollow::Animate(float D){
+ auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance());if(!A)return;FInfectedPose& W=A->Want;const auto& All=Clips();
+ // Clients see positions a few times a second, so the body glides between them.
+ const FVector Truth=GetActorLocation(),Was=Seen;
+ if(HasAuthority()){Seen.X=Truth.X;Seen.Y=Truth.Y;Seen.Z=FMath::Abs(Truth.Z-Seen.Z)>80?Truth.Z:FMath::FInterpTo(Seen.Z,Truth.Z,D,14);}
+ else if(FVector::DistSquared(Truth,Seen)>90000)Seen=Truth;
+ else FMath::CriticallyDampedSmoothing(Seen,SeenSpeed,Truth,FVector::ZeroVector,D,.11f);
+ const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());const float Yaw=GetActorRotation().Yaw,Before=Mesh->GetComponentRotation().Yaw+(Rig?Rig->Face.Rotator().Yaw:0);
+ const float Face=D<=0||HasAuthority()?Yaw:Before+FMath::FindDeltaAngleDegrees(Before,Yaw)*(1-FMath::Exp(-11*D));
+ const FVector Ahead=FRotator(0,Face,0).Vector();const FVector Step=(Seen-Was)*FVector(1,1,0);
+ const float Turned=FMath::Abs(FMath::FindDeltaAngleDegrees(Before,Face));
+ const float Travelled=D>0?FMath::Max(float(Step.Size()),Turned*.28f):0;LastTravel=FMath::FInterpTo(LastTravel,D>0?float(Step.Size())/D:0,D,9);
+ Mesh->SetWorldLocationAndRotation(Seen-FVector(0,0,Hull->GetScaledCapsuleHalfHeight()+(Kind==Crawler||Limbs&Legless?-1:0)),FRotator(0,Face-(Rig?Rig->Face.Rotator().Yaw:0),0));
+ int32 Clip=0;bool Timed=false;float Rate=1;const bool Low=Kind==Crawler||Limbs&Legless;
+ if(Mood==Lying||Mood==Rising){Clip=RiseClip+(Variation&1);Timed=true;Rate=Mood==Lying?0:1.35f;}
+ else if(Mood==Feeding){Clip=FeedClip;Timed=true;Rate=0;}
+ else if(Mood==Staggered)Clip=21+Take%2;
+ else Clip=PickClip(LastTravel);
+ if(Low&&Mood!=Lying)Clip=CrawlClip;
+ if(Shown!=Mood){
+  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Kind==Brute?.74f:1.f)*(1-.08f*Bias);
+  if(Shown!=255&&F){
+   if(Mood==Alert||(Mood==Rising)){F->At(F->Vary(TEXT("Alert"),4),Mouth,.85f,Pitch);Voice=4;}
+   else if(Mood==Striking){F->At(F->Vary(TEXT("ZombieAttack"),4),Mouth,.8f,Pitch);Voice=3;}
+  }
+  if(Mood==Striking){W.Upper=HookClip+Take%3;W.UpperFrame=0;}
+  if(Shown==255)W.Fade=1;Shown=Mood;
+ }
+ if(Clip!=W.Clip){
+  const bool Match=All[Clip].Distance>0&&All[W.Clip].Distance>0;const float Phase=(W.Frame-All[W.Clip].Onset)/All[W.Clip].Frames;
+  W.Old=W.Clip;W.OldFrame=W.Frame;W.Clip=Clip;W.Fade=D>0?0:1;
+  W.Frame=Timed?0:Match?All[Clip].Onset+Phase*All[Clip].Frames:FMath::FRandRange(0.f,float(All[Clip].Frames));if(W.Frame<0)W.Frame+=All[Clip].Frames;
+ }
+ W.Fade=FMath::Min(1.f,W.Fade+D/FMath::Max(.05f,Fade));if(W.Fade>=1)Fade=.28f;
+ const FClip& C=All[Clip];
+ if(Clip==FeedClip){W.Frame+=FeedTurn*D*22;if(W.Frame>C.Frames-1){W.Frame=C.Frames-1;FeedTurn=-1;}else if(W.Frame<C.Frames*.35f&&FeedTurn<0)FeedTurn=1;}
+ else if(Timed)W.Frame=Mood==Lying?0:FMath::Min(W.Frame+D*30*Rate,float(C.Frames-1));
+ else if(C.Distance>0)W.Frame+=Travelled/(C.Distance*Leg)*C.Frames*(Mood==Staggered?1.2f:1.f);
+ else W.Frame+=D*30*(.85f+.3f*FMath::Abs(Bias));
+ if(!Timed&&W.Frame>=C.Frames)W.Frame=FMath::Fmod(W.Frame,float(C.Frames));
+ // The gait being left behind keeps moving, so blends never freeze a leg.
+ if(W.Fade<1&&All.IsValidIndex(W.Old)&&All[W.Old].Distance>0)W.OldFrame+=Travelled/(All[W.Old].Distance*Leg)*All[W.Old].Frames;
+ const float Swing=Kind==Sprinter?1.55f:Kind==Brute?.95f:1.25f;
+ if(W.Upper>=0){W.UpperFrame+=D*30*Swing;const float End=All[W.Upper].Frames;const bool Done=Mood!=Striking||W.UpperFrame>=End-6;W.UpperWeight=FMath::FInterpConstantTo(W.UpperWeight,Done?0.f:Low?.55f:1.f,D,Done?4.5f:8.f);if(Done&&W.UpperWeight<=0)W.Upper=-1;}
+ Torso.Run(FMath::Min(D,.033f),150,13);Skull.Run(FMath::Min(D,.033f),190,14);
+ const float T=GetWorld()->GetTimeSeconds()+Twitch,Jerk=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*.83f)),24.f)*FMath::Sin(T*31)*9;
+ const bool Up=Mood!=Lying&&Mood!=Rising&&Mood!=Feeding&&!Low;
+ W.Torso=FRotator3f(Torso.At.X-(Up?Lean:0),Torso.At.Y+(Up?Bias*6:0),Torso.At.Z+(Up?Bias*5:0)).Quaternion();
+ FRotator3f Gaze(Skull.At.X+(Up?Lean*.7f:0)-Jerk*.4f,Skull.At.Y+Jerk,Skull.At.Z+Bias*15);
+ if(Mood>=Alert&&Mood!=Rising){
+  // Eyes stay on the nearest survivor while the body catches up.
+  double Near=2200;FVector To=FVector::ZeroVector;for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->Life>0){const double G=FVector::Dist(It->GetActorLocation(),Truth);if(G<Near){Near=G;To=It->GetActorLocation()+FVector(0,0,55)-(Truth+FVector(0,0,Low?-10:75));}}
+  if(Near<2200){const float Look=FMath::Clamp(FMath::FindDeltaAngleDegrees(Face,float(To.Rotation().Yaw)),-58.f,58.f);Gaze.Yaw+=Look*.8f;Gaze.Pitch+=FMath::Clamp(float(To.Rotation().Pitch),-25.f,Low?40.f:25.f)*.8f;}
+ }
+ W.Skull=FQuat4f::Slerp(W.Skull,Gaze.Quaternion(),D>0?1-FMath::Exp(-(Skull.Speed.SizeSquared()>900?40.f:7.f)*D):1.f);
+ W.Jaw=FMath::FInterpTo(W.Jaw,Mood==Striking?1.1f:Mood==Alert?.9f:.15f+.35f*FMath::Abs(Bias)+.1f*FMath::Sin(T*1.7f),D,6);
+ auto PC=GetWorld()->GetFirstPlayerController();const bool View=PC&&PC->PlayerCameraManager;const double Far=View?FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),Seen):9999;
+ W.Plant=Up&&Far<1900;
+ // Far ones, and those nobody can see, need fewer poses. Anything close stays at full rate.
+ const bool Hidden=View&&Far>500&&!Mesh->WasRecentlyRendered(.3f);
+ Mesh->SetComponentTickInterval(Hidden?.12f:Far>4200?.066f:Far>2400?.033f:0);
+ const bool Shade=Far<(Mesh->CastShadow?2300:2000);if(Shade!=bool(Mesh->CastShadow))Mesh->SetCastShadow(Shade);
+}
+void AHollow::Collapse(){
+ if(Down>0)return;Down=.001f;Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());
+ if(auto F=AGunFX::Get(this)){if(ImpactPart!=SHead||FMath::FRand()<.3f)F->At(F->Vary(TEXT("Death"),3),Chest(),.8f,(Kind==Brute?.74f:1.f)*(1-.08f*Bias));}
+ Mesh->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+ Mesh->SetCollisionObjectType(ECC_PhysicsBody);Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);Mesh->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
+ Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);Mesh->SetSimulatePhysics(true);Mesh->SetAllUseCCD(false);
+ const FVector Going=GetActorForwardVector()*FMath::Min(LastTravel,420.f);Mesh->SetAllPhysicsLinearVelocity(Going*.75+FVector(Impact)*.22);
+ if(Rig){const FName Bone=Mesh->GetBoneName(Rig->Bone[FMath::Min<int32>(ImpactPart,Slots-1)]);const FName Body=Mesh->GetBodyInstance(Bone)?Bone:Mesh->FindClosestBone(Mesh->GetBoneLocation(Bone),nullptr,0,true);Mesh->AddImpulse(FVector(Impact)*(ImpactPart==SHead?.55:.8),Body,true);}
+ Mesh->WakeAllRigidBodies();
+}
+void AHollow::Tick(float D){
+ Super::Tick(D);auto S=GetWorld()->GetGameState<AField>();if(!S||Kind<0||!Mesh->GetSkeletalMeshAsset())return;
+ if(Health<=0){
+  if(Down<=0)Collapse();const float Before=Down;Down+=D;
+  if(Before<1.6f&&Down>=1.6f)if(auto F=AGunFX::Get(this))F->Pool(Mesh->GetBoneLocation(Mesh->GetBoneName(FRig::For(Mesh->GetSkeletalMeshAsset())->Bone[SSpine2])));
+  return;
+ }
+ if(S->Phase>=3)return;
+ if(HasAuthority()){Think(D,S);Act(D,S);if(Health<=0)return;}
+ if(GetNetMode()!=NM_DedicatedServer)Speak(D);
+ Animate(D);
+}

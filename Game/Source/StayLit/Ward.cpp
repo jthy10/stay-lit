@@ -1,4 +1,7 @@
 #include "Ward.h"
+#include "GunFX.h"
+#include "TownNav.h"
+#include "Mocap.h"
 #include "Components/AudioComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Engine/World.h"
@@ -44,6 +47,7 @@
 #include "Widgets/Text/STextBlock.h"
 #include "DynamicRHI.h"
 #include "RHIStats.h"
+#include "RenderTimer.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "ProceduralMeshComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
@@ -532,11 +536,12 @@ void AField::BeginPlay(){
   if(Which>=0){Marathon=GetWorld()->URL.HasOption(TEXT("endless"))||FParse::Param(FCommandLine::Get(),TEXT("TestEndless"));BeginNight(Which);}
  }
 }
-void AField::BeginNight(int Which){District=IsPlayableDistrict(Which)?Which:6;Marathon=Marathon||District==6;Clock=45;OnDistrict();if(HasAuthority()){int I=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){P->SetActorLocation(FVector(-800,162*I++,100),false,nullptr,ETeleportType::TeleportPhysics);P->GetCharacterMovement()->SetMovementMode(MOVE_Walking);}}ForceNetUpdate();}
+void AField::BeginNight(int Which){District=IsPlayableDistrict(Which)?Which:6;Marathon=Marathon||District==6;OnDistrict();if(HasAuthority()){if(!TownNav.IsValid()){TownNav=MakeShared<FTownNav>();TownNav->Build(this,true);}Fresh();}ForceNetUpdate();}
 void AField::OnDistrict(){
  if(District<0||Constructed==District)return;
  Constructed=District;SetActorHiddenInGame(false);
  Read(FString::Printf(TEXT("Map%d"),District),RootComponent);
+ AHollow::Preload(this,Loaded);if(auto F=AGunFX::Get(this))F->Warm();
  DressDistrict(this);Sky(RootComponent,District);Drizzle(RootComponent);
  if(District==6){TArray<UProceduralMeshComponent*> Meshes;GetComponents(Meshes);for(auto Mesh:Meshes)if(Mesh->BoundsScale==2)Rainfall=Mesh;}
  UE_LOG(LogTemp,Display,TEXT("STAY LIT arena %d loaded"),District);
@@ -546,7 +551,7 @@ void AField::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimePr
  DOREPLIFETIME(AField,District);DOREPLIFETIME(AField,HordeRemaining);DOREPLIFETIME(AField,Marathon);DOREPLIFETIME(AField,FriendlyFire);DOREPLIFETIME(AField,Difficulty);DOREPLIFETIME(AField,Points);DOREPLIFETIME(AField,Combo);DOREPLIFETIME(AField,Bonus);DOREPLIFETIME(AField,Wave);DOREPLIFETIME(AField,Clock);
  DOREPLIFETIME(AField,Phase);DOREPLIFETIME(AField,HP);DOREPLIFETIME(AField,Grid);
  DOREPLIFETIME(AField,Kills);DOREPLIFETIME(AField,Scrap);DOREPLIFETIME(AField,Boards);
- DOREPLIFETIME(AField,Torches);DOREPLIFETIME(AField,Pulse);DOREPLIFETIME(AField,Powered);DOREPLIFETIME(AField,Parts);
+ DOREPLIFETIME(AField,Torches);DOREPLIFETIME(AField,Pulse);DOREPLIFETIME(AField,Powered);DOREPLIFETIME(AField,Parts);DOREPLIFETIME(AField,Fuel);DOREPLIFETIME(AField,Supplies);
 }
 // Where the next torch should go to carry the line from the generator to the receiver.
 static FVector TorchSpot(const AField* S){
@@ -603,29 +608,23 @@ void AField::Network(){
   FString Where;for(auto& A:Lights)Where+=A.ToCompactString()+TEXT(" ");for(auto& Item:Parts)Where+=FString::Printf(TEXT("/ kind %d %s "),Item.Kind,*Item.Point.ToCompactString());
   UE_LOG(LogTemp,Display,TEXT("GUIDE unlinked: lit %s receiver %s"),*Where,*Receiver.ToCompactString());
  }
+if(Fuel<=0)Powered=false;
  if(Powered&&Pulse<=0&&(Phase==1||Phase==2)){
   int32 Burned=0;
   for(TActorIterator<AHollow> It(GetWorld());It;++It){
    if(It->Health<=0)continue;
-   for(FVector A:Lights)if(FVector::Dist(A,It->GetActorLocation())<770){It->Hit(88,(It->GetActorLocation()-A).GetSafeNormal());Burned++;break;}
+   for(FVector A:Lights)if(FVector::Dist(A,It->GetActorLocation())<770){It->Hit(120,(It->GetActorLocation()-A).GetSafeNormal());Burned++;break;}
   }
-  if(Burned){Pulse=25;Impact(Gen,Receiver,7);UE_LOG(LogTemp,Display,TEXT("TORCH blast hit %d"),Burned);}
+  if(Burned){Pulse=25;Blast(Gen+FVector(0,0,109),Receiver);Noise(Gen,3000);UE_LOG(LogTemp,Display,TEXT("TORCH blast hit %d"),Burned);}
  }
 }
-void AField::Impact_Implementation(FVector_NetQuantize A,FVector_NetQuantize B,int32 W){
- if(GetNetMode()==NM_DedicatedServer)return;
- if(W>=2&&W<=5){
-  Sound(this,FString::Printf(TEXT("report%d"),W-2),A);
-  if(!Flash){Flash=Bulb(RootComponent,A,FColor::White,1500,1);Flash->SetCastShadows(true);Flash->SetSourceRadius(4);}
-  Flash->SetWorldLocation(A);Flash->SetLightColor(W==4?FLinearColor(.1,.75,1):FLinearColor(1,.56,.24));
-  Flash->SetIntensity(W==3?42000:W==5?21000:24000);FlashTime=.045f;
- }
- if(W==4||W==7)DrawDebugLine(GetWorld(),A,B,FColor::Cyan,false,W==7?.6f:.064f,0,W==7?5.f:.81f);
- else{const FVector Way=B-A;DrawDebugLine(GetWorld(),A+Way*.3,A+Way*.82,FColor(255,178,96),false,.02f,0,.3f);}
-}
+#include "Director.inl"
 void AField::Next(){
  if(!HasAuthority()||Phase!=0||(!Marathon&&Wave>=5))return;
- Wave++;Clock=94;Phase=1;Reinforce=0;Seed=0;RoundPoll=0;HordeRemaining=HordeTarget();
+ Wave++;Clock=94;Phase=1;Reinforce=1.5f;Seed=0;PulseLeft=0;Relax=0;
+ // Everything already awake nearby joins in.
+ for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()&&FVector::Dist(R->GetActorLocation(),Z->GetActorLocation())<4200){Z->Horde=true;Z->Rouse(R->GetActorLocation(),true);break;}
+ HordeRemaining=HordeTarget();
 }
 void AField::Tick(float D){
  Super::Tick(D);
@@ -672,7 +671,6 @@ void AField::Tick(float D){
    Light->SetIntensity(3900*Flicker);
   }
  }
- if(FlashTime>0){FlashTime-=D;if(FlashTime<=0&&Flash)Flash->SetIntensity(0);}
  if((Weather-=D)<=0){
   Weather=8;
   auto Rain=District==6?BlackwoodSound(TEXT("Rain")):nullptr;
@@ -706,363 +704,16 @@ void AField::Tick(float D){
  if(Powered&&Pulse<=0&&(Phase==1||Phase==2)&&(PulsePoll-=D)<=0){PulsePoll=.4f;Network();}
  if(Grid<=0){Phase=4;return;}
  if(Phase==2)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->Life>0&&FVector::Dist(It->GetActorLocation(),Exit)<265){Points+=1500;Phase=3;return;}
- if(Marathon&&Phase==1){Clock=FMath::Max(Clock,1.f);if((RoundPoll-=D)<=0){RoundPoll=.2f;int Remaining=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)Remaining++;HordeRemaining=Remaining+FMath::Max(0,HordeTarget()-Seed);if(HordeRemaining==0)Clock=0;}} if(Clock<=0){
+ if(Marathon&&Phase==1){Clock=FMath::Max(Clock,1.f);if(HordeRemaining<=0&&Seed>=HordeTarget())Clock=0;}
+ if(Clock<=0){
   if(Phase==0)Next();
-  else if(Phase==1){Points+=500;Scrap+=3;Phase=!Marathon&&Wave==5?2:0;Clock=Phase==2?60:18;}
-  else Phase=4;
- }
- if(Phase==0||Phase>=3)return;
- Reinforce-=D;
- if(Reinforce>0)return;
- int Count=0;for(TActorIterator<AHollow> It(GetWorld());It;++It)if(It->Health>0)Count++;
- if(Count>=FMath::Min(42,8+Wave*3+Difficulty*2)){Reinforce=.7f;return;} if(Marathon&&Seed>=HordeTarget()){Reinforce=.5f;return;}
- FVector Places[]={FVector(0,-1420,152),FVector(0,1550,152),FVector(-1550,0,152),FVector(900,270,180)};
- if(District==5){Places[0]=FVector(0,-3110,149);Places[1]=FVector(0,3110,149);Places[2]=FVector(-3190,0,149);Places[3]=FVector(3150,225,149);}
- FVector Spawn=Places[Seed%4];
- if(District==6){
-  TArray<ARunner*> PlayersNear;
-  for(TActorIterator<ARunner> Player(GetWorld());Player;++Player)if(Player->Life>0&&Player->GetController())PlayersNear.Add(*Player);
-  if(PlayersNear.Num()){
-   // Rise from a street, alley or yard a short walk away, out of sight when possible.
-   ARunner* Prey=PlayersNear[Seed%PlayersNear.Num()];
-   const FVector Center=Prey->GetActorLocation();
-   bool Found=false;
-   if(TownNav.IsValid()){
-    const auto& Cost=TownNav->Route(Prey,Center,GetWorld()->GetTimeSeconds());
-    for(int32 Attempt=0;Attempt<90&&!Found;Attempt++){
-     const float Angle=FMath::FRandRange(0.f,2*PI),Radius=FMath::FRandRange(1300.f,2600.f);
-     const int32 Cell=FTownNav::Cell(Center+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*Radius);
-     const FVector2D At=FTownNav::Centre(Cell);
-     // Route cost is in units of 15 cm.
-     if(TownNav->Shut[Cell]||Cost[Cell]==FTownNav::Far||Cost[Cell]>280||FVector2D::Distance(At,FVector2D(Center.X,Center.Y))<1250)continue;
-     if(Attempt<60&&TownNav->Sight(At,FVector2D(Center.X,Center.Y)))continue;
-     FHitResult Ground;
-     if(!GetWorld()->LineTraceSingleByChannel(Ground,FVector(At,200),FVector(At,-300),ECC_Visibility)||Ground.ImpactNormal.Z<.65||Ground.ImpactPoint.Z>90)continue;
-     Spawn=FVector(At,Ground.ImpactPoint.Z+96);
-     Found=!GetWorld()->OverlapBlockingTestByChannel(Spawn,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(37,87));
-    }
-   }
-   if(!Found){Reinforce=.45f;return;}
+  else if(Phase==1){
+   Points+=500;Scrap+=3;Phase=!Marathon&&Wave==5?2:0;Clock=Phase==2?60:70;PulseLeft=0;
+   if(Phase==0){for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Horde=false;PlaceSupplies();}
   }
+  else{Phase=4;return;}
  }
- auto E=GetWorld()->SpawnActor<AHollow>(Spawn,FRotator::ZeroRotator); if(E){
-    E->Variation=(Seed*7+Wave*11)%12;
-  const int32 Roll=(Seed*37+Wave*19)%100;
-  const int32 RunnerThreshold=Wave>=2?43:68; E->Kind=Wave>=5&&(Seed==0&&Wave%5==0||Seed%13==12)?4:Wave>=4&&Roll>=88?3:Wave>=2&&Roll>=68?2:Roll>=RunnerThreshold?1:0;
-  int Hp[]={62,40,75,145,580};E->Health=FMath::RoundToInt((Hp[E->Kind]+FMath::Max(0,Wave-5)*9)*(Difficulty==0?.75f:Difficulty==1?1.f:Difficulty==2?1.24f:1.55f));E->Make();E->ForceNetUpdate();
- }
- if(E||District!=6)Seed++;Reinforce=District==6?FMath::Max(.24f,(2.2f-Wave*.14f)/( .8f+.25f*Difficulty)):Phase==2?.74f:FMath::Max(.65f,6.5f-Wave);
-}
-AHollow::AHollow(){
- PrimaryActorTick.bCanEverTick=true;bReplicates=true;SetReplicateMovement(true);
- Hull=CreateDefaultSubobject<UCapsuleComponent>(TEXT("Hull"));SetRootComponent(Hull);
- Hull->InitCapsuleSize(36,89);Hull->SetCollisionProfileName(TEXT("BlockAllDynamic"));Hull->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
- SetNetUpdateFrequency(16);SetMinNetUpdateFrequency(8);
-}
-void AHollow::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
- Super::GetLifetimeReplicatedProps(OutLifetimeProps);DOREPLIFETIME(AHollow,Variation);DOREPLIFETIME(AHollow,Kind);DOREPLIFETIME(AHollow,Health);DOREPLIFETIME(AHollow,Wind);DOREPLIFETIME(AHollow,Impact);
-}
-void AHollow::BeginPlay(){Super::BeginPlay();if(Kind>=0)Make();}
-void AHollow::Make(){
- if(Kind<0||Joints.Num())return;
- auto Pivot=Part<USceneComponent>(Hull,FVector(0,0,-89));Stride=(GetUniqueID()%700)*.09f;
-  const int32 Appearance=Kind==4?4:(Kind+Variation%4)%4;
- Read(FString::Printf(TEXT("Dead%d"),Appearance),Pivot,&Joints);
- Pivot->SetRelativeScale3D(FVector(.94+.025*(Variation%5),.96+.035*(Variation%4),.97+.02*(Variation%4)));
- if(Joints.Num()==11)for(int j:{5,9}){
-  auto Shoulder=Joints[j]->GetRelativeLocation();Shoulder.Y*=.91;Joints[j]->SetRelativeLocation(Shoulder);
- }
- if(Kind==4)SetActorScale3D(FVector(1.47));
-}
-void AHollow::Hit(int32 D,FVector Dir){
- if(Health<=0||!HasAuthority())return;
- Health-=D;Push=Dir*(D>60?895:205);Impact=Push;
- if(Health<=0){
-  auto S=GetWorld()->GetGameState<AField>();if(S){S->Kills++;S->Scrap+=2;
- S->Combo=FMath::Min(5,S->Combo+1);S->Chain=4;
- S->Points+=(Kind==4?500:100)*S->Combo*(S->Bonus>0?2:1);
- if(S->Kills%12==0)S->Bonus=15;}Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);Wind=0;SetLifeSpan(8);ForceNetUpdate();
- }
-}
-struct FCapturedWalk {
- TArray<float> V;
- int Frames=0;
-};
-static const FCapturedWalk* Captured(int Kind){
- static TArray<FCapturedWalk> Set=[](){
-  TArray<FCapturedWalk> Data;
-  TArray<uint8> Bytes;
-  if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Ward/Gait.bin"))))return Data;
-  FMemoryReader R(Bytes);
-  for(int j=0;j<3;j++){
-   FCapturedWalk Clip;
-   R<<Clip.Frames;
-   if(Clip.Frames<2||Clip.Frames>5000||R.TotalSize()-R.Tell()<68*Clip.Frames){Data.Reset();break;}
-   Clip.V.SetNumUninitialized(17*Clip.Frames);R.Serialize(Clip.V.GetData(),68*Clip.Frames);
-   Data.Add(MoveTemp(Clip));
-  }
-  UE_LOG(LogTemp,Display,TEXT("Motion capture clips %d"),Data.Num());
-  return Data;
- }();
- static const int Profile[]={0,2,1,0,2};
- return Set.Num()==3?&Set[Profile[FMath::Clamp(Kind,0,4)]]:nullptr;
-}
-
-static void PlantHollowFeet(AHollow* Zombie){
- if(Zombie->Joints.Num()!=11)return;
- auto PC=Zombie->GetWorld()->GetFirstPlayerController();
- if(!PC||!PC->GetPawn()||FVector::DistSquared(PC->GetPawn()->GetActorLocation(),Zombie->GetActorLocation())>FMath::Square(1400.))return;
- FCollisionQueryParams Query(SCENE_QUERY_STAT(BlackwoodFootPlant),false,Zombie);
- for(int Side=0;Side<2;Side++){
-  auto Upper=Zombie->Joints[3+4*Side].Get();
-  auto Lower=Zombie->Joints[4+4*Side].Get();
-  if(!Upper||!Lower)continue;
-  const FVector Hip=Upper->GetComponentLocation(),Knee=Lower->GetComponentLocation();
-  const float UpperLength=FVector::Dist(Hip,Knee),ShinLength=43.f;
-  const FVector Foot=Lower->GetComponentTransform().TransformPosition(FVector(0,0,-ShinLength));
-  FHitResult Ground;
-  if(!Zombie->GetWorld()->LineTraceSingleByChannel(Ground,Foot+FVector(0,0,26),Foot-FVector(0,0,30),ECC_Visibility,Query)||Ground.ImpactNormal.Z<.5f)continue;
-  const double Error=Ground.ImpactPoint.Z+5-Foot.Z;
-  if(Error< -11||Error>17)continue; // A swinging foot is free to leave the ground.
-  const float Weight=FMath::Clamp(float((17-FMath::Abs(Error))/17),0.f,1.f)*.85f;
-  FVector Target=FVector(Foot.X,Foot.Y,Ground.ImpactPoint.Z+5);
-  auto Direction=(Target-Hip).GetSafeNormal();
-  const float Distance=FMath::Clamp(float(FVector::Dist(Hip,Target)),8.f,UpperLength+ShinLength-.5f);
-  Target=Hip+Direction*Distance;
-  FVector Bend=(Knee-Hip)-Direction*FVector::DotProduct(Knee-Hip,Direction);
-  if(!Bend.Normalize())Bend=Zombie->GetActorForwardVector();
-  const float Along=(FMath::Square(UpperLength)-FMath::Square(ShinLength)+Distance*Distance)/(2*Distance);
-  const FVector NewKnee=Hip+Direction*Along+Bend*FMath::Sqrt(FMath::Max(0.f,FMath::Square(UpperLength)-Along*Along));
-  const FQuat UpperCorrection=FQuat::FindBetweenNormals((Knee-Hip).GetSafeNormal(),(NewKnee-Hip).GetSafeNormal());
-  Upper->SetWorldRotation(FQuat::Slerp(FQuat::Identity,UpperCorrection,Weight)*Upper->GetComponentQuat());
-  const FVector CurrentShin=Lower->GetComponentTransform().TransformVectorNoScale(FVector::DownVector);
-  const FQuat LowerCorrection=FQuat::FindBetweenNormals(CurrentShin,(Target-Lower->GetComponentLocation()).GetSafeNormal());
-  Lower->SetWorldRotation(FQuat::Slerp(FQuat::Identity,LowerCorrection,Weight)*Lower->GetComponentQuat());
- }
-}
-void AHollow::AnimateFace(float D){
- if(GetNetMode()==NM_DedicatedServer||Joints.Num()!=11)return;
- FaceClock+=D;
- if(FaceClock<.12f)return;
- FaceClock=0;
- auto PC=GetWorld()->GetFirstPlayerController();
- if(!PC||!PC->PlayerCameraManager||FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation())>650*650)return;
- static auto Load=[](const TCHAR* File){
-  TArray<float> A;TArray<uint8> Bytes;
-  if(FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/File))&&Bytes.Num()%4==0){
-   A.SetNumUninitialized(Bytes.Num()/4);FMemory::Memcpy(A.GetData(),Bytes.GetData(),Bytes.Num());
-  }
-  return A;
- };
- static const auto W=Load(TEXT("Ward/Expression.bin")),Keys=Load(TEXT("Ward/Act.bin"));
- if(Keys.Num()!=57200)return;
- for(auto Child:Joints[2]->GetAttachChildren()){
-  auto Mesh=Cast<UProceduralMeshComponent>(Child);
-  if(!Mesh||!Mesh->ComponentHasTag(TEXT("Expression")))continue;
-  auto Section=Mesh->GetProcMeshSection(0);
-  if(!Section||Section->ProcVertexBuffer.Num()*6!=W.Num())continue;
-  if(RestFace.IsEmpty()){
-   for(auto& V:Section->ProcVertexBuffer)RestFace.Add(V.Position);
-   UE_LOG(LogTemp,Display,TEXT("Face capture active %d vertices"),RestFace.Num());
-  }
-  int Frame=(int(GetWorld()->GetTimeSeconds()*45)+int(GetUniqueID()%1100)*71)%1100;
-  auto K=Keys.GetData()+52*Frame;
-  TArray<FVector> Points=RestFace;
-  for(int i=0;i<Points.Num();i++){
-   auto& V=Points[i];auto B=W.GetData()+6*i;
-   int L=V.Y>0?1:0;
-   float Blink=FMath::Clamp(K[13+L]+.35f*K[15+L]-.2f*K[17+L]+.8f*Flinch,-.2f,1.f);
-   float Jaw=FMath::Clamp(.11f+K[24]-.4f*K[36]+.64f*Strike,0.f,1.f);
-   float Brow=FMath::Exp(-.55f*FMath::Square(float(V.Z-18)))*FMath::Clamp(float(V.X-5)*.4f,0.f,1.f);
-   V.Z+=Brow*(K[0]+.5*K[3+L]-K[1+L]-.55*Strike)+Blink*(.32*B[2]-.68*B[1]);
-   V.Z+=B[4]*(.45*K[22+L]+.35*K[43+L]+.43*Strike)+B[5]*(.3*K[37+L]-.45*K[39+L]);
-   V.Z-=B[0]*(1.65*Jaw+.36*K[45+L]);
-   V.X+=B[0]*(.62*K[25]-.61*Jaw)+B[5]*(.6*K[29]+.35*K[28])+.22*B[4]*K[19];
-   V.Y+=B[0]*.65*(K[27]-K[26])+B[5]*(L?1:-1)*(.55*K[49+L]+.3*Strike);
-  }
-  Mesh->UpdateMeshSection(0,Points,TArray<FVector>(),TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>());
- }
-}
-void AHollow::Tick(float D){
- Super::Tick(D);auto S=GetWorld()->GetGameState<AField>();if(!S||S->Phase>=3||Kind<0)return;
- const bool NewStrike=Wind>0&&!LastWind;LastWind=Wind>0;
- if(Health>0&&S->District>=0&&GetNetMode()!=NM_DedicatedServer&&(NewStrike||(GroanTimer-=D)<=0)){
-  GroanTimer=5.f+FMath::FRandRange(0.f,8.f)+(Kind>=3?1.5f:0.f);
-  if(auto PC=GetWorld()->GetFirstPlayerController())if(auto Pawn=PC->GetPawn()){
-   if(FVector::DistSquared(Pawn->GetActorLocation(),GetActorLocation())<FMath::Square(3000.)){
-    const int32 Voice=(Variation+Kind+(NewStrike?1:0)+FMath::RandRange(0,3))%4;
-    const FString Name=FString::Printf(TEXT("Zombie%s%d"),NewStrike?TEXT("Attack"):TEXT("Groan"),Voice);
-    USoundBase* Recording=CombatRecording(Name);
-    if(!Recording)Recording=BlackwoodSound(FString::Printf(TEXT("Zombie%s%d"),NewStrike?TEXT("Attack"):TEXT("Groan"),Voice%2));
-    if(!Recording)Recording=CreateAtmosphere(this,(NewStrike?8:3)+Kind);
-    const float VoicePitch[]={.94f,1.16f,.83f,.72f,.59f};
-    const float Pitch=VoicePitch[Kind]*RecordingPitch(this,.94f,1.06f);
-    PlaySpatialCombat(this,Recording,GetActorLocation()+FVector(0,0,150),NewStrike?.52f:.32f,Pitch);
-   }
-  }
- } if(Health<=0){
-  if(!Joints.Num())return;
-  Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-  bool Start=Down==0;Down+=D;
-  if(!Start||Joints.Num()!=11)return;
-  const int Parent[]={0,0,1,0,3,1,5,0,7,1,9};
-  UBoxComponent* Bodies[11];
-  FVector Anchor[11];
-  for(int j=0;j<11;j++){
-   int Type=j<3?j:3+(j-3)%4;
-   const FVector Center[]={{0,0,91},{0,0,28},{3,0,12},{0,0,-21},{2,0,-23},{0,0,-15},{0,0,-18}};
-   const FVector Radius[]={{11,16,10},{12,18,23},{10,9,12},{8,8,20},{7,6,23},{6,6,15},{5,5,18}};
-   const float Kg[]={14,26,5,8,5,3,2};
-   auto Pose=Joints[j]->GetComponentTransform();
-   Anchor[j]=Pose.GetLocation();
-   if(j==1)Anchor[j]=Pose.TransformPosition(FVector(0,0,7));
-   auto Body=NewObject<UBoxComponent>(this);
-   Bodies[j]=Body;
-   Body->InitBoxExtent(Radius[Type]);
-   Pose.SetLocation(Pose.TransformPosition(Center[Type]));
-   Body->SetWorldTransform(Pose);
-   Body->SetCollisionObjectType(ECC_PhysicsBody);
-   Body->SetCollisionResponseToAllChannels(ECR_Ignore);
-   Body->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
-   Body->SetCollisionResponseToChannel(ECC_WorldDynamic,ECR_Block);
-   Body->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
-   Body->SetLinearDamping(.38f);Body->SetAngularDamping(2.2f);
-   Body->RegisterComponent();Body->SetMassOverrideInKg(NAME_None,Kg[Type],true);
-   Body->SetSimulatePhysics(true);
-  }
-  for(int j=10;j>=0;j--){
-   Joints[j]->AttachToComponent(Bodies[j],FAttachmentTransformRules::KeepWorldTransform);
-   if(j){
-    int Type=j<3?j:3+(j-3)%4;
-    const float Swing[]={0,23,38,48,59,76,61};
-    const float SideLimit[]={0,19,27,34,6,65,9};
-    const float Twist[]={0,23,45,28,5,45,12};
-    auto Joint=NewObject<UPhysicsConstraintComponent>(this);
-    Joint->SetWorldLocationAndRotation(Anchor[j],Bodies[j]->GetComponentQuat());
-    Joint->SetDisableCollision(true);
-    Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited,Swing[Type]);
-    Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Limited,SideLimit[Type]);
-    Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Limited,Twist[Type]);
-    Joint->RegisterComponent();
-    Joint->SetConstrainedComponents(Bodies[Parent[j]],NAME_None,Bodies[j],NAME_None);
-   }
-   Bodies[j]->SetPhysicsLinearVelocity(Impact.GetClampedToMaxSize(520)*.48+FVector(0,0,45));
-  }
-  Bodies[1]->AddImpulseAtLocation(Impact.GetClampedToMaxSize(640)*12,Anchor[2]);
-  UE_LOG(LogTemp,Display,TEXT("Chaos active pelvis %d skull %d"),Bodies[0]->IsSimulatingPhysics(),Bodies[2]->IsSimulatingPhysics());
-  return;
- }
- if(PrevHealth>Health)Flinch=1;
- AnimateFace(D);
- PrevHealth=Health;Flinch=FMath::Max(0.f,Flinch-D*5.4f);
- FQuat PreviousPose[11];
- const bool BlendPose=Joints.Num()==11&&GetNetMode()!=NM_DedicatedServer;
- if(BlendPose)for(int Joint=1;Joint<11;Joint++)PreviousPose[Joint]=Joints[Joint]->GetRelativeRotation().Quaternion();
- const auto* WalkData=Captured(Kind);
- if(Kind==1&&Joints.Num()==11){RunPhase+=D*(11.f+.55f*(Variation%6))*SpeedVariant()*(.86f+.14f*S->Difficulty);float Swing=FMath::Sin(RunPhase),Lift=FMath::Cos(RunPhase);Strike=FMath::FInterpTo(Strike,Wind>0?1.f:0.f,D,12.f);Joints[1]->SetRelativeLocation(FVector(0,0,88+3.5f*FMath::Abs(Lift)));Joints[1]->SetRelativeRotation(FRotator(-23-12*Strike,3*Swing,4*Swing));Joints[2]->SetRelativeRotation(FRotator(13+10*Flinch,-4*Swing,0));for(int n=0;n<2;n++){float Side=n?-1.f:1.f;int I=3+4*n;Joints[I]->SetRelativeRotation(FRotator(48*Swing*Side+9,0,2*Side));Joints[I+1]->SetRelativeRotation(FRotator(-15-64*FMath::Max(0.f,Lift*Side),0,0));Joints[I+2]->SetRelativeRotation(FRotator(FMath::Lerp(-33*Swing*Side+23,105.f,Strike),0,10*Side));Joints[I+3]->SetRelativeRotation(FRotator(-60+48*Strike,0,0));}}else if(WalkData&&Joints.Num()==11){
-  float Speed=(Kind==1?1.42f:Kind==3?.81f:1.0f)*SpeedVariant();
-  Speed*=.93f+.025f*(Variation%5);
-  Stride=FMath::Fmod(Stride+D*30*Speed,static_cast<float>(WalkData->Frames));
-  int A=FMath::FloorToInt(Stride),B=(A+1)%WalkData->Frames;
-  auto Key=[&](int j){return FMath::Lerp(WalkData->V[A*17+j],WalkData->V[B*17+j],Stride-A);};
-  Strike=FMath::FInterpTo(Strike,Wind>0?1.f:0.f,D,12.f);
-  Joints[1]->SetRelativeLocation(FVector(0,0,90+FMath::Clamp(Key(0),-5.f,4.f)));
-  Joints[1]->SetRelativeRotation(FRotator(Key(1)-14*Strike+18*Flinch-3*(Variation%4),Key(2),Key(3)+(Variation%2?4.f:-4.f)*(Variation%3)));
-  const float Twitch=FMath::Sin(GetWorld()->GetTimeSeconds()*32+Kind)*FMath::Pow(FMath::Max(0.f,FMath::Sin(GetWorld()->GetTimeSeconds()*1.7f+Variation)),14.f)*(2.5f+Variation%4);
-  Joints[2]->SetRelativeRotation(FRotator(Key(4)+24*Flinch+Twitch,-Key(2)*.65-9*Flinch,-Key(3)+5+Twitch*.4f));
-  for(int n=0;n<2;n++){
-   int I=3+4*n,K=5+6*n;
-   const float Limp=(Variation%3==1&&n==0||Variation%3==2&&n==1)?.65f:1.f; Joints[I]->SetRelativeRotation(FRotator(Key(K)*Limp,0,Key(K+2)*.68));
-   Joints[I+1]->SetRelativeRotation(FRotator(Key(K+1)*Limp-8*(1-Limp),0,0));
-   float Swing=FMath::Lerp(Key(K+3),109.f,Strike);
-   Joints[I+2]->SetRelativeRotation(FRotator(Swing,0,Key(K+5)*(.56-.48*Strike)));
-   Joints[I+3]->SetRelativeRotation(FRotator(Key(K+4)*(1-.8*Strike),0,0));
-  }
- }else{
-
- Stride+=D*(Kind==1?10:6);
- if(Joints.Num()==11){
-  float A=FMath::Sin(Stride),B=FMath::Cos(Stride);
-  float Limp=FMath::Sin(Stride*.51f+Kind*2);
-  Joints[1]->SetRelativeLocation(FVector(0,0,89+1.7*FMath::Cos(Stride*2)+Limp));
-  Joints[1]->SetRelativeRotation(FRotator(-13+4*B-8*(Wind>0)+17*Flinch,9*A,4*A+4*Limp));
-  Joints[2]->SetRelativeRotation(FRotator(12+5*A+3*Limp+22*Flinch,-6*B-19*Flinch,6*B+5*Limp));
-  for(int n=0;n<2;n++){
-   float F=n?-1:1;
-   Joints[3+n*4]->SetRelativeRotation(FRotator(32*A*F+9,0,0));
-   Joints[4+n*4]->SetRelativeRotation(FRotator(-9-38*FMath::Max(0.f,B*F),0,0));
-   Joints[5+n*4]->SetRelativeRotation(FRotator((Wind>0?96:39)+24*A*F+Kind*4+F*17+Limp*10,0,9*F));
-   Joints[6+n*4]->SetRelativeRotation(FRotator(26+8*B,10*F,0));
-  }
- }
- }
- if(BlendPose){
-  const float Alpha=1.f-FMath::Exp(-D*(Flinch>0?28.f:21.f));
-  for(int Joint=1;Joint<11;Joint++)Joints[Joint]->SetRelativeRotation(FQuat::Slerp(PreviousPose[Joint],Joints[Joint]->GetRelativeRotation().Quaternion(),Alpha));
- }
- if(GetNetMode()!=NM_DedicatedServer)PlantHollowFeet(this);
- if(!HasAuthority())return;
- FVector Pos=GetActorLocation(),Goal=Gen;const AActor* Prey=S;const FRotator Facing=GetActorRotation();
- // In Blackridge one in four infected goes for the generator unless a survivor is close.
- double Best=S->District==6&&Variation%4!=0?100000.:740.;
- for(TActorIterator<ARunner> It(GetWorld());It;++It){
-  if(It->Life<=0)continue;
-  double Dist=FVector::Dist(Pos,It->GetActorLocation());if(Dist<Best){Goal=It->GetActorLocation();Best=Dist;Prey=*It;}
- }
- FVector Diff=Goal-Pos;Diff.Z=0;
- SetActorRotation(Diff.Rotation());Cool-=D;
- if(Wind>0){
-  Wind-=D;if(Wind<=0&&FVector::Dist2D(Target,Pos)<225){
-   if(Target.Equals(Gen))S->Grid-=S->District==6?3:6;
-   else for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->Life>0&&It->Immunity<=0&&FVector::Dist(It->GetActorLocation(),Target)<147){
-    It->Life=FMath::Max(0,It->Life-FMath::RoundToInt((Kind==4?38:Kind==1?12:Kind==3?28:Kind==2?19:15)*(S->Difficulty==0?.7f:S->Difficulty==1?1.f:S->Difficulty==2?1.25f:1.55f)));It->Recovery=0;
-    if(It->Life==0){It->Bleed=25;It->Helping=false;It->GetCharacterMovement()->DisableMovement();}
-   }
-  }
-  return;
- }
- if(Diff.Size()<175&&Cool<=0){Wind=Kind>=3?.83f:Kind==1?.24f:.37f;Cool=Kind==4?3.4f:Kind==1?.9f:Kind==3?2.f:1.42f;Target=Goal;return;}
- float Speeds[]={141,246,159,110,132};
-  FVector StepDir=Diff.Size()<155?FVector::ZeroVector:Diff.GetSafeNormal()*Speeds[Kind]*SpeedVariant()*(.86f+.14f*S->Difficulty);
- // Follow the shared route through streets, alleys and doorways. Headings are held
- // briefly, and neighbours push apart so a pack spreads across the road.
- if(S->District==6&&!StepDir.IsNearlyZero()){
-  if((NavigationPoll-=D)<=0){
-   NavigationPoll=.16f+.01f*(Variation%5);
-   NavigationHeading=StepDir.GetSafeNormal();
-   if(S->TownNav.IsValid()){
-    FVector Point;
-    const bool Direct=Diff.Size()<600&&S->TownNav->Sight(FVector2D(Pos.X,Pos.Y),FVector2D(Goal.X,Goal.Y));
-    if(!Direct&&S->TownNav->Next(S->TownNav->Route(Prey,Goal,GetWorld()->GetTimeSeconds()),Pos,Point))NavigationHeading=(Point-Pos).GetSafeNormal2D();
-   }
-   FVector Apart=FVector::ZeroVector;
-   for(TActorIterator<AHollow> Other(GetWorld());Other;++Other){
-    if(*Other==this||Other->Health<=0)continue;
-    const FVector Away=(Pos-Other->GetActorLocation())*FVector(1,1,0);const double Gap=Away.Size();
-    if(Gap<110)Apart+=(Gap>1?Away/Gap:FVector(FMath::Cos(float(Variation)),FMath::Sin(float(Variation)),0))*(1-Gap/110);
-   }
-   NavigationHeading=(NavigationHeading+Apart.GetClampedToMaxSize(.75)).GetSafeNormal2D();
-  }
-  if(!NavigationHeading.IsNearlyZero())StepDir=NavigationHeading*StepDir.Size();
-  SetActorRotation(FMath::RInterpTo(Facing,StepDir.Rotation(),D,9.f));
- }
- Vertical-=2000*D;FHitResult HitInfo;
- AddActorWorldOffset((StepDir+Push+FVector(0,0,Vertical))*D,true,&HitInfo);
- Push=FMath::VInterpTo(Push,FVector::ZeroVector,D,6);
- if(HitInfo.bBlockingHit){
-  if(HitInfo.ImpactNormal.Z>.6){Vertical=0;AddActorWorldOffset(StepDir*D,true,&HitInfo);}
-  if(HitInfo.bBlockingHit&&HitInfo.ImpactNormal.Z<.4){
-   if(HitInfo.GetComponent()&&HitInfo.GetComponent()->ComponentHasTag(TEXT("Board"))&&Cool<=0){
-    auto P=HitInfo.GetComponent()->GetComponentLocation();// A barricade takes three hits, boards take one.
-    const int32 Removed=S->Parts.RemoveAll([P](auto& E){return E.Point.Equals(P,2)&&(E.Kind!=8||++E.Wear>=3);});if(Removed){S->BuildParts();S->Network();}Cool=2;
-   }else{
-    if(Vertical==0&&!(HitInfo.GetComponent()&&HitInfo.GetComponent()->ComponentHasTag(TEXT("DistrictBuilding"))))Vertical=665;
-    if(S->District==6)AddActorWorldOffset(FVector::VectorPlaneProject(StepDir,HitInfo.ImpactNormal.GetSafeNormal2D())*D,true);
-    else AddActorWorldOffset(FVector::CrossProduct(FVector::UpVector,StepDir)*D,true);
-   }
-  }
- }
- if(Pos.Z<-350)SetActorLocation(FVector(-1400,0,155));
+ Direct(D);
 }
 ARunner::ARunner(){
  bReplicates=true;PrimaryActorTick.bCanEverTick=true;
@@ -1090,7 +741,7 @@ ARunner::ARunner(){
 }
 void ARunner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
- DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);
+ DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Cans);DOREPLIFETIME(ARunner,LampOn);
 }
 void ARunner::ApplyGait(uint8 Mode){
  static const float Speeds[]={430,700,250,300};
@@ -1302,6 +953,65 @@ void ARunner::EndPlay(const EEndPlayReason::Type Reason){ if(NameEditor.IsValid(
  else StopRoom();
  Super::EndPlay(Reason);
 }
+// Colliders carry no material, so judge by what they belong to and where they are.
+static ESurface SurfaceOf(const FHitResult& H){
+ if(Cast<AHollow>(H.GetActor())||Cast<ARunner>(H.GetActor()))return ESurface::Flesh;
+ const auto C=H.GetComponent();if(!C)return ESurface::Stone;
+ if(C->ComponentHasTag(TEXT("Board"))||C->ComponentHasTag(TEXT("Torch")))return ESurface::Wood;
+ if(C->ComponentHasTag(TEXT("1")))return ESurface::Metal;
+ if(H.ImpactNormal.Z>.7&&H.ImpactPoint.Z<40){const FString Step=BlackwoodFootstep(H.ImpactPoint,0);return Step.Contains(TEXT("Wood"))?ESurface::Wood:Step.Contains(TEXT("Metal"))?ESurface::Metal:Step.Contains(TEXT("Ground"))?ESurface::Dirt:ESurface::Stone;}
+ if(const auto Box=Cast<UBoxComponent>(C)){const FVector E=Box->GetUnscaledBoxExtent();if(FMath::IsNearlyEqual(E.X,E.Y,3.)&&E.X>18&&E.X<48&&E.Z>140)return ESurface::Wood;if(FMath::Max(E.X,E.Y)<60)return ESurface::Metal;if(FMath::Min(E.X,E.Y)<8)return ESurface::Wood;}
+ return ESurface::Stone;
+}
+void ARunner::Hurt(int32 Damage,const FVector& From){
+ if(Life<=0)return;Life=FMath::Max(0,Life-Damage);Recovery=0;Stress=FMath::Min(1.2f,Stress+Damage*.014f);
+ if(Life==0){Bleed=25;Helping=false;ReloadTime=0;GetCharacterMovement()->DisableMovement();}
+}
+void ARunner::BeginReload(){
+ if(Tool<2||Tool>5||ReloadTime>0||Clip>=Capacity(Tool))return;
+ const int32* Stock=Spare(Tool);if(Stock&&*Stock<=0)return;
+ ReloadEmpty=Clip<=0;ReloadLength=Tool==3?.74f:(Tool==5?2.35f:Tool==2?1.85f:1.4f)*(ReloadEmpty?1.f:.86f);ReloadTime=ReloadLength;
+}
+void ARunner::StepReload(float D){
+ if(ReloadTime<=0||(ReloadTime-=D)>0)return;
+ ReloadTime=0;int32* Stock=Spare(Tool);const int32 Most=Capacity(Tool);
+ if(Tool==3){ // one shell at a time until full, empty or interrupted
+  if(Shells>0&&Clip<Most){Clip++;Shells--;}
+  if(Shells>0&&Clip<Most)ReloadTime=ReloadLength=.54f;else if(ReloadEmpty)Cool=.55f;
+  return;
+ }
+ const int32 Load=Stock?FMath::Min(Most-Clip,*Stock):Most-Clip;Clip+=Load;if(Stock)*Stock-=Load;
+}
+bool ARunner::Indoors() const{
+ FHitResult Roof;const FVector Ear=GetActorLocation()+FVector(0,0,70);return GetWorld()->LineTraceSingleByObjectType(Roof,Ear,Ear+FVector(0,0,460),FCollisionObjectQueryParams(ECC_WorldStatic));
+}
+FVector ARunner::Muzzle() const{
+ static const FVector Ends[]={FVector::ZeroVector,FVector::ZeroVector,FVector(17,0,3.6),FVector(69,0,.8),FVector(35,0,1.5),FVector(84.5,-.2,1.9)};
+ const FVector End=Ends[FMath::Clamp(Tool,0,5)];
+ if(IsLocallyControlled())return View->GetComponentTransform().TransformPosition(End);
+ return Carry?Carry->GetComponentTransform().TransformPosition(End):GetActorLocation()+FVector(0,0,48)+GetBaseAimRotation().Vector()*60;
+}
+// Hands and sound follow the same clock: each cue fires as the motion reaches it.
+void ARunner::ReloadCues(float T,bool Mine){
+ auto F=AGunFX::Get(this);if(!F)return;if(T<=0||T<LastCue)LastCue=0;if(T<=0)return;
+ auto At=[&](float When,const FString& Name,float Volume){if(LastCue<When&&T>=When){if(Mine)F->Cue(Name,Volume,FMath::FRandRange(.97f,1.03f));else F->At(Name,GetActorLocation()+FVector(0,0,40),Volume,1,0);}};
+ if(Tool==3)At(.47f,F->Vary(TEXT("ShellIn"),4),.95f);
+ else if(Tool==2||Tool==5){const TCHAR* Kind=Tool==5?TEXT("Rifle"):TEXT("Pistol");At(.21f,FString(TEXT("MagOut"))+Kind,.9f);At(.665f,FString(TEXT("MagIn"))+Kind,.95f);if(ReloadEmpty)At(.75f,Tool==5?TEXT("BoltRifle"):TEXT("SlidePistol"),.9f);}
+ else{At(.2f,TEXT("MagOutRifle"),.7f);At(.7f,TEXT("MagInRifle"),.7f);}
+ LastCue=T;
+}
+// Each gun kicks in its own way: the pistol snaps up and settles, the shotgun shoves, the
+// rifle climbs hard for a few rounds and then wanders.
+void ARunner::Recoil(){
+ struct FKick {float Climb,Side,Shove,Flip,Lean,Lens,Shake;};
+ static const FKick Kicks[]={{},{},{1.35f,.42f,4.6f,10.5f,2.6f,1.1f,.38f},{4.9f,1.05f,12.5f,14.f,5.5f,5.2f,.9f},{1,.25f,4,5,1.2f,1,.32f},{.62f,.36f,3.3f,2.5f,1.7f,.95f,.27f}};
+ const FKick& K=Kicks[Tool];Burst=SinceShot<.3f?Burst+1:0;SinceShot=0;const float Steady=1-.32f*Zoom,Phase=Tool==5?(Burst<5?1.3f:.72f):1.f;
+ PunchTarget=FMath::Min(PunchTarget+K.Climb*Phase*Steady*FMath::FRandRange(.88f,1.12f),Tool==3?6.5f:5.f);
+ SideTarget=FMath::Clamp(SideTarget+((Tool==5?FMath::Sin(Burst*.62f)*1.1f:0)+FMath::FRandRange(-1.f,1.f))*K.Side*Steady,-3.f,3.f);
+ Back.Speed+=K.Shove*30*(1-.35f*Zoom);Rise.Speed+=K.Flip*26*(1-.62f*Zoom)*FMath::FRandRange(.9f,1.1f);Roll.Speed+=K.Lean*26*(FMath::RandBool()?1:-1)*(1-.5f*Zoom);Twist.Speed+=FMath::FRandRange(-1.f,1.f)*K.Lean*13*(1-.6f*Zoom);Zap.Speed+=K.Lens*24;
+ Trauma=FMath::Min(1.f,Trauma+K.Shake);Kick=1;Smoulder=FMath::Min(1.5f,Smoulder+(Tool==3?1.1f:Tool==5?.16f:.35f));
+ if(Tool==3){PumpClock=0;Pumped=false;Ejected=false;}
+}
 void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  auto S=GetWorld()->GetGameState<AField>();if(!S||S->District<0||S->Phase>=3||Aim.ContainsNaN())return;
  if(Act==61){Helping=false;return;}
@@ -1313,44 +1023,58 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
   int T=Act-30;if(T<6&&!(Owned&(1<<T)))return;
   if(Tool<6)Rounds[Tool]=Clip;Tool=T;ReloadTime=0;Clip=T<6?Rounds[T]:0;return;
  }
- if(Act==10&&Tool>=2&&Tool<=5&&ReloadTime<=0){ReloadTime=Tool==5?2.24f:Tool==2?1.78f:1.25f;return;}
+ if(Act==62||Act==63){LampOn=Act==62;return;}
+ if(Act==10){BeginReload();return;}
+ if(Act==50){ // take a stash
+  for(auto& Item:S->Supplies)if(!Item.Taken&&FVector::Dist2D(Item.Point,GetActorLocation())<260&&Cans<3){
+   Item.Taken=true;Cans++;S->Scrap+=Item.Kind==0?8:4;Shells=FMath::Min(48,Shells+(Item.Kind==1?14:6));Carbine=FMath::Min(240,Carbine+(Item.Kind==1?75:30));if(Item.Kind==1)Cells=FMath::Min(32,Cells+8);if(Item.Kind==2)Life=FMath::Min(100,Life+60);
+   Personal+=250;S->Points+=250;S->BuildSupplies();S->Noise(GetActorLocation(),700);S->ForceNetUpdate();break;
+  }
+  return;
+ }
+ if(Act==51){if(Cans>0&&S->Fuel<98&&FVector::Dist2D(GetActorLocation(),Gen)<380){Cans--;S->Fuel=FMath::Min(100.f,S->Fuel+45);Personal+=150;S->Points+=150;S->Network();}return;}
  if(Act>=40&&Act<=45&&FVector::Dist(GetActorLocation(),Bench)<460){
   int Prices[]={4,2,1,6,12,16};int Num=Act-40;
-  if(S->Scrap<Prices[Num]||(Num>2&&(Owned&(1<<Num))))return;
+  // Owned guns sell a refill of ammunition instead.
+  const bool Refill=Num>2&&(Owned&(1<<Num));if(Refill)Prices[Num]=3;if(S->Scrap<Prices[Num])return;if(Refill){S->Scrap-=3;int32& Stock=*Spare(Num);const int32 Most[]={0,0,0,48,32,240},More[]={0,0,0,12,8,60};Stock=FMath::Min(Most[Num],Stock+More[Num]);return;}
   S->Scrap-=Prices[Num];
-  if(Num==0)Life=FMath::Min(100,Life+40);
+    if(Num==0)Life=FMath::Min(100,Life+40);
   else if(Num==1)S->Torches+=2;else if(Num==2)S->Boards+=3;else Owned|=1<<Num;
   return;
  }
  if(Act!=1&&Act!=2)return;
- if(Cool>0||ReloadTime>0)return;
+ // A shotgun can stop loading and fire what it has.
+ if(ReloadTime>0){if(Tool!=3||Clip<=0)return;ReloadTime=0;Cool=0;}
+ if(Cool>0)return;
  FVector Start=Eye->GetComponentLocation(),Direction=Aim.Vector();
  bool Ranged=Tool>=2&&Tool<=5;
- if(Ranged&&Clip<=0){ReloadTime=Tool==5?2.24f:Tool==2?1.78f:1.25f;return;}
+ if(Ranged&&Clip<=0){BeginReload();return;}
  if(Ranged&&Act==2)return;
- if(Ranged){Clip--;Shots++;}bool ConnectedShot=false,HeadshotShot=false;
- float Rate[]={.3f,.38f,.19f,.83f,.44f,.115f,.24f,.27f,.26f};Cool=Rate[Tool];
+ if(Ranged){Clip--;Shots++;static const float Loud[]={0,0,2700,4300,2300,3700};S->Noise(GetActorLocation(),Loud[Tool]*(Indoors()?.75f:1.f));}bool ConnectedShot=false,HeadshotShot=false;
+ float Rate[]={.42f,.38f,.17f,.86f,.44f,.105f,.24f,.27f,.26f};Cool=Rate[Tool];
  FCollisionQueryParams Params(SCENE_QUERY_STAT(Shot),false,this);
- FHitResult H;FVector End=Start+Direction*(Ranged?4800:500);
- int Traces=Tool==3?8:1;
+ FHitResult H;FVector End=Start+Direction*(Ranged?10000:Tool==0?235:500);
+ int Traces=Tool==3?8:1;TArray<FShotMark> Marks;
  for(int j=0;j<Traces;j++){
-  FVector RayEnd=j?Start+FMath::VRandCone(Direction,.099f)*1800:End;
+  FVector RayEnd=j?Start+FMath::VRandCone(Direction,.052f)*6000:End;
   bool Found=GetWorld()->LineTraceSingleByChannel(H,Start,RayEnd,ECC_Visibility,Params);
-  if(!j&&Ranged)S->Impact(Start+Direction*64+FVector(0,0,-12),Found?H.ImpactPoint:End,Tool);
+  FShotMark& Seen=Marks.AddDefaulted_GetRef();Seen.Point=Found?H.ImpactPoint:RayEnd;Seen.Normal=Found?H.ImpactNormal:FVector::UpVector;Seen.Surface=uint8(Found?SurfaceOf(H):ESurface::None);
   if(!Found)continue;
-  if(auto Ally=Cast<ARunner>(H.GetActor())){if(S->FriendlyFire&&Ally!=this&&Ally->Life>0&&Ally->Immunity<=0&&(Ranged||Tool==0)){int Damage[]={20,0,12,8,16,12};Ally->Life=FMath::Max(0,Ally->Life-Damage[Tool]);Ally->Recovery=0;if(Ally->Life==0){Ally->Bleed=25;Ally->Helping=false;Ally->GetCharacterMovement()->DisableMovement();}}continue;} if(AHollow* Z=Cast<AHollow>(H.GetActor())){
-   int Damage[]={46,15,31,22,41,29,0,0,0};
-   float Height=H.ImpactPoint.Z-Z->GetActorLocation().Z;
-   bool Head=Ranged&&Height>52*Z->GetActorScale3D().Z;
+  if(auto Ally=Cast<ARunner>(H.GetActor())){Seen.Surface=uint8(ESurface::Flesh);if(S->FriendlyFire&&Ally!=this&&Ally->Life>0&&Ally->Immunity<=0&&(Ranged||Tool==0)){int Damage[]={20,0,12,6,16,12};Ally->Hurt(Damage[Tool],GetActorLocation());}continue;}
+  if(AHollow* Z=Cast<AHollow>(H.GetActor())){
+   static const float Damage[]={58,18,34,21,46,31,0,0,0};
+   const float Far=Tool==3?FMath::GetMappedRangeValueClamped(FVector2f(800,2400),FVector2f(1,.3f),H.Distance):Tool==2?FMath::GetMappedRangeValueClamped(FVector2f(2500,5000),FVector2f(1,.65f),H.Distance):1;
    if(Z->Health>0){
-    if(Ranged&&!ConnectedShot){Hits++;ConnectedShot=true;}if(Head&&!HeadshotShot){Headshots++;HeadshotShot=true;}Z->Hit(Damage[Tool]*(Head?2:1)*(4+Rank)/4,Direction);
+    bool Head=false;if(Ranged&&!ConnectedShot){Hits++;ConnectedShot=true;}
+    Z->Shot(H,Direction,Tool,Damage[Tool]*Far*(4+Rank)/4,Head,H.Distance);if(!Ranged)Head=false;
+    if(Head&&!HeadshotShot){Headshots++;HeadshotShot=true;}Seen.Surface=uint8(Head?ESurface::Head:ESurface::Flesh);
     int Earn=(Head?40:10)*(S->Bonus>0?2:1);Personal+=Earn;S->Points+=Earn;
-    if(Z->Health<=0){Eliminations++;Personal+=(Z->Kind==4?500:100)*S->Combo*(S->Bonus>0?2:1);}
-   }
-   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<460)It->Hit(38,Direction);
+    if(Z->Health<=0){Eliminations++;Personal+=(Z->Kind==Brute?500:100)*S->Combo*(S->Bonus>0?2:1);}
+   }else Seen.Surface=uint8(ESurface::Flesh);
+   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<460)It->Hit(40,Direction);
    continue;
   }
-  if(Tool==1&&S->Scrap>0&&S->Grid<250&&H.GetComponent()->ComponentHasTag(TEXT("1"))){S->Grid=FMath::Min(250,S->Grid+40);S->Scrap--;return;}
+  if(Tool==1&&S->Scrap>0&&S->Grid<250&&H.GetComponent()->ComponentHasTag(TEXT("1"))){S->Grid=FMath::Min(250,S->Grid+40);S->Scrap--;break;}
   if(Tool==0||Tool>=6){
    if(Act==1){
     for(int k=0;k<S->Parts.Num();k++)if(FVector::Dist(S->Parts[k].Point,H.ImpactPoint)<91){
@@ -1363,10 +1087,11 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
     for(TActorIterator<ARunner> It(GetWorld());It;++It)if(FVector::Dist2D(P,It->GetActorLocation())<95)return;
     for(auto& Item:S->Parts)if(FVector::Dist(Item.Point,P)<84)return;
     int Cost=Tool==8?2:1;int32& Stock=Tool==7?S->Torches:S->Boards;if(Stock<Cost)return;
-    Stock-=Cost;FPart B;B.Point=P;B.Kind=Tool;S->Parts.Add(B);S->BuildParts();S->Network();
+    Stock-=Cost;FPart B;B.Point=P;B.Kind=Tool;S->Parts.Add(B);S->BuildParts();S->Network();S->Noise(P,650);
    }
   }
  }
+ if(Ranged||Tool==0)S->Volley(this,Start,uint8(Tool),Marks);
 }
 namespace Night {
 static const TCHAR* GraphicsNames[]={TEXT("Low"),TEXT("High"),TEXT("Melt My GPU"),TEXT("Cinematic")};
@@ -1435,7 +1160,7 @@ static TArray<FMenuRow> Rows(ARunner* P,AField* S){
   Add(10,P->Invite.IsEmpty()?TEXT("Controls"):TEXT("Copy room invite"),.321,.63,.358);
   Add(20,TEXT("Leave session"),.321,.71,.358);
  }else if(P->Menu==3){
-  const TCHAR* Names[]={TEXT("1   Heal             4"),TEXT("2   Torches       2"),TEXT("3   Boards         1"),TEXT("4   Shotgun"),TEXT("5   Arc Reel       12"),TEXT("6   Assault rifle")};
+  const TCHAR* Names[]={TEXT("1   Heal             4"),TEXT("2   Torches       2"),TEXT("3   Boards         1"),P->Owned&8?TEXT("4   Shells +12      3"):TEXT("4   Shotgun"),P->Owned&16?TEXT("5   Arc cells +8     3"):TEXT("5   Arc Reel       12"),P->Owned&32?TEXT("6   Rifle ammo +60  3"):TEXT("6   Assault rifle")};
   for(int j=0;j<6;j++)Add(1+j,Names[j],.25+.258*(j%2),.377+.088*(j/2),.236,.067);
   Add(7,P->Rank==3?TEXT("Damage MAX"):FString::Printf(TEXT("7  Damage +25%%    %d"),8+4*P->Rank),.25,.67,.238);
   Add(9,TEXT("Close supply"),.509,.67,.234);
@@ -1571,7 +1296,8 @@ void ARunner::Tick(float Dt){
   float Bend=Life<=0?1.f:bIsCrouched?.55f:0.f;
   Body->SetRelativeLocation(FVector(0,0,-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-Bend*43+Swing*2*FMath::Cos(2*Pace)));
   float Tilt=FMath::Clamp(float(FRotator::NormalizeAxis(GetBaseAimRotation().Pitch)),-48.f,52.f);
-  float Load=ReloadTime>0?FMath::Sin(PI*ReloadTime/(Tool==5?2.24f:Tool==2?1.78f:1.25f)):0;
+  float Load=ReloadTime>0?(Tool==3?.7f:FMath::Sin(PI*FMath::Clamp(ReloadTime/ReloadLength,0.f,1.f))):0;
+  if(!IsLocallyControlled())ReloadCues(ReloadTime>0?FMath::Clamp(1-ReloadTime/ReloadLength,.001f,1.f):0,false);
   if(!IsLocallyControlled()&&RemoteTool!=Tool){
    if(Carry){TArray<USceneComponent*> Old;Carry->GetChildrenComponents(true,Old);for(auto PartMesh:Old)PartMesh->DestroyComponent();Carry->DestroyComponent();}
    if(RemoteTool<0){auto Soft=Bulb(Bones[1],FVector(66,-24,85),FColor(200,220,239),155,9);Soft->SetVolumetricScatteringIntensity(0);}
@@ -1612,10 +1338,8 @@ void ARunner::Tick(float Dt){
  }
  if(HasAuthority()){
   Cool-=Dt;
-  if(ReloadTime>0){
-   ReloadTime-=Dt;
-   if(ReloadTime<=0){int Size[]={0,0,12,6,8,30,0,0,0};Clip=Size[Tool];ReloadTime=0;}
-  }
+  StepReload(Dt);
+  if(GaitMode==1&&GetVelocity().SizeSquared2D()>300000&&(Steps-=Dt)<=0){Steps=.5f;if(auto Night=GetWorld()->GetGameState<AField>())Night->Noise(GetActorLocation(),620);}
  }
  auto PC=Cast<APlayerController>(Controller);if(!PC||!PC->IsLocalController())return;
  auto S=GetWorld()->GetGameState<AField>();if(!S)return;
@@ -1808,7 +1532,7 @@ void ARunner::Tick(float Dt){
  if(Life>0&&GetCharacterMovement()->MovementMode==MOVE_None)GetCharacterMovement()->SetMovementMode(MOVE_Walking);
  if(GetNetMode()==NM_ListenServer&&Dir.IsEmpty()&&GetWorld()->URL.HasOption(TEXT("arena"))&&!FParse::Param(FCommandLine::Get(),TEXT("OfflineTest")))StartRoom(true);
  if(S->Phase>=3){
-  if((Click==21||Press(EKeys::Enter))&&HasAuthority()){TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();S->Wave=0;S->Clock=45;S->Phase=0;S->Points=0;S->Kills=0;S->Grid=250;S->Scrap=8;S->Boards=16;S->Torches=6;S->Pulse=0;S->Bonus=0;S->Combo=0;S->Chain=0;S->Parts.Reset();S->BuildParts();S->Network();int Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=47;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,8,30};P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->SetActorLocation(FVector(-800,162*Index++,100),false,nullptr,ETeleportType::TeleportPhysics);P->GetCharacterMovement()->SetMovementMode(MOVE_Walking);}Menu=0;return;}if(Click==20||Press(EKeys::Escape)){StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));}
+  if((Click==21||Press(EKeys::Enter))&&HasAuthority()){S->Fresh();Menu=0;return;}if(Click==20||Press(EKeys::Escape)){StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));}
   return;
  }
  if(Press(EKeys::Escape)){Menu=Menu==0?2:0;return;}
@@ -1826,6 +1550,12 @@ void ARunner::Tick(float Dt){
   Eye->SetWorldRotation(FMath::RInterpTo(Eye->GetComponentRotation(),FRotator(6,PC->GetControlRotation().Yaw,58),Dt,4));
   return;
  }View->SetVisibility(true,true);
+ if(Press(EKeys::E)&&Menu==0){
+  bool Took=false;auto Rustle=[&]{if(auto F=AGunFX::Get(this))F->Cue(TEXT("Draw"),1.1f,.85f);};
+  for(const auto& Item:S->Supplies)if(!Item.Taken&&FVector::Dist2D(Item.Point,GetActorLocation())<260){Took=true;if(Cans<3){Use(50,FRotator::ZeroRotator);Rustle();Status=Item.Kind==0?TEXT("Fuel can, scrap and some ammo"):Item.Kind==1?TEXT("Fuel can and plenty of ammo"):TEXT("Fuel can, medicine and some ammo");}else Status=TEXT("You can carry three fuel cans.");break;}
+  if(!Took&&Cans>0&&S->Fuel<98&&FVector::Dist2D(GetActorLocation(),Gen)<380){Took=true;Use(51,FRotator::ZeroRotator);Rustle();Status=TEXT("Generator refuelled");}
+  if(Took)return;
+ }
  if(Press(EKeys::E)&&(Menu==3||FVector::Dist(GetActorLocation(),Bench)<460)){Menu=Menu==3?0:3;return;}
  if(Menu==3){if(Click==9)Menu=0;else for(int j=0;j<7;j++)if(Press(Keys[j])||Click==j+1)Use(40+j,FRotator::ZeroRotator);return;}
  if(WaitRelease){if(Held(EKeys::LeftMouseButton)||Held(EKeys::RightMouseButton))return;WaitRelease=false;}
@@ -1835,7 +1565,8 @@ void ARunner::Tick(float Dt){
  float PreviewAngle=0;if(FParse::Value(FCommandLine::Get(),TEXT("Lens="),PreviewAngle)){float PreviewPitch=-5;FParse::Value(FCommandLine::Get(),TEXT("LensPitch="),PreviewPitch);PC->SetControlRotation(FRotator(PreviewPitch,PreviewAngle,0));}
  float Gain=.115f*Sensitivity*.01f*FMath::Lerp(1.f,AimPercent*.01f,Zoom);FRotator Aim=PC->GetControlRotation();Aim.Yaw+=X*Gain;Aim.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch)+Y*Gain*(Invert?-1.f:1.f),-88.,88.);Aim.Roll=0;
  // Recoil climbs and settles back on its own.
- {const float Before=Punch;Punch=FMath::FInterpTo(Punch,PunchTarget,Dt,26);PunchTarget=FMath::FInterpTo(PunchTarget,0,Dt,7);Aim.Pitch=FMath::Clamp(Aim.Pitch+Punch-Before,-88.,88.);}
+ {const float Before=Punch;Punch=FMath::FInterpTo(Punch,PunchTarget,Dt,30);PunchTarget=FMath::FInterpTo(PunchTarget,0,Dt,Tool==3?4.6f:Tool==5?5.5f:8.5f);Aim.Pitch=FMath::Clamp(Aim.Pitch+Punch-Before,-88.,88.);
+ const float Was=SidePunch;SidePunch=FMath::FInterpTo(SidePunch,SideTarget,Dt,26);SideTarget=FMath::FInterpTo(SideTarget,0,Dt,4);Aim.Yaw+=SidePunch-Was;}
  PC->SetControlRotation(Aim);
  LeadYaw+=X*Gain;LeadPitch+=Y*Gain*(Invert?-1.f:1.f);
  const FRotator Flat(0,Aim.Yaw,0);
@@ -1856,24 +1587,28 @@ void ARunner::Tick(float Dt){
  }
  if(Held(EKeys::LeftControl))Crouch();else UnCrouch();
  if(Press(EKeys::SpaceBar))Jump();if(!Held(EKeys::SpaceBar))StopJumping();
- if(Press(EKeys::F))Lamp->ToggleVisibility();
+ if(Press(EKeys::F)){Lamp->ToggleVisibility();Use(Lamp->IsVisible()?62:63,Aim);if(auto F=AGunFX::Get(this))F->Cue(TEXT("Dry0"),.35f,1.5f);}
  if(Press(EKeys::N))Use(20,Aim);
  if(Press(EKeys::R))Use(10,Aim);
  for(int j=0;j<9;j++)if(Press(Keys[j]))Use(30+j,Aim);
  if(Press(EKeys::MouseScrollUp)||Press(EKeys::MouseScrollDown)){
   int T=Tool;do{T=(T+(Press(EKeys::MouseScrollUp)?1:8))%9;}while(T<6&&!(Owned&(1<<T)));Use(T+30,Aim);
  }
- if(Shown!=Tool)BuildWeapon();
+ if(Shown!=Tool){const bool First=Shown<0;BuildWeapon();PumpClock=9;Pumped=Ejected=true;LoadHand=0;Predicted=Clip;Back.At=-7;Rise.At=-24;if(!First&&Tool<6)if(auto F=AGunFX::Get(this))F->Cue(TEXT("Draw"),.7f);}
  if(FParse::Param(FCommandLine::Get(),TEXT("PartnerStudy"))&&FParse::Param(FCommandLine::Get(),TEXT("LitLocalHost"))&&GetNetMode()==NM_ListenServer){for(TActorIterator<ARunner> It(GetWorld());It;++It)if(*It!=this){It->SetActorLocation(GetActorLocation()+FVector(268,-75,0));It->SetActorRotation(FRotator(0,113,0));}}
- float Rate[]={.31f,.39f,.20f,.84f,.46f,.13f,.26f,.29f,.28f};
- LocalDelay-=Dt;
- if(LocalDelay<=0&&ReloadTime<=0&&(Held(EKeys::LeftMouseButton)||(Tool>=6&&Held(EKeys::RightMouseButton))||(Rehearse&&Clock>9.6f&&Clock<11))){
-  const bool Live=Tool>=2&&Tool<6&&Clip>0;
-  Use(Held(EKeys::RightMouseButton)&&!Held(EKeys::LeftMouseButton)?2:1,Aim);LocalDelay=Rate[Tool];Kick=Tool>=2&&Tool<6&&!Live?0:1;
+ float Rate[]={.44f,.39f,.18f,.87f,.46f,.112f,.26f,.29f,.28f};
+ LocalDelay-=Dt;SinceShot+=Dt;HitFlash=FMath::Max(0.f,HitFlash-Dt*5);
+ if(HasAuthority()||ReloadTime>0||SinceShot>.45f)Predicted=Clip;
+ const bool Trigger=Held(EKeys::LeftMouseButton)||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11);
+ if(LocalDelay<=0&&(ReloadTime<=0||(Tool==3&&Clip>0))&&(Trigger||(Tool>=6&&Held(EKeys::RightMouseButton)))){
+  const bool Armed=Tool>=2&&Tool<6,Live=Armed&&Predicted>0;auto F=AGunFX::Get(this);
+  Use(Held(EKeys::RightMouseButton)&&!Trigger?2:1,Aim);LocalDelay=Rate[Tool];
   if(Live){
-   static const float Climb[]={0,0,.95f,2.9f,.8f,.50f};
-   PunchTarget=FMath::Min(PunchTarget+Climb[Tool]*(1-.3f*Zoom),5.f);LeadYaw+=FMath::FRandRange(-.35f,.35f);Trauma=FMath::Min(1.f,Trauma+(Tool==3?.62f:Tool==5?.24f:.34f));
-  }
+   if(!HasAuthority())Predicted--;
+   if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors());if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(FVector(5,1.6,5)),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(FVector(9,3,4.5)),At.GetUnitAxis(EAxis::Y),GetVelocity());}
+   Recoil();LeadYaw+=FMath::FRandRange(-.35f,.35f);
+  }else if(Armed){if(F)F->Cue(F->Vary(TEXT("Dry"),3),.8f);LocalDelay=.4f;Rise.Speed-=22;}
+  else Kick=1;
  }
  const bool Gun=Tool>=2&&Tool<6;
  Zoom=FMath::FInterpTo(Zoom,Gun&&(Held(EKeys::RightMouseButton)||FParse::Param(FCommandLine::Get(),TEXT("TestOptic")))&&ReloadTime<=0?1.f:0.f,Dt,16);
@@ -1885,16 +1620,25 @@ void ARunner::Tick(float Dt){
    if(Recording)UGameplayStatics::PlaySound2D(this,Recording,.17f,RecordingPitch(this,.94f,1.06f));
    else PlayStep(this,CreateAtmosphere(this,2),.17f);
   }else PlayStep(this,CreateAtmosphere(this,2),.17f);} Step+=Dt*(1.4+GetVelocity().Size2D()*.017);Kick=FMath::Max(0.f,Kick-7*Dt);
- float Duration=Tool==5?2.24f:Tool==2?1.78f:1.25f;
+ {const float Step60=FMath::Min(Dt,.05f)/3;for(int32 i=0;i<3;i++){Back.Run(Step60,270,21);Rise.Run(Step60,Tool==3?150:230,Tool==3?16:19);Roll.Run(Step60,190,15);Twist.Run(Step60,190,15);Zap.Run(Step60,330,27);}}
+ const float Duration=FMath::Max(.1f,ReloadLength);const bool Tube=Tool==3;
+ if(Tube&&LastCue>0&&ReloadTime<=0&&ReloadEmpty&&Clip>0){PumpClock=.12f;Pumped=false;Ejected=true;} // chamber the first shell
  if(HasAuthority()||ReloadTime<=0||FMath::Abs(SmoothReload-ReloadTime)>.14f)SmoothReload=ReloadTime;
  else SmoothReload=FMath::Max(0.f,FMath::FInterpTo(SmoothReload-Dt,ReloadTime,Dt,4.f));
  float T=FMath::Clamp(1.f-SmoothReload/Duration,0.f,1.f);
  if(GetNetMode()==NM_Standalone&&FParse::Param(FCommandLine::Get(),TEXT("LitTest")))FParse::Value(FCommandLine::Get(),TEXT("Pose="),T);
  auto Ease=[T](float A,float B){float Q=FMath::Clamp((T-A)/(B-A),0.f,1.f);return Q*Q*(3-2*Q);};
  bool Detailed=Tool==2||Tool==5;
- float Arc=Detailed?Ease(0,.21)-Ease(.78,1):FMath::Sin(T*PI);
+ {const float Was=LastCue;ReloadCues(ReloadTime>0?FMath::Max(T,.001f):0,true);
+  if(Detailed&&ReloadTime>0){if(Was<.21f&&LastCue>=.21f)Rise.Speed+=45;if(Was<.665f&&LastCue>=.665f){Rise.Speed+=95;Trauma=FMath::Min(1.f,Trauma+.16f);}if(ReloadEmpty&&Was<.75f&&LastCue>=.75f){Back.Speed+=55;Roll.Speed-=60;}}
+  if(Tube&&ReloadTime>0&&Was<.47f&&LastCue>=.47f){Rise.Speed+=42;Back.Speed-=18;Trauma=FMath::Min(1.f,Trauma+.1f);}}
+ LoadHand=FMath::FInterpTo(LoadHand,Tube&&ReloadTime>0?1.f:0.f,Dt,ReloadTime>0?10:8);PumpClock+=Dt;
+ if(Tube&&!Pumped&&PumpClock>=.17f){Pumped=true;if(auto F=AGunFX::Get(this))F->Cue(F->Vary(TEXT("Pump"),3),.95f);Back.Speed-=70;Rise.Speed+=70;Roll.Speed+=50;}
+ if(Tube&&!Ejected&&PumpClock>=.3f){Ejected=true;if(auto F=AGunFX::Get(this)){const FTransform At=View->GetComponentTransform();F->Eject(3,At.TransformPosition(FVector(6,4.6,2)),At.GetUnitAxis(EAxis::Y),GetVelocity());}}
+ float Arc=Tube?LoadHand:Detailed?Ease(0,.21)-Ease(ReloadEmpty?.8f:.74f,1):FMath::Sin(T*PI);
  float Pull=Ease(.2,.41)-Ease(.48,.71),Seat=Ease(.675,.718)-Ease(.718,.76);
- float Reach=Ease(.03,.194)-Ease(.735,.98),Cycle=Ease(.745,.815)-Ease(.815,.86);
+ float Reach=Ease(.03,.194)-Ease(.735,.98),Cycle=ReloadEmpty?Ease(.745,.815)-Ease(.815,.86):0;
+ const float Open=Tool==2?(ReloadTime>0?(ReloadEmpty?1-Ease(.765,.795):0):Predicted<=0?1:0):Cycle;
  if(Detailed){
   bool Long=Tool==5;
   FVector Mag(-Pull*(Long?5:1),-Pull*4,-Pull*(Long?31:24)+Seat*1.3);
@@ -1905,14 +1649,26 @@ void ARunner::Tick(float Dt){
     FVector Palm=Long?FVector(37,-2,-2):FVector(1,-2,-3);
     Piece->SetRelativeLocationAndRotation(Palm-R.RotateVector(Palm)+Hand*Reach+Mag+FVector(0,-7,1)*FMath::Sin(Reach*PI),R);
    }else if(Piece->ComponentHasTag(TEXT("Magazine")))Piece->SetRelativeLocation(Mag);
-   else if(Piece->ComponentHasTag(TEXT("Action")))Piece->SetRelativeLocation(FVector(-(Long?6:3)*(Cycle+Kick*.7),0,0));
+   else if(Piece->ComponentHasTag(TEXT("Action")))Piece->SetRelativeLocation(FVector(-(Long?6:3.4f)*FMath::Max(Open,FMath::Max(0.f,Kick*1.6f-.6f)),0,0));
+  }
+ }else if(Tube){
+  // The left hand works the pump, or fetches a shell, brings it under the receiver and thumbs it in.
+  auto Smooth=[](float X,float A,float B){const float Q=FMath::Clamp((X-A)/(B-A),0.f,1.f);return Q*Q*(3-2*Q);};
+  const float Slide=-10.f*(Smooth(PumpClock,.17f,.30f)-Smooth(PumpClock,.35f,.50f)),In=Ease(.04f,.44f),Push=Ease(.45f,.6f),Away=Ease(.64f,1.f);
+  const FVector Pouch(-30,-6,-33),Port(-29,.5f,-5.5f);const FVector Path=FMath::Lerp(FMath::Lerp(Pouch,Port,In)+FVector(6,0,2.6)*Push,Pouch,Away);
+  const FVector Move=FMath::Lerp(FVector(Slide,0,0),Path,LoadHand);const FRotator Wrist(14*LoadHand,-6*LoadHand,-24*LoadHand);const FVector Palm(38,-2,-3);
+  for(auto Piece:View->GetAttachChildren()){
+   const bool Hand=Piece->ComponentHasTag(TEXT("Support")),Shell=Piece->ComponentHasTag(TEXT("Magazine"));
+   if(Hand||Shell)Piece->SetRelativeLocationAndRotation(Palm-Wrist.RotateVector(Palm)+Move,Wrist);
+   else if(Piece->ComponentHasTag(TEXT("Action")))Piece->SetRelativeLocation(FVector(Slide*(1-LoadHand),0,0));
+   if(Shell)Piece->SetVisibility(LoadHand>.35f&&Push<.9f&&ReloadTime>0);
   }
  }
  FVector P=FMath::Lerp(FVector(53,17.2,-24.9),FVector(43.5,0,-13.5),Zoom);
  if(Tool==2)P=FMath::Lerp(FVector(43,13,-16),FVector(41,0,-6.3),Zoom);
  if(Tool==5)P=FMath::Lerp(FVector(44,15,-19),FVector(35,0,-13.5),Zoom);
  if(FParse::Param(FCommandLine::Get(),TEXT("StudyRifle"))&&GetNetMode()==NM_Standalone){Tool=5;Owned|=32;}
- P+=FVector(-5*Kick,(Detailed?-6:5)*Arc+.6*FMath::Sin(Step)*(1-Zoom),(Detailed?6:-13)*Arc+.42*FMath::Cos(Step*2)*(1-Zoom));
+ P+=FVector(-Back.At-(Tube?3*Arc:0),(Detailed?-6:Tube?-5:5)*Arc+.6*FMath::Sin(Step)*(1-Zoom),(Detailed?6:Tube?7:-13)*Arc-Rise.At*(Zoom>.5f?.12f:.04f)+.42*FMath::Cos(Step*2)*(1-Zoom));
  SwayX=FMath::FInterpTo(SwayX,FMath::Clamp(X*.12f,-1.7f,1.7f),Dt,10);
  SwayY=FMath::FInterpTo(SwayY,FMath::Clamp(Y*.12f,-1.6f,1.6f),Dt,10);
  P+=FVector(0,-SwayX,-SwayY)*(1-Zoom);
@@ -1937,25 +1693,27 @@ void ARunner::Tick(float Dt){
   auto Noise=[&](float Channel){return FMath::PerlinNoise1D(Breath*19+Channel*37.3f)*Trauma*Trauma*Weight;};
   Eye->SetRelativeLocation(FVector(0,Swing*3.1f*A,EyeHeight-Half+Lift*(2.6f+5.2f*A)*A+Dip*Weight+.35f*FMath::Sin(Breath*1.6f)*Weight));
   FRotator Look(Aim.Pitch-LeadPitch,Aim.Yaw-LeadYaw,0);
-  Look.Pitch+=-Lift*1.5f*A+Dip*.22f*Weight-Surge*Weight+.22f*FMath::Sin(Breath*1.6f+.8f)*Weight+Noise(1)*2.6f+Kick*.35f*Weight;
+  Look.Pitch+=-Lift*1.5f*A+Dip*.22f*Weight-Surge*Weight+.22f*FMath::Sin(Breath*1.6f+.8f)*Weight+Noise(1)*2.6f+Rise.At*.07f*Weight;
   Look.Yaw+=Swing*.85f*A+.16f*FMath::Sin(Breath*.9f)*Weight+Noise(2)*2.2f;
   Look.Roll=Swing*1.55f*A+Lean*Weight+.25f*FMath::Sin(Breath*.7f)*Weight+Noise(3)*3.4f;
   Look.Pitch=FMath::Clamp(Look.Pitch,-89.,89.);
   Eye->SetWorldRotation(Look);
  }
  // Pull the gun up when a wall leaves no room for it.
- FHitResult Near;const bool Tight=Gun&&GetWorld()->LineTraceSingleByChannel(Near,Eye->GetComponentLocation(),Eye->GetComponentLocation()+Aim.Vector()*82,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this));
+ FHitResult Near;const bool Tight=Gun&&GetWorld()->LineTraceSingleByObjectType(Near,Eye->GetComponentLocation(),Eye->GetComponentLocation()+Aim.Vector()*82,FCollisionObjectQueryParams(ECC_WorldStatic));
  Blocked=FMath::FInterpTo(Blocked,Tight?FMath::Clamp(1.25f-float(Near.Distance)/82,0.f,1.f):0,Dt,11);
  const float Loose=1-Zoom,Sprinting=FMath::Clamp((Rapid-470)/200.f,0.f,1.f)*Loose;
  P+=FVector(-13*Blocked-3*Sprinting,-1.3f*FMath::Sin(Gait+.6f)*StrideAmount*Loose-4*Sprinting,-4*Blocked-3.4f*Sprinting-1.5f*FMath::Abs(FMath::Sin(Gait+.5f))*StrideAmount*Loose+Dip*.25f*Loose);
  const float Scale=Tool==2?.85f:Tool==5?.65f:.51f;
- const FRotator Hold(4*Loose+6*Kick+(Detailed?10:18)*Arc-4*Seat+42*Blocked-9*Sprinting,-11*Loose+15*Arc-15*Sprinting,-31*Arc-1.2*SwayX*Loose+.62*Kick+3.2f*FMath::Sin(Gait)*StrideAmount*Loose-10*Sprinting);
+ const FRotator Hold(4*Loose+Rise.At+(Tool<2||Tool>5?6*Kick:0)+(Detailed?10:Tube?13:18)*Arc-4*Seat+42*Blocked-9*Sprinting,-11*Loose+Twist.At+(Tube?20:15)*Arc-15*Sprinting,(Tube?-34:-31)*Arc-1.2*SwayX*Loose+Roll.At+3.2f*FMath::Sin(Gait)*StrideAmount*Loose-10*Sprinting);
  const FQuat ToAim=Eye->GetComponentQuat().Inverse()*FRotator(Aim.Pitch,Aim.Yaw,0).Quaternion();
  View->SetRelativeLocation(ToAim.RotateVector(P*Scale));View->SetRelativeScale3D(FVector(Scale));
  View->SetRelativeRotation(ToAim*Hold.Quaternion());
  Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50,9*Loose,-11)));
  Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting,0).Quaternion());
- Eye->SetFieldOfView(LensWarp>0?104-32*Zoom:92-28*Zoom);
+ Eye->SetFieldOfView((LensWarp>0?104-32*Zoom:92-28*Zoom)-Zap.At);
+ // Hot barrels keep smoking for a moment.
+ Smoulder=FMath::Max(0.f,Smoulder-Dt*.75f);if(Gun&&Tool!=4&&SinceShot>.1f&&Smoulder>.08f&&(Wisp-=Dt)<=0){Wisp=.055f;if(auto F=AGunFX::Get(this))F->Wisp(Muzzle(),Smoulder);}
  if(Rehearse){
   static int32 Shot=0;static const float When[]={1.8f,3.4f,4.3f,5.6f,6.4f,7.8f,9.3f,9.75f,10.3f};
   if(Shot<int32(UE_ARRAY_COUNT(When))&&Clock>When[Shot]){Shot++;UE_LOG(LogTemp,Display,TEXT("BODYCAM %d speed %.0f lead %.1f,%.1f roll %.1f eye %.1f trauma %.2f fps %.0f"),Shot,Rapid,LeadYaw,LeadPitch,Eye->GetComponentRotation().Roll,Eye->GetRelativeLocation().Z,Trauma,1/FMath::Max(FrameSeconds,.001f));PC->ConsoleCommand(TEXT("shot showui"));}
@@ -1969,7 +1727,7 @@ void ARunner::Tick(float Dt){
    PC->SetControlRotation(FRotator(-6,0,0));
    for(int j=0;j<2;j++){
     auto Mob=GetWorld()->SpawnActor<AHollow>(GetActorLocation()+FVector(j?550:381,j?177:-62,10),FRotator(0,180,0));
-    if(Mob){Mob->Kind=(Which+j)%5;Mob->Make();}
+    if(Mob){Mob->Kind=(Which+j)%KindCount;Mob->Variation=Which*7+j;Mob->Make();}
    }
   }
   if(Choice==1&&Time>2.85){Choice++;UE_LOG(LogTemp,Display,TEXT("LIT TEST encounter"));PC->ConsoleCommand(TEXT("shot showui"));}
@@ -2001,6 +1759,30 @@ void ARunner::Tick(float Dt){
    else if(Now<70){if(Now%8==0)Report(TEXT("round"));}
    else PC->ConsoleCommand(TEXT("quit"));
   }
+ }
+ if(FParse::Param(FCommandLine::Get(),TEXT("LitSoak"))&&HasAuthority()&&S->TownNav.IsValid()&&IsLocallyControlled()){
+  // Plays the loop on its own: raids stashes, refuels, fights, and logs pacing, spawns and frame time.
+  static float Due=4,Shoot=0,Turn=0,Fast=1e9f,Worst=0;static int32 Frames=0,Peak=0,Runs=0;static double Began=0;const float Time=GetWorld()->GetTimeSeconds();
+  static float Length=0;if(Length==0){Length=150;FParse::Value(FCommandLine::Get(),TEXT("SoakTime="),Length);if(FParse::Param(FCommandLine::Get(),TEXT("SoakRush")))S->Clock=5;int32 From=0;if(FParse::Value(FCommandLine::Get(),TEXT("SoakWave="),From))S->Wave=From-1;}
+  if(!FParse::Param(FCommandLine::Get(),TEXT("SoakMortal")))Life=FMath::Max(Life,60);S->Grid=FMath::Max(S->Grid,60);
+  if(Time>3){if(!Frames++)Began=FPlatformTime::Seconds();Worst=FMath::Max(Worst,Dt);}
+  FVector Facing=GetActorLocation()+GetActorForwardVector()*500;AHollow* Foe=nullptr;double Gap=FParse::Param(FCommandLine::Get(),TEXT("SoakQuiet"))?500:2600;int32 Alive=0;
+  for(TActorIterator<AHollow> Z(GetWorld());Z;++Z){if(Z->Health<=0)continue;Alive++;const double G=FVector::Dist(Z->GetActorLocation(),GetActorLocation());if(G<Gap&&Z->Sees(this)){Gap=G;Foe=*Z;}}
+  const bool Armed=Foe!=nullptr;Peak=FMath::Max(Peak,Alive);
+  FVector Want=Gen+FVector(-260,160,0);if(S->Phase==0&&Cans<2)for(auto& I:S->Supplies)if(!I.Taken){Want=I.Point;break;}
+  if(FVector::Dist2D(Want,GetActorLocation())>190){FVector Point=Want;if(!S->TownNav->Sight(FVector2D(GetActorLocation()),FVector2D(Want)))S->TownNav->Next(S->TownNav->Route(S,Want,Time),GetActorLocation(),Point);AddMovementInput((Point-GetActorLocation()).GetSafeNormal2D(),1);Facing=Point+FVector(0,0,100);}
+  if(Foe)Facing=FMath::FRand()<.7f?Foe->SkullPoint():Foe->Chest();
+  PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),(Facing-Eye->GetComponentLocation()).Rotation(),Dt,9));
+  if(Foe&&(Shoot-=Dt)<=0){int32 Pick=Gap<650?3:Gap>1500?2:5;FParse::Value(FCommandLine::Get(),TEXT("SoakGun="),Pick);if(Tool!=Pick&&Runs%5==0)Use(30+Pick,Aim);Runs++;Shoot=.16f;}
+  AutoFire=Armed;
+  for(auto& I:S->Supplies)if(!I.Taken&&FVector::Dist2D(I.Point,GetActorLocation())<250&&Cans<3){Use(50,Aim);UE_LOG(LogTemp,Display,TEXT("SOAK stash taken: cans %d shells %d carbine %d"),Cans,Shells,Carbine);}
+  if(Cans>0&&S->Fuel<98&&FVector::Dist2D(GetActorLocation(),Gen)<370){Use(51,Aim);UE_LOG(LogTemp,Display,TEXT("SOAK refuelled to %.0f"),S->Fuel);}
+  if(Time>Due){
+   static float Every=0;if(Every==0){Every=6;FParse::Value(FCommandLine::Get(),TEXT("SoakEvery="),Every);}Due=Time+Every;int32 Moods[10]={},Horde=0,Jammed=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0){Moods[Z->Mood]++;Horde+=Z->Horde;Jammed+=Z->Stuck>1.5f;}
+   UE_LOG(LogTemp,Display,TEXT("SOAK %3.0fs phase %d wave %d clock %.0f fuel %.0f grid %d | alive %d horde %d jammed %d | lie %d wait %d feed %d roam %d alert %d search %d hunt %d hit %d stagger %d | kills %d heat %.2f | %.0f fps worst %.0f ms, game %.1f draw %.1f gpu %.1f | spawned %d exposed %d"),Time,S->Phase,S->Wave,S->Clock,S->Fuel,S->Grid,Alive,Horde,Jammed,Moods[0],Moods[1],Moods[2],Moods[3],Moods[4],Moods[5],Moods[6],Moods[7],Moods[8],S->Kills,S->Heat,Frames/FMath::Max(.01,FPlatformTime::Seconds()-Began),Worst*1000,FPlatformTime::ToMilliseconds(GGameThreadTime),FPlatformTime::ToMilliseconds(GRenderThreadTime),FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),S->Spawned,S->Exposed);Frames=0;Worst=0;
+   if(FParse::Param(FCommandLine::Get(),TEXT("SoakLook")))PC->ConsoleCommand(TEXT("shot showui"));
+  }
+  if(Time>Length){UE_LOG(LogTemp,Display,TEXT("SOAK DONE peak %d spawned %d exposed %d kills %d"),Peak,S->Spawned,S->Exposed,S->Kills);PC->ConsoleCommand(TEXT("quit"));}
  }
  if(FParse::Param(FCommandLine::Get(),TEXT("LitTest"))){
   float Time=GetWorld()->GetTimeSeconds();
@@ -2035,7 +1817,7 @@ void ARunner::Tick(float Dt){
    const int32 Now=FMath::FloorToInt((Time-2)/22);
    if(Now>=int32(UE_ARRAY_COUNT(Posts)))PC->ConsoleCommand(TEXT("quit"));
    else if(Now>=0){
-    if(Now!=Post){Post=Now;Next=Time+4;Seen.Reset();TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();S->Seed=0;SetActorLocation(FVector(Posts[Post],103),false,nullptr,ETeleportType::TeleportPhysics);}
+    if(Now!=Post){Post=Now;Next=Time+4;Seen.Reset();TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();S->Seed=0;S->Wave=FMath::Max(S->Wave,3);S->Phase=1;S->PulseLeft=0;SetActorLocation(FVector(Posts[Post],103),false,nullptr,ETeleportType::TeleportPhysics);}
     if(Time>Next){
      Next=Time+2;int32 Count=0,Close=0,Stuck=0;FString Where;
      for(TActorIterator<AHollow> Z(GetWorld());Z;++Z){
@@ -2064,7 +1846,7 @@ void ARunner::Tick(float Dt){
    if(HasAuthority()&&Time>=2&&Time<2.3&&!bRangeSpawned){
     bRangeSpawned=true;
     auto TestMob=GetWorld()->SpawnActor<AHollow>(GetActorLocation()+FVector(0,-390,10),FRotator(0,90,0));
-    if(TestMob){TestMob->Kind=0;TestMob->Make();}
+    if(TestMob){TestMob->Kind=0;TestMob->Health=62;TestMob->Make();}
    }
    if(Time>3.8&&Time<4.45&&HasAuthority()&&Cool<=0){
     for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0&&FVector::Dist(GetActorLocation(),Z->GetActorLocation())<500){
@@ -2072,8 +1854,8 @@ void ARunner::Tick(float Dt){
     }
    }
    if(Time>4.65&&Time<8.5&&!bObserved){
-    for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health<=0&&Z->Down>.64){
-      bObserved=true;UE_LOG(LogTemp,Display,TEXT("Body head height %.1f hips %.1f"),Z->Joints[2]->GetComponentLocation().Z,Z->Joints[1]->GetComponentLocation().Z);UE_LOG(LogTemp,Display,TEXT("RANGE PASS fall %.2f kills %d"),Z->Down,S->Kills);break;
+    for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health<=0&&Z->Down>1.4f){
+      bObserved=true;UE_LOG(LogTemp,Display,TEXT("Body head height %.1f simulating %d"),Z->SkullPoint().Z,int(Z->Mesh->IsAnySimulatingPhysics()));UE_LOG(LogTemp,Display,TEXT("RANGE PASS fall %.2f kills %d"),Z->Down,S->Kills);break;
     }
    }
   }
@@ -2102,7 +1884,7 @@ UTexture2D* ALitHUD::GetMapPreview(int32 ChoiceIndex){
  }
  return MapPreviews[ChoiceIndex];
 }
-static const TCHAR* ModeDescription(bool Endless){return Endless?TEXT("Clear every infected. Survive escalating hordes."):TEXT("Survive five rounds, then reach the exit in 60 seconds.");}
+static const TCHAR* ModeDescription(bool Endless){return Endless?TEXT("Scavenge fuel, then clear each horde. They keep growing."):TEXT("Scavenge fuel, survive five hordes, then escape in 60 seconds.");}
 static const TCHAR* const ToolGuide[][2]={
  {TEXT("PICKAXE  -  Left click hits infected up close."),TEXT("Left click your own boards or torches to take them back.")},
  {TEXT("WRENCH  -  Repairs the generator. If the generator dies, you lose."),TEXT("Left click the generator: +16% power for 1 scrap.")},
@@ -2151,18 +1933,18 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   Rect(.12,.05,.76,.89,FLinearColor(.005,.012,.017,.97));Rect(.12,.05,.76,.003,Gold);
   Text(TEXT("HOW TO PLAY"),.15,.075,2,Gold);
   Text(TEXT("GOAL"),.15,.145,1.35,Mint);
-  Text(TEXT("Stay alive and keep the generator running. You lose if everyone goes down or it reaches 0%."),.25,.147,1.27,Paper);
+  Text(TEXT("Stay alive and keep the generator fuelled. You lose if everyone goes down or it reaches 0%."),.25,.147,1.27,Paper);
   Text(TEXT("Endless: kill every infected to finish a round. Each round is bigger. Last as long as you can."),.25,.177,1.27,Paper);
   Text(TEXT("Extraction: survive five timed rounds, then run to the exit within 60 seconds."),.25,.207,1.27,Paper);
   Text(TEXT("EACH ROUND"),.15,.255,1.35,Mint);
-  Text(TEXT("1. Before it starts: place torches, repair, and press E at Supply to buy gear."),.25,.257,1.27,Paper);
-  Text(TEXT("2. During it: kill infected. Kills earn scrap, which pays for repairs and gear."),.25,.287,1.27,Paper);
-  Text(TEXT("Follow the marker. The panel at the top right always shows what to do next."),.25,.317,1.27,Gold);
+  Text(TEXT("1. Quiet: slip out to a marked stash, press E for a fuel can and ammo, and carry it back."),.25,.257,1.27,Paper);
+  Text(TEXT("2. Horde: infected come in waves from one side at a time. Kills earn scrap for repairs."),.25,.287,1.27,Paper);
+  Text(TEXT("Infected react to sight, your light and noise. Crouch, switch off the light, or use the pickaxe."),.25,.317,1.27,Gold);
   Text(TEXT("YOUR GEAR"),.15,.365,1.35,Mint);
   static const TCHAR* Gear[][2]={
    {TEXT("1  Pickaxe"),TEXT("Hit infected up close, or take back boards and torches. Left click.")},
    {TEXT("2  Wrench"),TEXT("Repair the generator. Left click it: +16% for 1 scrap.")},
-   {TEXT("3 - 6  Guns"),TEXT("Pistol, shotgun, Arc Reel, rifle. Left click fires, right click aims, R reloads.")},
+   {TEXT("3 - 6  Guns"),TEXT("Left click fires, right click aims, R reloads. Only the pistol has endless ammo.")},
    {TEXT("7  Boards"),TEXT("Block doors and streets. Right click builds for 1 board.")},
    {TEXT("8  Torch"),TEXT("Lead a line from the generator to the receiver, max 6m apart. Right click places.")},
    {TEXT(""),TEXT("A finished line blasts infected that come near it, then recharges for 25 seconds.")},
@@ -2170,10 +1952,10 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   for(int32 i=0;i<UE_ARRAY_COUNT(Gear);i++){Text(Gear[i][0],.25,.367+.034*i,1.27,Gold);Text(Gear[i][1],.365,.367+.034*i,1.27,Paper);}
   Text(TEXT("CONTROLS"),.15,.625,1.35,Mint);
   Text(TEXT("WASD move     Shift sprint     Ctrl crouch     Space jump     F flashlight"),.25,.627,1.27,Paper);
-  Text(TEXT("E supply     N start the round early (host)     Hold V to revive     Esc menu"),.25,.657,1.27,Paper);
+  Text(TEXT("E supply, stash or refuel     N call the horde early (host)     Hold V to revive     Esc menu"),.25,.657,1.27,Paper);
   Text(TEXT("SURVIVING"),.15,.705,1.35,Mint);
-  Text(TEXT("Health comes back after six seconds without being hit. Headshots do double damage."),.25,.707,1.27,Paper);
-  Text(TEXT("Supply sells healing, torches, boards, weapons and damage upgrades."),.25,.737,1.27,Paper);
+  Text(TEXT("Health comes back after six seconds without being hit. Head shots kill. Leg shots cripple."),.25,.707,1.27,Paper);
+  Text(TEXT("Supply sells healing, torches, boards, ammunition and damage upgrades."),.25,.737,1.27,Paper);
   if(S->District>=0)Text(TEXT("The game keeps running while this page is open."),.25,.785,1.05,Gold);
   Buttons();return;
  }
@@ -2209,7 +1991,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    const float Width=FMath::Min(W*.30f,H*.097f*Aspect);
    DrawTexture(Logo,.062f*W,.092f*H,Width,Width/Aspect,0,0,1,1,FLinearColor::White);
   }else DrawText(TEXT("STAY LIT"),Paper,.062*W,.090*H,GEngine->GetLargeFont(),2.9*F,false);
-  Text(TEXT("BLACKRIDGE  /  v0.16.0"),.067,.202,1.13,Gold);
+  Text(TEXT("BLACKRIDGE  /  v0.17.0"),.067,.202,1.13,Gold);
   if(Lobby){
    Text(TEXT("PRIVATE CO-OP LOBBY"),.064,.232,1.05,Paper);
    Rect(.472,.052,.488,.896,Panel);
@@ -2250,7 +2032,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    Text(Maps[MapChoices[Index]],.475,.518,2.0,Paper);
    Text(MapsIntro[Index],.475,.574,1.08,Paper);
    Text(OnlyEndless?TEXT("ENDLESS ONLY"):TEXT("EXTRACTION  /  ENDLESS"),.475,.613,1.03,Mint);
-   Text(OnlyEndless?TEXT("Blackridge keeps spawning larger hordes. Protect yourself and the generator."):ModeDescription(SelectedEndless),.475,.724,1.06,Paper);
+   Text(OnlyEndless?TEXT("Search the town for fuel, then hold the generator against growing hordes."):ModeDescription(SelectedEndless),.475,.724,1.06,Paper);
    Text(DifficultyDescription(S->Difficulty),.475,.862,1.06,Paper);
   }else{
    Text(TEXT("FIRST-PERSON SURVIVAL"),.064,.232,1.06,Paper);
@@ -2291,7 +2073,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    DrawRect(Edge,0,0,W*(.006*i+.01),H);DrawRect(Edge,W-W*(.006*i+.01),0,W*(.006*i+.01),H);
   }
  }
- if(S->Phase==0)Text(FString::Printf(TEXT("ROUND %d BEGINS IN %d"),S->Wave+1,FMath::CeilToInt(S->Clock)),.36,.18,2.0,Gold);auto Phase=S->Phase==0?TEXT("PREP"):S->Phase==1?TEXT("ROUND"):TEXT("EXIT  /  SOUTHWEST");
+ if(S->Phase==0)Text(FString::Printf(TEXT("HORDE %d IN %d"),S->Wave+1,FMath::CeilToInt(S->Clock)),.36,.18,2.0,Gold);auto Phase=S->Phase==0?TEXT("SCAVENGE"):S->Phase==1?TEXT("HORDE"):TEXT("EXIT  /  SOUTHWEST");
  auto Line=[&](float X,float Y,float Width,float Height,FLinearColor C){DrawRect(C,W*X,H*Y,W*Width,H*Height);};
  Line(.031,.049,.0023,.055,Gold);
  Text(FString::Printf(TEXT("%s    /    %02d       %02d:%02d"),Phase,FMath::Max(1,S->Wave),FMath::CeilToInt(S->Clock)/60,FMath::CeilToInt(S->Clock)%60),.042,.041,1.52,Paper);
@@ -2301,27 +2083,35 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  Line(.033,.913,.142,.005,FLinearColor(.02,.02,.02,.72));
  Line(.033,.913,.066*FMath::Clamp(P->Life/100.f,0.f,1.f),.005,P->Life>30?Paper:Gold);
  Line(.107,.913,.068*FMath::Clamp(S->Grid/250.f,0.f,1.f),.005,S->Powered?Mint:Gold);
- Text(FString::Printf(TEXT("SCRAP  %d      %s"),S->Scrap,S->Powered?TEXT("TORCHES LINKED"):TEXT("TORCHES NOT LINKED")),.033,.929,1.08,S->Powered?Mint:Paper);
+ Text(FString::Printf(TEXT("FUEL  %d%%      CANS  %d      SCRAP  %d"),FMath::CeilToInt(S->Fuel),P->Cans,S->Scrap),.033,.929,1.12,S->Fuel<20?Gold:Paper);
  Text(P->Status,.034,.157,1.17,Gold);
  // Keep the current job visible and place a small world marker on the target
  // when it is in view. Distance and turn direction remain visible off screen.
  FVector Objective=Gen;const TCHAR* TargetName=TEXT("GENERATOR");FString Task,How;bool Urgent=false;
  const bool Leader=P->HasAuthority();const int32 GridPercent=FMath::DivideAndRoundUp(FMath::Max(0,S->Grid)*100,250);
+ const FSupply* Stash=nullptr;{double Near=1e9;for(const auto& Item:S->Supplies)if(!Item.Taken){const double Gap=FVector::Dist(Item.Point,P->GetActorLocation());if(Gap<Near){Near=Gap;Stash=&Item;}}}
  if(S->Phase==2){Objective=Exit;TargetName=TEXT("EXIT");Task=TEXT("RUN TO THE EXIT");How=TEXT("Reach the marker before time runs out.");Urgent=true;}
- else if(S->Grid<125||(S->Phase==0&&S->Grid<210&&S->Scrap>0)){
+ else if(P->Cans>0&&S->Fuel<98&&(S->Phase==0||S->Fuel<45)){
+  Task=TEXT("REFUEL THE GENERATOR");Urgent=S->Fuel<20;How=FVector::Dist2D(P->GetActorLocation(),Gen)<380?TEXT("Press E to pour in a can."):FString::Printf(TEXT("Carry your %s back. One can adds 45%%."),P->Cans>1?TEXT("cans"):TEXT("can"));
+ }else if(Stash&&S->Fuel<(S->Phase==0?35:15)){
+  Objective=Stash->Point;TargetName=TEXT("STASH");Task=S->Fuel<=0?TEXT("OUT OF FUEL"):TEXT("FIND FUEL");Urgent=true;How=TEXT("Take the can from the marked stash.");
+ }else if(S->Grid<125||(S->Phase==0&&S->Grid<210&&S->Scrap>0)){
   Task=TEXT("REPAIR THE GENERATOR");Urgent=S->Grid<125;
   How=S->Scrap<=0?TEXT("Needs scrap. Kill infected to earn it."):P->Tool==1?TEXT("Hold left click on the generator."):TEXT("Press 2 for the wrench, then left click it.");
  }else if(S->Phase==0&&!S->Powered&&S->Torches>0){
   Objective=TorchSpot(S);TargetName=TEXT("PLACE TORCH HERE");Task=TEXT("BUILD THE TORCH LINE");
   How=P->Tool==7?TEXT("Right click the ground at the marker."):TEXT("Press 8 to take out a torch.");
+ }else if(S->Phase==0&&Stash){
+  Objective=Stash->Point;TargetName=TEXT("STASH");Task=TEXT("RAID A STASH");
+  How=FVector::Dist2D(P->GetActorLocation(),Stash->Point)<260?TEXT("Press E to take it."):TEXT("Fuel and ammo. Stay quiet, they are guarded.");
  }else if(S->Phase==0){
   Objective=Bench;TargetName=TEXT("SUPPLY");Task=TEXT("GEAR UP");
-  How=Leader?TEXT("Press E at Supply to buy. N starts the round."):TEXT("Press E at Supply to buy gear.");
+  How=Leader?TEXT("Press E at Supply to buy. N calls the horde."):TEXT("Press E at Supply to buy gear.");
  }else if(S->Marathon){
-  Task=FString::Printf(TEXT("KILL EVERY INFECTED: %d LEFT"),S->HordeRemaining);How=TEXT("Keep yourself and the generator alive.");
+  Task=FString::Printf(TEXT("KILL THE HORDE: %d LEFT"),S->HordeRemaining);How=TEXT("Keep yourself and the generator alive.");
   // The last few can be anywhere in the district, so point straight at the closest.
   if(S->HordeRemaining<=5){
-   double Near=1e9;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0){const double Gap=FVector::Dist(Z->GetActorLocation(),P->GetActorLocation());if(Gap<Near){Near=Gap;Objective=Z->GetActorLocation();TargetName=TEXT("INFECTED");How=TEXT("Hunt down the last ones.");}}
+   double Near=1e9;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0&&Z->Horde){const double Gap=FVector::Dist(Z->GetActorLocation(),P->GetActorLocation());if(Gap<Near){Near=Gap;Objective=Z->GetActorLocation();TargetName=TEXT("INFECTED");How=TEXT("Hunt down the last ones.");}}
   }
  }else{Task=TEXT("SURVIVE UNTIL THE TIMER ENDS");How=TEXT("Shoot infected. Protect the generator.");}
  const FVector To=Objective-P->GetActorLocation();
@@ -2339,13 +2129,17 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   Text(FString::Printf(TEXT("SUPPLY %dm  /  %s"),int32(FMath::RoundToInt(Supply.Size2D()*.01)),!S->Powered?TEXT("TORCH LINE NOT BUILT"):S->Pulse>0?*FString::Printf(TEXT("TORCH BLAST IN %ds"),FMath::CeilToInt(S->Pulse)):TEXT("TORCH BLAST READY")),.686,.217,1.02,Paper);
  }
  // Warn when the generator is losing power, wherever the player is.
- if(LastGrid>=0&&S->Grid<LastGrid)AlarmUntil=GetWorld()->GetTimeSeconds()+3;
+ if(LastGrid>=0&&S->Grid<LastGrid&&(S->Fuel>0||S->Grid<LastGrid-1))AlarmUntil=GetWorld()->GetTimeSeconds()+3;
  LastGrid=S->Grid;
  if(S->Phase==1&&GetWorld()->GetTimeSeconds()<AlarmUntil)Centered(FString::Printf(TEXT("GENERATOR UNDER ATTACK  /  %d%%"),GridPercent),.5,.18,1.7,Gold);
+ else if(S->Fuel<=0)Centered(FString::Printf(TEXT("GENERATOR OUT OF FUEL  /  %d%%"),GridPercent),.5,S->Phase==0?.235:.18,1.5,Gold);
  // Explain whatever is in the player's hands or in front of them.
  if(P->Menu==0&&P->Life>0){
   FString First,Second;const bool Gun=P->Tool>=2&&P->Tool<6;
   if(!Gun){First=ToolGuide[P->Tool][0];Second=ToolGuide[P->Tool][1];}
+  else if(Stash&&FVector::Dist2D(P->GetActorLocation(),Stash->Point)<260){First=TEXT("E  -  Take the stash");Second=Stash->Kind==0?TEXT("Fuel can, scrap and some ammo."):Stash->Kind==1?TEXT("Fuel can and plenty of ammo."):TEXT("Fuel can, medicine and some ammo.");}
+  else if(P->Cans>0&&S->Fuel<98&&FVector::Dist2D(P->GetActorLocation(),Gen)<380){First=TEXT("E  -  Refuel the generator");Second=FString::Printf(TEXT("Fuel is at %d%%. One can adds 45%%."),FMath::CeilToInt(S->Fuel));}
+  else if(P->SinceShot<3){}
   else if(FVector::Dist(P->GetActorLocation(),Bench)<460){First=TEXT("E  -  Open Supply");Second=TEXT("Spend scrap on healing, torches, boards, guns and damage.");}
   else if(FVector::Dist(P->GetActorLocation(),Gen)<420&&S->Grid<250){First=FString::Printf(TEXT("GENERATOR AT %d%%"),GridPercent);Second=TEXT("Press 2 for the wrench, then left click it to repair.");}
   if(!First.IsEmpty()){Rect(.24,.765,.52,.09,FLinearColor(.005,.012,.017,.8));Centered(First,.5,.773,1.35,Gold);Centered(Second,.5,.811,1.25,Paper);}
@@ -2361,8 +2155,11 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   Line(.895,.89,.0015,.047,Gold);
   Text(FString::Printf(TEXT("%02d"),P->Tool==7?S->Torches:P->Tool>=6?S->Boards:P->Clip),.909,.878,2.23,Paper);
  }
- if(P->ReloadTime>0)Text(TEXT("RELOADING"),.808,.937,1.02,Gold);
- if(S->Phase==0)Text(TEXT("N  start round    F  light    E  supply    1-9  gear    Esc  help"),.335,.937,1.09,Paper);
+ if(P->ReloadTime>0)Text(P->Tool==3?TEXT("LOADING SHELLS"):TEXT("RELOADING"),.808,.937,1.02,Gold);
+ else if(const int32* Stock=P->Spare(P->Tool)){if(P->Clip==0&&*Stock==0)Text(TEXT("NO AMMO"),.808,.937,1.02,Gold);else Text(FString::Printf(TEXT("%d SPARE"),*Stock),.909,.937,1.02,Muted*1.7f);}
+ if(S->Phase==0)Text(TEXT("N  call horde    F  light    E  supply    1-9  gear    Esc  help"),.335,.937,1.09,Paper);
+ // Short ticks confirm a hit, gold for the head.
+ if(P->HitFlash>0){const float R=(7+5*(1-P->HitFlash))*F,L=7*F;const FLinearColor C=(P->HitKind?Gold:Paper).CopyWithNewOpacity(P->HitFlash*.85f);for(int32 x:{-1,1})for(int32 y:{-1,1})DrawLine(W*.5+x*R,H*.5+y*R,W*.5+x*(R+L),H*.5+y*(R+L),C,1.6f*F);}
  // The dot follows the weapon, which leads the camera.
  if(P->Zoom<.8&&P->Blocked<.5f){
   FVector2D Dot(W*.5,H*.5);const FVector Eyes=P->Eye->GetComponentLocation();

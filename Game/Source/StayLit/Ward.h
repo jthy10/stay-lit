@@ -4,6 +4,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
+#include "Infected.h"
 #include "Ward.generated.h"
 
 namespace Night { struct FTownNav; }
@@ -12,6 +13,21 @@ struct FPart {
  GENERATED_BODY()
  UPROPERTY() FVector Point=FVector::ZeroVector;
  UPROPERTY() int32 Kind=0; int32 Wear=0;
+};
+// A marked stash out in the district: always a fuel can, plus ammunition, scrap or medicine.
+USTRUCT()
+struct FSupply {
+ GENERATED_BODY()
+ UPROPERTY() FVector Point=FVector::ZeroVector;
+ UPROPERTY() uint8 Kind=0;
+ UPROPERTY() bool Taken=false;
+};
+USTRUCT()
+struct FShotMark {
+ GENERATED_BODY()
+ UPROPERTY() FVector_NetQuantize Point=FVector::ZeroVector;
+ UPROPERTY() FVector_NetQuantizeNormal Normal=FVector::UpVector;
+ UPROPERTY() uint8 Surface=0;
 };
 UCLASS()
 class ALitMode : public AGameModeBase {
@@ -45,14 +61,41 @@ public:
  UPROPERTY(ReplicatedUsing=BuildParts) TArray<FPart> Parts;
  UFUNCTION() void OnDistrict();
  UFUNCTION() void BuildParts();
- UFUNCTION(NetMulticast,Unreliable) void Impact(FVector_NetQuantize Origin,FVector_NetQuantize End,int32 Weapon);
+ UFUNCTION(NetMulticast,Unreliable) void Volley(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks);
+ UFUNCTION(NetMulticast,Unreliable) void Blast(FVector_NetQuantize From,FVector_NetQuantize To);
+ UFUNCTION(NetMulticast,Unreliable) void Howl(FVector_NetQuantize From);
+ // Supply runs and the generator's fuel.
+ UPROPERTY(Replicated) float Fuel=65;
+ UPROPERTY(ReplicatedUsing=BuildSupplies) TArray<FSupply> Supplies;
+ UFUNCTION() void BuildSupplies();
+ TArray<TWeakObjectPtr<USceneComponent>> Stashes;
+ void PlaceSupplies();
+ // Pacing: quiet stretches with wanderers, then a horde that arrives in directed pulses.
+ void Direct(float D);
+ void Quiet(float D);
+ void Siege(float D);
+ AHollow* Spawn(const FVector& Point,int32 Kind,uint8 Mood,bool Horde);
+ int32 PickKind(bool Horde) const;
+ bool Unseen(const FVector& Feet,double Min) const;
+ bool FindSpawn(const FVector& Around,double Min,double Max,float Heading,FVector& Out);
+ void Relocate(AHollow* Z);
+ void Noise(const FVector& Point,float Loudness);
+ void Killed(AHollow* Z);
+ void Batter(int32 Damage);
+ void Smash(const FVector& Point);
+ void Fresh();
+ FVector Generator() const;
+ double Closest() const {return District==6?1900:District==5?1400:1000;}
+ float Heat=0,Calm=0,Relax=0,PulseAngle=0,Leak=0,Census=0;
+ int32 PulseLeft=0,Misses=0,Spawned=0,Exposed=0;
+ UPROPERTY() TArray<TObjectPtr<UObject>> Loaded;
  void BeginNight(int32 Which);
  void Next();
  void Network();
  UPROPERTY(Replicated) bool Marathon=false;
  UPROPERTY(Replicated) bool FriendlyFire=false;
  UPROPERTY(Replicated) int32 Difficulty=1;
- int32 HordeTarget() const {return FMath::Min(120, (Difficulty==0?9:Difficulty==1?12:Difficulty==2?17:22)+Wave*(Difficulty==0?4:Difficulty==1?6:Difficulty==2?8:10));}
+ int32 HordeTarget() const {return FMath::Min(110,(Difficulty==0?8:Difficulty==1?11:Difficulty==2?15:20)+Wave*(Difficulty==0?4:Difficulty==1?5:Difficulty==2?7:9));}
  UPROPERTY(Replicated) int32 Points=0;
  UPROPERTY(Replicated) int32 Combo=0;
  UPROPERTY(Replicated) float Bonus=0;
@@ -65,41 +108,11 @@ public:
  UPROPERTY() TObjectPtr<class UAudioComponent> ScoreMusic;
  UPROPERTY() TObjectPtr<class UAudioComponent> MenuMusic;
  float ScoreTimer=0; int32 ScorePhase=-1;
- float FlashTime=0;
- UPROPERTY() TObjectPtr<class UPointLightComponent> Flash;
  TArray<FVector> Lights;
  TSharedPtr<Night::FTownNav> TownNav;
  TWeakObjectPtr<USceneComponent> Rainfall;
  float RoofPoll=0;
  TArray<TWeakObjectPtr<USceneComponent>> Extras;
-};
-UCLASS()
-class AHollow : public AActor {
- GENERATED_BODY()
-public:
- AHollow();
- void AnimateFace(float D);
- float FaceClock=0,GroanTimer=2,RunPhase=0; bool LastWind=false;
- TArray<FVector> RestFace;
- UPROPERTY(Replicated) int32 Variation=0;
- UPROPERTY(ReplicatedUsing=Make) int32 Kind=-1;
- float SpeedVariant() const {return .79f+.055f*(Variation%9);}
- FVector NavigationHeading=FVector::ZeroVector;
- float NavigationPoll=0;
- UPROPERTY(Replicated) int32 Health=62;
- UPROPERTY(Replicated) float Wind=0;
- UFUNCTION() void Make();
- UPROPERTY() TObjectPtr<class UCapsuleComponent> Hull;
- UPROPERTY() TArray<TObjectPtr<USceneComponent>> Joints;
- virtual void BeginPlay() override;
- virtual void Tick(float Dt) override;
- virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
- UPROPERTY(Replicated) FVector Impact=FVector::ZeroVector;
- float Bias=0,Angular=0,FallAngle=0,FloorAdjust=0,Travel=1;
- FVector Push=FVector::ZeroVector,Target=FVector::ZeroVector;
- float Cool=0,Stride=0,Vertical=0,Down=0,Flinch=0,Strike=0;
- int32 PrevHealth=-1;
- void Hit(int32 Damage,FVector Direction);
 };
 UCLASS()
 class ARunner : public ACharacter {
@@ -137,6 +150,27 @@ public:
  UPROPERTY(Replicated) int32 Tool=2;
  UPROPERTY(Replicated) int32 Clip=12;
  UPROPERTY(Replicated) float ReloadTime=0;
+ UPROPERTY(Replicated) float ReloadLength=1;
+ UPROPERTY(Replicated) bool ReloadEmpty=false;
+ // Spare ammunition. The pistol never runs out; the rest has to be found or bought.
+ UPROPERTY(Replicated) int32 Shells=18;
+ UPROPERTY(Replicated) int32 Carbine=90;
+ UPROPERTY(Replicated) int32 Cells=16;
+ UPROPERTY(Replicated) int32 Cans=0;
+ UPROPERTY(Replicated) bool LampOn=true;
+ int32* Spare(int32 Which) {return Which==3?&Shells:Which==5?&Carbine:Which==4?&Cells:nullptr;}
+ static int32 Capacity(int32 Which) {static const int32 Size[]={0,0,12,6,8,30,0,0,0};return Size[Which];}
+ void BeginReload();
+ void StepReload(float D);
+ void Hurt(int32 Damage,const FVector& From);
+ FVector Muzzle() const;
+ bool Indoors() const;
+ void ReloadCues(float T,bool Mine);
+ void Recoil();
+ struct FSway {float At=0,Speed=0;void Run(float D,float K,float C){Speed+=(-At*K-Speed*C)*D;At+=Speed*D;}};
+ FSway Back,Rise,Roll,Twist,Zap;
+ float Stress=0,Steps=0,SidePunch=0,SideTarget=0,PumpClock=9,Smoulder=0,Wisp=0,SinceShot=9,LoadHand=0,LastCue=0,HitFlash=0;
+ int32 Burst=0,Predicted=12,HitKind=0;bool Pumped=true,Ejected=true,AutoFire=false;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
@@ -181,7 +215,7 @@ public:
  float SmoothReload=0,Step=0,Zoom=0,Kick=0,Cool=0,LocalDelay=0,DamageTime=0,SwayX=0,SwayY=0;
  int32 LastHealth=100;
  bool bRangeSpawned=false,bObserved=false;
- TArray<int32> Rounds={0,0,12,6,8,30};
+ TArray<int32> Rounds={0,0,12,6,8,30,0,0,0};
 };
 UCLASS()
 class ALitHUD: public AHUD {
