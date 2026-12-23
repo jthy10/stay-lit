@@ -24,7 +24,7 @@ AGunFX::AGunFX(){
 }
 AGunFX* AGunFX::Get(const UObject* Owner){
  UWorld* W=Owner?Owner->GetWorld():nullptr;
- if(!W||W->bIsTearingDown||W->GetNetMode()==NM_DedicatedServer)return nullptr;
+ if(!W||W->bIsTearingDown||Night::Hosting())return nullptr;
  static TWeakObjectPtr<AGunFX> Current;
  if(Current.IsValid()&&Current->GetWorld()==W&&!Current->IsActorBeingDestroyed())return Current.Get();
  AGunFX* F=W->SpawnActor<AGunFX>();if(!F)return nullptr;

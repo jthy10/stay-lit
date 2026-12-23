@@ -395,6 +395,6 @@ void AHollow::Tick(float D){
  }
  if(S->Phase>=3)return;
  if(HasAuthority()){Think(D,S);Act(D,S);if(Health<=0)return;}
- if(GetNetMode()!=NM_DedicatedServer)Speak(D);
+ if(!Night::Hosting())Speak(D);
  Animate(D);
 }

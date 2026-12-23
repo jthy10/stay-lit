@@ -2,6 +2,7 @@
 #include "GunFX.h"
 #include "TownNav.h"
 #include "Mocap.h"
+#include "LobbyLink.h"
 #include "Components/AudioComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Engine/World.h"
@@ -61,6 +62,10 @@
 #include "InputCoreTypes.h"
 #include "DrawDebugHelpers.h"
 #include "Serialization/MemoryReader.h"
+#include "Engine/NetConnection.h"
+#include "GameFramework/PlayerState.h"
+#include "Engine/GameViewportClient.h"
+#include "Misc/FileHelper.h"
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl,StayLit,"StayLit");
 namespace Night {
 static FVector Gen(0,0,100), Bench(-200,400,100), Exit(-1500,-1300,100), Receiver(1100,0,300);
@@ -516,11 +521,18 @@ static void PlayStep(UObject* Owner,USoundBase* Wave,float Volume){
 }
 }
 using namespace Night;
-ALitMode::ALitMode(){DefaultPawnClass=ARunner::StaticClass();GameStateClass=AField::StaticClass();HUDClass=ALitHUD::StaticClass();}
+#include "LobbyHost.inl"
+ALitMode::ALitMode(){PlayerControllerClass=ALitController::StaticClass();DefaultPawnClass=ARunner::StaticClass();GameStateClass=AField::StaticClass();HUDClass=ALitHUD::StaticClass();}
 void ALitMode::PreLogin(const FString& O,const FString& A,const FUniqueNetIdRepl& U,FString& E){
- Super::PreLogin(O,A,U,E);if(GetNumPlayers()>=2||(!A.IsEmpty()&&!A.StartsWith(TEXT("127.0.0.1"))))E=TEXT("Private room");
+ Super::PreLogin(O,A,U,E);if(GetNumPlayers()>=(Hosting()?RoomSeats():2)||(!A.IsEmpty()&&!A.StartsWith(TEXT("127.0.0.1"))))E=TEXT("Private room");
 }
 void ALitMode::RestartPlayer(AController* Player){
+ if(Hosting()){
+  if(Player->IsLocalController())return; // the machine itself does not play
+  RestartPlayerAtTransform(Player,FTransform(FRotator::ZeroRotator,SpawnSpot(GetWorld(),nullptr)));
+  if(auto R=Cast<ARunner>(Player->GetPawn())){R->DisplayName=Player->PlayerState?Player->PlayerState->GetPlayerName():TEXT("Survivor");R->Immunity=4;}
+  return;
+ }
  RestartPlayerAtTransform(Player,FTransform(FRotator::ZeroRotator,FVector(-800,GetNumPlayers()>1?162:0,99)));if(auto S=GetWorld()->GetGameState<AField>())if(S->District<0)if(auto R=Cast<ARunner>(Player->GetPawn()))R->GetCharacterMovement()->DisableMovement();
 }
 AField::AField(){
@@ -530,6 +542,7 @@ AField::AField(){
 void AField::BeginPlay(){
  Super::BeginPlay();
  if(HasAuthority()){
+  if(Hosting())OpenRoom();
   int Which=-1;
   if(GetWorld()->URL.HasOption(TEXT("arena")))Which=FCString::Atoi(GetWorld()->URL.GetOption(TEXT("arena="),TEXT("0")));
   FParse::Value(FCommandLine::Get(),TEXT("Arena="),Which);
@@ -551,7 +564,7 @@ void AField::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimePr
  DOREPLIFETIME(AField,District);DOREPLIFETIME(AField,HordeRemaining);DOREPLIFETIME(AField,Marathon);DOREPLIFETIME(AField,FriendlyFire);DOREPLIFETIME(AField,Difficulty);DOREPLIFETIME(AField,Points);DOREPLIFETIME(AField,Combo);DOREPLIFETIME(AField,Bonus);DOREPLIFETIME(AField,Wave);DOREPLIFETIME(AField,Clock);
  DOREPLIFETIME(AField,Phase);DOREPLIFETIME(AField,HP);DOREPLIFETIME(AField,Grid);
  DOREPLIFETIME(AField,Kills);DOREPLIFETIME(AField,Scrap);DOREPLIFETIME(AField,Boards);
- DOREPLIFETIME(AField,Torches);DOREPLIFETIME(AField,Pulse);DOREPLIFETIME(AField,Powered);DOREPLIFETIME(AField,Parts);DOREPLIFETIME(AField,Fuel);DOREPLIFETIME(AField,Supplies);
+ DOREPLIFETIME(AField,Torches);DOREPLIFETIME(AField,Pulse);DOREPLIFETIME(AField,Powered);DOREPLIFETIME(AField,Parts);DOREPLIFETIME(AField,Fuel);DOREPLIFETIME(AField,Supplies);DOREPLIFETIME(AField,Public);DOREPLIFETIME(AField,Calls);
 }
 // Where the next torch should go to carry the line from the generator to the receiver.
 static FVector TorchSpot(const AField* S){
@@ -628,12 +641,16 @@ void AField::Next(){
 }
 void AField::Tick(float D){
  Super::Tick(D);
+ if(Hosting()){
+  Report(D);
+  if(!Joined){for(TActorIterator<ARunner> R(GetWorld());R;++R)Joined=true;if(!Joined)return;} // the night waits for its first survivor
+ }
  if(District<0||Phase>=3){
   ScorePhase=-1;
   if(IsValid(ScoreMusic))ScoreMusic->Stop();
   if(IsValid(Ambience))Ambience->Stop();
   if(IsValid(BackgroundAmbience))BackgroundAmbience->Stop();
-  if(GetNetMode()!=NM_DedicatedServer&&District<0){
+  if(!Hosting()&&District<0){
    if(!IsValid(MenuMusic)||!MenuMusic->IsPlaying()){
     if(auto Theme=CombatRecording(TEXT("MenuTheme")))MenuMusic=UGameplayStatics::SpawnSound2D(this,Theme,.6f);
    }
@@ -643,7 +660,7 @@ void AField::Tick(float D){
   return;
  }
  if(IsValid(MenuMusic)){MenuMusic->Stop();MenuMusic=nullptr;}
- if(GetNetMode()!=NM_DedicatedServer){
+ if(!Hosting()){
   if(District==6&&(!IsValid(BackgroundAmbience)||!BackgroundAmbience->IsPlaying())){
    if(auto Bed=BlackwoodSound(TEXT("Ambience")))BackgroundAmbience=UGameplayStatics::SpawnSound2D(this,Bed,.18f);
   }
@@ -663,7 +680,7 @@ void AField::Tick(float D){
   Rainfall->SetRelativeLocation(Woods?FVector::ZeroVector:FVector(FMath::GridSnap(At.X,400.),FMath::GridSnap(At.Y,400.),2.8));
   if((RoofPoll-=D)<=0){RoofPoll=.2f;FHitResult Roof;Rainfall->SetVisibility(Woods||!GetWorld()->LineTraceSingleByChannel(Roof,At+FVector(0,0,95),At+FVector(0,0,420),ECC_Visibility,FCollisionQueryParams(NAME_None,false,Pawn)));}
  }
- if(District==6&&GetNetMode()!=NM_DedicatedServer){
+ if(District==6&&!Hosting()){
   const float Time=GetWorld()->GetTimeSeconds();
   for(const auto& Extra:Extras)if(auto Light=Cast<UPointLightComponent>(Extra.Get()))if(Light->ComponentHasTag(TEXT("BlackwoodTorch"))){
    const float SeedPhase=Light->GetComponentLocation().X*.007f+Light->GetComponentLocation().Y*.009f;
@@ -692,10 +709,10 @@ void AField::Tick(float D){
   }else{
    It->Bleed-=D;
    ARunner* Friend=nullptr;
-   for(TActorIterator<ARunner> J(GetWorld());J;++J)if(J->Life>0&&J->Helping&&FVector::Dist(J->GetActorLocation(),It->GetActorLocation())<220)Friend=*J;
+   if(It->Bleed>0)for(TActorIterator<ARunner> J(GetWorld());J;++J)if(J->Life>0&&J->Helping&&FVector::Dist(J->GetActorLocation(),It->GetActorLocation())<220)Friend=*J;
    It->Aid=Friend?It->Aid+D:0;
    if(It->Aid>=2.5f){It->Life=65;It->Aid=0;It->Immunity=3;It->Recovery=0;Friend->Personal+=250;Points+=250;Alive++;}
-   else if(It->Bleed<=0){Phase=4;return;}
+   else if(It->Bleed<=0){if(!Public){Phase=4;return;}It->Bleed=0;}
   }
  }
  if(Players&&!Alive){Phase=4;return;}
@@ -709,7 +726,7 @@ void AField::Tick(float D){
   if(Phase==0)Next();
   else if(Phase==1){
    Points+=500;Scrap+=3;Phase=!Marathon&&Wave==5?2:0;Clock=Phase==2?60:70;PulseLeft=0;
-   if(Phase==0){for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Horde=false;PlaceSupplies();}
+   if(Phase==0){for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Horde=false;PlaceSupplies();if(Public)ReturnFallen();}
   }
   else{Phase=4;return;}
  }
@@ -823,6 +840,7 @@ static bool SavePlayerProfile(const FString& DisplayName,bool SaveRules,bool End
 }
 
 void ARunner::SetDisplayName_Implementation(const FString& RequestedName){
+ if(Hosting())return; // the lobby server already settled it
  DisplayName=CleanDisplayName(RequestedName);
  if(auto State=GetPlayerState())State->SetPlayerName(DisplayName);
  ForceNetUpdate();
@@ -882,6 +900,7 @@ void ARunner::CloseNameEditor(bool Save){
   LocalDisplayName=CleanDisplayName(NameInput->GetText().ToString());
   if(!SavePlayerProfile(LocalDisplayName,false,false,1))Status=TEXT("Could not save player profile.");
   SetDisplayName(LocalDisplayName);
+  if(auto Link=ULobbyLink::Get(this))if(Link->Active())Link->SetName(LocalDisplayName);
  }
  if(GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(NameEditor.ToSharedRef());
  NameEditor.Reset();NameInput.Reset();MouseReady=false;
@@ -931,6 +950,10 @@ void ARunner::StopRoom(){
   if(Relay.IsValid())FPlatformProcess::CloseProc(Relay);
   Dir.Reset();Invite.Reset();
  }
+}
+void ARunner::LeaveMatch(){
+ Leaving=true;if(auto Link=ULobbyLink::Get(this))if(Link->Travelled&&Link->Go)Link->Leave();
+ StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));
 }
 void ARunner::EndPlay(const EEndPlayReason::Type Reason){ if(NameEditor.IsValid())CloseNameEditor(false);
  if(BlackwoodPresentation){
@@ -1018,7 +1041,7 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  if(Life<=0)return;
  if(Act==60){Helping=true;return;}
  if(Act==46&&Rank<3&&S->Scrap>=8+Rank*4&&FVector::Dist(GetActorLocation(),Bench)<460){S->Scrap-=8+4*Rank;Rank++;return;}
- if(Act==20){if(IsLocallyControlled())S->Next();return;}
+ if(Act==20){if(S->Public)S->CallHorde(this);else if(IsLocallyControlled())S->Next();return;}
  if(Act>=30&&Act<=38){
   int T=Act-30;if(T<6&&!(Owned&(1<<T)))return;
   if(Tool<6)Rounds[Tool]=Clip;Tool=T;ReloadTime=0;Clip=T<6?Rounds[T]:0;return;
@@ -1101,10 +1124,11 @@ struct FMenuRow {
  FString Caption;
  float X,Y,W,H;
  bool Enabled=true;
+ bool Quiet=false;
 };
 static TArray<FMenuRow> Rows(ARunner* P,AField* S){
  TArray<FMenuRow> R;
- auto Add=[&](int Id,FString Caption,float X,float Y,float W,float H=.057f,bool Enabled=true){R.Add(FMenuRow{Id,Caption,X,Y,W,H,Enabled});};
+ auto Add=[&](int Id,FString Caption,float X,float Y,float W,float H=.057f,bool Enabled=true,bool Quiet=false){R.Add(FMenuRow{Id,Caption,X,Y,W,H,Enabled,Quiet});};
  if(S->Phase>=3){if(P->GetNetMode()!=NM_Client)Add(21,TEXT("Play another match"),.28,.59,.42);Add(20,TEXT("Leave session"),.28,.68,.42);return R;}
  if(P->Menu==8){Add(9,TEXT("Got it"),.40,.845,.20);return R;}
  if(P->Menu==7){
@@ -1125,6 +1149,23 @@ static TArray<FMenuRow> Rows(ARunner* P,AField* S){
   Add(39,TEXT("-"),.566,.696,.048,.047);Add(40,TEXT("+"),.627,.696,.048,.047);Add(36,TEXT("Reset"),.316,.76,.10);Add(49,TEXT("Graphics"),.426,.76,.13);Add(9,TEXT("Done"),.566,.76,.109);return R;
  }
  if(S->District<0){
+  const auto Link=ULobbyLink::Get(P);if(Link&&Link->Travelled)return R;
+  if(P->Menu==9&&Link){
+   if(Link->Lobby){
+    const bool Open=Link->Phase==TEXT("waiting")||Link->Phase==TEXT("countdown");
+    Add(80,Link->Ready?TEXT("CANCEL"):TEXT("READY"),.064,.345,.344,.095,Open,Link->Ready);
+    Add(81,TEXT("Leave lobby"),.064,.785,.344,.06);return R;
+   }
+   Add(74,FString::Printf(TEXT("Display name / %s"),*P->LocalDisplayName),.064,.283,.344,.056);
+   for(int32 i=0;i<UE_ARRAY_COUNT(MapChoices);i++){
+    const auto Room=Link->Room(MapChoices[i]);const bool Playing=Room&&(Room->Phase==TEXT("playing")||Room->Phase==TEXT("loading"));
+    Add(1+i,FString::Printf(TEXT("0%d   %s%s"),i+1,Maps[MapChoices[i]],!Room?TEXT(""):*FString::Printf(TEXT("    %d / %d%s"),Room->Players,Link->Max,Playing?TEXT("    IN MATCH"):TEXT(""))),.064,.355+i*.085,.344,.072,Room&&Room->Players<Link->Max);
+   }
+   if(!Link->Active())Add(82,TEXT("Try again"),.064,.632,.344,.056);
+   Add(76,TEXT("Private lobby"),.064,.705,.167,.056);Add(77,TEXT("Join invite"),.241,.705,.167,.056);
+   Add(9,TEXT("Back"),.064,.785,.344,.06);
+   return R;
+  }
   const bool Guest=P->GetNetMode()==NM_Client;
   if(Guest||P->Menu==6){
    Add(74,FString::Printf(TEXT("Display name / %s"),*P->LocalDisplayName),.064,.263,.344,.056);
@@ -1148,9 +1189,8 @@ static TArray<FMenuRow> Rows(ARunner* P,AField* S){
   }else{
    Add(74,FString::Printf(TEXT("Display name / %s"),*P->LocalDisplayName),.064,.263,.344,.056);
    Add(1,TEXT("Solo survival"),.064,.345,.344,.07);
-   Add(2,TEXT("Create co-op lobby"),.064,.43,.344,.07);
-   Add(3,TEXT("Join lobby / pasted invite"),.064,.515,.344,.07);
-   Add(75,TEXT("How to play"),.064,.60,.167,.07);Add(8,TEXT("Settings"),.241,.60,.167,.07);
+   Add(2,TEXT("Multiplayer"),.064,.43,.344,.07);
+   Add(75,TEXT("How to play"),.064,.515,.167,.07);Add(8,TEXT("Settings"),.241,.515,.167,.07);
    Add(70,TEXT("Update game"),.064,.785,.21,.06);
    Add(7,TEXT("Quit"),.287,.785,.121,.06);
    Add(71,P->Endless?TEXT("Mode / Endless"):TEXT("Mode / Extraction"),.51,.516,.418,.06);
@@ -1338,6 +1378,7 @@ void ARunner::Tick(float Dt){
  }
  if(HasAuthority()){
   Cool-=Dt;
+  if(!IsLocallyControlled()&&GetActorLocation().Z<-550)SetActorLocation(SpawnSpot(GetWorld(),this),false,nullptr,ETeleportType::TeleportPhysics);
   StepReload(Dt);
   if(GaitMode==1&&GetVelocity().SizeSquared2D()>300000&&(Steps-=Dt)<=0){Steps=.5f;if(auto Night=GetWorld()->GetGameState<AField>())Night->Noise(GetActorLocation(),620);}
  }
@@ -1345,6 +1386,16 @@ void ARunner::Tick(float Dt){
  auto S=GetWorld()->GetGameState<AField>();if(!S)return;
  if(!PendingDirectory.IsEmpty()&&Dir.IsEmpty()){Dir=PendingDirectory;PendingDirectory.Reset();Relay=PendingHandle;Travelled=true;Joining=false;Status=TEXT("Co-op");if(GetNetMode()==NM_Standalone){StopRoom();Travelled=false;Status=TEXT("Connection failed. Copy a new invite.");}}
  ReadRoom();
+ if(auto Link=ULobbyLink::Get(this)){
+  if(Link->Travelled){
+   if(GetNetMode()==NM_Standalone&&GetWorld()!=Link->From.Get()){ // back on the title screen
+    Link->Travelled=false;Menu=9;if(Link->Go){Link->Leave();Status=TEXT("Lost connection to the match.");}
+   }else if(!Link->Go){if(!Leaving)LeaveMatch();return;} // the match is over
+  }else if(S->District<0&&GetNetMode()==NM_Standalone&&Link->Go&&Link->Port){
+   StopRoom();Link->Travelled=true;Link->From=GetWorld();
+   PC->ClientTravel(FString::Printf(TEXT("127.0.0.1:%d"),Link->Port),TRAVEL_Absolute);return;
+  }
+ }
  if(LastHealth>Life){DamageTime=1;Trauma=1;}
  LastHealth=Life;DamageTime=FMath::Max(0.f,DamageTime-Dt*1.65f);
  auto Held=[&](FKey K){return PC->IsInputKeyDown(K);};
@@ -1421,6 +1472,10 @@ void ARunner::Tick(float Dt){
  }
  if(NameEditor.IsValid())return;
  int Click=0;
+ if(auto Link=ULobbyLink::Get(this))if(const FString Cue=Link->NextCue();!Cue.IsEmpty()){
+  FString Verb,Value;if(!Cue.Split(TEXT(" "),&Verb,&Value))Verb=Cue;const int32 Number=FCString::Atoi(*Value);
+  if(Verb==TEXT("click"))Click=Number;else if(Verb==TEXT("menu"))Menu=Number;else if(Verb==TEXT("use"))Use(Number,PC->GetControlRotation());else PC->ConsoleCommand(Cue);
+ }
  if(Visible){
   int Width=0,Height=0;PC->GetViewportSize(Width,Height);
   const int PreviousHover=Hover;
@@ -1428,7 +1483,7 @@ void ARunner::Tick(float Dt){
   if(PC->GetMousePosition(X,Y)&&Width>0&&Height>0){
    X/=Width;Y/=Height;
    for(auto& Row:Rows(this,S))if(X>=Row.X&&X<Row.X+Row.W&&Y>=Row.Y&&Y<Row.Y+Row.H){Hover=Row.Enabled?Row.Id:0;break;}
-   if(Menu==1&&Hover>=1&&Hover<=3)PreviewChoice=Hover-1;
+   if((Menu==1||Menu==9)&&Hover>=1&&Hover<=3)PreviewChoice=Hover-1;
   }
   if(Hover&&Hover!=PreviousHover)if(auto Cue=CombatRecording(TEXT("MenuHover")))UGameplayStatics::PlaySound2D(this,Cue,1.6f);
   if(Press(EKeys::LeftMouseButton)){
@@ -1490,6 +1545,25 @@ void ARunner::Tick(float Dt){
    if(!FPlatformProcess::IsProcRunning(Patch)){FPlatformProcess::CloseProc(Patch);Patch.Reset();IFileManager::Get().Delete(*(PatchPath/TEXT("StayUpdate.exe")));}return;
   }
   if(Click==74){OpenNameEditor();return;}
+  auto Link=ULobbyLink::Get(this);if(Link&&Link->Travelled)return;
+  // -LitLobby=6 joins that lobby and readies up by itself, for testing.
+  if(int32 Room=0;Link&&GetNetMode()==NM_Standalone&&FParse::Value(FCommandLine::Get(),TEXT("LitLobby="),Room)&&(AutoLobby-=Dt)<=0){
+   AutoLobby=1;if(Menu!=9){Menu=9;Link->Open(LocalDisplayName);}else if(Link->Online&&!Link->Lobby)Link->Join(Room);else if(Link->Lobby&&!Link->Ready&&Link->Seats.Num()>1&&Link->Phase==TEXT("waiting"))Link->SetReady(true);
+  }
+  if(Menu==9&&Link){
+   if(Link->Left!=LastLeft){LastLeft=Link->Left;if(LastLeft>0)if(auto Cue=CombatRecording(TEXT("MenuHover")))UGameplayStatics::PlaySound2D(this,Cue,2.f,LastLeft<=3?1.25f:1.f);}
+   if(Link->Lobby){
+    if(Click==80||Press(EKeys::Enter))Link->SetReady(!Link->Ready);
+    if(Click==81||Press(EKeys::Escape))Link->Leave();
+    return;
+   }
+   if(Click==9||Press(EKeys::Escape)){Link->Close();Link->Failure.Reset();Status.Reset();Menu=0;return;}
+   if(Click==82){Status.Reset();Link->Open(LocalDisplayName);}
+   if(Click==76){Link->Close();StopRoom();UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Night/DriveIn")),true,TEXT("listen?lobby"));return;}
+   if(Click==77){Link->Close();Menu=0;StartRoom(false);return;}
+   if(Link->Online)for(int32 i=0;i<UE_ARRAY_COUNT(MapChoices);i++)if(Press(Keys[i])||Click==i+1){Status.Reset();Link->Join(MapChoices[i]);}
+   return;
+  }
   if(Press(EKeys::Escape)||Click==9){if(Menu==1&&GetNetMode()==NM_ListenServer){Menu=6;return;}if(GetNetMode()!=NM_Standalone){StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));return;}StopRoom();Menu=0;Status.Reset();return;}
   if(GetNetMode()==NM_Client)return;
   if(GetNetMode()==NM_ListenServer&&Menu==0){Host=true;Menu=6;StartRoom(true);}
@@ -1515,8 +1589,9 @@ void ARunner::Tick(float Dt){
     Status=Patch.IsValid()?TEXT("Checking GitHub ..."):TEXT("Updater unavailable");return;
    }
    if(Press(EKeys::One)||Click==1){StopRoom();Menu=1;PreviewChoice=0;Host=false;}
-   if(Press(EKeys::Two)||Click==2||FParse::Param(FCommandLine::Get(),TEXT("LitLocalHost"))){StopRoom();UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Night/DriveIn")),true,TEXT("listen?lobby"));return;}
-   if(Press(EKeys::Three)||Click==3||FParse::Param(FCommandLine::Get(),TEXT("LitLocalGuest")))StartRoom(false);
+   if((Press(EKeys::Two)||Click==2)&&Link){StopRoom();Status.Reset();Menu=9;PreviewChoice=0;Link->Open(LocalDisplayName);return;}
+   if(FParse::Param(FCommandLine::Get(),TEXT("LitLocalHost"))){StopRoom();UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Night/DriveIn")),true,TEXT("listen?lobby"));return;}
+   if(FParse::Param(FCommandLine::Get(),TEXT("LitLocalGuest")))StartRoom(false);
    if(Press(EKeys::Q)||Click==7)PC->ConsoleCommand(TEXT("quit"));
   }else if(Menu==1){
    for(int ChoiceIndex=0;ChoiceIndex<UE_ARRAY_COUNT(MapChoices);ChoiceIndex++)if(Press(Keys[ChoiceIndex])||Click==ChoiceIndex+1||(ChoiceIndex==1&&FParse::Param(FCommandLine::Get(),TEXT("LitLocalHost")))){ const int j=MapChoices[ChoiceIndex];
@@ -1532,12 +1607,12 @@ void ARunner::Tick(float Dt){
  if(Life>0&&GetCharacterMovement()->MovementMode==MOVE_None)GetCharacterMovement()->SetMovementMode(MOVE_Walking);
  if(GetNetMode()==NM_ListenServer&&Dir.IsEmpty()&&GetWorld()->URL.HasOption(TEXT("arena"))&&!FParse::Param(FCommandLine::Get(),TEXT("OfflineTest")))StartRoom(true);
  if(S->Phase>=3){
-  if((Click==21||Press(EKeys::Enter))&&HasAuthority()){S->Fresh();Menu=0;return;}if(Click==20||Press(EKeys::Escape)){StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));}
+  if((Click==21||Press(EKeys::Enter))&&HasAuthority()){S->Fresh();Menu=0;return;}if(Click==20||Press(EKeys::Escape))LeaveMatch();
   return;
  }
  if(Press(EKeys::Escape)){Menu=Menu==0?2:0;return;}
  if(Menu==2){
-  if(Click==20||Press(EKeys::Q)){StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));return;}
+  if(Click==20||Press(EKeys::Q)){LeaveMatch();return;}
   if(Click==10){if(Invite.IsEmpty())Menu=5;else{FPlatformApplicationMisc::ClipboardCopy(*Invite);Status=TEXT("Invite copied");}}
   if(Click==9||Press(EKeys::Enter))Menu=0;
   return;
@@ -1912,20 +1987,21 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    DrawTexture(Texture,X*W,Y*H,Width*W,Height*H,U,V,UW,VH,Tint);
   }else Rect(X,Y,Width,Height,Discreet);
  };
+ auto Centered=[&](const FString& A,float X,float Y,float Scale,FLinearColor C){float TW=0,TH=0;GetTextSize(A,TW,TH,GEngine->GetMediumFont(),Scale*F);Text(A,X-TW/W*.5f,Y,Scale,C);};
  auto Buttons=[&](){
   for(auto& Row:Rows(P,S)){
    const bool Active=Row.Enabled&&P->Hover==Row.Id;
-   const bool Primary=Row.Enabled&&((S->District<0&&P->Menu==0&&Row.Id==1)||(P->Menu==6&&Row.Id==11)||(P->Menu==1&&Row.Id==P->PreviewChoice+1));
-   const FLinearColor Fill=Active?FLinearColor(.26,.105,.044,.97):Primary?FLinearColor(.13,.088,.058,.96):Row.Enabled?FLinearColor(.038,.064,.076,.96):FLinearColor(.025,.037,.041,.91);
+   const bool Primary=Row.Enabled&&((S->District<0&&P->Menu==0&&Row.Id==1)||(P->Menu==6&&Row.Id==11)||((P->Menu==1||P->Menu==9)&&Row.Id==P->PreviewChoice+1)||(Row.Id==80&&!Row.Quiet));
+   const FLinearColor Fill=Row.Quiet?(Active?FLinearColor(.17,.18,.185,.97):FLinearColor(.115,.122,.126,.97)):Active?FLinearColor(.26,.105,.044,.97):Primary?FLinearColor(.13,.088,.058,.96):Row.Enabled?FLinearColor(.038,.064,.076,.96):FLinearColor(.025,.037,.041,.91);
    Rect(Row.X,Row.Y,Row.W,Row.H,Fill);
    Rect(Row.X,Row.Y,Row.W,.0015,Active||Primary?Gold:Border);
    Rect(Row.X,Row.Y+Row.H-.0015,Row.W,.0015,Active||Primary?Gold:Border);
    if(Active||Primary)Rect(Row.X,Row.Y,.0028,Row.H,Gold);
    const float TextY=Row.Y+(Row.H-.031f)*.5f;
-   Text(Row.Caption,Row.X+.014,TextY,1.32f,Row.Enabled?Paper:Muted);
+   if(Row.Id==80)Centered(Row.Caption,Row.X+Row.W*.5f,Row.Y+(Row.H-.045f)*.5f,2.f,Row.Quiet||!Row.Enabled?FLinearColor(.62,.65,.66):Paper);
+   else Text(Row.Caption,Row.X+.014,TextY,1.32f,Row.Enabled?Paper:Muted);
   }
  };
- auto Centered=[&](const FString& A,float X,float Y,float Scale,FLinearColor C){float TW=0,TH=0;GetTextSize(A,TW,TH,GEngine->GetMediumFont(),Scale*F);Text(A,X-TW/W*.5f,Y,Scale,C);};
  if(S->District<0){
   Preview(2,0,0,1,1,FLinearColor(.77,.75,.71));
   Rect(0,0,1,1,FLinearColor(.005,.012,.016,.42));
@@ -1952,7 +2028,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   for(int32 i=0;i<UE_ARRAY_COUNT(Gear);i++){Text(Gear[i][0],.25,.367+.034*i,1.27,Gold);Text(Gear[i][1],.365,.367+.034*i,1.27,Paper);}
   Text(TEXT("CONTROLS"),.15,.625,1.35,Mint);
   Text(TEXT("WASD move     Shift sprint     Ctrl crouch     Space jump     F flashlight"),.25,.627,1.27,Paper);
-  Text(TEXT("E supply, stash or refuel     N call the horde early (host)     Hold V to revive     Esc menu"),.25,.657,1.27,Paper);
+  Text(TEXT("E supply, stash or refuel     N call the horde early     Hold V to revive     Esc menu"),.25,.657,1.27,Paper);
   Text(TEXT("SURVIVING"),.15,.705,1.35,Mint);
   Text(TEXT("Health comes back after six seconds without being hit. Head shots kill. Leg shots cripple."),.25,.707,1.27,Paper);
   Text(TEXT("Supply sells healing, torches, boards, ammunition and damage upgrades."),.25,.737,1.27,Paper);
@@ -1983,7 +2059,12 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  }
  if(S->District<0){
   const bool Guest=P->GetNetMode()==NM_Client;
-  const bool Lobby=Guest||P->Menu==6;
+  const bool Lobby=Guest||P->Menu==6;const auto Link=ULobbyLink::Get(P);
+  if(Link&&Link->Travelled){
+   const int32 Which=Link->Lobby?Link->Lobby:6;int32 Index=0;for(int32 i=0;i<UE_ARRAY_COUNT(MapChoices);i++)if(MapChoices[i]==Which)Index=i;
+   Preview(Index,0,0,1,1,FLinearColor(.5,.5,.48));Rect(0,.78,1,.22,FLinearColor(.005,.012,.016,.86));
+   Text(Maps[Which],.064,.82,3,Paper);Text(TEXT("ENTERING THE MATCH"),.066,.90,1.3,Gold);return;
+  }
   Rect(.038,.052,.398,.896,Panel);
   Rect(.038,.052,.003,.896,Gold);
   if(auto Logo=GetMapPreview(3)){
@@ -1991,7 +2072,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    const float Width=FMath::Min(W*.30f,H*.097f*Aspect);
    DrawTexture(Logo,.062f*W,.092f*H,Width,Width/Aspect,0,0,1,1,FLinearColor::White);
   }else DrawText(TEXT("STAY LIT"),Paper,.062*W,.090*H,GEngine->GetLargeFont(),2.9*F,false);
-  Text(TEXT("BLACKRIDGE  /  v0.17.0"),.067,.202,1.13,Gold);
+  Text(TEXT("BLACKRIDGE  /  v0.18.0"),.067,.202,1.13,Gold);
   if(Lobby){
    Text(TEXT("PRIVATE CO-OP LOBBY"),.064,.232,1.05,Paper);
    Rect(.472,.052,.488,.896,Panel);
@@ -2019,6 +2100,44 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
     Text(TEXT("Waiting for the host to select a district."),.064,.425,1.03,Paper);
     Text(TEXT("The host controls match rules."),.064,.455,1.03,Paper);
    }else Text(P->Invite.IsEmpty()?TEXT("Opening a private room..."):TEXT("Share your full invitation privately."),.064,.747,1.04,P->Invite.IsEmpty()?Gold:Mint);
+  }else if(P->Menu==9&&Link){
+   const bool Inside=Link->Lobby!=0;int32 Index=FMath::Clamp(P->PreviewChoice,0,2);
+   if(Inside)for(int32 i=0;i<UE_ARRAY_COUNT(MapChoices);i++)if(MapChoices[i]==Link->Lobby)Index=i;
+   const auto Room=Link->Room(MapChoices[Index]);
+   Rect(.452,.052,.516,.896,Panel);Preview(Index,.472,.075,.475,Inside?.215f:.405f);Rect(.472,Inside?.288f:.475f,.475,.004,Gold);
+   if(Inside){
+    Text(FString::Printf(TEXT("%s LOBBY"),Maps[Link->Lobby]),.064,.236,1.5,Gold);
+    Text(FString::Printf(TEXT("You are %s"),*Link->Name),.064,.29,1.15,Paper);
+    const int32 Others=Link->Seats.Num()-1;int32 Slow=0;for(const auto& Seat:Link->Seats)Slow+=!Seat.Ready&&!Seat.You;
+    if(Link->Phase==TEXT("countdown")){Text(FString::Printf(TEXT("STARTING IN %d"),Link->Left),.064,.475,2.6,Gold);Text(TEXT("Everyone is ready. Cancel to stop the countdown."),.064,.545,1.08,Paper);}
+    else if(Link->Phase!=TEXT("waiting")){Text(TEXT("LOADING THE MATCH"),.064,.475,1.8,Gold);Text(TEXT("You will go in together."),.064,.53,1.08,Paper);}
+    else if(!Link->Installed){Text(TEXT("SERVER IS UPDATING"),.064,.475,1.6,Gold);Text(TEXT("The server is installing the game. Try again soon."),.064,.525,1.08,Paper);}
+    else if(Others<1){Text(TEXT("WAITING FOR PLAYERS"),.064,.475,1.6,Gold);Text(TEXT("You need at least two players to start."),.064,.525,1.08,Paper);}
+    else if(Link->Ready){Text(Slow==1?TEXT("WAITING FOR OTHER PLAYER"):FString::Printf(TEXT("WAITING FOR %d PLAYERS"),Slow),.064,.475,1.6,Mint);Text(TEXT("The match starts once everyone is ready."),.064,.525,1.08,Paper);}
+    else{Text(TEXT("READY UP TO START"),.064,.475,1.6,Paper);Text(TEXT("The match starts once everyone is ready."),.064,.525,1.08,Paper);}
+    Text(TEXT("PLAYERS"),.475,.318,1.8,Paper);Text(FString::Printf(TEXT("%d / %d"),Link->Seats.Num(),Link->Max),.895,.328,1.3,Mint);
+    for(int32 i=0;i<Link->Max;i++){
+     const float Y=.375f+.056f*i;const bool Taken=Link->Seats.IsValidIndex(i);Rect(.475,Y,.469,.05,Discreet);Rect(.475,Y,.003,.05,!Taken?Muted:Link->Seats[i].Ready?Mint:Gold);
+     if(Taken){Text(Link->Seats[i].Name+(Link->Seats[i].You?TEXT("  (you)"):TEXT("")),.488,Y+.011f,1.3,Paper);Text(Link->Seats[i].Ready?TEXT("READY"):TEXT("NOT READY"),.858,Y+.013f,1.1,Link->Seats[i].Ready?Mint:Gold);}
+     else Text(TEXT("Open"),.488,Y+.012f,1.15,Muted);
+    }
+    Text(FString::Printf(TEXT("%s  /  %s"),!Room||Room->Endless?TEXT("ENDLESS"):TEXT("EXTRACTION"),DifficultyNames[Link->Difficulty]),.475,.85,1.25,Gold);
+    Text(ModeDescription(!Room||Room->Endless),.475,.885,1.05,Paper);
+   }else{
+    Text(TEXT("MULTIPLAYER"),.064,.236,1.5,Gold);
+    Text(Maps[MapChoices[Index]],.475,.518,2.0,Paper);
+    if(Link->Online&&Room){
+     const bool Playing=Room->Phase==TEXT("playing");
+     Text(FString::Printf(TEXT("%d OF %d PLAYERS"),Room->Players,Link->Max),.475,.585,1.4,Mint);
+     Text(Playing?FString::Printf(TEXT("Match running, round %d. You drop straight in."),FMath::Max(1,Room->Wave)):Room->Phase!=TEXT("waiting")?FString(TEXT("Starting now. You go in with them.")):Room->Players?FString(TEXT("Waiting in the lobby for everyone to ready up.")):FString(TEXT("Empty. Join and wait for another player.")),.475,.63,1.15,Paper);
+     Text(FString::Printf(TEXT("%s  /  %s"),Room->Endless?TEXT("ENDLESS"):TEXT("EXTRACTION"),DifficultyNames[Link->Difficulty]),.475,.70,1.25,Gold);
+     Text(ModeDescription(Room->Endless),.475,.74,1.06,Paper);
+    }else{
+     Text(Link->Active()?TEXT("CONNECTING"):TEXT("OFFLINE"),.475,.585,1.4,Link->Active()?Mint:Gold);
+     Text(Link->Active()?FString(TEXT("Finding the server...")):Link->Failure,.475,.63,1.15,Paper);
+    }
+   }
+   if(P->Status.IsEmpty()&&!Link->Note.IsEmpty())Text(Link->Note.Left(75),.064,.875,1.0,Gold);
   }else if(P->Menu==1){
    Text(TEXT("CHOOSE DISTRICT"),.064,.244,1.26,Gold);
    Text(TEXT("Hover a district to preview it."),.064,.632,1.08,Paper);
@@ -2039,12 +2158,12 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    Rect(.484,.052,.476,.896,Panel);
    Preview(2,.503,.075,.438,.342);
    Rect(.503,.414,.438,.004,Gold);
-   Text(TEXT("SOLO OR TWO-PLAYER CO-OP"),.510,.437,1.46,Paper);
+   Text(TEXT("SOLO OR ONLINE CO-OP"),.510,.437,1.46,Paper);
    Text(TEXT("Choose your rules before heading into a district."),.510,.479,1.02,Muted);
    Text(ModeDescription(P->Endless),.510,.584,1.06,Paper);
    Text(TEXT("Blackridge always uses Endless."),.510,.616,.99,Muted);
    Text(DifficultyDescription(S->Difficulty),.510,.758,1.06,Paper);
-   Text(TEXT("Join a friend using the full invitation copied to your clipboard."),.064,.698,.98,Muted);
+   Text(TEXT("Multiplayer has an open lobby for every district."),.064,.612,.98,Muted);
   }
   Buttons();
   if(!P->Status.IsEmpty())Text(P->Status.Left(75),.064,.875,1.0,Mint);
@@ -2054,16 +2173,17 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   DrawRect(FLinearColor(0,0,0,.76),0,0,W,H);
   Text(S->Phase==3?TEXT("EXTRACTED"):TEXT("SIGNAL LOST"),.27,.33,4,Gold);
   Text(FString::Printf(TEXT("TEAM  %d      YOU  %d"),S->Points,P->Personal),.28,.45,1.6,Gold);
-  int ResultPlace=1;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Rating()>P->Rating())ResultPlace++;Text(FString::Printf(TEXT("RANK #%d   |   ROUND %d   |   ACC %d%%   |   RATING %d"),ResultPlace,S->Wave,P->Accuracy(),P->Rating()),.24,.51,1.45,Paper);Buttons();
+  int ResultPlace=1;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Rating()>P->Rating())ResultPlace++;Text(FString::Printf(TEXT("RANK #%d   |   ROUND %d   |   ACC %d%%   |   RATING %d"),ResultPlace,S->Wave,P->Accuracy(),P->Rating()),.24,.51,1.45,Paper);if(S->Public)Text(TEXT("Back to the lobby in a few seconds."),.28,.60,1.25,Mint);Buttons();
   return;
  }
  Text(FString::Printf(TEXT("%s   %d    /    YOU  %d    /    x%d"),S->Marathon?TEXT("ENDLESS"):TEXT("TEAM"),S->Points,P->Personal,FMath::Max(1,S->Combo)),.37,.04,1.23,Gold);
  int Place=1;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Rating()>P->Rating())Place++;Text(FString::Printf(TEXT("#%d  |  %d%% ACC  |  %d KILLS  |  %d RATING"),Place,P->Accuracy(),P->Eliminations,P->Rating()),.36,.11,1.06,Mint); if(S->Marathon&&S->Phase==1)Text(FString::Printf(TEXT("HORDE %d  /  %d LEFT"),S->Wave,S->HordeRemaining),.04,.12,1.2,Mint); if(S->Bonus>0)Text(FString::Printf(TEXT("DOUBLE SCORE    %.0fs"),S->Bonus),.418,.088,1.28,Mint);
  if(P->Rank)Text(FString::Printf(TEXT("DAMAGE  +%d%%"),P->Rank*25),.817,.835,1.05,Mint);
- if(P->Life<=0)Text(FString::Printf(TEXT("DOWN    %.0fs     /     REVIVE %.0f%%"),P->Bleed,P->Aid*40),.35,.61,1.65,Gold);
+ if(P->Life<=0){if(P->Bleed>0||!S->Public)Text(FString::Printf(TEXT("DOWN    %.0fs     /     REVIVE %.0f%%"),P->Bleed,P->Aid*40),.35,.61,1.65,Gold);else Centered(TEXT("YOU ARE BACK ONCE THIS HORDE IS BEATEN"),.5,.61,1.65,Gold);}
+ int32 Mates=0,Fallen=0;
  for(TActorIterator<ARunner> Other(GetWorld());Other;++Other)if(*Other!=P){
-  if(Other->Life>0)Text(FString::Printf(TEXT("%s    %d HP"),*Other->DisplayName,Other->Life),.033,.825,1.16,Mint);
-  else Text(FString::Printf(TEXT("PARTNER DOWN   %dm   /   Hold V nearby   %.0f%%"),int(FVector::Dist(P->GetActorLocation(),Other->GetActorLocation())/100),Other->Aid*40),.295,.68,1.48,Gold);
+  if(Other->Life>0||(S->Public&&Other->Bleed<=0))Text(Other->Life>0?FString::Printf(TEXT("%s    %d HP"),*Other->DisplayName,Other->Life):FString::Printf(TEXT("%s    OUT THIS ROUND"),*Other->DisplayName),.033,.825-.028*Mates++,1.16,Other->Life>0?Mint:Muted);
+  else Text(FString::Printf(TEXT("%s DOWN   %dm   /   Hold V nearby   %.0f%%"),*Other->DisplayName,int(FVector::Dist(P->GetActorLocation(),Other->GetActorLocation())/100),Other->Aid*40),.295,.68-.036*Fallen++,1.48,Gold);
  }
  if(P->DamageTime>0){
   for(int i=0;i<20;i++){
@@ -2106,7 +2226,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   How=FVector::Dist2D(P->GetActorLocation(),Stash->Point)<260?TEXT("Press E to take it."):TEXT("Fuel and ammo. Stay quiet, they are guarded.");
  }else if(S->Phase==0){
   Objective=Bench;TargetName=TEXT("SUPPLY");Task=TEXT("GEAR UP");
-  How=Leader?TEXT("Press E at Supply to buy. N calls the horde."):TEXT("Press E at Supply to buy gear.");
+  How=S->Public?TEXT("Press E at Supply to buy. N votes for the horde."):Leader?TEXT("Press E at Supply to buy. N calls the horde."):TEXT("Press E at Supply to buy gear.");
  }else if(S->Marathon){
   Task=FString::Printf(TEXT("KILL THE HORDE: %d LEFT"),S->HordeRemaining);How=TEXT("Keep yourself and the generator alive.");
   // The last few can be anywhere in the district, so point straight at the closest.
@@ -2157,7 +2277,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  }
  if(P->ReloadTime>0)Text(P->Tool==3?TEXT("LOADING SHELLS"):TEXT("RELOADING"),.808,.937,1.02,Gold);
  else if(const int32* Stock=P->Spare(P->Tool)){if(P->Clip==0&&*Stock==0)Text(TEXT("NO AMMO"),.808,.937,1.02,Gold);else Text(FString::Printf(TEXT("%d SPARE"),*Stock),.909,.937,1.02,Muted*1.7f);}
- if(S->Phase==0)Text(TEXT("N  call horde    F  light    E  supply    1-9  gear    Esc  help"),.335,.937,1.09,Paper);
+ if(S->Phase==0)Text((S->Public&&S->Calls?FString::Printf(TEXT("N  call horde (%d want it)"),S->Calls):FString(TEXT("N  call horde")))+TEXT("    F  light    E  supply    1-9  gear    Esc  help"),.335,.937,1.09,Paper);
  // Short ticks confirm a hit, gold for the head.
  if(P->HitFlash>0){const float R=(7+5*(1-P->HitFlash))*F,L=7*F;const FLinearColor C=(P->HitKind?Gold:Paper).CopyWithNewOpacity(P->HitFlash*.85f);for(int32 x:{-1,1})for(int32 y:{-1,1})DrawLine(W*.5+x*R,H*.5+y*R,W*.5+x*(R+L),H*.5+y*(R+L),C,1.6f*F);}
  // The dot follows the weapon, which leads the camera.

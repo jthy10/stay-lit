@@ -55,7 +55,7 @@ The CZ and Marksman reloads use separate support hand, magazine and action secti
 
 
 ## Windows releases
-Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer with sign.ps1 using its absolute path and the matching v-prefixed release tag. Publish the installer and matching .sig together. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
+Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer and the ZIP with sign.ps1 using their absolute paths and the matching v-prefixed release tag (build-release.ps1 does all of this). Publish both with their .sig files: players update from the installer, and the lobby server only installs a signed ZIP. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
 
 Blackwood Map6 is generated using Pipeline/Field/blackwood.cjs with the source
 Ward directory containing Map5.bin. The packaged Windows build also supports

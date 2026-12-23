@@ -4,10 +4,11 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
 #include "Infected.h"
 #include "Ward.generated.h"
 
-namespace Night { struct FTownNav; }
+namespace Night { struct FTownNav; bool Hosting(); }
 USTRUCT()
 struct FPart {
  GENERATED_BODY()
@@ -36,6 +37,16 @@ public:
  ALitMode();
  virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& Error) override;
  virtual void RestartPlayer(AController* Player) override;
+ virtual APlayerController* Login(UPlayer* NewPlayer,ENetRole Remote,const FString& Portal,const FString& Options,const FUniqueNetIdRepl& UniqueId,FString& Error) override;
+ virtual void ChangeName(AController* Other,const FString& Name,bool Changed) override;
+};
+UCLASS()
+class ALitController : public APlayerController {
+ GENERATED_BODY()
+public:
+ virtual void ServerExecRPC_Implementation(const FString& Msg) override;
+ virtual void ServerToggleAILogging_Implementation() override;
+ virtual void ServerPause_Implementation() override;
 };
 UCLASS()
 class AField : public AGameStateBase {
@@ -90,12 +101,21 @@ public:
  int32 PulseLeft=0,Misses=0,Spawned=0,Exposed=0;
  UPROPERTY() TArray<TObjectPtr<UObject>> Loaded;
  void BeginNight(int32 Which);
+ // Matches run by the lobby server.
+ UPROPERTY(Replicated) bool Public=false;
+ UPROPERTY(Replicated) int32 Calls=0;
+ float ReportTimer=0;bool Joined=false;
+ void OpenRoom();
+ void Report(float D);
+ void ReturnFallen();
+ void CallHorde(ARunner* Who);
+ int32 Crowd() const;
  void Next();
  void Network();
  UPROPERTY(Replicated) bool Marathon=false;
  UPROPERTY(Replicated) bool FriendlyFire=false;
  UPROPERTY(Replicated) int32 Difficulty=1;
- int32 HordeTarget() const {return FMath::Min(110,(Difficulty==0?8:Difficulty==1?11:Difficulty==2?15:20)+Wave*(Difficulty==0?4:Difficulty==1?5:Difficulty==2?7:9));}
+ int32 HordeTarget() const {return FMath::Min(Crowd()>10?130:110,Crowd()*((Difficulty==0?8:Difficulty==1?11:Difficulty==2?15:20)+Wave*(Difficulty==0?4:Difficulty==1?5:Difficulty==2?7:9))/10);}
  UPROPERTY(Replicated) int32 Points=0;
  UPROPERTY(Replicated) int32 Combo=0;
  UPROPERTY(Replicated) float Bonus=0;
@@ -197,12 +217,14 @@ public:
  UPROPERTY() TObjectPtr<USceneComponent> Carry;
  int RemoteTool=-1,RainLevel=15,MusicLevel=55; float FootClock=0;
  bool Endless=false,Helping=false,LastAssist=false,GuideChecked=false;
- float Immunity=0,Recovery=0;
+ float Immunity=0,Recovery=0;bool Calling=false;
  FString PatchPath;
  FProcHandle Patch;
  void BuildWeapon();
  void StartRoom(bool Public);
  void StopRoom();
+ void LeaveMatch();
+ bool Leaving=false;float AutoLobby=1;int32 LastLeft=0;
  void ReadRoom();
  virtual void EndPlay(const EEndPlayReason::Type Reason) override;
  FProcHandle Relay;

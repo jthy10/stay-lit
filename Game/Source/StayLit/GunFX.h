@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GunFX.generated.h"
+namespace Night { bool Hosting(); }
 class UProceduralMeshComponent;class UPointLightComponent;class UDecalComponent;class UAudioComponent;class UStaticMeshComponent;class USoundBase;class USoundAttenuation;class UMaterialInstanceDynamic;
 
 // What a bullet met. Chosen on the server so both players see and hear the same thing.
