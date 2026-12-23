@@ -1,0 +1,9 @@
+Binaries/
+Builds/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+Pipeline/Blackwood/Audio/*.wav
+Build/Windows/FileOpenOrder/

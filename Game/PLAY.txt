@@ -1,0 +1,72 @@
+STAY LIT   /   BLACKRIDGE v0.14.0   /   UE 5.9   /   WINDOWS
+
+Extract the entire ZIP to a writable folder and open StayLit.exe. For an
+installed copy, open the game from the Desktop or Start menu shortcut.
+A 64-bit Windows PC and DirectX 12 Shader Model 6 GPU are required.
+If Windows reports missing runtime DLLs, install Microsoft's x64 Visual C++
+redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+DISTRICTS
+1 SKYBREAK RELAY - Exposed industrial relay and maintenance route.
+2 PINEWOOD       - Small woodland neighborhood with roadside service huts.
+3 BLACKRIDGE     - A whole town: Founders Square and its well, the market, the church and
+                   graveyard, the timber mill, streets of shops and homes, dark back
+                   alleys and 49 buildings you can enter.
+Blackridge always uses Endless. The other two support Extraction and Endless.
+Hover a district card for an actual map preview, mode and difficulty details.
+
+SOLO OR CO-OP
+On the title screen choose Solo survival or create an online lobby. Both
+players need the same release on separate PCs. Set your saved display name on
+the title screen or inside a lobby. Both display names and connection status
+appear in the private lobby. The host chooses the district,
+mode, difficulty and friendly fire. Friendly fire defaults off.
+Host: create a lobby, click Copy lobby invitation, privately send the whole code.
+Choose the district when both players are connected.
+Guest: copy the full code, select Join lobby in the game. Allow up to a minute.
+Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
+Only share the invitation with your teammate. Esc then Leave session closes it.
+
+FOLLOW THE OBJECTIVE
+The objective panel shows your current task, direction and distance. A diamond
+marks the current target in the world when it is in view. During preparation,
+link torches from the generator to the receiver, repair a damaged generator or
+visit Supply. In Endless, clear every infected to continue. In Extraction,
+survive five waves and follow the evacuation marker before the sixty seconds end.
+Lay torches no more than six metres apart. A connected grid pulses every 25 sec.
+Rounds begin automatically after fifteen seconds, with eighteen seconds between
+Endless rounds. N starts the next round early for the host.
+
+CONTROLS
+WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
+1 pick, 2 wrench, 3 pistol, 4 shotgun, 5 Arc Reel, 6 assault rifle.
+7 boards, 8 torch, 9 reinforced barricade; mouse wheel cycles owned equipment.
+Left click attacks, repairs or retrieves; right click aims or places.
+R reloads. E near Supply opens the shop; E returns. V revives a nearby partner.
+Esc menu; F11 fullscreen. The clock continues while the menu is open.
+
+FIGHT AND SURVIVE
+You start with a pistol, shotgun and rifle. Infected have varied appearances,
+pace, asymmetric gaits and spatial voices. Recruit is easier, while Hardened
+and Nightmare increase pressure. Heavy infected join later waves.
+Each player starts at 100 HP, recovering after six seconds without a hit.
+Hold V within 2.2 metres for 2.5 seconds to revive your partner before they bleed
+out. If everyone is down, the run ends. Host can start another match together.
+Spend shared scrap at Supply on healing, equipment and upgrades. Option 7 adds
+25% direct weapon damage per rank for 8, 12 and 16 scrap.
+Personal rating uses points, headshots and accuracy after at least five shots.
+An entire shotgun blast counts as one shot. The ranking resets each match.
+
+SETTINGS AND AUDIO
+Look speed, aim speed, vertical inversion, rain and music/ambience are adjustable.
+Blackridge keeps its original layered ambience and offers Low, High, Melt My GPU
+and Cinematic graphics presets. High and Melt use adaptive resolution. If GPU
+memory runs low, the game temporarily lowers its active graphics quality.
+Recorded combat sounds now play spatially in all three districts, with weapon
+variations and distinct infected voices.
+
+UPDATE GAME
+Select Update game on the title screen. It checks GitHub, verifies the developer
+signature, closes the game, installs and restarts. Keep one instance open.
+The installer itself is unsigned by Windows. Use GitHub Releases for downloads:
+https://github.com/jthy10/stay-lit/releases/latest

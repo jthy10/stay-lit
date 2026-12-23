@@ -78,7 +78,7 @@ Settings include look and aim sensitivity, rain, music/ambience, FPS display and
 
 ## About this build
 
-Windows development build in Unreal Engine 5.9. The GitHub repository hosts playable releases and documentation. The editable Unreal project and raw assets are maintained locally.
+Windows development build in Unreal Engine 5.9. The full Unreal project is in [Game](Game), with build and test notes in [Game/README.md](Game/README.md). Third-party assets keep their own licenses, listed in [CREDITS.txt](CREDITS.txt).
 
 [Full credits and asset licenses](CREDITS.txt) · [Player guide](PLAY.txt) · [Report a bug](https://github.com/jthy10/stay-lit/issues/new)
 
