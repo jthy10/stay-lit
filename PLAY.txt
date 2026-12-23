@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.14.1   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.15.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -70,8 +70,10 @@ An entire shotgun blast counts as one shot. The ranking resets each match.
 
 SETTINGS AND AUDIO
 Look speed, aim speed, vertical inversion, rain and music/ambience are adjustable.
-Blackridge keeps its original layered ambience and offers Low, High, Melt My GPU
-and Cinematic graphics presets. High and Melt use adaptive resolution. If GPU
+Body motion FULL gives the camera weight and shake; REDUCED keeps it steady.
+Sensor noise and Camera lens can each be turned off in the graphics settings.
+Blackridge keeps its original layered ambience. Graphics presets are Low, High,
+Melt My GPU and Cinematic. High and Melt use adaptive resolution. If GPU
 memory runs low, the game temporarily lowers its active graphics quality.
 Recorded combat sounds now play spatially in all three districts, with weapon
 variations and distinct infected voices.

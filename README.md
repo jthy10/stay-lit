@@ -13,6 +13,14 @@
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
 
+## Body camera · v0.15.0
+
+![Rain-soaked Blackridge at night](media/bodycam-town.png)
+
+STAY LIT now looks and moves like body camera footage. Brick, cobbles, asphalt and siding are rebuilt at real-world scale with depth and rain-wet surfaces. On Melt My GPU and Cinematic every nearby lamp casts real shadows. Exposure adjusts as you move between dark and light, and the picture has a wide lens and sensor noise. Your weapon leads and the camera follows, with weight in every step, sprint, landing and shot.
+
+Prefer a steadier or cleaner picture? Set **Body motion** to REDUCED and turn off **Sensor noise** or **Camera lens** in Graphics settings.
+
 ## Clear objectives · v0.14.1
 
 ![The objective panel and torch marker](media/objective.png)
@@ -83,7 +91,7 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 | N | Start wave as host | V | Revive partner |
 | Esc / F11 | Menu / Fullscreen | Mouse wheel | Cycle gear |
 
-Settings include look and aim sensitivity, rain, music/ambience, FPS display and Blackridge graphics presets. Graphics quality adapts if video memory headroom becomes too low.
+Settings include look and aim sensitivity, rain, music/ambience, FPS display, graphics presets, body motion, sensor noise and camera lens. Graphics quality adapts if video memory headroom becomes too low.
 
 ## About this build
 

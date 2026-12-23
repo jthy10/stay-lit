@@ -25,6 +25,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/ReverbEffect.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerState.h"
@@ -232,7 +233,7 @@ static void Sky(USceneComponent* Parent,int Map){
  for(int y=0;y<=32;y++)for(int x=0;x<=64;x++){
   float u=x/64.f,v=y/32.f,a=u*2*PI,h=(.5f-v)*PI;
   FVector n(FMath::Cos(a)*FMath::Cos(h),FMath::Sin(a)*FMath::Cos(h),FMath::Sin(h));
-  B.P.Add(n*90000);B.N.Add(-n);B.C.Add(FColor::White);B.UV.Add(FVector2D(u+(Map==1?.72:.28),v));
+  B.P.Add(n*90000);B.N.Add(-n);B.C.Add(FColor::White);B.UV.Add(FVector2D(1-FMath::Abs(2*FMath::Frac(u+(Map==1?.71875f:.28125f))-1),v)); // mirrored, so the panorama has no seam
   if(x&&y){int j=y*65+x;B.I.Append({j-66,j-65,j,j-66,j,j-1});}
  }
  const bool Blackwood=Map==6;
@@ -587,11 +588,12 @@ void AField::Impact_Implementation(FVector_NetQuantize A,FVector_NetQuantize B,i
  if(GetNetMode()==NM_DedicatedServer)return;
  if(W>=2&&W<=5){
   Sound(this,FString::Printf(TEXT("report%d"),W-2),A);
-  if(!Flash)Flash=Bulb(RootComponent,A,FColor::White,470,1);
-  Flash->SetWorldLocation(A);Flash->SetLightColor(W>=4?FLinearColor(.1,.75,1):FLinearColor(1,.46,.16));
-  Flash->SetIntensity(W==3?12800:6700);FlashTime=.07f;
+  if(!Flash){Flash=Bulb(RootComponent,A,FColor::White,1500,1);Flash->SetCastShadows(true);Flash->SetSourceRadius(4);}
+  Flash->SetWorldLocation(A);Flash->SetLightColor(W==4?FLinearColor(.1,.75,1):FLinearColor(1,.56,.24));
+  Flash->SetIntensity(W==3?42000:W==5?21000:24000);FlashTime=.045f;
  }
- DrawDebugLine(GetWorld(),A,B,W>=4?FColor::Cyan:FColor(255,201,117),false,W==7?.6f:.064f,0,W==7?5.f:.81f);
+ if(W==4||W==7)DrawDebugLine(GetWorld(),A,B,FColor::Cyan,false,W==7?.6f:.064f,0,W==7?5.f:.81f);
+ else{const FVector Way=B-A;DrawDebugLine(GetWorld(),A+Way*.3,A+Way*.82,FColor(255,178,96),false,.02f,0,.3f);}
 }
 void AField::Next(){
  if(!HasAuthority()||Phase!=0||(!Marathon&&Wave>=5))return;
@@ -1037,11 +1039,15 @@ void AHollow::Tick(float D){
 ARunner::ARunner(){
  bReplicates=true;PrimaryActorTick.bCanEverTick=true;
  GetCapsuleComponent()->InitCapsuleSize(32,90);GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
- auto M=GetCharacterMovement();M->MaxWalkSpeed=480;M->MaxAcceleration=4000;M->BrakingDecelerationWalking=4000;M->JumpZVelocity=730;M->GravityScale=2.18;M->MaxStepHeight=51;M->GetNavAgentPropertiesRef().bCanCrouch=true;
+ auto M=GetCharacterMovement();M->MaxWalkSpeed=430;M->MaxAcceleration=1750;M->BrakingDecelerationWalking=1150;M->GroundFriction=6.5f;M->BrakingFrictionFactor=.55f;M->AirControl=.16f;M->JumpZVelocity=730;M->GravityScale=2.18;M->MaxStepHeight=51;M->GetNavAgentPropertiesRef().bCanCrouch=true;
  bUseControllerRotationYaw=true;
- Eye=CreateDefaultSubobject<UCameraComponent>(TEXT("Head"));Eye->SetupAttachment(RootComponent);Eye->SetRelativeLocation(FVector(0,0,72));Eye->bUsePawnControlRotation=true;Eye->SetFieldOfView(94);
+ Eye=CreateDefaultSubobject<UCameraComponent>(TEXT("Head"));Eye->SetupAttachment(RootComponent);Eye->SetRelativeLocation(FVector(0,0,72));Eye->bUsePawnControlRotation=false;Eye->SetFieldOfView(94);
  Eye->PostProcessSettings.bOverride_AutoExposureMethod=true;
- Eye->PostProcessSettings.AutoExposureMethod=AEM_Manual;
+ Eye->PostProcessSettings.AutoExposureMethod=AEM_Histogram;
+ Eye->PostProcessSettings.bOverride_AutoExposureMinBrightness=true;Eye->PostProcessSettings.AutoExposureMinBrightness=-1.75f;
+ Eye->PostProcessSettings.bOverride_AutoExposureMaxBrightness=true;Eye->PostProcessSettings.AutoExposureMaxBrightness=3.4f;
+ Eye->PostProcessSettings.bOverride_AutoExposureSpeedUp=true;Eye->PostProcessSettings.AutoExposureSpeedUp=2.6f;
+ Eye->PostProcessSettings.bOverride_AutoExposureSpeedDown=true;Eye->PostProcessSettings.AutoExposureSpeedDown=1.1f;
  Eye->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure=true;
  Eye->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure=false;
  Eye->PostProcessSettings.bOverride_AutoExposureBias=true;Eye->PostProcessSettings.AutoExposureBias=.28;
@@ -1057,6 +1063,35 @@ ARunner::ARunner(){
 void ARunner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);
+}
+void ARunner::ApplyGait(uint8 Mode){
+ static const float Speeds[]={430,700,250,300};
+ GaitMode=FMath::Min<uint8>(Mode,3);GetCharacterMovement()->MaxWalkSpeed=Speeds[GaitMode];GetCharacterMovement()->MaxWalkSpeedCrouched=205;
+}
+void ARunner::SetGait_Implementation(uint8 Mode){ApplyGait(Mode);}
+// Where a point of the undistorted view lands after the lens material. Keep in step with
+// Pipeline/Bodycam/materials.py.
+FVector2D ARunner::LensPoint(FVector2D Screen,FVector2D Size) const{
+ if(LensWarp<=0||Size.Y<1)return Screen;
+ const FVector2D Aspect(Size.X/Size.Y,1);
+ const FVector2D D=(Screen/Size-FVector2D(.5,.5))*Aspect;
+ const double Source=D.Size(),Norm=1+LensWarp*.25*Aspect.SizeSquared();
+ if(Source<1e-5)return Screen;
+ double R=Source;
+ for(int i=0;i<6;i++)R-=(R*(1+LensWarp*R*R)-Source*Norm)/(1+3*LensWarp*R*R);
+ return (D*(R/Source)/Aspect+FVector2D(.5,.5))*Size;
+}
+// With MegaLights every lamp can throw real shadows for a fixed cost. Lower presets keep
+// the few authored shadow casters.
+void ARunner::ShadowLights(){
+ auto S=GetWorld()->GetGameState<AField>();if(!S)return;
+ const bool All=GraphicsPreset>=2;
+ TInlineComponentArray<UPointLightComponent*> Lights(S);
+ for(auto L:Lights){
+  if(!L->ComponentHasTag(TEXT("Surveyed"))){L->ComponentTags.Add(TEXT("Surveyed"));if(L->CastShadows)L->ComponentTags.Add(TEXT("Shadowed"));}
+  const bool Want=All||L->ComponentHasTag(TEXT("Shadowed"));
+  if(bool(L->CastShadows)!=Want)L->SetCastShadows(Want);
+ }
 }
 void ARunner::BeginPlay(){
  Super::BeginPlay();
@@ -1077,6 +1112,9 @@ void ARunner::BuildWeapon(){
  else HeldItem(View,Tool,FVector::ZeroVector);
  View->GetChildrenComponents(false,C);
  for(auto M:C)if(auto P=Cast<UPrimitiveComponent>(M)){P->SetOnlyOwnerSee(true);P->SetCastShadow(false);}
+ if(auto Glove=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Bodycam/M_Glove.M_Glove"),nullptr,LOAD_NoWarn)){
+  const auto Canvas=Finish(9);for(auto M:C)if(auto P=Cast<UProceduralMeshComponent>(M))if(P->GetMaterial(0)==Canvas)P->SetMaterial(0,Glove);
+ }
 }
 static FString PlayerProfilePath(){return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("StayLitProfile.ini"));}
 static FConfigFile ReadPlayerProfile(){
@@ -1226,6 +1264,9 @@ void ARunner::EndPlay(const EEndPlayReason::Type Reason){ if(NameEditor.IsValid(
   PresentationCVar(TEXT("r.VolumetricFog.GridSizeZ"),128);
   PresentationCVar(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"),0);
   PresentationCVar(TEXT("r.ScreenPercentage"),75);
+  PresentationCVar(TEXT("r.Streaming.PoolSize"),1024);
+  PresentationCVar(TEXT("r.Streaming.FullyLoadUsedTextures"),0);
+  PresentationCVar(TEXT("r.TSR.History.ScreenPercentage"),100);
  }
  if(IsLocallyControlled()&&AcousticRoom>0)UGameplayStatics::DeactivateReverbEffect(this,TEXT("BlackwoodInterior"));
  if(Joining&&Travelled&&!Dir.IsEmpty()){PendingDirectory=Dir;PendingHandle=Relay;}
@@ -1300,7 +1341,7 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
 }
 namespace Night {
 static const TCHAR* GraphicsNames[]={TEXT("Low"),TEXT("High"),TEXT("Melt My GPU"),TEXT("Cinematic")};
-static const TCHAR* EffectNames[]={TEXT("Bloom"),TEXT("Depth of field"),TEXT("Motion blur"),TEXT("Color grading"),TEXT("Film grain"),TEXT("Lens effects")};
+static const TCHAR* EffectNames[]={TEXT("Bloom"),TEXT("Depth of field"),TEXT("Motion blur"),TEXT("Color grading"),TEXT("Sensor noise"),TEXT("Camera lens")};
 struct FMenuRow {
  int Id;
  FString Caption;
@@ -1317,7 +1358,8 @@ static TArray<FMenuRow> Rows(ARunner* P,AField* S){
   for(int i=0;i<6;i++){
    Add(42+i,FString::Printf(TEXT("%s / %s"),EffectNames[i],P->PostEffects&(1<<i)?TEXT("ON"):TEXT("OFF")),.316+.185*(i%2),.405+.073*(i/2),.175,.057);
   }
-  Add(48,P->ShowFPS?TEXT("FPS counter / ON"):TEXT("FPS counter / OFF"),.316,.64,.36);
+  Add(48,P->ShowFPS?TEXT("FPS counter / ON"):TEXT("FPS counter / OFF"),.316,.64,.175);
+  Add(50,P->FullMotion?TEXT("Body motion / FULL"):TEXT("Body motion / REDUCED"),.501,.64,.175);
   Add(9,TEXT("Back"),.316,.76,.36);
   return R;
  }
@@ -1378,6 +1420,8 @@ static void Options(ARunner* P,bool Save){
   if(!P->GraphicsMemoryReduced)GConfig->SetInt(TEXT("NightShift"),TEXT("GraphicsPreset"),P->GraphicsPreset,GGameUserSettingsIni);
   GConfig->SetInt(TEXT("NightShift"),TEXT("PostEffects"),P->PostEffects,GGameUserSettingsIni);
   GConfig->SetBool(TEXT("NightShift"),TEXT("ShowFPS"),P->ShowFPS,GGameUserSettingsIni);
+  GConfig->SetBool(TEXT("NightShift"),TEXT("FullMotion"),P->FullMotion,GGameUserSettingsIni);
+  GConfig->SetInt(TEXT("NightShift"),TEXT("LookVersion"),15,GGameUserSettingsIni);
   GConfig->SetInt(TEXT("NightShift"),TEXT("Rain"),P->RainLevel,GGameUserSettingsIni);GConfig->SetInt(TEXT("NightShift"),TEXT("Music"),P->MusicLevel,GGameUserSettingsIni);
   GConfig->SetInt(TEXT("NightShift"),TEXT("Look"),P->Sensitivity,GGameUserSettingsIni);
   GConfig->SetInt(TEXT("NightShift"),TEXT("Aim"),P->AimPercent,GGameUserSettingsIni);
@@ -1394,6 +1438,14 @@ static void Options(ARunner* P,bool Save){
   P->GraphicsPreset=FMath::Clamp(P->GraphicsPreset,0,3);
   GConfig->GetInt(TEXT("NightShift"),TEXT("PostEffects"),P->PostEffects,GGameUserSettingsIni);
   P->PostEffects&=63;
+  GConfig->GetBool(TEXT("NightShift"),TEXT("FullMotion"),P->FullMotion,GGameUserSettingsIni);
+  // Settings saved before the body camera update start from its look once. Cards with
+  // about 8 GB move up to the ray traced preset; Low stays Low.
+  int32 LookVersion=0;GConfig->GetInt(TEXT("NightShift"),TEXT("LookVersion"),LookVersion,GGameUserSettingsIni);
+  if(LookVersion<15){
+   P->PostEffects|=0x3D;
+   if(GDynamicRHI&&P->GraphicsPreset==1){FRHIMemoryStats Memory;RHIGetMemoryStats(Memory);if(Memory.BudgetLocal>6ull*1024*1024*1024)P->GraphicsPreset=2;}
+  }
   GConfig->GetBool(TEXT("NightShift"),TEXT("ShowFPS"),P->ShowFPS,GGameUserSettingsIni);
   GConfig->GetInt(TEXT("NightShift"),TEXT("Music"),P->MusicLevel,GGameUserSettingsIni);P->MusicLevel=FMath::Clamp(P->MusicLevel,0,100);GConfig->GetInt(TEXT("NightShift"),TEXT("Rain"),P->RainLevel,GGameUserSettingsIni);P->RainLevel=FMath::Clamp(P->RainLevel,0,100);
   GConfig->GetInt(TEXT("NightShift"),TEXT("Look"),P->Sensitivity,GGameUserSettingsIni);
@@ -1408,35 +1460,59 @@ static void Options(ARunner* P,bool Save){
 void ARunner::ApplyPresentation(){
  if(!BlackwoodPresentation)return;
 
- PresentationCVar(TEXT("r.ScreenPercentage"),GraphicsPreset==0?60:GraphicsPreset==1?75:GraphicsPreset==2?85:100);
+ PresentationCVar(TEXT("r.ScreenPercentage"),GraphicsPreset==0?60:GraphicsPreset==1?77:100);
  PresentationCVar(TEXT("r.DynamicRes.FrameTimeBudget"),16.f);
- PresentationCVar(TEXT("r.DynamicRes.MinScreenPercentage"),55);
- PresentationCVar(TEXT("r.DynamicRes.MaxScreenPercentage"),GraphicsPreset>=2?85:75);
+ PresentationCVar(TEXT("r.DynamicRes.MinScreenPercentage"),GraphicsPreset>=2?62:55);
+ PresentationCVar(TEXT("r.DynamicRes.MaxScreenPercentage"),GraphicsPreset>=2?100:77);
  PresentationCVar(TEXT("r.DynamicRes.OperationMode"),GraphicsPreset==0||GraphicsPreset==3?0:2);
  PresentationCVar(TEXT("r.RayTracing.Enable"),GraphicsPreset>=2?1:0);
  PresentationCVar(TEXT("r.Lumen.HardwareRayTracing"),GraphicsPreset>=2?1:0);
- PresentationCVar(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"),GraphicsPreset==0?32:GraphicsPreset==1?24:GraphicsPreset==2?20:8);
+ PresentationCVar(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"),GraphicsPreset==0?32:GraphicsPreset==1?22:GraphicsPreset==2?16:8);
  PresentationCVar(TEXT("r.VolumetricFog.GridPixelSize"),GraphicsPreset==0?16:GraphicsPreset==1?10:GraphicsPreset==2?8:4);
  PresentationCVar(TEXT("r.VolumetricFog.GridSizeZ"),GraphicsPreset==0?48:GraphicsPreset==1?64:GraphicsPreset==2?80:128);
  PresentationCVar(TEXT("r.Lumen.Reflections.Allow"),GraphicsPreset==0?0:1);
  PresentationCVar(TEXT("r.Lumen.Reflections.DownsampleFactor"),GraphicsPreset>=2?1:2);
  PresentationCVar(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"),GraphicsPreset==3?-1:GraphicsPreset==2?0:1);
+ // Spend spare memory on full-size textures instead of streaming them in late.
+ PresentationCVar(TEXT("r.Streaming.PoolSize"),GraphicsPreset==0?800:GraphicsPreset==1?1400:GraphicsPreset==2?2000:3200);
+ PresentationCVar(TEXT("r.Streaming.FullyLoadUsedTextures"),GraphicsPreset==3?1:0);
+ PresentationCVar(TEXT("r.TSR.History.ScreenPercentage"),GraphicsPreset==3?200:100);
  auto& PP=Eye->PostProcessSettings;
- PP.BloomIntensity=PostEffects&1?.23f:0;
+ PP.bOverride_bMegaLights=true;PP.bMegaLights=GraphicsPreset>=2;
+ const bool Lens=(PostEffects&32)!=0,Graded=(PostEffects&8)!=0;
+ PP.AutoExposureBias=-.8f;
+ if(FParse::Param(FCommandLine::Get(),TEXT("LitTest"))){
+  FParse::Value(FCommandLine::Get(),TEXT("ExposureBias="),PP.AutoExposureBias);
+  FParse::Value(FCommandLine::Get(),TEXT("ExposureMin="),PP.AutoExposureMinBrightness);
+  FParse::Value(FCommandLine::Get(),TEXT("ExposureMax="),PP.AutoExposureMaxBrightness);
+ }
+ PP.BloomIntensity=PostEffects&1?.42f:0;
  PP.bOverride_DepthOfFieldFocalDistance=true;
  PP.DepthOfFieldFocalDistance=PostEffects&2?600.f:0.f;
  PP.bOverride_DepthOfFieldFstop=true;
  PP.DepthOfFieldFstop=5.6f;
  PP.bOverride_MotionBlurAmount=true;
- PP.MotionBlurAmount=PostEffects&4?.12f:0.f;
- PP.ColorSaturation=PostEffects&8?FVector4(.94,.99,1,.88):FVector4(1,1,1,1);
- PP.FilmShoulder=PostEffects&8?.48f:.26f;
- PP.FilmGrainIntensity=PostEffects&16?.045f:0;
- PP.VignetteIntensity=PostEffects&32?.24f:0;
- PP.bOverride_LensFlareIntensity=true;
- PP.LensFlareIntensity=0;
- PP.bOverride_SceneFringeIntensity=true;
- PP.SceneFringeIntensity=PostEffects&32?.075f:0;
+ PP.MotionBlurAmount=PostEffects&4?.38f:0.f;
+ PP.bOverride_MotionBlurMax=true;PP.MotionBlurMax=3.f;
+ // A small sensor: muted colour, lifted blacks and a hard highlight roll-off.
+ PP.ColorSaturation=Graded?FVector4(1,1,1,.80):FVector4(1,1,1,1);
+ PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,1.03):FVector4(1,1,1,1);
+ PP.bOverride_ColorOffset=true;PP.ColorOffset=Graded?FVector4(.0012,.0017,.0021,0):FVector4(0,0,0,0);
+ PP.bOverride_FilmToe=true;PP.FilmToe=Graded?.46f:.55f;
+ PP.FilmShoulder=Graded?.20f:.26f;
+ PP.FilmGrainIntensity=0;PP.VignetteIntensity=0;
+ PP.bOverride_LensFlareIntensity=true;PP.LensFlareIntensity=0;
+ PP.bOverride_SceneFringeIntensity=true;PP.SceneFringeIntensity=0;
+ if(!LensMaterial)if(auto Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Bodycam/M_Lens.M_Lens"),nullptr,LOAD_NoWarn)){LensMaterial=UMaterialInstanceDynamic::Create(Base,this);PP.AddBlendable(LensMaterial,1);}
+ LensWarp=Lens&&LensMaterial?.24f:0;
+ if(LensMaterial){
+  LensMaterial->SetScalarParameterValue(TEXT("Lens"),LensWarp);
+  LensMaterial->SetScalarParameterValue(TEXT("Fringe"),Lens?.0042f:0);
+  LensMaterial->SetScalarParameterValue(TEXT("Shade"),Lens?.62f:0);
+  LensMaterial->SetScalarParameterValue(TEXT("Sharp"),Lens?.55f:0);
+  LensMaterial->SetScalarParameterValue(TEXT("Noise"),PostEffects&16?.052f:0);
+ }
+ LightPoll=0;
  UE_LOG(LogTemp,Display,TEXT("BLACKWOOD graphics preset %d, internal screen percentage %.0f, hardware ray tracing %d"),GraphicsPreset,IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat(),IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->GetInt());
 }
 void ARunner::Tick(float Dt){
@@ -1499,7 +1575,7 @@ void ARunner::Tick(float Dt){
  auto S=GetWorld()->GetGameState<AField>();if(!S)return;
  if(!PendingDirectory.IsEmpty()&&Dir.IsEmpty()){Dir=PendingDirectory;PendingDirectory.Reset();Relay=PendingHandle;Travelled=true;Joining=false;Status=TEXT("Co-op");if(GetNetMode()==NM_Standalone){StopRoom();Travelled=false;Status=TEXT("Connection failed. Copy a new invite.");}}
  ReadRoom();
- if(LastHealth>Life)DamageTime=1;
+ if(LastHealth>Life){DamageTime=1;Trauma=1;}
  LastHealth=Life;DamageTime=FMath::Max(0.f,DamageTime-Dt*1.65f);
  auto Held=[&](FKey K){return PC->IsInputKeyDown(K);};
  auto Press=[&](FKey K){return PC->WasInputKeyJustPressed(K);};
@@ -1507,20 +1583,17 @@ void ARunner::Tick(float Dt){
  if(Press(EKeys::F11))PC->ConsoleCommand(TEXT("fullscreen"));
  if(Press(EKeys::I)&&!Invite.IsEmpty())FPlatformApplicationMisc::ClipboardCopy(*Invite);
  if(!OptionsReady){Options(this,false);OptionsReady=true;}
- if(S->District==6&&!BlackwoodPresentation){
+ if(S->District>=0&&!BlackwoodPresentation){
   BlackwoodPresentation=true;
-  if(WeaponFill){WeaponFill->SetIntensity(830);WeaponFill->SetSourceRadius(34);}
-  Lamp->SetIntensity(4300);
-  Lamp->SetLightColor(FLinearColor(1,.91,.75));
-  Lamp->SetVolumetricScatteringIntensity(2.3f);
-  Lamp->SetSourceRadius(2);
-  if(FParse::Param(FCommandLine::Get(),TEXT("BlackwoodFlashlight")))Lamp->SetVisibility(true);
-  Eye->PostProcessSettings.AutoExposureBias=.16f;
-  Eye->PostProcessSettings.FilmGrainIntensity=.045f;
-  Eye->PostProcessSettings.ColorSaturation=FVector4(.94,.99,1,.88);
-  Eye->PostProcessSettings.FilmShoulder=.48f;
-  Eye->PostProcessSettings.BloomIntensity=.23f;
-  Eye->PostProcessSettings.VignetteIntensity=.24f;
+  if(WeaponFill){WeaponFill->SetIntensity(170);WeaponFill->SetSourceRadius(34);}
+  // Weapon-mounted light, already on when the night starts.
+  Lamp->SetIntensity(15000);
+  Lamp->SetAttenuationRadius(4600);Lamp->SetOuterConeAngle(35);Lamp->SetInnerConeAngle(30);
+  Lamp->SetLightColor(FLinearColor(1,.955,.87));
+  Lamp->SetVolumetricScatteringIntensity(.7f);
+  Lamp->SetSourceRadius(1.5f);
+  if(auto Beam=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Bodycam/M_Beam.M_Beam"),nullptr,LOAD_NoWarn))Lamp->SetLightFunctionMaterial(Beam);
+  Lamp->SetVisibility(!FParse::Param(FCommandLine::Get(),TEXT("NoLamp")));
   int32 PreviewPreset=GraphicsPreset;
   if(FParse::Value(FCommandLine::Get(),TEXT("BlackwoodPreset="),PreviewPreset))GraphicsPreset=FMath::Clamp(PreviewPreset,0,3);
   ApplyPresentation();
@@ -1538,6 +1611,7 @@ void ARunner::Tick(float Dt){
    UE_LOG(LogTemp,Warning,TEXT("BLACKWOOD graphics memory fallback: %llu MB available of %llu MB, preset %d"),Memory.AvailableLocal/(1024*1024),Memory.BudgetLocal/(1024*1024),GraphicsPreset);
   }
  }
+ if(BlackwoodPresentation&&(LightPoll-=Dt)<=0){LightPoll=1.5f;ShadowLights();}
  if(BlackwoodPresentation&&(AcousticPoll-=Dt)<=0){
   AcousticPoll=.24f;
   const FVector Ear=Eye->GetComponentLocation();
@@ -1596,7 +1670,8 @@ void ARunner::Tick(float Dt){
     if(Click==41){GraphicsPreset=(GraphicsPreset+1)%4;GraphicsMemoryReduced=false;GraphicsMemoryPoll=0;}
     if(Click>=42&&Click<=47)PostEffects^=1<<(Click-42);
     if(Click==48)ShowFPS=!ShowFPS;
-    if(Click>=41&&Click<=48){Options(this,true);ApplyPresentation();}
+    if(Click==50)FullMotion=!FullMotion;
+    if((Click>=41&&Click<=48)||Click==50){Options(this,true);ApplyPresentation();}
     return;
    }
    if(Menu==4&&Click==49){Menu=7;return;}
@@ -1630,6 +1705,7 @@ void ARunner::Tick(float Dt){
    Choice++;
    int32 PreviewIndex=0;
    if(FParse::Value(FCommandLine::Get(),TEXT("LitMenuMap="),PreviewIndex)){Menu=1;PreviewChoice=FMath::Clamp(PreviewIndex,0,2);}
+   FParse::Value(FCommandLine::Get(),TEXT("LitMenuPage="),Menu);
    if(FParse::Param(FCommandLine::Get(),TEXT("LitNameEditorTest")))OpenNameEditor();
    if(FParse::Param(FCommandLine::Get(),TEXT("LitNameSaveTest"))){OpenNameEditor();if(NameInput.IsValid()){NameInput->SetText(FText::FromString(TEXT("Raven Scout")));CloseNameEditor(true);UE_LOG(LogTemp,Display,TEXT("MENU name saved: %s"),*LocalDisplayName);}}
    UE_LOG(LogTemp,Display,TEXT("LIT TEST mouse visible %d, menu %d, preview %d"),int(PC->bShowMouseCursor),Menu,PreviewChoice);
@@ -1696,7 +1772,12 @@ void ARunner::Tick(float Dt){
  }
  bool Assist=Life>0&&Menu==0&&Held(EKeys::V);
  if(Assist!=LastAssist){Use(Assist?60:61,FRotator::ZeroRotator);LastAssist=Assist;}
- if(Life<=0){Menu=0;View->SetVisibility(false,true);return;}View->SetVisibility(true,true);
+ if(Life<=0){
+  Menu=0;View->SetVisibility(false,true);
+  EyeHeight=FMath::FInterpTo(EyeHeight,26,Dt,5);Eye->SetRelativeLocation(FVector(0,0,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+  Eye->SetWorldRotation(FMath::RInterpTo(Eye->GetComponentRotation(),FRotator(6,PC->GetControlRotation().Yaw,58),Dt,4));
+  return;
+ }View->SetVisibility(true,true);
  if(Press(EKeys::E)&&(Menu==3||FVector::Dist(GetActorLocation(),Bench)<460)){Menu=Menu==3?0:3;return;}
  if(Menu==3){if(Click==9)Menu=0;else for(int j=0;j<7;j++)if(Press(Keys[j])||Click==j+1)Use(40+j,FRotator::ZeroRotator);return;}
  if(WaitRelease){if(Held(EKeys::LeftMouseButton)||Held(EKeys::RightMouseButton))return;WaitRelease=false;}
@@ -1704,13 +1785,27 @@ void ARunner::Tick(float Dt){
  if(GetActorLocation().Z<-550)SetActorLocation(FVector(-800,0,104),false,nullptr,ETeleportType::TeleportPhysics);
  float X,Y;PC->GetInputMouseDelta(X,Y);
  float PreviewAngle=0;if(FParse::Value(FCommandLine::Get(),TEXT("Lens="),PreviewAngle)){float PreviewPitch=-5;FParse::Value(FCommandLine::Get(),TEXT("LensPitch="),PreviewPitch);PC->SetControlRotation(FRotator(PreviewPitch,PreviewAngle,0));}
- float Gain=.115f*Sensitivity*.01f*FMath::Lerp(1.f,AimPercent*.01f,Zoom);FRotator Aim=PC->GetControlRotation();Aim.Yaw+=X*Gain;Aim.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch)+Y*Gain*(Invert?-1.f:1.f),-88.,88.);Aim.Roll=0;PC->SetControlRotation(Aim);
+ float Gain=.115f*Sensitivity*.01f*FMath::Lerp(1.f,AimPercent*.01f,Zoom);FRotator Aim=PC->GetControlRotation();Aim.Yaw+=X*Gain;Aim.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch)+Y*Gain*(Invert?-1.f:1.f),-88.,88.);Aim.Roll=0;
+ // Recoil climbs and settles back on its own.
+ {const float Before=Punch;Punch=FMath::FInterpTo(Punch,PunchTarget,Dt,26);PunchTarget=FMath::FInterpTo(PunchTarget,0,Dt,7);Aim.Pitch=FMath::Clamp(Aim.Pitch+Punch-Before,-88.,88.);}
+ PC->SetControlRotation(Aim);
+ LeadYaw+=X*Gain;LeadPitch+=Y*Gain*(Invert?-1.f:1.f);
  const FRotator Flat(0,Aim.Yaw,0);
  float Forward=int(Held(EKeys::W))-int(Held(EKeys::S));
  float Right=int(Held(EKeys::D))-int(Held(EKeys::A));
+ const float Clock=GetWorld()->GetTimeSeconds();
+ const bool Rehearse=(GetNetMode()==NM_Standalone||GetNetMode()==NM_Client)&&FParse::Param(FCommandLine::Get(),TEXT("BodycamTest"));
+ if(Rehearse){ // walk, sprint, strafe, turn and fire without a person at the keyboard
+  Forward=Clock>2&&Clock<9?1:0;Right=Clock>7?FMath::Sign(FMath::Sin(Clock*2)):0;
+  const float Swing=FMath::Cos(Clock*1.7f)*70*Dt;LeadYaw+=Swing;Aim.Yaw+=Swing;PC->SetControlRotation(Aim);Immunity=2;
+ }
  AddMovementInput(Flat.Vector(),Forward);
  AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y),Right);
- auto Move=GetCharacterMovement();Move->MaxWalkSpeed=Held(EKeys::LeftShift)?740:480;Move->MaxWalkSpeedCrouched=240;
+ {
+  const bool Sprint=(Held(EKeys::LeftShift)||(Rehearse&&Clock>4.5f&&Clock<7))&&Forward>0&&Zoom<.3f;
+  const uint8 Want=Sprint?1:Zoom>.5f?2:Forward<0?3:0;
+  if(Want!=GaitMode){ApplyGait(Want);if(!HasAuthority())SetGait(Want);}
+ }
  if(Held(EKeys::LeftControl))Crouch();else UnCrouch();
  if(Press(EKeys::SpaceBar))Jump();if(!Held(EKeys::SpaceBar))StopJumping();
  if(Press(EKeys::F))Lamp->ToggleVisibility();
@@ -1724,12 +1819,20 @@ void ARunner::Tick(float Dt){
  if(FParse::Param(FCommandLine::Get(),TEXT("PartnerStudy"))&&FParse::Param(FCommandLine::Get(),TEXT("LitLocalHost"))&&GetNetMode()==NM_ListenServer){for(TActorIterator<ARunner> It(GetWorld());It;++It)if(*It!=this){It->SetActorLocation(GetActorLocation()+FVector(268,-75,0));It->SetActorRotation(FRotator(0,113,0));}}
  float Rate[]={.31f,.39f,.20f,.84f,.46f,.13f,.26f,.29f,.28f};
  LocalDelay-=Dt;
- if(LocalDelay<=0&&ReloadTime<=0&&(Held(EKeys::LeftMouseButton)||(Tool>=6&&Held(EKeys::RightMouseButton)))){
-  Use(Held(EKeys::LeftMouseButton)?1:2,Aim);LocalDelay=Rate[Tool];Kick=1;
+ if(LocalDelay<=0&&ReloadTime<=0&&(Held(EKeys::LeftMouseButton)||(Tool>=6&&Held(EKeys::RightMouseButton))||(Rehearse&&Clock>9.6f&&Clock<11))){
+  const bool Live=Tool>=2&&Tool<6&&Clip>0;
+  Use(Held(EKeys::RightMouseButton)&&!Held(EKeys::LeftMouseButton)?2:1,Aim);LocalDelay=Rate[Tool];Kick=Tool>=2&&Tool<6&&!Live?0:1;
+  if(Live){
+   static const float Climb[]={0,0,.95f,2.9f,.8f,.50f};
+   PunchTarget=FMath::Min(PunchTarget+Climb[Tool]*(1-.3f*Zoom),5.f);LeadYaw+=FMath::FRandRange(-.35f,.35f);Trauma=FMath::Min(1.f,Trauma+(Tool==3?.62f:Tool==5?.24f:.34f));
+  }
  }
  const bool Gun=Tool>=2&&Tool<6;
  Zoom=FMath::FInterpTo(Zoom,Gun&&(Held(EKeys::RightMouseButton)||FParse::Param(FCommandLine::Get(),TEXT("TestOptic")))&&ReloadTime<=0?1.f:0.f,Dt,16);
- if(S->District>=0&&GetVelocity().Size2D()>95&&Menu==0&&(FootClock-=Dt)<=0&&GetCharacterMovement()->IsMovingOnGround()){FootClock=FMath::Clamp(175.f/GetVelocity().Size2D(),.28f,.56f);if(S->District==6){
+ const float Rapid=GetVelocity().Size2D();const bool OnGround=GetCharacterMovement()->IsMovingOnGround();
+ if(OnGround&&Rapid>60)Gait+=Dt*PI/FMath::Clamp(175.f/Rapid,.28f,.56f);
+ const bool Footfall=FMath::FloorToInt(Gait/PI)!=LastFootfall;LastFootfall=FMath::FloorToInt(Gait/PI);
+ if(S->District>=0&&Menu==0&&Footfall){if(S->District==6){
    auto Recording=BlackwoodSound(BlackwoodFootstep(GetActorLocation(),FootVariant++));
    if(Recording)UGameplayStatics::PlaySound2D(this,Recording,.17f,RecordingPitch(this,.94f,1.06f));
    else PlayStep(this,CreateAtmosphere(this,2),.17f);
@@ -1765,9 +1868,51 @@ void ARunner::Tick(float Dt){
  SwayX=FMath::FInterpTo(SwayX,FMath::Clamp(X*.12f,-1.7f,1.7f),Dt,10);
  SwayY=FMath::FInterpTo(SwayY,FMath::Clamp(Y*.12f,-1.6f,1.6f),Dt,10);
  P+=FVector(0,-SwayX,-SwayY)*(1-Zoom);
- float Scale=Tool==2?.85f:Tool==5?.65f:.51f;View->SetRelativeLocation(P*Scale);View->SetRelativeScale3D(FVector(Scale));
- View->SetRelativeRotation(FRotator(4*(1-Zoom)+6*Kick+(Detailed?10:18)*Arc-4*Seat,-11*(1-Zoom)+15*Arc,-31*Arc-1.2*SwayX*(1-Zoom)+.62*Kick));
- Eye->SetFieldOfView(90-28*Zoom);
+ // The camera is strapped to a body: it trails the weapon, rolls with each stride,
+ // sinks on landing and shakes with recoil. Shots always follow the weapon.
+ {
+  const float Step30=FMath::Min(Dt,.034f),Weight=(FullMotion?1.f:.3f)*(1-.6f*Zoom);
+  const FVector Local=Flat.UnrotateVector(GetVelocity());
+  const float Follow=FMath::Exp(-Step30*FMath::Lerp(7.5f,24.f,Zoom));
+  const float Range=FullMotion?1.f:.35f;
+  LeadYaw=FMath::Clamp(LeadYaw*Follow,-8.5f*Range,8.5f*Range);LeadPitch=FMath::Clamp(LeadPitch*Follow,-5.5f*Range,5.5f*Range);
+  StrideAmount=FMath::FInterpTo(StrideAmount,OnGround?FMath::Clamp(Rapid/700.f,0.f,1.f):0,Step30,6);
+  Lean=FMath::FInterpTo(Lean,FMath::Clamp(float(Local.Y)/430.f,-1.f,1.f)*1.9f+LeadYaw*.22f,Step30,5);
+  Surge=FMath::FInterpTo(Surge,FMath::Clamp((float(Local.X)-LastForward)/FMath::Max(Dt,.001f)/1500.f,-1.f,1.f)*1.7f,Step30,5);LastForward=Local.X;
+  if(OnGround&&!Grounded)DipSpeed-=FMath::Clamp(-FallSpeed*.17f,18.f,170.f);
+  Grounded=OnGround;FallSpeed=GetVelocity().Z;
+  DipSpeed+=(-Dip*150-DipSpeed*16)*Step30;Dip+=DipSpeed*Step30;
+  Trauma=FMath::Max(0.f,Trauma-Step30*2.9f);
+  const float Half=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+  EyeHeight=FMath::FInterpTo(EyeHeight,Half+72,Step30,8);
+  const float Swing=FMath::Sin(Gait),Lift=FMath::Abs(Swing)-.5f,A=StrideAmount*Weight,Breath=GetWorld()->GetTimeSeconds();
+  auto Noise=[&](float Channel){return FMath::PerlinNoise1D(Breath*19+Channel*37.3f)*Trauma*Trauma*Weight;};
+  Eye->SetRelativeLocation(FVector(0,Swing*3.1f*A,EyeHeight-Half+Lift*(2.6f+5.2f*A)*A+Dip*Weight+.35f*FMath::Sin(Breath*1.6f)*Weight));
+  FRotator Look(Aim.Pitch-LeadPitch,Aim.Yaw-LeadYaw,0);
+  Look.Pitch+=-Lift*1.5f*A+Dip*.22f*Weight-Surge*Weight+.22f*FMath::Sin(Breath*1.6f+.8f)*Weight+Noise(1)*2.6f+Kick*.35f*Weight;
+  Look.Yaw+=Swing*.85f*A+.16f*FMath::Sin(Breath*.9f)*Weight+Noise(2)*2.2f;
+  Look.Roll=Swing*1.55f*A+Lean*Weight+.25f*FMath::Sin(Breath*.7f)*Weight+Noise(3)*3.4f;
+  Look.Pitch=FMath::Clamp(Look.Pitch,-89.,89.);
+  Eye->SetWorldRotation(Look);
+ }
+ // Pull the gun up when a wall leaves no room for it.
+ FHitResult Near;const bool Tight=Gun&&GetWorld()->LineTraceSingleByChannel(Near,Eye->GetComponentLocation(),Eye->GetComponentLocation()+Aim.Vector()*82,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this));
+ Blocked=FMath::FInterpTo(Blocked,Tight?FMath::Clamp(1.25f-float(Near.Distance)/82,0.f,1.f):0,Dt,11);
+ const float Loose=1-Zoom,Sprinting=FMath::Clamp((Rapid-470)/200.f,0.f,1.f)*Loose;
+ P+=FVector(-13*Blocked-3*Sprinting,-1.3f*FMath::Sin(Gait+.6f)*StrideAmount*Loose-4*Sprinting,-4*Blocked-3.4f*Sprinting-1.5f*FMath::Abs(FMath::Sin(Gait+.5f))*StrideAmount*Loose+Dip*.25f*Loose);
+ const float Scale=Tool==2?.85f:Tool==5?.65f:.51f;
+ const FRotator Hold(4*Loose+6*Kick+(Detailed?10:18)*Arc-4*Seat+42*Blocked-9*Sprinting,-11*Loose+15*Arc-15*Sprinting,-31*Arc-1.2*SwayX*Loose+.62*Kick+3.2f*FMath::Sin(Gait)*StrideAmount*Loose-10*Sprinting);
+ const FQuat ToAim=Eye->GetComponentQuat().Inverse()*FRotator(Aim.Pitch,Aim.Yaw,0).Quaternion();
+ View->SetRelativeLocation(ToAim.RotateVector(P*Scale));View->SetRelativeScale3D(FVector(Scale));
+ View->SetRelativeRotation(ToAim*Hold.Quaternion());
+ Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50,9*Loose,-11)));
+ Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting,0).Quaternion());
+ Eye->SetFieldOfView(LensWarp>0?104-32*Zoom:92-28*Zoom);
+ if(Rehearse){
+  static int32 Shot=0;static const float When[]={1.8f,3.4f,4.3f,5.6f,6.4f,7.8f,9.3f,9.75f,10.3f};
+  if(Shot<int32(UE_ARRAY_COUNT(When))&&Clock>When[Shot]){Shot++;UE_LOG(LogTemp,Display,TEXT("BODYCAM %d speed %.0f lead %.1f,%.1f roll %.1f eye %.1f trauma %.2f fps %.0f"),Shot,Rapid,LeadYaw,LeadPitch,Eye->GetComponentRotation().Roll,Eye->GetRelativeLocation().Z,Trauma,1/FMath::Max(FrameSeconds,.001f));PC->ConsoleCommand(TEXT("shot showui"));}
+  if(Clock>12)PC->ConsoleCommand(TEXT("quit"));
+ }
  if(FParse::Param(FCommandLine::Get(),TEXT("Study"))&&GetNetMode()==NM_Standalone){
   float Time=GetWorld()->GetTimeSeconds();
   if(Choice==0){
@@ -1820,9 +1965,10 @@ void ARunner::Tick(float Dt){
     {TEXT("square"),2475,5330,103,90,4},{TEXT("market"),-3520,-7690,103,75,0},{TEXT("churchyard"),-6900,860,103,72,5},{TEXT("mill"),5260,-3000,103,20,5},
     {TEXT("highway"),-560,8300,103,-90,2},{TEXT("homes"),9550,8250,103,0,2},{TEXT("outer"),10900,2500,103,90,2},{TEXT("shops"),-4700,6900,103,-90,3},
     {TEXT("west"),-8700,-2300,103,90,3},{TEXT("alley"),6150,1100,103,90,2},{TEXT("station"),6600,4800,103,75,2},{TEXT("blockade"),-500,10600,103,90,2},{TEXT("ring"),-4700,-1500,103,-90,2},{TEXT("spawn"),-800,0,103,45,0},{TEXT("room"),0,0,3,90,-6},{TEXT("room"),0,0,3,-90,-6},{TEXT("room"),0,0,20,45,-6},{TEXT("room"),0,0,40,45,-6}};
-   const float Each=2.6f;const int32 Stop=FMath::FloorToInt((Time-3.f)/Each);const float Part=Time-3.f-Stop*Each;
+   int32 From=0,To=UE_ARRAY_COUNT(Stops);FParse::Value(FCommandLine::Get(),TEXT("TourFrom="),From);FParse::Value(FCommandLine::Get(),TEXT("TourTo="),To);
+   const float Each=2.6f;const int32 Leg=FMath::FloorToInt((Time-3.f)/Each),Stop=Leg<0?-1:FMath::Max(0,From)+Leg;const float Part=Time-3.f-Leg*Each;
    static int32 Last=-1,Frames=0;static double Began=0;static bool Taken=false;Immunity=2;
-   if(Stop>=int32(UE_ARRAY_COUNT(Stops))){PC->ConsoleCommand(TEXT("quit"));}
+   if(Stop>=FMath::Min(To,int32(UE_ARRAY_COUNT(Stops)))){PC->ConsoleCommand(TEXT("quit"));}
    else if(Stop>=0){
     FStop Q=Stops[Stop];if(Q.X==0&&Q.Y==0&&TownRooms.Num()){const FVector Room=TownRooms[int32(Q.Z)%TownRooms.Num()];Q.X=Room.X;Q.Y=Room.Y;Q.Z=Room.Z;}
     if(Stop!=Last||Q.Z>200)SetActorLocation(FVector(Q.X,Q.Y,Q.Z),false,nullptr,ETeleportType::TeleportPhysics);
@@ -1987,7 +2133,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   DrawRect(FLinearColor(.005,.012,.017,.96),W*.268,H*.18,W*.464,H*.65);
   if(P->Menu==7){
    Text(TEXT("GRAPHICS"),.316,.252,2,Gold);
-   Text(TEXT("GRAPHICS / BLACKRIDGE"),.316,.29,1.05,Mint);
+   Text(TEXT("CAMERA AND IMAGE"),.316,.29,1.05,Mint);
    Buttons();return;
   }
   if(P->Menu==4){
@@ -2015,7 +2161,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    const float Width=FMath::Min(W*.30f,H*.097f*Aspect);
    DrawTexture(Logo,.062f*W,.092f*H,Width,Width/Aspect,0,0,1,1,FLinearColor::White);
   }else DrawText(TEXT("STAY LIT"),Paper,.062*W,.090*H,GEngine->GetLargeFont(),2.9*F,false);
-  Text(TEXT("BLACKRIDGE  /  v0.14.1"),.067,.202,1.13,Gold);
+  Text(TEXT("BLACKRIDGE  /  v0.15.0"),.067,.202,1.13,Gold);
   if(Lobby){
    Text(TEXT("PRIVATE CO-OP LOBBY"),.064,.232,1.05,Paper);
    Rect(.472,.052,.488,.896,Panel);
@@ -2157,7 +2303,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
   if(!First.IsEmpty()){Rect(.24,.765,.52,.09,FLinearColor(.005,.012,.017,.8));Centered(First,.5,.773,1.35,Gold);Centered(Second,.5,.811,1.25,Paper);}
  }
  FVector2D Marker;
- if(P->Menu==0&&PlayerOwner->ProjectWorldLocationToScreen(Objective+FVector(0,0,FCString::Strcmp(TargetName,TEXT("PLACE TORCH HERE"))?145:20),Marker)&&Marker.X>W*.08&&Marker.X<W*.92&&Marker.Y>H*.265&&Marker.Y<H*.78){
+ if(P->Menu==0&&PlayerOwner->ProjectWorldLocationToScreen(Objective+FVector(0,0,FCString::Strcmp(TargetName,TEXT("PLACE TORCH HERE"))?145:20),Marker)&&((Marker=P->LensPoint(Marker,FVector2D(W,H))).X>W*.08)&&Marker.X<W*.92&&Marker.Y>H*.265&&Marker.Y<H*.78){
   const float X=Marker.X,Y=Marker.Y,R=12*F;
   DrawLine(X-R,Y,X,Y-R,ObjectiveColor,1.4*F);DrawLine(X,Y-R,X+R,Y,ObjectiveColor,1.4*F);
   DrawLine(X+R,Y,X,Y+R,ObjectiveColor,1.4*F);DrawLine(X,Y+R,X-R,Y,ObjectiveColor,1.4*F);
@@ -2169,7 +2315,12 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  }
  if(P->ReloadTime>0)Text(TEXT("RELOADING"),.808,.937,1.02,Gold);
  if(S->Phase==0)Text(TEXT("N  start round    F  light    E  supply    1-9  gear    Esc  help"),.335,.937,1.09,Paper);
- if(P->Zoom<.8){DrawRect(FLinearColor::Black,W*.5-2,H*.5-2,4,4);DrawRect(Paper,W*.5-1.25,H*.5-1.25,2.5,2.5);}
+ // The dot follows the weapon, which leads the camera.
+ if(P->Zoom<.8&&P->Blocked<.5f){
+  FVector2D Dot(W*.5,H*.5);const FVector Eyes=P->Eye->GetComponentLocation();
+  if(PlayerOwner->ProjectWorldLocationToScreen(Eyes+PlayerOwner->GetControlRotation().Vector()*3000,Dot))Dot=P->LensPoint(Dot,FVector2D(W,H));
+  DrawRect(FLinearColor(0,0,0,.7),Dot.X-2,Dot.Y-2,4,4);DrawRect(Paper,Dot.X-1.25,Dot.Y-1.25,2.5,2.5);
+ }
  if(P->Menu==2||P->Menu==3){
  DrawRect(FLinearColor(.006,.011,.016,.96),W*.20,H*.20,W*.60,H*.60);
  Text(P->Menu==2?TEXT("LIVE SESSION"):TEXT("SUPPLY    /    COST"),.25,.276,2,Gold);if(P->Menu==2)Text(TEXT("The survival clock continues while this menu is open."),.25,.335,1.08,Paper);Buttons();
