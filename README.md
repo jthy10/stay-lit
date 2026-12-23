@@ -13,13 +13,19 @@
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
 
-## Blackridge · v0.13.0
+## Blackridge Town · v0.14.0
 
-![Blackridge old mill alley after dark](media/blackridge-alley.png)
+![Founders Square, Blackridge](media/blackridge-square.png)
 
-The county gains new dense building blocks, narrow alleys, boarded windows, storefronts, industrial clutter and pockets of warm light. Its original rain and layered night ambience carry forward. Pinewood receives roadside service architecture and Skybreak Relay receives industrial maintenance detail. All three districts gain new recorded weapon variations, spatial infected voices, varied infected appearances and movement, and objective guidance.
+Blackridge is now a complete town. 152 shops and 106 homes fill the county from the old woodland to the blockaded county line, along with Founders Square and its stone well, the town hall and stopped clock, a covered market, a church and graveyard, and the Blackridge timber mill. You can walk into 49 of the buildings, most with a way out the back. Rain now falls across the whole county and stops when you step under a roof.
 
-The objective panel indicates the current task, target distance and turn direction. An in-world diamond marks the target when it comes into view. Infected use different movement speeds, clothing appearances, postures and gaits. In Blackridge they choose clear headings around buildings and spawn in open space around the surviving team.
+Infected route through the streets, alleys and open doors to reach you, and rise out of sight nearby. The main menu has a new orchestral horror theme and louder interface sounds.
+
+| | |
+|---|---|
+| ![Market Street](media/blackridge-street.png) | ![The church](media/blackridge-church.png) |
+
+The objective panel indicates the current task, target distance and turn direction. An in-world diamond marks the target when it comes into view. Infected use different movement speeds, clothing appearances, postures and gaits. In Blackridge they follow real routes around buildings to the nearest survivor.
 
 ## Districts
 
@@ -50,7 +56,7 @@ Choose a display name on the main menu. It saves locally and appears to your tea
 2. Launch STAY LIT and select Solo survival or Create online lobby.
 3. For online co-op, the host copies the entire lobby invitation. Share it privately. The guest copies the invitation and selects Join lobby. The host then selects the district, difficulty and mode.
 
-Already installed? Select **Update game** on the title screen. The game checks GitHub, verifies the release signature, installs the update and restarts. The Windows installer itself is unsigned. [Verify checksums](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) if needed.
+Already installed? Select **Update game** on the title screen. The game checks GitHub, retries interrupted downloads, verifies the release signature, installs the update and restarts. The co-op tunnel runs without opening a console window. The Windows installer itself is unsigned. [Verify checksums](https://github.com/jthy10/stay-lit/releases/latest/download/SHA256SUMS.txt) if needed.
 
 [Portable Windows ZIP](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Blackridge-Windows.zip) · [Release history](https://github.com/jthy10/stay-lit/releases)
 

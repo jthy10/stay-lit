@@ -62,4 +62,6 @@ STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark o
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
 
 Blackwood Cinema vegetation and materials: Pine Tree 01, Weathered Planks, Weathered Peeling Timber, Wood Planks, Pine Bark, Forest Ground 03 and Worn Asphalt, Poly Haven CC0. https://polyhaven.com/a/pine_tree_01 and https://polyhaven.com/license
-Pines adapted using LOD2 geometry, original mapped textures, masked needles and Nanite instances. All existing collision proxies retained.
+Pines adapted using LOD2 geometry, original mapped textures, masked needles and Nanite instances. Pine collision is retained in the woodland and cleared from new urban lots.
+
+Blackridge Town main menu theme and interaction sounds are original compositions and synthesis for STAY LIT.
