@@ -13,6 +13,14 @@
 
 You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
 
+## Infected and gunplay · v0.17.0
+
+The infected are new. They stand, wander, feed or lie in the dark until they see you, your light or hear a shot, and shamble, limp, jog, crawl or sprint after you with motion-captured movement. Heads, legs and arms take damage separately. They never appear in view or close by.
+
+The pistol, shotgun and rifle have recorded shots with indoor and outdoor tails, their own recoil, room-lighting flashes, smoke, casings, full reloads and blood.
+
+Nights now have a rhythm. In the quiet you slip out to guarded stashes for fuel and ammunition to keep the generator alive, then hold it while a horde comes in groups from one side at a time.
+
 ## Cinematic lighting · v0.16.0
 
 ![Blackridge lit by the new night sky](media/cinematic-town.png)
@@ -60,11 +68,14 @@ Pinewood is the former Pine Ridge neighborhood. Blackridge expands the former Bl
 ## How to survive
 
 - **Goal:** stay alive and keep the generator running. You lose if everyone goes down or it reaches 0%.
+- **Fuel:** the generator burns it all night. Between hordes, press **E** at a marked stash for a can and ammunition, then press **E** at the generator. One can adds 45%.
+- **Stay unnoticed:** infected react to sight, your flashlight and noise. Crouch, switch off the light or use the pickaxe.
+- **Aim:** a head shot kills all but the heavies. Leg shots cripple. Only the pistol has endless ammunition.
 - **Torch:** lead a line from the generator to the receiver, no more than six metres apart. A finished line blasts infected that come near it, then recharges for 25 seconds.
 - **Wrench:** left click the generator to repair 16% for 1 scrap. In Blackridge about one in four infected goes for it.
 - **Boards and barricades:** block doors and streets. Boards break in one hit, barricades in three.
 - Use the shared scrap to repair the generator, buy defenses and equipment, or upgrade weapon damage. Follow the objective marker to find the current target.
-- In Extraction, survive five rounds and reach the exit within sixty seconds. In Endless, clear the entire horde and prepare for the next round.
+- In Extraction, survive five hordes and reach the exit within sixty seconds. In Endless, clear the entire horde and prepare for the next round.
 - Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Both players need the same game version.
 
 ## Main menu and private lobby
@@ -91,10 +102,10 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 | --- | --- | --- | --- |
 | WASD / Mouse | Move / Look | Shift / Ctrl / Space | Sprint / Crouch / Jump |
 | Left click | Attack, repair or recover | Right click | Aim or place |
-| R / F | Reload / Flashlight | E | Supply station |
+| R / F | Reload / Flashlight | E | Supply station, stash or refuel |
 | 1 / 2 | Pick / Wrench | 3 / 4 | Pistol / Shotgun |
 | 5 / 6 | Arc Reel / Rifle | 7 / 8 / 9 | Boards / Torch / Barricade |
-| N | Start wave as host | V | Revive partner |
+| N | Call the horde as host | V | Revive partner |
 | Esc / F11 | Menu / Fullscreen | Mouse wheel | Cycle gear |
 
 Settings include look and aim sensitivity, rain, music/ambience, FPS display, graphics presets, body motion, sensor noise and camera lens. Graphics quality adapts if video memory headroom becomes too low.

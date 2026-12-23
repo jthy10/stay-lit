@@ -67,3 +67,28 @@ Pines adapted using LOD2 geometry, original mapped textures, masked needles and 
 Blackridge Town main menu theme and interaction sounds are original compositions and synthesis for STAY LIT.
 
 Cinematic lighting pass: night HDRI and the added normal, roughness, occlusion and metalness maps are derived from the game's existing artwork and the credited gun scans.
+
+INFECTED AND GUNPLAY    /    v0.17.0
+
+Infected bodies: ten avatars from the Microsoft Rocketbox Avatar Library, MIT License,
+Copyright (c) 2020 Microsoft. Gonzalez-Franco et al., "The Rocketbox Library and
+the Utility of Freely Available Rigged Avatars", Frontiers in Virtual Reality, 2020.
+https://github.com/microsoft/Microsoft-Rocketbox
+Changes: decayed skin, dirtied and torn clothing, wounds, body proportions and materials.
+The license text is in NOTICES.txt.
+
+Infected movement: 100STYLE dataset by Ian Mason, Sebastian Starke and Taku Komura,
+Creative Commons Attribution 4.0. https://zenodo.org/records/8127870
+https://creativecommons.org/licenses/by/4.0/
+Changes: retargeted, looped, trimmed and blended.
+Further takes from the CMU Graphics Lab Motion Capture Database: 16_35, 35_17, 104_41,
+127_03, 133_02 and the attack, feeding and rising takes listed in Pipeline/Infected/mocap.py.
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+
+Weapon, reload, casing, impact and infected voice recordings: Sonniss GameAudioGDC bundles
+(2015, 2016, 2017, 2019, 2020), licensed for use in interactive media. Contributors: Pole
+Position Production, TS Sound, Audiobeast, Gamemaster Audio, Wav Junction, Fascinated Sound,
+Coll Anderson, PMSFX, Olivier Girardot, Stuart Duffield, SculpTunes, Soundopolis and
+Glitchedtones. Every source file is listed in Pipeline/Guns/audio-sources.txt.
+Smoke, blood and bullet hole textures are original.

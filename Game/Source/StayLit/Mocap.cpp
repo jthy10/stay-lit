@@ -1,0 +1,151 @@
+#include "Mocap.h"
+#include "Infected.h"
+#include "Animation/AnimInstanceProxy.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
+namespace Night {
+const TArray<FClip>& Clips(){
+ static const TArray<FClip> All=[]{
+  TArray<FClip> Out;TArray<uint8> Bytes;
+  if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Ward/Mocap.bin")))){UE_LOG(LogTemp,Error,TEXT("MOCAP file missing"));return Out;}
+  FMemoryReader R(Bytes);int32 Magic=0,Count=0;R<<Magic<<Count;
+  if(Magic!=0x4d4f4332||Count<1||Count>200){UE_LOG(LogTemp,Error,TEXT("MOCAP file not recognised"));return Out;}
+  for(int32 c=0;c<Count;c++){
+   FClip C;ANSICHAR Name[25]={};R.Serialize(Name,24);C.Name=ANSI_TO_TCHAR(Name);R<<C.Kind<<C.Frames<<C.Distance;
+   if(C.Frames<1||C.Frames>2000||R.TotalSize()-R.Tell()<int64(C.Frames)*174){UE_LOG(LogTemp,Error,TEXT("MOCAP clip %s is damaged"),*C.Name);Out.Reset();return Out;}
+   for(int32 f=0;f<C.Frames;f++){
+    FVector3f H;R<<H.X<<H.Y<<H.Z;C.Hip.Add(H);uint8 Feet[2];R.Serialize(Feet,2);C.Feet.Add(Feet[0]|Feet[1]<<1);
+    for(int32 b=0;b<Slots;b++){int16 Q[4];R.Serialize(Q,8);FQuat4f T(Q[0]/32767.f,Q[1]/32767.f,Q[2]/32767.f,Q[3]/32767.f);T.Normalize();C.Turn.Add(T);}
+   }
+   for(int32 f=0;f<C.Frames;f++)if((C.Feet[f]&1)&&!(C.Feet[(f+C.Frames-1)%C.Frames]&1)){C.Onset=f;break;}
+   Out.Add(MoveTemp(C));
+  }
+  UE_LOG(LogTemp,Display,TEXT("MOCAP %d clips"),Out.Num());return Out;
+ }();
+ return All;
+}
+int32 ClipNamed(const TCHAR* Name){const int32 i=Clips().IndexOfByPredicate([&](const FClip& C){return C.Name==Name;});return i;}
+void FClip::Sample(float Frame,FQuat4f* Out,FVector3f& Pelvis,bool* Contact) const{
+ const bool Loops=Kind<=7;
+ float F=Loops?FMath::Fmod(Frame,float(Frames)):FMath::Clamp(Frame,0.f,float(Frames-1));if(F<0)F+=Frames;
+ const int32 A=FMath::Min(FMath::FloorToInt(F),Frames-1),B=Loops?(A+1)%Frames:FMath::Min(A+1,Frames-1);const float T=F-A;
+ Pelvis=FMath::Lerp(Hip[A],Hip[B],T);const uint8 Feet_=Feet[T<.5f?A:B];Contact[0]=(Feet_&1)!=0;Contact[1]=(Feet_&2)!=0;
+ for(int32 i=0;i<Slots;i++)Out[i]=FQuat4f::Slerp(Turn[A*Slots+i],Turn[B*Slots+i],T);
+}
+TSharedPtr<FRig> FRig::For(USkeletalMesh* Mesh){
+ static TMap<TWeakObjectPtr<USkeletalMesh>,TSharedPtr<FRig>> Known;
+ if(!Mesh)return nullptr;if(auto Found=Known.Find(Mesh))return *Found;
+ auto R=MakeShared<FRig>();const FReferenceSkeleton& Bones=Mesh->GetRefSkeleton();const int32 N=Bones.GetNum();
+ R->Local=Bones.GetRefBonePose();R->Rest.SetNum(N);R->Parent.SetNum(N);R->Slot.Init(-1,N);
+ for(int32 i=0;i<N;i++){R->Parent[i]=Bones.GetParentIndex(i);R->Rest[i]=R->Parent[i]<0?R->Local[i]:R->Local[i]*R->Rest[R->Parent[i]];}
+ // The importer may turn the spaces of "Bip01 L Thigh" into other characters.
+ auto Find=[&](const TCHAR* Name){
+  auto Plain=[](FString S){FString T;for(TCHAR C:S)if(FChar::IsAlnum(C))T+=FChar::ToLower(C);return T;};
+  const FString Want=Plain(FString(TEXT("Bip01"))+Name);
+  for(int32 i=0;i<N;i++)if(Plain(Bones.GetBoneName(i).ToString())==Want)return i;
+  return int32(INDEX_NONE);
+ };
+ static const TCHAR* Names[Slots]={TEXT("Pelvis"),TEXT("Spine"),TEXT("Spine1"),TEXT("Spine2"),TEXT("Neck"),TEXT("Head"),TEXT("LClavicle"),TEXT("LUpperArm"),TEXT("LForearm"),TEXT("LHand"),TEXT("RClavicle"),TEXT("RUpperArm"),TEXT("RForearm"),TEXT("RHand"),TEXT("LThigh"),TEXT("LCalf"),TEXT("LFoot"),TEXT("RThigh"),TEXT("RCalf"),TEXT("RFoot")};
+ for(int32 s=0;s<Slots;s++){R->Align[s]=FQuat::Identity;R->Bone[s]=Find(Names[s]);if(R->Bone[s]<0){UE_LOG(LogTemp,Error,TEXT("MOCAP %s has no bone %s"),*Mesh->GetName(),Names[s]);Known.Add(Mesh,nullptr);return nullptr;}R->Slot[R->Bone[s]]=s;}
+ auto At=[&](int32 S){return R->Rest[R->Bone[S]].GetLocation();};
+ const FVector Right=(At(SThighR)-At(SThighL)).GetSafeNormal2D(),Ahead=FVector::CrossProduct(Right,FVector::UpVector);
+ R->Face=FRotator(0,Ahead.Rotation().Yaw,0).Quaternion();
+ auto Match=[&](int32 S,const FVector& End,const FVector& Canon){R->Align[S]=FQuat::FindBetweenNormals(R->Face.UnrotateVector((End-At(S)).GetSafeNormal()),Canon);};
+ const int32 Knuckle[2]={Find(TEXT("LFinger2")),Find(TEXT("RFinger2"))};
+ for(int32 Side=0;Side<2;Side++){
+  const FVector Out(0,Side?1:-1,0);const int32 A=Side?SArmR:SArmL,L=Side?SThighR:SThighL;
+  Match(A,At(A+1),Out);Match(A+1,At(A+2),Out);
+  R->Align[A+2]=Knuckle[Side]>=0?FQuat::FindBetweenNormals(R->Face.UnrotateVector((R->Rest[Knuckle[Side]].GetLocation()-At(A+2)).GetSafeNormal()),Out):R->Align[A+1];
+  Match(L,At(L+1),FVector(0,0,-1));Match(L+1,At(L+2),FVector(0,0,-1));
+ }
+ R->Thigh=FVector::Dist(At(SThighL),At(SCalfL));R->Calf=FVector::Dist(At(SCalfL),At(SFootL));R->Leg=R->Thigh+R->Calf;R->Ankle=(At(SFootL).Z+At(SFootR).Z)*.5;
+ R->Jaw=Find(TEXT("MJaw"));
+ // Rest the fingers in a loose claw instead of the flat hands of the scan pose.
+ for(int32 Side=0;Side<2;Side++)for(int32 Finger=0;Finger<5;Finger++)for(int32 Joint=0;Joint<3;Joint++){
+  const int32 B=Find(*FString::Printf(TEXT("%sFinger%d%s"),Side?TEXT("R"):TEXT("L"),Finger,Joint?*FString::FromInt(Joint):TEXT("")));if(B<0)continue;
+  const FVector Along=R->Rest[B].GetLocation()-R->Rest[R->Parent[B]].GetLocation(),Palm=R->Face.RotateVector(FVector(0,0,-1));
+  FVector Hinge=FVector::CrossProduct(Along,Palm).GetSafeNormal();if(Hinge.IsNearlyZero())continue;
+  const float Bend=FMath::DegreesToRadians(Finger==0?14.f:Joint==1?46.f:26.f+3*Finger);
+  const FQuat Parent=R->Rest[R->Parent[B]].GetRotation();
+  R->Local[B].SetRotation(Parent.Inverse()*FQuat(Hinge,Bend)*Parent*R->Local[B].GetRotation());
+ }
+ UE_LOG(LogTemp,Display,TEXT("MOCAP rig %s: %d bones, leg %.1f, ankle %.1f, facing %.0f"),*Mesh->GetName(),N,R->Leg,R->Ankle,R->Face.Rotator().Yaw);
+ Known.Add(Mesh,R);return R;
+}
+}
+using namespace Night;
+struct FInfectedProxy : public FAnimInstanceProxy {
+ FInfectedPose Want;TSharedPtr<FRig> Rig;
+ FVector Planted[2],Drift[2]={FVector::ZeroVector,FVector::ZeroVector};bool Held[2]={false,false};
+ FInfectedProxy(UAnimInstance* I):FAnimInstanceProxy(I){}
+ virtual void Initialize(UAnimInstance* I) override{FAnimInstanceProxy::Initialize(I);if(auto C=I->GetSkelMeshComponent())Rig=FRig::For(C->GetSkeletalMeshAsset());}
+ virtual void PreUpdate(UAnimInstance* I,float D) override{FAnimInstanceProxy::PreUpdate(I,D);Want=CastChecked<UInfectedAnim>(I)->Want;Want.Step=D;}
+ virtual bool Evaluate(FPoseContext& Out) override{
+  Out.ResetToRefPose();
+  const auto& All=Clips();if(!Rig||!All.IsValidIndex(Want.Clip))return true;
+  const FRig& R=*Rig;FQuat4f D[Slots];FVector3f Hip;bool Contact[2];
+  All[Want.Clip].Sample(Want.Frame,D,Hip,Contact);
+  if(Want.Fade<1&&All.IsValidIndex(Want.Old)){
+   FQuat4f E[Slots];FVector3f OldHip;bool OldContact[2];All[Want.Old].Sample(Want.OldFrame,E,OldHip,OldContact);
+   const float T=Want.Fade*Want.Fade*(3-2*Want.Fade);for(int32 i=0;i<Slots;i++)D[i]=FQuat4f::Slerp(E[i],D[i],T);Hip=FMath::Lerp(OldHip,Hip,T);
+   if(T<.5f){Contact[0]=OldContact[0];Contact[1]=OldContact[1];}
+  }
+  if(Want.UpperWeight>0&&All.IsValidIndex(Want.Upper)){
+   FQuat4f E[Slots];FVector3f Skip;bool None[2];All[Want.Upper].Sample(Want.UpperFrame,E,Skip,None);
+   for(int32 i=SSpine;i<SThighL;i++)D[i]=FQuat4f::Slerp(D[i],E[i],Want.UpperWeight*(i==SSpine?.45f:i==SSpine1?.8f:1.f));
+  }
+  // Posture, hit reactions and gaze sit on top of the captured motion.
+  for(int32 i=SSpine;i<SThighL;i++){
+   const float Share=i==SSpine?.35f:i==SSpine1?.7f:1.f;D[i]=FQuat4f::Slerp(FQuat4f::Identity,Want.Torso,Share)*D[i];
+   if(i==SNeck||i==SHead)D[i]=FQuat4f::Slerp(FQuat4f::Identity,Want.Skull,i==SNeck?.45f:1.f)*D[i];
+  }
+  // A ruined arm hangs from the shoulder.
+  for(int32 s=0;s<2;s++)if(Want.Hang[s]>0){const FQuat4f Limp=D[SSpine2]*FQuat4f(FVector3f::ForwardVector,s?1.42f:-1.42f);const int32 A=s?SArmR:SArmL;for(int32 k=0;k<3;k++)D[A+k]=FQuat4f::Slerp(D[A+k],Limp,Want.Hang[s]*(k?.9f:.95f));}
+  const int32 N=R.Local.Num();TArray<FTransform,TInlineAllocator<128>> C;C.SetNumUninitialized(N);const FQuat Back=R.Face.Inverse();
+  for(int32 i=0;i<N;i++){
+   const int32 P=R.Parent[i],S=R.Slot[i];if(P<0){C[i]=R.Local[i];continue;}
+   FVector L=C[P].TransformPosition(R.Local[i].GetLocation());FQuat Q=S>=0?R.Face*FQuat(D[S])*R.Align[S]*Back*R.Rest[i].GetRotation():C[P].GetRotation()*R.Local[i].GetRotation();
+   if(S==SPelvis)L=R.Face.RotateVector(FVector(Hip)*R.Leg);
+   if(i==R.Jaw)Q=R.Face*FQuat(FVector::RightVector,Want.Jaw*.55f)*Back*Q;
+   Q.Normalize();
+   // Biped bones run along X, so thickness is Y and Z.
+   const float G=S==SSpine||S==SSpine1?Want.Girth:S==SPelvis||S==SSpine2?FMath::Lerp(1.f,Want.Girth,.55f):S==SThighL||S==SThighR||S==SCalfL||S==SCalfR||S==SArmL||S==SArmR||S==SForearmL||S==SForearmR?Want.Limbs:1.f;
+   C[i]=FTransform(Q,L,FVector(1,G,G));
+  }
+  Feet(C,R,Contact);
+  const FBoneContainer& Bones=Out.Pose.GetBoneContainer();
+  for(FCompactPoseBoneIndex i:Out.Pose.ForEachBoneIndex()){
+   const int32 M=Bones.MakeMeshPoseIndex(i).GetInt(),P=R.Parent[M];FTransform T=P<0?C[M]:C[M].GetRelativeTransform(C[P]);T.NormalizeRotation();Out.Pose[i]=T;
+  }
+  return true;
+ }
+ // Two bone IK: a planted foot keeps its place in the world and never sinks into the ground.
+ void Feet(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const bool* Contact){
+  if(!Want.Plant){Held[0]=Held[1]=false;Drift[0]=Drift[1]=FVector::ZeroVector;return;}
+  const FTransform& World=GetComponentTransform();
+  for(int32 s=0;s<2;s++){
+   const int32 T=R.Bone[s?SThighR:SThighL],K=R.Bone[s?SCalfR:SCalfL],F=R.Bone[s?SFootR:SFootL];
+   const FVector Hip=C[T].GetLocation(),Knee=C[K].GetLocation(),Foot=C[F].GetLocation();const FVector Now=World.TransformPosition(Foot);
+   if(Contact[s]){
+    if(!Held[s]){Held[s]=true;Planted[s]=Now+Drift[s];}
+    FVector Off=Planted[s]-Now;Off.Z=0;if(Off.SizeSquared()>18*18){Off=Off.GetClampedToMaxSize(18);Planted[s]=Now+Off;}
+    Drift[s]=Off;
+   }else{Held[s]=false;Drift[s]*=FMath::Exp(-13*Want.Step);}
+   FVector Aim=Foot+World.InverseTransformVector(Drift[s]);
+   if(Aim.Z<R.Ankle)Aim.Z=R.Ankle;else if(Contact[s]&&Aim.Z>R.Ankle+5)Aim.Z=FMath::Lerp(Aim.Z,double(R.Ankle+5),.6);
+   if(FVector::DistSquared(Aim,Foot)<.04)continue;
+   const double A=FVector::Dist(Hip,Knee),B=FVector::Dist(Knee,Foot);FVector Way=Aim-Hip;const double Span=FMath::Clamp(Way.Size(),8.,A+B-.3);Way.Normalize();Aim=Hip+Way*Span;
+   FVector Bend=(Knee-Hip)-Way*((Knee-Hip)|Way);if(!Bend.Normalize(1e-4))Bend=R.Face.RotateVector(FVector::ForwardVector);
+   const double Along=(A*A-B*B+Span*Span)/(2*Span);const FVector Joint=Hip+Way*Along+Bend*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
+   const FQuat Sole=C[F].GetRotation();
+   C[T].SetRotation(FQuat::FindBetweenNormals((Knee-Hip).GetSafeNormal(),(Joint-Hip).GetSafeNormal())*C[T].GetRotation());
+   C[K].SetRotation(FQuat::FindBetweenNormals((Foot-Knee).GetSafeNormal(),(Aim-Joint).GetSafeNormal())*C[K].GetRotation());
+   C[K].SetLocation(Joint);const FTransform Was=C[F];C[F].SetLocation(Aim);C[F].SetRotation(Sole);
+   for(int32 i=F+1;i<R.Parent.Num();i++){int32 P=i;while(P>F)P=R.Parent[P];if(P==F)C[i]=C[i].GetRelativeTransform(Was)*C[F];}
+  }
+ }
+};
+FAnimInstanceProxy* UInfectedAnim::CreateAnimInstanceProxy(){return new FInfectedProxy(this);}

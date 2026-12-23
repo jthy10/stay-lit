@@ -1,0 +1,50 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GunFX.generated.h"
+class UProceduralMeshComponent;class UPointLightComponent;class UDecalComponent;class UAudioComponent;class UStaticMeshComponent;class USoundBase;class USoundAttenuation;class UMaterialInstanceDynamic;
+
+// What a bullet met. Chosen on the server so both players see and hear the same thing.
+enum class ESurface:uint8 {Stone,Metal,Dirt,Wood,Glass,Flesh,Head,None};
+
+// Local gunfire presentation: recorded shots with room or street tails, muzzle flash and smoke,
+// ejected cases, impacts and blood. Everything is pooled, and nothing here affects play.
+UCLASS(NotPlaceable,Transient)
+class AGunFX : public AActor {
+ GENERATED_BODY()
+public:
+ AGunFX();
+ static AGunFX* Get(const UObject* World);
+ virtual void Tick(float D) override;
+ void Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,bool Indoor);
+ void Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVector& Carried);
+ void Wisp(const FVector& Muzzle,float Strength);
+ void Trace(const FVector& From,const FVector& To,int32 Tool);
+ void Strike(const FVector& Point,const FVector& Normal,const FVector& Way,ESurface Surface,bool Quiet=false);
+ void Blood(const FVector& Point,const FVector& Way,ESurface Part,float Amount,bool Quiet=false);
+ void Pool(const FVector& Floor);
+ void Cue(const FString& Name,float Volume=1,float Pitch=1);
+ void At(const FString& Name,const FVector& Point,float Volume=1,float Pitch=1,int32 Reach=1);
+ FString Vary(const TCHAR* Name,int32 Count);
+ // Loads every sound up front, so nothing stalls the first time it is heard.
+ void Warm();
+private:
+ struct FMote {FVector P,V;float Age=0,Life=1,Size=1,Grow=0,Turn=0,Spin=0,Drag=0,Fall=0,Seed=0;FColor C;bool Streak=false;};
+ struct FCase {FVector P,V;FRotator R;FVector Spin;float Age=99;int32 Bounces=0;bool Shell=false,Rest=true;};
+ struct FMark {float Age=0,Grow=0,Size=0;};
+ enum {Smoke,Flame,Spark,Drop,Kinds};
+ TArray<FMote> Motes[Kinds];bool Shown[Kinds]={};
+ UPROPERTY() TObjectPtr<UProceduralMeshComponent> Sheets[4];
+ UPROPERTY() TObjectPtr<UPointLightComponent> Lights[2];
+ float Glow[2]={},Power[2]={};
+ TArray<FCase> Cases;UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CaseMeshes;int32 NextCase=0;
+ UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marks;TArray<FMark> MarkState;int32 NextMark[2]={};
+ UPROPERTY() TMap<FString,TObjectPtr<USoundBase>> Library;
+ UPROPERTY() TObjectPtr<USoundAttenuation> Reaches[3];
+ UPROPERTY() TObjectPtr<UAudioComponent> Tails[2];
+ TMap<FString,int32> Last;
+ USoundBase* Sound(const FString& Name);
+ void Emit(int32 Kind,const FMote& M);
+ void Mark(bool Red,const FVector& Point,const FVector& Normal,float Size,const FLinearColor& Tone,float Grow=0);
+ void DrawSheet(int32 Kind,const FVector& Eye,const FRotator& Look);
+};

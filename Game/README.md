@@ -98,3 +98,19 @@ Tests on a packaged build: -Arena=6 -BodycamTest walks, sprints, aims and shoots
 Pipeline/Render/make-maps.py (run in Blender) expands Art/ridge.png into the night HDRI and derives normal and occlusion/roughness/metal maps for the older atlases, faces and guns. Pipeline/Render/materials.py (Unreal Python commandlet) imports them to /Game/Night/Render and rebuilds the legacy materials in place. Sky() in Ward.cpp feeds the HDRI to the sky dome, sky light and height fog with one shared angle; change the moon direction and that angle together.
 
 Test runs with -LitTest accept -SkyLevel=, -SkyFill=, -FogLevel= and -MistLevel= to try lighting levels. -PostEffects= overrides the effect bits (1 bloom, 2 depth of field, 4 motion blur, 8 grading, 16 noise, 32 lens).
+
+## Infected, gunplay and supply runs v0.17.0
+
+Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), Mocap.cpp (animation sampling and foot planting), GunFX.cpp (pooled shots, flashes, smoke, casings, impacts and blood), TownNav.h (routing) and Director.inl (supplies, spawning and pacing). Unseen() decides where infected may appear and never falls back to a visible point; an "exposed spawn" warning in the log means that broke.
+
+| Asset | Source | License | Pipeline |
+| --- | --- | --- | --- |
+| Ten infected bodies | Microsoft Rocketbox | MIT | Pipeline/Infected/textures.py, Pipeline/Guns/import.py |
+| 34 motion clips | 100STYLE, CMU sequences | CC BY 4.0, CMU | Pipeline/Infected/mocap.py to Content/Ward/Mocap.bin |
+| 92 weapon, impact and voice sounds | Sonniss GameAudioGDC | Sonniss GDC license | Pipeline/Guns/audio.cjs, audio-sources.txt |
+| Smoke, blood and bullet holes | Original | | Pipeline/Guns/fx-textures.py |
+| Shotgun pump and hands | Existing game mesh | | Pipeline/Guns/shotgun.cjs |
+
+Keep the raw Sonniss recordings out of the repository.
+
+Tests on a packaged build: -Arena=6 -LitSoak plays the loop by itself and logs moods, fuel, frame rate and any exposed spawn; add -SoakTime=seconds, -SoakRush for an immediate horde, -SoakQuiet to avoid fights or -SoakLook for screenshots.
