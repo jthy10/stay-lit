@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**BLACKRIDGE / LIGHT IS PRECIOUS**
+**BLACKRIDGE / KILL. EARN. SURVIVE.**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -11,7 +11,17 @@
 
 </div>
 
-You have enough scrap to repair the generator or resupply your partner. The next wave starts in eight seconds. STAY LIT is a survival shooter where light is part of your arsenal. Link torches, barricade streets, keep the generator alive, and survive the infected.
+Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
+
+## Waves and the supply crate · v0.20.0
+
+The game is now all about killing infected. The generator, torches, barricades and fuel runs are gone.
+
+- **Start with a pistol.** Every hit and kill pays cash, and head shots pay more.
+- **Spend it at the supply crate:** shotgun, assault rifle, Arc Reel, ammunition, damage ranks, fast hands and body armor.
+- **Faster, bigger waves.** The first arrives after ten seconds and the breaks last twenty. Thunder announces each one.
+- **Revived players can move again.** Joined players used to stay stuck in the ground after a revive.
+- **Smoother shadows.** The districts are now Nanite meshes, which take far less work to shadow.
 
 ## Three abandoned places · v0.19.0
 
@@ -21,7 +31,7 @@ All three districts are rebuilt from the ground up, with basements, upper floors
 - **Pinewood** is a logging camp the fire went through. Ash falls on a burnt lodge, a sawmill, a fire lookout you can climb and a quarry camp, and an old mine joins them all.
 - **Skybreak Relay** is a listening station lost in a blizzard. Climb into the great radar dish, circle down a missile silo, or follow the service tunnels past a room that is still recording.
 
-Climb ladders, vault through broken windows, drop through holes in the floor. Infected follow by stairs, windows, ladders and ledges to every floor. Each district has its own weather, light and sounds, and supply stashes are hidden in the places that are hardest to reach.
+Climb ladders, vault through broken windows, drop through holes in the floor. Infected follow by stairs, windows, ladders and ledges to every floor. Each district has its own weather, light and sounds.
 
 ## Multiplayer lobbies · v0.18.0
 
@@ -29,15 +39,13 @@ Climb ladders, vault through broken windows, drop through holes in the floor. In
 
 Select **Multiplayer**, pick a map and you are in its lobby with everyone else who picked it. Press **Ready**. Once at least two players are there and all of them are ready, a ten second countdown starts the match. If a match is already running, you join it straight away. No invitations, no hosting, nothing to set up.
 
-Matches run on a dedicated server that decides movement, damage, ammunition and supplies, so nobody's own game can change them. Lobbies hold up to eight players and hordes grow with the group. A private lobby for you and one friend is still there, on the same page.
+Matches run on a dedicated server that decides movement, damage, ammunition and cash, so nobody's own game can change them. Lobbies hold up to eight players and hordes grow with the group. A private lobby for you and one friend is still there, on the same page.
 
 ## Infected and gunplay · v0.17.0
 
 The infected are new. They stand, wander, feed or lie in the dark until they see you, your light or hear a shot, and shamble, limp, jog, crawl or sprint after you with motion-captured movement. Heads, legs and arms take damage separately. They never appear in view or close by.
 
 The pistol, shotgun and rifle have recorded shots with indoor and outdoor tails, their own recoil, room-lighting flashes, smoke, casings, full reloads and blood.
-
-Nights now have a rhythm. In the quiet you slip out to guarded stashes for fuel and ammunition to keep the generator alive, then hold it while a horde comes in groups from one side at a time.
 
 ## Cinematic lighting · v0.16.0
 
@@ -55,9 +63,7 @@ Prefer a steadier or cleaner picture? Set **Body motion** to REDUCED and turn of
 
 ## Clear objectives · v0.14.1
 
-![The objective panel and torch marker](media/objective.png)
-
-The game now tells you what to do, how to do it and where. The top-right panel gives each step with its key, a marker shows where the next torch goes, and every tool explains itself while you hold it. **How to play** is on the title and pause menus and opens on first launch.
+The game now tells you what to do, how to do it and where. The top-right panel gives each step with its key. **How to play** is on the title and pause menus and opens on first launch.
 
 ## Blackridge Town · v0.14.0
 
@@ -85,15 +91,12 @@ Hover each district to see a real in-game preview, its setting and available mod
 
 ## How to survive
 
-- **Goal:** stay alive and keep the generator running. You lose if everyone goes down or it reaches 0%.
-- **Fuel:** the generator burns it all night. Between hordes, press **E** at a marked stash for a can and ammunition, then press **E** at the generator. One can adds 45%.
-- **Stay unnoticed:** infected react to sight, your flashlight and noise. Crouch, switch off the light or use the pickaxe.
+- **Goal:** kill every infected in the wave. You lose when everyone is down.
+- **Cash:** $10 a hit, $60 a kill, $80 for a head shot kill, $300 for a heavy, and a bonus for clearing the wave. Your cash is your own.
+- **Supply crate:** press **E** near the start to buy guns, ammunition, healing and upgrades, even mid-wave.
+- **Prices:** shotgun $1500, assault rifle $3000, Arc Reel $5000, damage from $2000, fast hands $2500, body armor $3500, full heal $300.
 - **Aim:** a head shot kills all but the heavies. Leg shots cripple. Only the pistol has endless ammunition.
-- **Torch:** lead a line from the generator to the receiver, no more than six metres apart. A finished line blasts infected that come near it, then recharges for 25 seconds.
-- **Wrench:** left click the generator to repair 16% for 1 scrap. In Blackridge about one in four infected goes for it.
-- **Boards and barricades:** block doors and streets. Boards break in one hit, barricades in three.
-- Use the shared scrap to repair the generator, buy defenses and equipment, or upgrade weapon damage. Follow the objective marker to find the current target.
-- In Extraction, survive five hordes and reach the exit within sixty seconds. In Endless, clear the entire horde and prepare for the next round.
+- **Extraction:** clear five waves and reach the exit within sixty seconds. **Endless:** every wave is bigger than the last.
 - Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Everyone needs the same game version.
 
 ## Main menu and private lobby
@@ -120,12 +123,12 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 | Input | Action | Input | Action |
 | --- | --- | --- | --- |
 | WASD / Mouse | Move / Look | Shift / Ctrl / Space | Sprint / Crouch / Jump |
-| Left click | Attack, repair or recover | Right click | Aim or place |
-| R / F | Reload / Flashlight | E | Supply station, stash or refuel |
-| 1 / 2 | Pick / Wrench | 3 / 4 | Pistol / Shotgun |
-| 5 / 6 | Arc Reel / Rifle | 7 / 8 / 9 | Boards / Torch / Barricade |
-| N | Call the next horde | V | Revive partner |
-| Esc / F11 | Menu / Fullscreen | Mouse wheel | Cycle gear |
+| Left click | Fire | Right click | Aim |
+| R / F | Reload / Flashlight | E | Supply crate |
+| 1 / 2 | Pickaxe / Pistol | 3 / 4 | Shotgun / Rifle |
+| 5 | Arc Reel | Mouse wheel | Cycle weapons |
+| N | Start the next wave | V | Revive partner |
+| Esc / F11 | Menu / Fullscreen | | |
 
 Settings include look and aim sensitivity, rain, music/ambience, FPS display, graphics presets, body motion, sensor noise and camera lens. Graphics quality adapts if video memory headroom becomes too low.
 

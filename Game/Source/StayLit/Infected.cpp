@@ -96,7 +96,7 @@ int32 AHollow::PickClip(float Speed) const{
  return Mood==Roaming||(Mood==Searching&&!Loud)?Gait[0]:Gait[1];
 }
 float AHollow::Swift(bool Stroll) const{
- auto S=GetWorld()->GetGameState<AField>();const float Skill=.92f+.05f*(S?S->Difficulty:1);
+ auto S=GetWorld()->GetGameState<AField>();const float Skill=.98f+.05f*(S?S->Difficulty:1)+(S?FMath::Min(.22f,.02f*S->Wave):0);
  if(Kind==Crawler||Limbs&Legless)return Natural(CrawlClip)*1.65f*Skill;
  if(Limbs&(LeftLeg|RightLeg)){const int32 C=(Limbs&LeftLeg?4:5)+(Variation&1?2:0);return FMath::Min(Natural(C)*1.6f,Natural(Gait[1])*Pace)*Skill;}
  return Stroll?Natural(Gait[0])*1.05f:Natural(Gait[1])*Pace*Skill;
@@ -145,7 +145,7 @@ void AHollow::Think(float D,AField* S){
   bool Spotted=false;
   if(Dist<Range&&(Mood>=Alert||Mood==Lying||Dist<240||(GetActorForwardVector()|To.GetSafeNormal())>.1)&&Sees(*It)){
    Spotted=true;Gain=FMath::Max(Gain,float(1-Dist/Range)*2.4f+.3f);
-   // Shining the torch straight at one is a sure way to be noticed.
+   // Shining the flashlight straight at one is a sure way to be noticed.
    if(It->LampOn&&Dist<2600&&(It->GetBaseAimRotation().Vector()|-To.GetSafeNormal())>.93)Gain+=1.6f;
   }
   if(Spotted!=InView?Spotted:Dist<Near){Near=Dist;Best=*It;InView=Spotted;}
@@ -162,9 +162,7 @@ void AHollow::Think(float D,AField* S){
  if(InView){Lost=0;Prey=Best;Mark=Best->GetActorLocation();if(Mood==Searching){Loud=true;Become(Hunting);}}
  else Lost+=Step;
  if(Mood==Hunting){
-  // One in four of a horde goes for the generator unless someone is close enough to grab.
-  const bool Saboteur=Horde&&Variation%4==0&&!(InView&&Near<700);
-  if(Saboteur)Prey=nullptr;else if(Horde||!Prey.IsValid()||Cast<ARunner>(Prey.Get())->Life<=0)Prey=Best;
+  if(Horde||!Prey.IsValid()||Cast<ARunner>(Prey.Get())->Life<=0)Prey=Best;
   if(!Horde&&Lost>10){Loud=false;Lost=0;Become(Searching,FMath::FRandRange(5.f,10.f));}
   if(!Best&&!Horde)Become(Waiting,4);
  }
@@ -196,7 +194,6 @@ void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
   if(H.bStartPenetrating)SetActorLocation(Before+(H.Normal+FVector(0,0,.2)).GetSafeNormal()*(H.PenetrationDepth+.6)+Move,false);
   else if(H.bBlockingHit&&H.ImpactNormal.Z>=.6)Slide(FVector::VectorPlaneProject(Move*(1-H.Time),H.ImpactNormal)+FVector(0,0,.3));
   else if(H.bBlockingHit){
-   if(H.GetComponent()&&(H.GetComponent()->ComponentHasTag(TEXT("Board"))||H.GetComponent()->ComponentHasTag(TEXT("Torch")))&&Mood==Hunting&&Cool<=0){Mark=H.GetComponent()->GetComponentLocation();Prey=nullptr;Become(Striking);return;}
    // Step over it: a small lift first, because a window or low doorway has no room for a full one.
    const FVector Rest=Move*(1-H.Time),Low=GetActorLocation();FHitResult Skip,Over;bool Stepped=false;const bool Dropping=Ledge&&Hanging(); // on the way down a hole: never climb back out
    if(!Dropping)for(const float Lift:{14.f,48.f}){
@@ -255,7 +252,7 @@ void AHollow::Act(float D,AField* S){
   const bool Search=Mood==Searching;FVector To=Search?Mark:Hunted?Hunted->GetActorLocation():Core;const double High=FMath::Abs(To.Z-Pos.Z);const FVector Aim=To;To.Z=Pos.Z;const FVector Diff=To-Pos;const double Gap=Diff.Size2D();
   if(Search&&(Hold<=0||(Gap<170&&High<170)||Stuck>2)){Stuck=0;Loud=false;Notice=.3f;Become(Waiting,FMath::FRandRange(2.f,5.f));break;}
   const float Arm=(Hunted?118:150)*Reach;const bool Touch=Gap<Arm+25&&High<170&&(!Hunted||Clear(Aim));
-  if(!Search&&Touch&&Cool<=0){Mark=Hunted?Hunted->GetActorLocation():Core;Become(Striking);break;}
+  if(!Search&&Hunted&&Touch&&Cool<=0){Mark=Hunted->GetActorLocation();Become(Striking);break;}
   Speed=Gap<Arm&&Touch?0:Swift(Search&&!Loud);
   if((Steer-=D)<=0){
    Steer=.15f+.05f*FMath::Abs(Bias);Heading=Diff.GetSafeNormal2D();FTownNav::FStep Go;const AActor* Field=Search||Hunted?static_cast<const AActor*>(Hunted):S;
@@ -302,8 +299,7 @@ void AHollow::Act(float D,AField* S){
      static const int32 Bites[KindCount]={14,13,16,14,36,13,11};const float Skill[]={.7f,1,1.25f,1.55f};
      Hunted->Hurt(FMath::RoundToInt(Bites[Kind]*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);
     }
-   }else if(Mark.Equals(Core,5)){if(To.Size2D()<230)S->Batter(Kind==Brute?9:S->District==6?3:6);}
-   else S->Smash(Mark);
+   }
   }
   if(Hold<=0){Cool=Kind==Brute?1.1f:FMath::FRandRange(.15f,.7f);Become(Hunting);}
   break;}

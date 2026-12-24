@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.19.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.20.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -14,8 +14,8 @@ DISTRICTS
 3 BLACKRIDGE     - A whole town in the rain, from the sewers to the rooftops, with a
                    sealed hospital, church, mill, market and 87 buildings to enter.
 Most buildings have more than one way in. Look for stairs, ladders, broken windows,
-manholes, roof bridges and holes in the floor. Stashes also turn up in the places that
-are hardest to reach. Infected can follow you to every floor and jump down after you.
+manholes, roof bridges and holes in the floor. Infected can follow you to every floor
+and jump down after you.
 Blackridge always uses Endless. The other two support Extraction and Endless.
 Hover a district card for an actual map preview, mode and difficulty details.
 
@@ -43,55 +43,48 @@ Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave session closes it.
 
 YOUR GOAL
-Stay alive and keep the generator running. You lose if everyone goes down or
-the generator reaches 0%.
-Quiet: the generator burns fuel. Three or four stashes are marked in the district,
-each guarded by a few infected. Press E at one for a fuel can, ammunition and scrap
-or medicine, carry it back and press E at the generator. One can adds 45% fuel.
-Without fuel the torch line dies and the generator slowly fails.
-Horde: infected arrive in groups from one side at a time, with a howl first.
-Endless: clear each horde. Every one is bigger.
-Extraction: survive five timed hordes, then reach the exit within 60 seconds.
-The panel at the top right always shows what to do next, how to do it, and where.
-A diamond marks the spot in the world. How to play is on the title and Esc menus.
+Kill every infected in the wave, earn cash, buy better guns and go again. You lose
+when everyone is down.
+The first wave comes after ten seconds. Thunder announces every wave. Once a wave is
+dead you get twenty seconds before the next. Press N to start it early.
+In a private lobby only the host can.
+Endless: every wave is bigger and faster than the last.
+Extraction: clear five waves, then reach the exit within 60 seconds.
+The panel at the top right shows what to do next. How to play is on the title and
+Esc menus.
+
+CASH
+Each hit pays $10, each kill $60, a head shot kill $80 and a heavy $300. Clearing a
+wave pays everyone $300 plus $100 for each wave so far. Reviving a partner pays $200.
+The cash you earn is yours alone.
+
+SUPPLY CRATE
+You start with a pickaxe and a pistol. Press E at the supply crate near the start to
+spend your cash, even in the middle of a wave.
+Full heal $300. Shotgun $1500, assault rifle $3000, Arc Reel $5000. Once you own a
+gun, the same button sells its ammunition for $400, $500 or $600.
+Damage +25% per rank, four ranks, $2000 for the first and $2000 more for each next.
+Fast hands $2500: quicker reloads. Body armor $3500: 35% less damage.
 
 INFECTED
-They stand, wander, feed or lie still until they see you, notice your flashlight or
-hear a gunshot, sprinting or building. Crouch, switch off the light or use the
-pickaxe to stay unnoticed. Shamblers, limpers, walkers, joggers, crawlers, rare
-sprinters and heavies all move differently. A head shot kills all but the heavy
-ones. Leg shots make them limp, then crawl. Arm shots weaken their attacks.
-
-WHAT YOUR GEAR DOES
-Wrench: left click the generator to repair it, +16% for 1 scrap.
-Torch: right click places one. Lead a line from the generator to the receiver,
-no more than six metres apart. A finished line blasts infected that come near
-it, then recharges for 25 seconds.
-Boards: right click blocks a door or street for 1 board. Breaks in one hit.
-Barricade: a stronger wall for 2 boards. Takes three hits.
-Pickaxe: left click hits infected, or takes back your boards and torches.
-In Blackridge about one in four infected goes for the generator. A warning
-appears whenever it is losing power.
-The first horde comes after 75 seconds, later ones after 70. Press N to call it
-sooner. In a private lobby only the host can.
+Shamblers, limpers, walkers, joggers, crawlers, sprinters and heavies all come for you
+at their own pace, in groups. A head shot kills all but the heavy ones. Leg shots make
+them limp, then crawl. Arm shots weaken their attacks.
 
 CONTROLS
 WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
-1 pick, 2 wrench, 3 pistol, 4 shotgun, 5 Arc Reel, 6 assault rifle.
-7 boards, 8 torch, 9 reinforced barricade; mouse wheel cycles owned equipment.
-Left click attacks, repairs or retrieves; right click aims or places.
-R reloads. N calls the next horde. E near Supply opens the shop, takes a stash or refuels the generator. V revives a nearby partner.
+1 pickaxe, 2 pistol, 3 shotgun, 4 assault rifle, 5 Arc Reel; mouse wheel cycles.
+Left click fires, right click aims, R reloads.
+E opens the supply crate. N starts the next wave. Hold V to revive a nearby partner.
 Esc menu; F11 fullscreen. The clock continues while the menu is open.
 
 FIGHT AND SURVIVE
-You start with a pistol, shotgun and rifle. Only the pistol has endless ammunition.
+Only the pistol has endless ammunition.
 The shotgun loads one shell at a time and can fire before it is full. Recruit is
-easier, while Hardened and Nightmare increase pressure. Heavies join later hordes.
+easier, while Hardened and Nightmare increase pressure. Heavies join later waves.
 Each player starts at 100 HP, recovering after six seconds without a hit.
 Hold V within 2.2 metres for 2.5 seconds to revive your partner before they bleed
 out. If everyone is down, the run ends. Host can start another match together.
-Spend shared scrap at Supply on healing, equipment and upgrades. Option 7 adds
-25% direct weapon damage per rank for 8, 12 and 16 scrap.
 Personal rating uses points, headshots and accuracy after at least five shots.
 An entire shotgun blast counts as one shot. The ranking resets each match.
 

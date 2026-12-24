@@ -68,6 +68,7 @@ struct FMapBuilder {
  FRandomStream R{1};
  TArray<FTownRect> Shafts;                    // openings in the roofs of tunnels, building space
  TArray<FTownRect> Mouths;                    // where a tunnel wall is left out to meet another tunnel
+ int Crowds=0;
  int Band=0;                                  // 0 always drawn, 1 rooms and props, 2 grime
  int32 Colliders=0,LightCount=0,Interiors=0,Vertices=0,Climbs=0;
  FColor Streak=FColor(34,30,24),Mould=FColor(26,34,20),Soil=FColor(44,38,29),Gore=FColor(64,5,3),Rusty=FColor(92,42,18);
@@ -79,7 +80,7 @@ struct FMapBuilder {
   const int CX=FMath::Clamp(int((Mid.X+12000)/Cell),0,Most),CY=FMath::Clamp(int((Mid.Y+12000)/Cell),0,Most);
   return Batches.FindOrAdd(((M*4+Band)*16+CX)*16+CY);
  }
- const bool Blind=Hosting()||!FApp::CanEverRender(); // a headless match needs the colliders, not the pictures
+ const bool Blind=!Baking()&&(Hosting()||!FApp::CanEverRender()); // a headless match needs the colliders, not the pictures
  uint32 Sum=0;                                // same on every machine, or players and server disagree about walls
  void Quad(int M,FVector A,FVector B,FVector C,FVector D,FColor T,float Tile=300){
   if(Blind)return;
@@ -851,7 +852,7 @@ struct FMapBuilder {
    if(Litters[Kind].IsEmpty())continue;TMap<int32,FBatch> Loose;Into=&Loose;DrawLitter(Kind);Into=nullptr;Count+=Litters[Kind].Num();
    for(auto& Pair:Loose){
     auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    H->SetCullDistances(Kind==LRubble?3600:2300,Kind==LRubble?4600:3100);H->SetCastShadow(Kind==LRubble);H->RegisterComponent();H->AddInstances(Litters[Kind],false);
+    H->SetCullDistances(Kind==LRubble?3600:2300,Kind==LRubble?4600:3100);H->SetCastShadow(false);H->RegisterComponent();H->AddInstances(Litters[Kind],false);
    }
   }
   F=Old;UE_LOG(LogTemp,Display,TEXT("MAP litter %d pieces"),Count);
@@ -907,7 +908,9 @@ struct FMapBuilder {
  // One drawn piece, instanced wherever it is needed.
  void Crowd(const TArray<FTransform>& Where,float Cull,bool Shadow,TFunctionRef<void()> Draw){
   if(Where.IsEmpty())return;const FTransform Old=F;F=FTransform::Identity;TMap<int32,FBatch> Loose;Into=&Loose;Draw();Into=nullptr;F=Old;
-  for(auto& Pair:Loose){auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);if(Cull>0)H->SetCullDistances(Cull*.8f,Cull);H->SetCastShadow(Shadow);H->RegisterComponent();H->AddInstances(Where,false);}
+  const int Set=Crowds++;for(auto& Pair:Loose){
+   const FString Name=FString::Printf(TEXT("SM_crowd%d_%d"),Set,Pair.Key);if(Baking()){Bakery(Field->District).Add(Name,Pair.Value,Paint(Pair.Key),Pair.Key);continue;}
+   auto Solid=Bakery(Field->District).Find(Name,Pair.Value,Pair.Key);auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Solid?Solid:Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);if(Cull>0)H->SetCullDistances(Cull*.8f,Cull);H->SetCastShadow(Shadow);H->RegisterComponent();H->AddInstances(Where,false);}
  }
  // A draped surface: Nu by Nv cells of P(u,v), smoothly lit. Flat parts take the second look.
  void Drape(int M,int Nu,int Nv,TFunctionRef<FVector(int,int)> P,FColor C,float Tile,int Top=-1,FColor Ct=FColor::White,float Flat=.70f){
@@ -976,12 +979,21 @@ struct FMapBuilder {
  }
  float s_(float Wide){return (R.FRand()<.5f?-1:1)*Wide*.3f;}
  void Finish(){
-  int Pieces=0;
+  int Pieces=0,Solids=0;
   for(auto& Pair:Batches){
-   const int M=Pair.Key/1024,Tier=Pair.Key/256%4;auto C=Pair.Value.Draw(Root,Layer(M),FVector::ZeroVector,0,false,Paint(M));if(!C)continue;Pieces++;
+   const int M=Pair.Key/1024,Tier=Pair.Key/256%4;const FString Name=FString::Printf(TEXT("SM_%d"),Pair.Key);
+   auto Look=Paint(M);if(!Look)Look=Night::Finish(Layer(M));if(Baking()){Bakery(Field->District).Add(Name,Pair.Value,Look,M);continue;}
+   UPrimitiveComponent* C=nullptr;
+   if(auto Solid=Bakery(Field->District).Find(Name,Pair.Value,M)){
+    auto Still=NewObject<UStaticMeshComponent>(Field);Still->SetupAttachment(Root);Still->SetMobility(EComponentMobility::Movable);Still->SetStaticMesh(Solid);Still->SetMaterial(0,Look);Still->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    // Same lighting as the drawn version. The place never moves, so its shadows can stay cached.
+    const int Kind=Layer(M);Still->SetCastShadow(Kind!=2&&Kind!=5&&Kind!=1&&Kind!=14);Still->bAffectDistanceFieldLighting=false;Still->ShadowCacheInvalidationBehavior=EShadowCacheInvalidationBehavior::Static;Still->RegisterComponent();C=Still;Solids++;
+   }else C=Pair.Value.Draw(Root,Layer(M),FVector::ZeroVector,0,false,Paint(M));
+   if(!C)continue;Pieces++;
    if(Tier==1)C->SetCullDistance(6200);if(Tier==2){C->SetCullDistance(6800);C->SetTranslucentSortPriority(1);}
   }
-  FinishLitter();Batches.Empty();
+  if(Baking()){Bakery(Field->District).Save();return;}
+  FinishLitter();Batches.Empty();UE_LOG(LogTemp,Display,TEXT("MAP nanite: %d of %d pieces"),Solids,Pieces);
   UE_LOG(LogTemp,Display,TEXT("MAP kit: %d interiors, %d lights, %d colliders, %d vertices in %d batches, %d ladders, collision %08x"),Interiors,LightCount,Colliders,Vertices,Pieces,Field->Ladders.Num(),Sum);
  }
 };

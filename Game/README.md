@@ -101,7 +101,7 @@ Test runs with -LitTest accept -SkyLevel=, -SkyFill=, -FogLevel= and -MistLevel=
 
 ## Infected, gunplay and supply runs v0.17.0
 
-Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), Mocap.cpp (animation sampling and foot planting), GunFX.cpp (pooled shots, flashes, smoke, casings, impacts and blood), TownNav.h (routing) and Director.inl (supplies, spawning and pacing). Unseen() decides where infected may appear and never falls back to a visible point; an "exposed spawn" warning in the log means that broke.
+Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), Mocap.cpp (animation sampling and foot planting), GunFX.cpp (pooled shots, flashes, smoke, casings, impacts and blood), TownNav.h (routing) and Director.inl (spawning and pacing). Unseen() decides where infected may appear and never falls back to a visible point; an "exposed spawn" warning in the log means that broke.
 
 | Asset | Source | License | Pipeline |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), 
 
 Keep the raw Sonniss recordings out of the repository.
 
-Tests on a packaged build: -Arena=6 -LitSoak plays the loop by itself and logs moods, fuel, frame rate and any exposed spawn; add -SoakTime=seconds, -SoakRush for an immediate horde, -SoakQuiet to avoid fights or -SoakLook for screenshots.
+Tests on a packaged build: -Arena=6 -LitSoak plays the loop by itself and logs moods, cash, purchases, frame rate and any exposed spawn; add -SoakTime=seconds, -SoakRush for an immediate horde, -SoakQuiet to avoid fights or -SoakLook for screenshots.
 
 ## Layered districts v0.19.0
 
@@ -129,3 +129,15 @@ Checks, each printed to the log:
 - -TownTour -TourFile=stops.txt visits "name x y z yaw pitch" lines and logs the frame rate.
 
 The uncooked project runs these with UnrealEditor-Cmd -game -NullRHI in seconds.
+
+## Waves and baked districts v0.20.0
+
+Offer() and ARunner::Buy() in Ward.cpp hold the whole economy: payouts, prices and what the crate sells; wave timing is in AField there too. HordeTarget() in Ward.h sets wave sizes. Add -Loadout to a -LitTest run to start with every gun.
+
+Source/StayLit/Baked.inl bakes the geometry of each district to Nanite meshes in Content/Night/Baked. Drawn at run time, the same pieces overflowed the engine's non-Nanite shadow queue. The map code stays the source of truth: a baked mesh is used only while it matches the piece the code describes, checked against Content/Ward/Baked<N>.txt. After changing a district or the kit, the log says "baked piece ... is out of date" and that piece is drawn the old way until you bake again. Delete Content/Night/Baked/District<N>_* first, then run one district at a time:
+
+    UnrealEditor-Cmd StayLit.uproject /Game/Night/DriveIn -game -NullRHI -Arena=6 -BakeTown
+
+Revive test: host with "/Game/Night/DriveIn?listen?arena=5" -LitTest -LitLocalHost -TestAid -Vista, join with 127.0.0.1 -LitTest -TestWalk -Vista, and look for REVIVED WALK PASS in the host log.
+
+The generator and its receiver from earlier versions are still in the Map*.bin files; Read() in Ward.cpp skips them. -Arena=6 -TrimMachines is the one-off editor step that cut them out of the older Blackridge meshes.
