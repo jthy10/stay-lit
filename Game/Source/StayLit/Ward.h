@@ -12,20 +12,6 @@
 
 namespace Night { struct FAtmosphere; struct FTownNav; bool Hosting(); }
 USTRUCT()
-struct FPart {
- GENERATED_BODY()
- UPROPERTY() FVector Point=FVector::ZeroVector;
- UPROPERTY() int32 Kind=0; int32 Wear=0;
-};
-// A marked stash out in the district: always a fuel can, plus ammunition, scrap or medicine.
-USTRUCT()
-struct FSupply {
- GENERATED_BODY()
- UPROPERTY() FVector Point=FVector::ZeroVector;
- UPROPERTY() uint8 Kind=0;
- UPROPERTY() bool Taken=false;
-};
-USTRUCT()
 struct FShotMark {
  GENERATED_BODY()
  UPROPERTY() FVector_NetQuantize Point=FVector::ZeroVector;
@@ -61,31 +47,15 @@ public:
  UPROPERTY(ReplicatedUsing=OnDistrict) int32 District=-1;
  UPROPERTY(Replicated) int32 Wave=0;
  UPROPERTY(Replicated) int32 HordeRemaining=0;
- UPROPERTY(Replicated) float Clock=45.f;
+ UPROPERTY(Replicated) float Clock=10.f;
  UPROPERTY(Replicated) int32 Phase=0;
  UPROPERTY(Replicated) int32 HP=100;
- UPROPERTY(Replicated) int32 Grid=250;
  UPROPERTY(Replicated) int32 Kills=0;
- UPROPERTY(Replicated) int32 Scrap=8;
- UPROPERTY(Replicated) int32 Boards=16;
- UPROPERTY(Replicated) int32 Torches=6;
- UPROPERTY(Replicated) float Pulse=0;
- UPROPERTY(Replicated) bool Powered=false;
- UPROPERTY(ReplicatedUsing=BuildParts) TArray<FPart> Parts;
  UFUNCTION() void OnDistrict();
- UFUNCTION() void BuildParts();
  UFUNCTION(NetMulticast,Unreliable) void Volley(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks);
- UFUNCTION(NetMulticast,Unreliable) void Blast(FVector_NetQuantize From,FVector_NetQuantize To);
  UFUNCTION(NetMulticast,Unreliable) void Howl(FVector_NetQuantize From);
- // Supply runs and the generator's fuel.
- UPROPERTY(Replicated) float Fuel=65;
- UPROPERTY(ReplicatedUsing=BuildSupplies) TArray<FSupply> Supplies;
- UFUNCTION() void BuildSupplies();
- TArray<TWeakObjectPtr<USceneComponent>> Stashes;
- void PlaceSupplies();
- // Pacing: quiet stretches with wanderers, then a horde that arrives in directed pulses.
+ // Pacing: a short break to spend cash, then a wave that arrives in directed pulses.
  void Direct(float D);
- void Quiet(float D);
  void Siege(float D);
  AHollow* Spawn(const FVector& Point,int32 Kind,uint8 Mood,bool Horde);
  int32 PickKind(bool Horde) const;
@@ -94,12 +64,10 @@ public:
  void Relocate(AHollow* Z);
  void Noise(const FVector& Point,float Loudness);
  void Killed(AHollow* Z);
- void Batter(int32 Damage);
- void Smash(const FVector& Point);
  void Fresh();
  FVector Generator() const;
  double Closest() const {return District==6?1700:1250;}
- float Heat=0,Calm=0,Relax=0,PulseAngle=0,Leak=0,Census=0;
+ float Heat=0,Relax=0,PulseAngle=0;
  int32 PulseLeft=0,Misses=0,Spawned=0,Exposed=0;
  UPROPERTY() TArray<TObjectPtr<UObject>> Loaded;
  void BeginNight(int32 Which);
@@ -113,24 +81,21 @@ public:
  void CallHorde(ARunner* Who);
  int32 Crowd() const;
  void Next();
- void Network();
  UPROPERTY(Replicated) bool Marathon=false;
  UPROPERTY(Replicated) bool FriendlyFire=false;
  UPROPERTY(Replicated) int32 Difficulty=1;
- int32 HordeTarget() const {return FMath::Min(Crowd()>10?130:110,Crowd()*((Difficulty==0?8:Difficulty==1?11:Difficulty==2?15:20)+Wave*(Difficulty==0?4:Difficulty==1?5:Difficulty==2?7:9))/10);}
+ int32 HordeTarget() const {return FMath::Min(Crowd()>10?200:150,Crowd()*((Difficulty==0?10:Difficulty==1?16:Difficulty==2?20:26)+Wave*(Difficulty==0?5:Difficulty==1?8:Difficulty==2?10:12))/10);}
  UPROPERTY(Replicated) int32 Points=0;
  UPROPERTY(Replicated) int32 Combo=0;
  UPROPERTY(Replicated) float Bonus=0;
  float Chain=0;
  UPROPERTY() TObjectPtr<class UAudioComponent> Ambience;
  UPROPERTY() TObjectPtr<class UAudioComponent> BackgroundAmbience;
- int32 Constructed=-1,Seed=0;
- float Reinforce=0,Weather=0,RoundPoll=0,PulsePoll=0;
- TArray<TWeakObjectPtr<class UPrimitiveComponent>> GridHousing;int32 GridHousingDistrict=-99;
+ int32 Constructed=-1,Seed=0,HeardWave=0;
+ float Reinforce=0,Weather=0,RoundPoll=0;
  UPROPERTY() TObjectPtr<class UAudioComponent> ScoreMusic;
  UPROPERTY() TObjectPtr<class UAudioComponent> MenuMusic;
  float ScoreTimer=0; int32 ScorePhase=-1;
- TArray<FVector> Lights;
  TSharedPtr<Night::FTownNav> TownNav;
  // What the district builder left behind for play: climbs, ladders, good hiding places for
  // stashes, holes the infected crawl out of, and floors that must stay reachable.
@@ -139,7 +104,6 @@ public:
  TArray<FVector> Caches,Entries,Checks;
  TSharedPtr<Night::FAtmosphere> Air;
  void CheckRoutes();
- TArray<TWeakObjectPtr<USceneComponent>> Extras;
 };
 UCLASS()
 class ARunner : public ACharacter {
@@ -173,23 +137,29 @@ public:
  FVector2D LensPoint(FVector2D Screen,FVector2D Size) const;
  UPROPERTY() TObjectPtr<USceneComponent> View;
  UPROPERTY() TObjectPtr<USceneComponent> Body;
- UPROPERTY(Replicated) int32 Owned=47;
+ // One bit for each weapon slot. Everyone starts with the pickaxe and the pistol.
+ UPROPERTY(Replicated) int32 Owned=5;
+ // Money for the supply crate. Each survivor earns and spends their own.
+ UPROPERTY(Replicated) int32 Cash=0;
+ UPROPERTY(Replicated) int32 Perks=0; // 1 fast hands, 2 body armor
+ void Earn(int32 Amount,bool Kill=false);
+ void Buy(int32 Which);
  UPROPERTY(Replicated) int32 Tool=2;
  UPROPERTY(Replicated) int32 Clip=12;
  UPROPERTY(Replicated) float ReloadTime=0;
  UPROPERTY(Replicated) float ReloadLength=1;
  UPROPERTY(Replicated) bool ReloadEmpty=false;
- // Spare ammunition. The pistol never runs out; the rest has to be found or bought.
- UPROPERTY(Replicated) int32 Shells=18;
- UPROPERTY(Replicated) int32 Carbine=90;
- UPROPERTY(Replicated) int32 Cells=16;
- UPROPERTY(Replicated) int32 Cans=0;
+ // Spare ammunition. The pistol never runs out; the rest is bought with the gun and refilled.
+ UPROPERTY(Replicated) int32 Shells=0;
+ UPROPERTY(Replicated) int32 Carbine=0;
+ UPROPERTY(Replicated) int32 Cells=0;
  UPROPERTY(Replicated) bool LampOn=true;
  int32* Spare(int32 Which) {return Which==3?&Shells:Which==5?&Carbine:Which==4?&Cells:nullptr;}
  static int32 Capacity(int32 Which) {static const int32 Size[]={0,0,12,6,8,30,0,0,0};return Size[Which];}
  void BeginReload();
  void StepReload(float D);
  void Hurt(int32 Damage,const FVector& From);
+ void Stand(int32 Health,float Safe);
  FVector Muzzle() const;
  bool Indoors() const;
  void ReloadCues(float T,bool Mine);
@@ -251,7 +221,7 @@ class ALitHUD: public AHUD {
  GENERATED_BODY()
 public:
  virtual void DrawHUD() override;
- int32 LastGrid=-1;float AlarmUntil=-1;
+ int32 LastCash=-1,Gain=0,LastWave=0,LastPhase=0;float GainUntil=0,BannerUntil=0;FString Banner,BannerNote;
  class UTexture2D* GetMapPreview(int32 ChoiceIndex);
  UPROPERTY() TArray<TObjectPtr<class UTexture2D>> MapPreviews;
  bool PreviewAttempted[4]={false,false,false,false};
