@@ -76,7 +76,18 @@ To regenerate the 17 combat WAVs from the locally licensed source recordings:
 The runtime reads these fixed-format mono PCM WAVs from Content/Ward/CombatAudio.
 The existing cooked Ambience and Rain sound assets remain the Blackridge audio bed.
 
-The main menu displays captured PNG previews from Content/Ward/MenuPreviews.
+## Menus
+
+The menus are Slate widgets in Source/StayLit/UI. The HUD canvas only draws what you see during a match.
+
+- LitTheme: colors, fonts and the generated brushes (smoke, grime, glow). LitParts: button, tab, card, slider, toggle, picker, key binding, player card, prompt and pop-up.
+- LitUI: decides which screen shows from ARunner::Menu, the match phase and the lobby link, and handles focus, gamepad, dialogs, the loading screen and the update check. LitScreens: every screen.
+- LitBridge: names, prices and gun figures, read from the same tables the match uses. LitPrefs: display, sound, key and accessibility settings.
+- MenuStage: the live 3D scene. It builds a cut-down corner of the selected map with the map's own code, so changes to a map show up in the menu too.
+
+Buttons send the same action numbers that -LitRun uses. -LitNewest=9.9.9 shows the update badge. Fonts and icons are loose files in Content/Ward/UI; Pipeline/Menus/gun-art.py redraws the weapon icons.
+
+The map cards and loading screens use captured PNGs from Content/Ward/MenuPreviews.
 Use the packaged game with -Arena=3, 5 or 6, -LitTest -Vista and
 -ExecCmds="ShowHUD" to capture HUD-free map images. Display names are saved
 locally in Saved/StayLitProfile.ini and replicated by the authoritative host.

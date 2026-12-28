@@ -44,9 +44,13 @@ class AField : public AGameStateBase {
  GENERATED_BODY()
 public:
  AField();
+ virtual void PostInitializeComponents() override;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+ // Set on the copy that stands behind the title screens: scenery around Focus and nothing else.
+ bool Stage=false;double Cut=0;FVector Focus=FVector::ZeroVector;
+ void Scenery();
  UPROPERTY(ReplicatedUsing=OnDistrict) int32 District=-1;
  UPROPERTY(Replicated) int32 Wave=0;
  UPROPERTY(Replicated) int32 HordeRemaining=0;
@@ -148,7 +152,7 @@ public:
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> LensMaterial;
  UFUNCTION(Server,Reliable) void SetGait(uint8 Mode);
  void ApplyGait(uint8 Mode);
- void ShadowLights();
+ void ShadowLights(AField* S=nullptr);
  FVector2D LensPoint(FVector2D Screen,FVector2D Size) const;
  UPROPERTY() TObjectPtr<USceneComponent> View;
  UPROPERTY() TObjectPtr<USceneComponent> Body;
@@ -216,6 +220,7 @@ public:
  FProcHandle Patch;
  void BuildWeapon();
  void StartRoom(bool Public);
+ FString Code; // an invite typed or pasted in the menu
  void StopRoom();
  void LeaveMatch();
  bool Leaving=false;float AutoLobby=1;int32 LastLeft=0;
@@ -224,7 +229,7 @@ public:
  FProcHandle Relay;
  FString Dir,Status,Invite;
  bool Joining=false,Travelled=false,Host=false;
- int32 Menu=0,Shown=-1,Choice=0,Hover=0,Sensitivity=325,AimPercent=75;
+ int32 Menu=0,Shown=-1,Choice=0,Sensitivity=325,AimPercent=75;
  bool MouseReady=false,WaitRelease=false,OptionsReady=false,Invert=false;
  UPROPERTY() TArray<TObjectPtr<USceneComponent>> Bones;
  float Pace=0;
@@ -239,9 +244,6 @@ class ALitHUD: public AHUD {
 public:
  virtual void DrawHUD() override;
  int32 LastCash=-1,Gain=0,LastWave=0,LastPhase=0;float GainUntil=0,BannerUntil=0;FString Banner,BannerNote;
- class UTexture2D* GetMapPreview(int32 ChoiceIndex);
- UPROPERTY() TArray<TObjectPtr<class UTexture2D>> MapPreviews;
- bool PreviewAttempted[4]={false,false,false,false};
 };
 
 

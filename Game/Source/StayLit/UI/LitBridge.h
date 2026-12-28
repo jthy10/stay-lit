@@ -1,0 +1,34 @@
+#pragma once
+#include "CoreMinimal.h"
+class ARunner;class AField;
+// What the screens need to know from the game. Defined next to the game code in LitBridge.inl.
+namespace Lit {
+constexpr int32 Districts=3;
+int32 MapAt(int32 Choice);              // 0-2 to district number
+int32 ChoiceOf(int32 District);
+FString MapName(int32 District);
+FString MapStory(int32 District);
+FString MapWeather(int32 District);
+const TCHAR* MapWeatherIcon(int32 District);
+bool EndlessOnly(int32 District);
+FString ModeName(bool Endless);
+FString ModeNote(bool Endless);
+FString DifficultyName(int32 D);
+FString DifficultyNote(int32 D);
+struct FDeal {FString Name,Note,Tag;int32 Price=0;bool Open=false,Owned=false;};
+constexpr int32 Deals=7;
+FDeal Deal(const ARunner* P,int32 Which);
+bool AtDepot(const ARunner* P);        // shopping at the cheaper crate
+int32 ListPrice(int32 Which);           // what a fresh survivor pays; 0 if it starts with them
+struct FGun {FString Name,Note;int32 Slot=0,Damage=0,Pellets=1,Magazine=0,Price=0,Refill=0,RefillPrice=0;float Rate=0,Reload=0;};
+FGun Gun(int32 Index);                  // 0-4, in number key order
+void Commit(ARunner* P);                // save and apply the settings ARunner owns
+void SaveMatchRules(ARunner* P);
+void ResetSettings(ARunner* P);
+void Leave(ARunner* P,int32 Menu);      // move to another title screen page
+void SeenGuide();
+const TCHAR* QualityName(int32 i);
+const TCHAR* EffectName(int32 i);
+FString Version();
+bool Hosted();
+}

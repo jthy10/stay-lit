@@ -115,12 +115,26 @@ struct FInfectedProxy : public FAnimInstanceProxy {
    const float G=S==SSpine||S==SSpine1?Want.Girth:S==SPelvis||S==SSpine2?FMath::Lerp(1.f,Want.Girth,.55f):S==SThighL||S==SThighR||S==SCalfL||S==SCalfR||S==SArmL||S==SArmR||S==SForearmL||S==SForearmR?Want.Limbs:1.f;
    C[i]=FTransform(Q,L,FVector(1,G,G));
   }
-  Feet(C,R,Contact);
+  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*FQuat(D[SSpine2]));
   const FBoneContainer& Bones=Out.Pose.GetBoneContainer();
   for(FCompactPoseBoneIndex i:Out.Pose.ForEachBoneIndex()){
    const int32 M=Bones.MakeMeshPoseIndex(i).GetInt(),P=R.Parent[M];FTransform T=P<0?C[M]:C[M].GetRelativeTransform(C[P]);T.NormalizeRotation();Out.Pose[i]=T;
   }
   return true;
+ }
+ // Two bone IK for both arms, so the hands stay on the gun however the body breathes.
+ void Hands(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const FQuat& Chest){
+  const FVector Base=C[R.Bone[SSpine2]].GetLocation();const FQuat Back=R.Face.Inverse();
+  for(int32 s=0;s<2;s++){
+   const int32 T=R.Bone[s?SArmR:SArmL],K=R.Bone[s?SForearmR:SForearmL],H=R.Bone[s?SHandR:SHandL];const TArray<FTransform,TInlineAllocator<128>> Was=C;
+   const FVector Top=C[T].GetLocation(),Elbow=C[K].GetLocation(),Wrist=C[H].GetLocation();const double A=FVector::Dist(Top,Elbow),B=FVector::Dist(Elbow,Wrist);
+   FVector Way=Base+Chest.RotateVector(Want.Hand[s])-Top;const double Span=FMath::Clamp(Way.Size(),12.,A+B-.4);Way.Normalize();const FVector Aim=Top+Way*Span;
+   FVector Bend=Chest.RotateVector(FVector(-.35,s?.75:-.75,-1));Bend=(Bend-Way*(Bend|Way)).GetSafeNormal();const double Along=(A*A-B*B+Span*Span)/(2*Span);const FVector Joint=Top+Way*Along+Bend*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
+   C[T].SetRotation(FQuat::FindBetweenNormals((Elbow-Top).GetSafeNormal(),(Joint-Top).GetSafeNormal())*C[T].GetRotation());
+   C[K].SetRotation(FQuat::FindBetweenNormals((Wrist-Elbow).GetSafeNormal(),(Aim-Joint).GetSafeNormal())*C[K].GetRotation());C[K].SetLocation(Joint);
+   C[H].SetLocation(Aim);C[H].SetRotation((Chest*Want.Palm[s]*R.Align[s?SHandR:SHandL]*Back*R.Rest[H].GetRotation()).GetNormalized());
+   TArray<bool,TInlineAllocator<128>> Mine;Mine.Init(false,R.Parent.Num());Mine[T]=true;for(int32 i=T+1;i<R.Parent.Num();i++){const int32 P=R.Parent[i];if(P<0||!Mine[P])continue;Mine[i]=true;if(i!=K&&i!=H)C[i]=Was[i].GetRelativeTransform(Was[P])*C[P];}
+  }
  }
  // Two bone IK: a planted foot keeps its place in the world and never sinks into the ground.
  void Feet(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const bool* Contact){

@@ -250,3 +250,10 @@ The cars, pickup, bus, ambulance, snowcat, loader, helicopter, containers, radar
 radome, rocket, control desk, tape racks, generator, mine cart, cable wheel, saw bench, bell,
 lockers, filing cabinets, hospital beds and gravestones are original models made for STAY LIT. The footsteps on ash, metal and water, breaker, winch, klaxon, carrier tone,
 settling mine and falling timber are original synthesis.
+
+MENUS
+
+Fonts: Barlow and Barlow Condensed by Jeremy Tribby. Copyright 2017 The Barlow Project Authors.
+https://github.com/jpt/barlow   Licensed under the SIL Open Font License, Version 1.1.
+The license text is in Content/Ward/UI/Barlow-OFL.txt. The files are unchanged.
+Menu icons, textures and pictures of the weapons are original work for STAY LIT.
