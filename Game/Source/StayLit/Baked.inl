@@ -26,7 +26,7 @@ struct FBakery {
  UStaticMesh* Find(const FString& Name,const FBatch& G,int32 M) const{
   const auto Was=Known.Find(Name);if(!Was)return nullptr;const FEntry Is=Measure(G);bool Same=Is.Count==Was->Count;
   for(int32 i=0;i<4;i++)Same&=FMath::Abs(Is.Sum[i]-Was->Sum[i])<=1+.02*Is.Count;
-  if(!Same){UE_LOG(LogTemp,Warning,TEXT("MAP baked piece %s is out of date"),*Name);return nullptr;}
+  if(!Same){UE_LOG(LogTemp,Warning,TEXT("MAP baked piece %s is out of date (%d for %d; off by %.1f %.1f %.1f %.1f)"),*Name,Is.Count,Was->Count,Is.Sum[0]-Was->Sum[0],Is.Sum[1]-Was->Sum[1],Is.Sum[2]-Was->Sum[2],Is.Sum[3]-Was->Sum[3]);return nullptr;}
   return LoadObject<UStaticMesh>(nullptr,*(Folder(M)+TEXT(".")+Name),nullptr,LOAD_NoWarn);
  }
 #if WITH_EDITOR

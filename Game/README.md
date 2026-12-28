@@ -130,14 +130,50 @@ Checks, each printed to the log:
 
 The uncooked project runs these with UnrealEditor-Cmd -game -NullRHI in seconds.
 
+## Surface pass v0.21.0
+
+Pipeline/Surface builds the look that lies on top of every material. Run it with any Python that has numpy, then in the editor:
+
+    python make-surface.py detail
+    python make-surface.py sky night      (also: smoke, polar)
+    UnrealEditor-Cmd StayLit.uproject -run=pythonscript -script=<abs path>/surfaces.py -nullrhi
+
+make-surface.py writes wrapping noise maps (slope, height and roughness) and one 4096 HDR sky per district from the painted night in Pipeline/Render/Maps. Its output folder is not tracked. surfaces.py wraps what each material already outputs with projected relief, roughness, cavity occlusion and tone; it can be run again after any older material script. It also sets up the subsurface materials (snow, cloth, needles, skin), rain on roads and bare ground, and the particle and fog-bank materials in Content/Night/Surface.
+
+Source/StayLit/Particles.inl holds the airborne dust, mist, embers and smoke, which move in the vertex shader. Puddles and water reflect through Lumen: with Lumen lighting the engine skips planar reflections, so a mirror plane only costs frames. The grade of each district and the shadow rays are set in ARunner::ApplyPresentation.
+
 ## Waves and baked districts v0.20.0
 
 Offer() and ARunner::Buy() in Ward.cpp hold the whole economy: payouts, prices and what the crate sells; wave timing is in AField there too. HordeTarget() in Ward.h sets wave sizes. Add -Loadout to a -LitTest run to start with every gun.
 
-Source/StayLit/Baked.inl bakes the geometry of each district to Nanite meshes in Content/Night/Baked. Drawn at run time, the same pieces overflowed the engine's non-Nanite shadow queue. The map code stays the source of truth: a baked mesh is used only while it matches the piece the code describes, checked against Content/Ward/Baked<N>.txt. After changing a district or the kit, the log says "baked piece ... is out of date" and that piece is drawn the old way until you bake again. Delete Content/Night/Baked/District<N>_* first, then run one district at a time:
+Source/StayLit/Baked.inl bakes the geometry of each district to Nanite meshes in Content/Night/Baked. Drawn at run time, the same pieces overflowed the engine's non-Nanite shadow queue. The map code stays the source of truth: a baked mesh is used only while it matches the piece the code describes, checked against Content/Ward/Baked<N>.txt. Pipeline/Maps/clear_fronts.py cut the leftovers of the original street out of the first Blackridge meshes; run it again only if those meshes are ever restored. After changing a district or the kit, the log says "baked piece ... is out of date" and that piece is drawn the old way until you bake again. Delete Content/Night/Baked/District<N>_* first, then run one district at a time:
 
     UnrealEditor-Cmd StayLit.uproject /Game/Night/DriveIn -game -NullRHI -Arena=6 -BakeTown
 
 Revive test: host with "/Game/Night/DriveIn?listen?arena=5" -LitTest -LitLocalHost -TestAid -Vista, join with 127.0.0.1 -LitTest -TestWalk -Vista, and look for REVIVED WALK PASS in the host log.
+
+## Finished districts v0.21.0
+
+Props.inl (included by MapKit.inl) places the models: Model() draws one, Prop() adds a collider of its own size, Item() is a piece of furniture. The sizes are in PropTable.inl, so the server never loads a mesh. Models are instanced and are not part of the bake.
+
+Pipeline/Props rebuilds /Game/Night/Props. Every source is listed in CREDITS.txt.
+
+| Step | Script | Runs in |
+| --- | --- | --- |
+| Build the original models | model.py | Blender |
+| Split, scale and reduce the Poly Haven models listed in props.txt | prepare.py | Blender |
+| Write PropTable.inl | table.py | Python |
+| Prop, sign and glass materials | materials.py | Unreal Python commandlet |
+| Ground, rock, bark, smoke, rain and sky | surfaces.py (STAYLIT_TEX, STAYLIT_SKY) | Unreal Python commandlet |
+| Import the models | import.py (STAYLIT_PROPS, STAYLIT_PROPS_RAW) | Unreal Python commandlet |
+
+Pipeline/Maps/steps.py makes the footsteps and machine sounds and sounds_only.py imports them. An import waits for any running Build.bat; give it a TMP folder of its own to avoid that.
+
+- Cache(P, Kind, Tier) marks a stash. Stashes() keeps at most 48, picks the hand-set ones first and spreads out the rest. AField::Looted holds one bit for each and is cleared after every wave.
+- Depot() is the second crate; AField::DepotOpen() decides when it trades.
+- AField::Lever and Exit describe the Extraction run and Primed says the lever has been thrown.
+- Atmosphere.inl runs the Skybreak blizzard on server time. Add -Whiteout to hold it at its worst.
+- Decoration that needs random numbers goes inside FOwn, so it never changes the layout. The collision hash in the MAP kit log line must match on server and client.
+- -MapPlan writes every collider and stash to Saved/Plan<N>.txt.
 
 The generator and its receiver from earlier versions are still in the Map*.bin files; Read() in Ward.cpp skips them. -Arena=6 -TrimMachines is the one-off editor step that cut them out of the older Blackridge meshes.

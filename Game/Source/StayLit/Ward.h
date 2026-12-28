@@ -10,7 +10,10 @@
 #include "Climb.h"
 #include "Ward.generated.h"
 
-namespace Night { struct FAtmosphere; struct FTownNav; bool Hosting(); }
+namespace Night {
+ struct FAtmosphere; struct FTownNav; bool Hosting();
+ struct FStash {FVector P;int8 Kind=-1,Tier=-1;TWeakObjectPtr<USceneComponent> Full;};
+}
 USTRUCT()
 struct FShotMark {
  GENERATED_BODY()
@@ -102,6 +105,17 @@ public:
  TArray<Night::FHop> Hops;
  TArray<Night::FLadder> Ladders;
  TArray<FVector> Caches,Entries,Checks;
+ // Stashes refill when a wave is cleared; one bit of Looted for each that has been emptied.
+ TArray<Night::FStash> Stashes;
+ UPROPERTY(Replicated) uint64 Looted=0;
+ // A second crate deep in the map, open from the start of every odd wave until the next even one.
+ FVector Depot=FVector::ZeroVector;
+ bool DepotOpen() const {return !Depot.IsZero()&&Phase<2&&Wave%2==1;}
+ // The way out in Extraction: something to start first, then somewhere to reach.
+ FVector Lever=FVector::ZeroVector,Exit=FVector(-1500,-1300,100);
+ FString LeverName,LeverTask,ExitName=TEXT("EXIT"),ExitTask=TEXT("RUN TO THE EXIT");
+ UPROPERTY(Replicated) bool Primed=false;
+ bool Take(ARunner* Who,int32 Which);
  TSharedPtr<Night::FAtmosphere> Air;
  void CheckRoutes();
 };
@@ -124,6 +138,7 @@ public:
  int32 AcousticRoom=-1;
  float AcousticPoll=0;
  UPROPERTY() TObjectPtr<class UReverbEffect> RoomReverb;
+ int32 HearRoom() const;
  void ApplyPresentation();
  // Chest-camera rig: the weapon leads, and the camera follows with weight.
  bool FullMotion=true;
@@ -144,6 +159,8 @@ public:
  UPROPERTY(Replicated) int32 Perks=0; // 1 fast hands, 2 body armor
  void Earn(int32 Amount,bool Kill=false);
  void Buy(int32 Which);
+ int32 AtCrate() const; // 0 no, 1 the crate at the start, 2 the open depot
+ FString LootSaid;float LootFor=0;
  UPROPERTY(Replicated) int32 Tool=2;
  UPROPERTY(Replicated) int32 Clip=12;
  UPROPERTY(Replicated) float ReloadTime=0;

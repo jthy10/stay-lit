@@ -29,6 +29,7 @@ public:
  FString Vary(const TCHAR* Name,int32 Count);
  // Loads every sound up front, so nothing stalls the first time it is heard.
  void Warm();
+ bool Wet=false; // rain on the ground: low hits throw water
 private:
  struct FMote {FVector P,V;float Age=0,Life=1,Size=1,Grow=0,Turn=0,Spin=0,Drag=0,Fall=0,Seed=0;FColor C;bool Streak=false;};
  struct FCase {FVector P,V;FRotator R;FVector Spin;float Age=99;int32 Bounces=0;bool Shell=false,Rest=true;};

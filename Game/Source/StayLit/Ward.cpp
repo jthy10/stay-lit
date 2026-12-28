@@ -26,6 +26,9 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/TextureCube.h"
+#include "Components/PlanarReflectionComponent.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/ReverbEffect.h"
@@ -77,7 +80,7 @@
 #include "Misc/FileHelper.h"
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl,StayLit,"StayLit");
 namespace Night {
-static FVector Gen(0,0,100), Bench(-200,400,100), Exit(-1500,-1300,100);
+static FVector Gen(0,0,100), Bench(-200,400,100);
 // Weapon slots in the order of the number keys: pickaxe, pistol, shotgun, rifle, Arc Reel.
 static constexpr int32 Slots5[]={0,2,3,5,4};
 static const TCHAR* Maps[]={TEXT(""),TEXT(""),TEXT(""),TEXT("SKYBREAK RELAY"),TEXT(""),TEXT("PINEWOOD"),TEXT("BLACKRIDGE")};
@@ -101,7 +104,7 @@ static UMaterialInterface* Surface(const TCHAR* Name){
  return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Render/M_%s.M_%s"),Name,Name));
 }
 static UPointLightComponent* Bulb(USceneComponent* Parent,FVector P,FColor Color,float Radius,float Watts){
- auto L=Part<UPointLightComponent>(Parent,P);L->SetCastShadows(false);L->SetLightColor(FLinearColor::FromSRGBColor(Color));L->SetAttenuationRadius(Radius);L->SetIntensity(Watts);L->SetSourceRadius(11);return L;
+ auto L=Part<UPointLightComponent>(Parent,P);L->SetCastShadows(false);L->SetLightColor(FLinearColor::FromSRGBColor(Color));L->SetAttenuationRadius(Radius);L->SetIntensity(Watts);L->SetSourceRadius(16);return L;
 }
 static TArray<UStaticMesh*> BlackwoodPineMeshes(){
  TArray<UStaticMesh*> Meshes;
@@ -265,7 +268,10 @@ static float Tune(const TCHAR* Key,float Value){
  if(FParse::Param(FCommandLine::Get(),TEXT("LitTest")))FParse::Value(FCommandLine::Get(),Key,Value);
  return Value;
 }
+// 0 off, 1 the nearest water only, 2 from further away. Set by the graphics preset.
+#include "Particles.inl"
 struct FAtmosphere {
+ FAirborne Airborne;
  struct FFlicker {TWeakObjectPtr<UPointLightComponent> L;float Power,Seed;uint8 Mode;};
  struct FSwing {TWeakObjectPtr<USceneComponent> C;FRotator Base;float Amp,Rate,Seed;uint8 Mode;};
  struct FSource {FVector P;uint8 Kind;float Next;};
@@ -274,6 +280,10 @@ struct FAtmosphere {
  TWeakObjectPtr<USceneComponent> Falling;
  TWeakObjectPtr<USkyLightComponent> Fill;TWeakObjectPtr<UDirectionalLightComponent> Scatter,Moon;TWeakObjectPtr<UExponentialHeightFogComponent> Fog;
  TWeakObjectPtr<UAudioComponent> Outside,Under;
+ // Moving parts of a set piece, run every frame on machines that draw.
+ TArray<TUniqueFunction<void(AField*,const FVector&,float)>> Live;
+ TWeakObjectPtr<UMaterialInstanceDynamic> Dome;TWeakObjectPtr<USceneComponent> Squall;
+ float Whiteout=0,Warned=0,FogSeen=-1; // 0 calm, 1 the thick of a blizzard
  float FillPower=1,ScatterPower=0,MoonPower=1,FogPower=.04f,Poll=0,Cover=0,CoverGoal=0,Storm=14,Flash=0,Event=9,Clock=0;bool Below=false;
  void Tick(AField* Field,APawn* Viewer,float D);
  static USoundAttenuation* Spatial(UObject* Owner,float Range);
@@ -289,14 +299,22 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  const bool Blackwood=Map==6,Burnt=Map==5,White=Map==3;
  // One night HDRI drives everything: the visible sky, image-based light, reflections and
  // the colour of the distance. The angle puts its moon where the moonlight comes from.
- constexpr float SkyAngle=209.2f;
- auto Night=LoadObject<UTextureCube>(nullptr,TEXT("/Game/Night/Render/T_night.T_night"));
- auto Dome=UMaterialInstanceDynamic::Create(Finish(5),Parent);
- Dome->SetScalarParameterValue(TEXT("Angle"),SkyAngle);
- Dome->SetScalarParameterValue(TEXT("Level"),Tune(TEXT("SkyLevel="),Blackwood?.40f:Burnt?.30f:.34f));
+ // The plateau has a sky of its own: a low arctic moon, racing cloud and an aurora in the gaps.
+ auto Arctic=White?LoadObject<UTextureCube>(nullptr,TEXT("/Game/Night/Props/T_arctic.T_arctic"),nullptr,LOAD_NoWarn):nullptr;
+ auto Cold=Arctic?LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Props/M_ArcticSky.M_ArcticSky"),nullptr,LOAD_NoWarn):nullptr;
+ const float SkyAngle=Arctic?-16.f:209.2f;
+ // Each district has its own: rain cloud, smoke lit by the fire line, or a clear polar night.
+ const FString Hour=Burnt?TEXT("T_sky_smoke"):White?TEXT("T_sky_polar"):TEXT("T_sky_night");
+ auto Night=Arctic?Arctic:LoadObject<UTextureCube>(nullptr,*FString::Printf(TEXT("/Game/Night/Surface/%s.%s"),*Hour,*Hour),nullptr,LOAD_NoWarn);
+ if(!Night)Night=LoadObject<UTextureCube>(nullptr,TEXT("/Game/Night/Render/T_night.T_night"));
+ if(auto Weather=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Night/Surface/Weather.Weather"),nullptr,LOAD_NoWarn))if(auto Now=Parent->GetWorld()->GetParameterCollectionInstance(Weather))Now->SetScalarParameterValue(TEXT("Rain"),Blackwood?1:0);
+ if(Mood)Mood->Airborne.Make(Parent,Map);
+ auto Dome=UMaterialInstanceDynamic::Create(Cold?Cold:static_cast<UMaterialInterface*>(Finish(5)),Parent);if(Mood)Mood->Dome=Dome;
+ Dome->SetScalarParameterValue(TEXT("Angle"),SkyAngle);if(!Cold)Dome->SetTextureParameterValue(TEXT("Picture"),Night);
+ Dome->SetScalarParameterValue(TEXT("Level"),Tune(TEXT("SkyLevel="),Blackwood?.46f:Burnt?.30f:.34f));
  B.Draw(Parent,5,FVector::ZeroVector,0,false,Dome);
  auto Moon=Part<UDirectionalLightComponent>(Parent);
- Moon->SetRelativeRotation(FRotator(-31,142,0));Moon->SetIntensity(Blackwood?1.7f:Burnt?1.25f:1.5f);Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?1.35f:2.4f);ContactShadow(Moon,28);
+ Moon->SetRelativeRotation(FRotator(White?-24:-31,142,0));Moon->SetIntensity(Blackwood?1.7f:Burnt?1.25f:1.5f);Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?2.2f:3.4f);ContactShadow(Moon,28);
  if(Mood)Mood->Moon=Moon;
  {
   // Moonlight scattered by low cloud keeps the shaded side of every street readable.
@@ -327,15 +345,16 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  // Distance takes its colour from the HDRI, so far streets sink into the sky behind them.
  // A second, low layer lies as mist along the ground.
  Fog->SetInscatteringColorCubemap(Night);Fog->SetInscatteringColorCubemapAngle(SkyAngle);
- Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.35f:Burnt?.42f:.60f));
+ Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.26f:Burnt?.42f:.60f));
  Fog->SetFullyDirectionalInscatteringColorDistance(24000);Fog->SetNonDirectionalInscatteringColorDistance(1500);
  Fog->SetSecondFogHeightFalloff(2);Fog->SetSecondFogDensity(Tune(TEXT("MistLevel="),.02f));
+ if(Mood){Mood->Fog=Fog;Mood->FogPower=Fog->FogDensity;}
  if(Blackwood)for(int side:{-1,1})for(int j=0;j<3;j++){
   auto L=Part<USpotLightComponent>(Parent,FVector(-900+900*j,side*1280,724));
   L->SetRelativeRotation(FRotator(-53,-90*side,0));
   L->SetLightColor((j+side)%2?FLinearColor(1,.47,.19):FLinearColor(.53,.8,1));
   L->SetAttenuationRadius(1620);L->SetInnerConeAngle(18);L->SetOuterConeAngle(41);
-  L->SetIntensity(Blackwood?8200:12800);L->SetVolumetricScatteringIntensity(Blackwood?1.8:2.6);L->SetSourceRadius(Blackwood?24:16);L->SetCastShadows(j==1);if(j==1)ContactShadow(L,20);
+  L->SetIntensity(Blackwood?8200:12800);L->SetVolumetricScatteringIntensity(Blackwood?3.2:2.6);L->SetSourceRadius(Blackwood?24:16);L->SetCastShadows(j==1);if(j==1)ContactShadow(L,20);
  }
  auto Fill=Part<USkyLightComponent>(Parent);
  Fill->SourceType=SLS_SpecifiedCubemap;Fill->CubemapResolution=256;Fill->SourceCubemapAngle=SkyAngle;
@@ -352,9 +371,9 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
  auto Color=[&](){uint8 c[4];R.Serialize(c,4);return FColor(c[0],c[1],c[2],255);};
  const auto Field=Root->GetWorld()->GetGameState<AField>();
  const bool Blackwood=Name==TEXT("Map6")||(Name.StartsWith(TEXT("Dead"))&&Field&&Field->District==6);
- // The outlying districts are built from the kit; only the supply crate and the exit are read.
+ // The outlying districts are built from the kit; only the supply crate is read.
  const bool Machines=Name.StartsWith(TEXT("Map"))&&Name!=TEXT("Map6");
- const auto Beside=[](const FVector& P,double R){for(const FVector2D& Q:{FVector2D(-200,400),FVector2D(-1500,-1300)})if(FVector2D::Distance(FVector2D(P),Q)<R)return true;return false;};
+ const auto Beside=[](const FVector& P,double R){return FVector2D::Distance(FVector2D(P),FVector2D(-200,400))<R;};
  // The map files still hold the old generator and its receiver, which the game no longer uses.
  const bool Place=Name.StartsWith(TEXT("Map"));
  const auto Retired=[Place](const FVector& P){return Place&&(P.Size2D()<230||FVector2D::Distance(FVector2D(P),FVector2D(1100,0))<230);};
@@ -374,7 +393,9 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
    for(int j=0;j<Count;j++){
     B.P.Add(Vec());B.N.Add(Vec());float u=Real(),v=Real();B.UV.Emplace(u,v);B.C.Add(Tint);
    }
-   bool Keep=true;if(Machines){FBox Bound(ForceInit);for(int j=Start;j<B.P.Num();j++)Bound+=B.P[j];Keep=Bound.Min.Z>-30&&Bound.GetSize().GetMax()<560&&Beside(Bound.GetCenter(),265);}
+   bool Keep=true;if(Machines&&(L==9||L==20))Keep=false;else if(Machines){FBox Bound(ForceInit);for(int j=Start;j<B.P.Num();j++)Bound+=B.P[j];Keep=Bound.Min.Z>-30&&Bound.GetSize().GetMax()<560&&Beside(Bound.GetCenter(),265);}
+   // A row of cut-out house fronts used to close the east end of town; it would now stand in the middle of it.
+   if(Name==TEXT("Map6")&&(L==2||L==8||L==11)){FBox Bound(ForceInit);for(int j=Start;j<B.P.Num();j++)Bound+=B.P[j];Keep=!(Bound.Min.X>3640&&Bound.Max.X<3710&&Bound.Max.Z<620);}
    int IndexCount=Num();for(int j=0;j<IndexCount;j+=3){
     int A=Num(),D=Num(),E=Num();
     if(!Keep)continue;
@@ -400,13 +421,13 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
     auto Light=Bulb(Root,P,C,Rad,W*(Blackwood?350:510));
     if(Blackwood){
      Light->SetSourceRadius(18);
-     Light->SetVolumetricScatteringIntensity(.85f);
+     Light->SetVolumetricScatteringIntensity(1.5f);
      Light->SetCastShadows(NumLights<=2);
     }
    }
   }else if(Op==4){
    auto P=Vec();auto C=Color();float Sz=Real();int Len=Num();TArray<char> Str;Str.SetNumZeroed(Len+1);R.Serialize(Str.GetData(),Len);
-   if(Retired(P)||(Machines&&!Beside(P,300)))continue;
+   if(Retired(P)||(Machines&&!Beside(P,300))||!FCStringAnsi::Strcmp(Str.GetData(),"EXIT"))continue; // nobody leaves by the old gate now
    auto Label=Part<UTextRenderComponent>(Root,P);
    Label->SetHorizontalAlignment(EHorizTextAligment::EHTA_Center);Label->SetVerticalAlignment(EVerticalTextAligment::EVRTA_TextCenter);
    Label->SetRelativeRotation(FRotator(0,P.X<-1100?0:180,0));Label->SetWorldSize(Sz);Label->SetTextRenderColor(C);Label->SetText(FText::FromString(UTF8_TO_TCHAR(Str.GetData())));
@@ -421,7 +442,9 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
   int j=Pair.Key/32;Pair.Value.Draw(Joints?(*Joints)[j].Get():Root,Pair.Key%32,Anchors[j],Joints?0:j,Blackwood);
  }
 }
+static USoundBase* MapSound(const FString& Name);
 #include "Baked.inl"
+#include "PropTable.inl"
 #include "MapKit.inl"
 #include "BlackridgeTown.inl"
 #include "PinewoodCamp.inl"
@@ -464,7 +487,7 @@ static USoundBase* BlackwoodSound(const FString& Name){
 }
 // Floors are tagged with what they are made of.
 static const TCHAR* SurfaceTag(const UPrimitiveComponent* C){
- static const TCHAR* Kinds[]={TEXT("Wood"),TEXT("Metal"),TEXT("Dirt"),TEXT("Snow"),TEXT("Water"),TEXT("Stone")};
+ static const TCHAR* Kinds[]={TEXT("Wood"),TEXT("Metal"),TEXT("Dirt"),TEXT("Snow"),TEXT("Water"),TEXT("Stone"),TEXT("Ash")};
  if(C)for(auto K:Kinds)if(C->ComponentHasTag(K))return K;return TEXT("");
 }
 static const TCHAR* Underfoot(const AActor* Walker){
@@ -472,10 +495,13 @@ static const TCHAR* Underfoot(const AActor* Walker){
  return Walker->GetWorld()->LineTraceSingleByObjectType(H,P,P-FVector(0,0,190),FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(NAME_None,false,Walker))?SurfaceTag(H.GetComponent()):TEXT("");
 }
 static USoundBase* GroundStep(const AActor* Walker,int Variant){
+ // Recorded for the districts where there is a set; anything missing falls back to the older steps.
+ const auto Step=[Variant](const TCHAR* Name){const int V=Variant%4;return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/Step%s%d.Step%s%d"),Name,V,Name,V),nullptr,LOAD_NoWarn);};
  const FString Kind=Underfoot(Walker);const auto P=Walker->GetActorLocation();const int V=Variant%2;
+ for(const TCHAR* K:{TEXT("Ash"),TEXT("Metal"),TEXT("Water")})if(Kind==K)if(auto S=Step(K))return S;
  if(Kind==TEXT("Snow"))return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/StepSnow%d.StepSnow%d"),V,V),nullptr,LOAD_NoWarn);
  const bool Wet=Kind==TEXT("Water")||(Kind==TEXT("Stone")&&P.Z<130&&FMath::PerlinNoise2D(FVector2D(P)/170)>.34f);
- return BlackwoodSound(Wet?FString(TEXT("StepWater")):FString::Printf(TEXT("Step%s%d"),Kind==TEXT("Dirt")?TEXT("Ground"):Kind==TEXT("Wood")?TEXT("Wood"):Kind==TEXT("Metal")?TEXT("Metal"):TEXT("Concrete"),V));
+ return BlackwoodSound(Wet?FString(TEXT("StepWater")):FString::Printf(TEXT("Step%s%d"),Kind==TEXT("Dirt")||Kind==TEXT("Ash")?TEXT("Ground"):Kind==TEXT("Wood")?TEXT("Wood"):Kind==TEXT("Metal")?TEXT("Metal"):TEXT("Concrete"),V));
 }
 static float RecordingPitch(UObject* Owner,float Min,float Max){
  FRandomStream Cosmetic(Owner->GetUniqueID()^FMath::FloorToInt(Owner->GetWorld()->GetTimeSeconds()*1000.f));
@@ -573,14 +599,14 @@ void AField::BeginNight(int Which){District=IsPlayableDistrict(Which)?Which:6;Ma
 void AField::OnDistrict(){
  if(District<0||Constructed==District)return;
  Constructed=District;SetActorHiddenInGame(false);
- Air=MakeShared<FAtmosphere>();Hops.Reset();Ladders.Reset();Caches.Reset();Entries.Reset();Checks.Reset();
+ Air=MakeShared<FAtmosphere>();Hops.Reset();Ladders.Reset();Caches.Reset();Entries.Reset();Checks.Reset();Stashes.Reset();Depot=Lever=FVector::ZeroVector;
 #if WITH_EDITOR
  if(FParse::Param(FCommandLine::Get(),TEXT("TrimMachines"))){TrimMachines();return;}
 #endif
  Read(District==6?TEXT("Map6"):TEXT("Map5"),RootComponent);
- AHollow::Preload(this,Loaded);if(auto F=AGunFX::Get(this))F->Warm();
+ AHollow::Preload(this,Loaded);if(auto F=AGunFX::Get(this)){F->Warm();F->Wet=District==6;}
  DressDistrict(this);
- if(GetNetMode()!=NM_DedicatedServer&&!Hosting()){Sky(RootComponent,District,Air.Get());Air->Falling=District==6?Drizzle(RootComponent):District==5?Flurry(RootComponent,TEXT("AshFall"),2600,2.1f):Flurry(RootComponent,TEXT("SnowFall"),11000,2.5f);}
+ if(GetNetMode()!=NM_DedicatedServer&&!Hosting()){Sky(RootComponent,District,Air.Get());Air->Falling=District==6?Drizzle(RootComponent):District==5?Flurry(RootComponent,TEXT("AshFall"),2600,2.1f):Flurry(RootComponent,TEXT("SnowFall"),11000,2.5f);if(District==3){Air->Squall=Flurry(RootComponent,TEXT("SnowFall"),16000,3.6f);if(Air->Squall.IsValid())Air->Squall->SetVisibility(false);}}
  if(HasAuthority()){const double Start=FPlatformTime::Seconds();TownNav=MakeShared<FTownNav>();TownNav->Build(this,Hops);UE_LOG(LogTemp,Display,TEXT("NAV %d nodes, %d links in %.2fs"),TownNav->Nodes.Num(),TownNav->Links.Num(),FPlatformTime::Seconds()-Start);if(FParse::Param(FCommandLine::Get(),TEXT("LitTest"))||FParse::Param(FCommandLine::Get(),TEXT("LitSoak")))CheckRoutes();}
  UE_LOG(LogTemp,Display,TEXT("STAY LIT arena %d loaded"),District);
 }
@@ -588,13 +614,15 @@ void AField::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimePr
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(AField,District);DOREPLIFETIME(AField,HordeRemaining);DOREPLIFETIME(AField,Marathon);DOREPLIFETIME(AField,FriendlyFire);DOREPLIFETIME(AField,Difficulty);DOREPLIFETIME(AField,Points);DOREPLIFETIME(AField,Combo);DOREPLIFETIME(AField,Bonus);DOREPLIFETIME(AField,Wave);DOREPLIFETIME(AField,Clock);
  DOREPLIFETIME(AField,Phase);DOREPLIFETIME(AField,HP);
- DOREPLIFETIME(AField,Kills);DOREPLIFETIME(AField,Public);DOREPLIFETIME(AField,Calls);
+ DOREPLIFETIME(AField,Kills);DOREPLIFETIME(AField,Public);DOREPLIFETIME(AField,Calls);DOREPLIFETIME(AField,Looted);DOREPLIFETIME(AField,Primed);
 }
 // Every marked place must be reachable from the generator, and lead back to it.
 void AField::CheckRoutes(){
  const auto Home=TownNav->Find(Gen+FVector(-260,160,-100),4);TArray<uint16> Cost;TownNav->Search(Home,Cost);int32 Bad=0,Seen=0,Lost=0;
  const auto Test=[&](const TArray<FVector>& Points,const TCHAR* Kind){for(const auto& P:Points){Seen++;const int32 C=TownNav->Find(P,3,90);if(C<0||Cost[C]==FTownNav::Far){Bad++;UE_LOG(LogTemp,Warning,TEXT("ROUTE %s cut off at %s (node %d)"),Kind,*P.ToCompactString(),C);}}};
  Test(Checks,TEXT("place"));Test(Caches,TEXT("cache"));Test(Entries,TEXT("entry"));
+ {TArray<FVector> Goals;if(!Depot.IsZero())Goals.Add(Depot);if(!Lever.IsZero())Goals.Add(Lever);if(!Marathon)Goals.Add(Exit);for(auto& G:Goals)G.Z=FMath::Max(G.Z-90,0.);
+  for(const auto& G:Goals){int32 C=-1;double Best=420;for(int32 I=0;I<TownNav->Nodes.Num();I++){const double D=FVector::Dist(TownNav->Point(I),G);if(D<Best&&Cost[I]!=FTownNav::Far){Best=D;C=I;}}Seen++;if(C<0){Bad++;UE_LOG(LogTemp,Warning,TEXT("ROUTE goal cut off at %s"),*G.ToCompactString());}else UE_LOG(LogTemp,Display,TEXT("ROUTE goal %s is %.0f m on foot"),*G.ToCompactString(),Cost[C]*FTownNav::Unit*.01);}}
  // The other direction: can the infected leave the generator and arrive there?
  TArray<bool> Reach;Reach.Init(false,TownNav->Nodes.Num());TArray<int32> Open;if(Home>=0){Open.Add(Home);Reach[Home]=true;}
  while(Open.Num()){const int32 I=Open.Pop(EAllowShrinking::No);const auto Go=[&](int32 Q){if(Q>=0&&!Reach[Q]){Reach[Q]=true;Open.Add(Q);}};for(int32 Q:TownNav->Nodes[I].Next)Go(Q);for(int32 L=TownNav->OutFirst[I];L<TownNav->OutFirst[I+1];L++)Go(TownNav->Links[TownNav->OutOf[L]].To);}
@@ -680,13 +708,16 @@ void AField::Tick(float D){
  }
  if(Players&&!Alive){Phase=4;return;}
  Clock-=D;
- if(Phase==2)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->Life>0&&FVector::Dist(It->GetActorLocation(),Exit)<265){Points+=1500;Phase=3;return;}
+ if(Phase==2)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->Life>0){
+  if(!Primed&&(Lever.IsZero()||FVector::Dist(It->GetActorLocation(),Lever)<250)){Primed=true;Clock=FMath::Max(Clock,34.f);ForceNetUpdate();UE_LOG(LogTemp,Display,TEXT("ESCAPE started with %.1f s left"),Clock);}
+  if(Primed&&FVector::Dist(It->GetActorLocation(),Exit)<265){UE_LOG(LogTemp,Display,TEXT("ESCAPE made it with %.1f s left"),Clock);Points+=1500;Phase=3;return;}
+ }
  // A wave ends when the last one falls, not on a timer.
  if(Phase==1)Clock=HordeRemaining<=0&&Seed>=HordeTarget()?0:1;
  if(Clock<=0){
   if(Phase==0)Next();
   else if(Phase==1){
-   Points+=500;Phase=!Marathon&&Wave==5?2:0;Clock=Phase==2?60:20;PulseLeft=0;
+   Points+=500;Phase=!Marathon&&Wave==5?2:0;Clock=Phase==2?60:20;PulseLeft=0;Looted=0;Primed=false;
    for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())R->Earn(300+100*Wave);
    if(Phase==0&&Public)ReturnFallen();
   }
@@ -931,6 +962,8 @@ void ARunner::EndPlay(const EEndPlayReason::Type Reason){ if(NameEditor.IsValid(
   PresentationCVar(TEXT("r.Streaming.PoolSize"),1024);
   PresentationCVar(TEXT("r.Streaming.FullyLoadUsedTextures"),0);
   PresentationCVar(TEXT("r.TSR.History.ScreenPercentage"),100);
+  PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"),7);
+  PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountLocal"),7);
  }
  if(IsLocallyControlled()&&AcousticRoom>0)UGameplayStatics::DeactivateReverbEffect(this,TEXT("BlackwoodInterior"));
  if(Joining&&Travelled&&!Dir.IsEmpty()){PendingDirectory=Dir;PendingHandle=Relay;}
@@ -1000,13 +1033,54 @@ void ARunner::Recoil(){
  Trauma=FMath::Min(1.f,Trauma+K.Shake);Kick=1;Smoulder=FMath::Min(1.5f,Smoulder+(Tool==3?1.1f:Tool==5?.16f:.35f));
  if(Tool==3){PumpClock=0;Pumped=false;Ejected=false;}
 }
+// Judge the space by looking around: how far the walls are, how high the roof, what it is made of.
+int32 ARunner::HearRoom() const{
+ const FVector Ear=Eye->GetComponentLocation();const FCollisionQueryParams Skip(SCENE_QUERY_STAT(BlackwoodRoom),false,this);const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);FHitResult H;
+ if(!GetWorld()->LineTraceSingleByObjectType(H,Ear,Ear+FVector(0,0,1600),Fixed,Skip))return 0;
+ const double High=H.Distance;int32 Metal=FCString::Strcmp(SurfaceTag(H.GetComponent()),TEXT("Metal"))==0,Walls=0;double Sum=0,Long=0,Short=1e9;
+ for(int32 i=0;i<8;i++){const FVector D=FRotator(4,i*45.f+GetActorRotation().Yaw,0).Vector();double L=2600;if(GetWorld()->LineTraceSingleByObjectType(H,Ear,Ear+D*L,Fixed,Skip)){L=H.Distance;Walls++;Metal+=FCString::Strcmp(SurfaceTag(H.GetComponent()),TEXT("Metal"))==0;}Sum+=L/8;Long=FMath::Max(Long,L);Short=FMath::Min(Short,L);}
+ if(Walls<5)return 0; // a porch or a canopy
+ const bool Deep=Ear.Z<-60;if(High>650&&Sum>300||Deep&&Sum>520)return Deep?6:3;
+ if(Metal>=5&&Sum<420)return 5;if(Deep&&Long>Short*4)return 4;if(Sum>620||High>420)return 3;
+ return FCString::Strcmp(Underfoot(this),TEXT("Wood"))==0?1:2;
+}
 // ---- money and the supply crate
 void ARunner::Earn(int32 Amount,bool Kill){
  auto S=GetWorld()->GetGameState<AField>();if(Kill&&S&&S->Bonus>0)Amount*=2;Cash=FMath::Min(999999,Cash+Amount);
 }
 struct FOffer {FString Name;int32 Price=0;bool Open=true;};
+int32 ARunner::AtCrate() const{
+ const auto S=GetWorld()->GetGameState<AField>();if(FVector::Dist(GetActorLocation(),Bench)<460)return 1;
+ return S&&S->DepotOpen()&&FVector::Dist2D(GetActorLocation(),S->Depot)<330&&FMath::Abs(GetActorLocation().Z-S->Depot.Z)<260?2:0;
+}
+// What a stash holds for this survivor. Better ones lie in worse places.
+static FString StashHolds(const ARunner* P,const FStash& S,bool& Can,int32& Amount,int32& Slot){
+ const int32 T=FMath::Clamp(int32(S.Tier),0,2);Can=true;Slot=0;
+ if(S.Kind==1){static const int32 Pay[]={100,200,400};Amount=Pay[T];return FString::Printf(TEXT("$%d"),Amount);}
+ if(S.Kind==2){static const int32 Heal[]={40,70,100};Amount=Heal[T];Can=P->Life<100;return Can?FString::Printf(TEXT("First aid +%d"),Amount):FString(TEXT("First aid (health full)"));}
+ // Ammunition for whichever gun is closest to empty.
+ static const int32 More[3][3]={{8,12,20},{45,60,90},{4,6,10}},Most[]={64,300,48},Guns[]={3,5,4};static const TCHAR* Names[]={TEXT("Shells"),TEXT("Rifle ammo"),TEXT("Arc cells")};
+ float Least=1;int32 Pick=-1;for(int32 i=0;i<3;i++)if(P->Owned&(1<<Guns[i])){const float Full=float(i==0?P->Shells:i==1?P->Carbine:P->Cells)/Most[i];if(Full<Least){Least=Full;Pick=i;}}
+ if(Pick>=0){Slot=Guns[Pick];Amount=More[Pick][T];return FString::Printf(TEXT("%s +%d"),Names[Pick],Amount);}
+ if(P->Owned&56){Can=false;return TEXT("Ammunition (full)");}
+ static const int32 Scrap[]={60,120,250};Amount=Scrap[T];return FString::Printf(TEXT("Ammunition to trade, $%d"),Amount);
+}
+static int32 StashNear(const AField* S,const FVector& P){
+ int32 Best=-1;double Gap=230;for(int32 i=0;i<S->Stashes.Num();i++){const FVector& Q=S->Stashes[i].P;const double Up=P.Z-90-Q.Z;if(Up<-110||Up>110)continue;const double D=FVector::Dist2D(P,Q);if(D<Gap){Gap=D;Best=i;}}return Best;
+}
+bool AField::Take(ARunner* Who,int32 Which){
+ if(!HasAuthority()||!Stashes.IsValidIndex(Which)||Looted&(1ull<<Which)||StashNear(this,Who->GetActorLocation())<0)return false;
+ const auto& S=Stashes[Which];if(FVector::Dist2D(S.P,Who->GetActorLocation())>270||FMath::Abs(Who->GetActorLocation().Z-90-S.P.Z)>130)return false;
+ bool Can;int32 Amount,Slot;const FString What=StashHolds(Who,S,Can,Amount,Slot);if(!Can)return false;
+ Looted|=1ull<<Which;ForceNetUpdate();
+ if(S.Kind==2)Who->Life=FMath::Min(100,Who->Life+Amount);else if(Slot){int32& Stock=*Who->Spare(Slot);Stock=FMath::Min(Slot==3?64:Slot==5?300:48,Stock+Amount);}else Who->Earn(Amount);
+ UE_LOG(LogTemp,Display,TEXT("STASH %d taken: %s, %s"),Which,*What,*Who->DisplayName);return true;
+}
 // What the crate sells this survivor right now. The menu and the server both read it from here.
-static FOffer Offer(const ARunner* P,int32 Which){
+// The depot is a longer walk through worse country, so it charges a quarter less.
+static FOffer ListPrice(const ARunner* P,int32 Which);
+static FOffer Offer(const ARunner* P,int32 Which){FOffer O=ListPrice(P,Which);if(P->AtCrate()==2)O.Price=O.Price*3/4;return O;}
+static FOffer ListPrice(const ARunner* P,int32 Which){
  const auto Gun=[&](int32 Slot,const TCHAR* Name,int32 Price,const TCHAR* Ammo,int32 Refill,bool Full){
   return P->Owned&(1<<Slot)?FOffer{Full?FString(Ammo)+TEXT(" full"):FString(Ammo),Refill,!Full}:FOffer{Name,Price,true};};
  switch(Which){
@@ -1033,7 +1107,8 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  if(Act==61){Helping=false;return;}
  if(Life<=0)return;
  if(Act==60){Helping=true;return;}
- if(Act>=40&&Act<=46){if(FVector::Dist(GetActorLocation(),Bench)<460)Buy(Act-40);return;}
+ if(Act>=40&&Act<=46){if(AtCrate())Buy(Act-40);return;}
+ if(Act>=100&&Act<164){S->Take(this,Act-100);return;}
  if(Act==20){if(S->Public)S->CallHorde(this);else if(IsLocallyControlled())S->Next();return;}
  if(Act>=30&&Act<=35){
   const int32 T=Act-30;if(!(Owned&(1<<T)))return;
@@ -1231,6 +1306,9 @@ void ARunner::ApplyPresentation(){
  PresentationCVar(TEXT("r.Streaming.PoolSize"),GraphicsPreset==0?800:GraphicsPreset==1?1400:GraphicsPreset==2?2000:3200);
  PresentationCVar(TEXT("r.Streaming.FullyLoadUsedTextures"),GraphicsPreset==3?1:0);
  PresentationCVar(TEXT("r.TSR.History.ScreenPercentage"),GraphicsPreset==3?200:100);
+ // Soft shadow edges come from many rays per light; each preset spends what it can.
+ PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"),GraphicsPreset==0?4:GraphicsPreset==3?12:8);
+ PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountLocal"),GraphicsPreset==0?4:GraphicsPreset==3?12:8);
  auto& PP=Eye->PostProcessSettings;
  PP.bOverride_bMegaLights=true;PP.bMegaLights=GraphicsPreset>=2;
  const bool Lens=(PostEffects&32)!=0,Graded=(PostEffects&8)!=0;
@@ -1260,16 +1338,24 @@ void ARunner::ApplyPresentation(){
  PP.bOverride_MotionBlurAmount=true;
  // Per-pixel velocity, camera and objects alike, as from a 180 degree shutter at 30 frames.
  // The blur length follows real time, so it looks the same at any frame rate.
- PP.MotionBlurAmount=PostEffects&4?.5f:0.f;
+ PP.MotionBlurAmount=PostEffects&4?.6f:0.f;
  PP.bOverride_MotionBlurMax=true;PP.MotionBlurMax=4.f;
  PP.bOverride_MotionBlurTargetFPS=true;PP.MotionBlurTargetFPS=30;
  PP.bOverride_MotionBlurPerObjectSize=true;PP.MotionBlurPerObjectSize=0;
  PresentationCVar(TEXT("r.MotionBlurQuality"),PostEffects&4?(GraphicsPreset==0?2:GraphicsPreset==3?4:3):0);
- // A small sensor: muted colour, lifted blacks and a hard highlight roll-off.
- PP.ColorSaturation=Graded?FVector4(1,1,1,.80):FVector4(1,1,1,1);
- PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,1.03):FVector4(1,1,1,1);
- PP.bOverride_ColorOffset=true;PP.ColorOffset=Graded?FVector4(.0012,.0017,.0021,0):FVector4(0,0,0,0);
- PP.bOverride_FilmToe=true;PP.FilmToe=Graded?.46f:.55f;
+ // Each district has its own grade: shadows lean one way, lamps and fire the other, and black is black.
+ // Blackridge: teal shade against sodium light. Pinewood: slate shade against fire. Skybreak: clean, cold blue.
+ const auto Place=GetWorld()->GetGameState<AField>();const int32 Where=Graded&&Place?Place->District:-1;const bool Town=Where==6,Forest=Where==5,Snow=Where==3;
+ const FVector4 Even(1,1,1,1);
+ PP.ColorSaturation=Graded?FVector4(1,1,1,Forest?.88:Snow?.90:1.04):Even;
+ PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,Snow?1.10:Town?1.20:1.12):Even;
+ PP.bOverride_ColorOffset=true;PP.ColorOffset=FVector4(0,0,0,0);
+ PP.bOverride_ColorSaturationShadows=true;PP.ColorSaturationShadows=Graded?FVector4(1,1,1,.86):Even;
+ PP.bOverride_ColorGainShadows=true;PP.ColorGainShadows=Town?FVector4(.80,1.02,1.12,.96):Forest?FVector4(.95,1.0,1.06,1):Snow?FVector4(.90,1.0,1.12,1):Even;
+ PP.bOverride_ColorGainMidtones=true;PP.ColorGainMidtones=Town?FVector4(1.0,1.0,.99,1.02):Forest?FVector4(1.03,.99,.95,1.02):Snow?FVector4(.98,1.0,1.03,1.02):Even;
+ PP.bOverride_ColorGainHighlights=true;PP.ColorGainHighlights=Town?FVector4(1.12,1.0,.86,1.06):Forest?FVector4(1.09,.99,.87,1):Snow?FVector4(1.02,1.0,.98,1):Even;
+ PP.bOverride_ColorCorrectionShadowsMax=true;PP.ColorCorrectionShadowsMax=.10f;PP.bOverride_ColorCorrectionHighlightsMin=true;PP.ColorCorrectionHighlightsMin=.45f;
+ PP.bOverride_FilmToe=true;PP.FilmToe=Graded?.56f:.55f;
  PP.FilmShoulder=Graded?.20f:.26f;
  PP.FilmGrainIntensity=0;PP.VignetteIntensity=0;
  PP.bOverride_LensFlareIntensity=true;PP.LensFlareIntensity=0;
@@ -1370,8 +1456,8 @@ void ARunner::Tick(float Dt){
   Lamp->SetIntensity(15000);
   Lamp->SetAttenuationRadius(4600);Lamp->SetOuterConeAngle(35);Lamp->SetInnerConeAngle(30);
   Lamp->SetLightColor(FLinearColor(1,.955,.87));
-  Lamp->SetVolumetricScatteringIntensity(.7f);
-  Lamp->SetSourceRadius(1.5f);
+  Lamp->SetVolumetricScatteringIntensity(1.f);
+  Lamp->SetSourceRadius(3.5f);
   ContactShadow(Lamp,10);
   if(auto Beam=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Bodycam/M_Beam.M_Beam"),nullptr,LOAD_NoWarn))Lamp->SetLightFunctionMaterial(Beam);
   Lamp->SetVisibility(!FParse::Param(FCommandLine::Get(),TEXT("NoLamp")));
@@ -1396,23 +1482,17 @@ void ARunner::Tick(float Dt){
  if(BlackwoodPresentation&&(LightPoll-=Dt)<=0){LightPoll=1.5f;ShadowLights();}
  if(BlackwoodPresentation&&(AcousticPoll-=Dt)<=0){
   AcousticPoll=.24f;
-  const FVector Ear=Eye->GetComponentLocation();
-  FHitResult Ceiling;
-  FCollisionQueryParams Query(SCENE_QUERY_STAT(BlackwoodRoom),false,this);
-  int32 NextRoom=0;
-  if(GetWorld()->LineTraceSingleByChannel(Ceiling,Ear,Ear+FVector(0,0,460),ECC_Visibility,Query)){
-   NextRoom=FCString::Strcmp(Underfoot(this),TEXT("Wood"))==0?1:2;
-  }
+  const int32 NextRoom=HearRoom();
   if(AcousticRoom!=NextRoom){
    AcousticRoom=NextRoom;
    if(!AcousticRoom)UGameplayStatics::DeactivateReverbEffect(this,TEXT("BlackwoodInterior"));
    else{
     RoomReverb=NewObject<UReverbEffect>(this);
-    RoomReverb->DecayTime=AcousticRoom==1?.62f:1.22f;
-    RoomReverb->GainHF=AcousticRoom==1?.54f:.79f;
-    RoomReverb->Density=.8f;RoomReverb->Diffusion=.8f;
-    RoomReverb->ReflectionsGain=.18f;RoomReverb->Gain=.42f;
-    UGameplayStatics::ActivateReverbEffect(this,RoomReverb,TEXT("BlackwoodInterior"),1,.45f,.35f);
+    // 1 timber room, 2 plaster or tile room, 3 hall, 4 tunnel, 5 steel box, 6 cave or silo
+    struct FRoom {float Decay,High,Density,Diffusion,Early,Gain,Wet;};
+    static const FRoom Rooms[]={{},{.55f,.5f,.8f,.8f,.18f,.40f,.40f},{.95f,.8f,.8f,.75f,.24f,.42f,.42f},{2.6f,.62f,.9f,.95f,.12f,.44f,.52f},{1.9f,.72f,.55f,.45f,.40f,.50f,.60f},{.7f,.95f,.35f,.3f,.55f,.46f,.50f},{3.8f,.45f,1.f,1.f,.10f,.50f,.62f}};
+    const FRoom& Q=Rooms[AcousticRoom];RoomReverb->DecayTime=Q.Decay;RoomReverb->GainHF=Q.High;RoomReverb->Density=Q.Density;RoomReverb->Diffusion=Q.Diffusion;RoomReverb->ReflectionsGain=Q.Early;RoomReverb->Gain=Q.Gain;
+    UGameplayStatics::ActivateReverbEffect(this,RoomReverb,TEXT("BlackwoodInterior"),1,Q.Wet,.35f);
    }
   }
  }
@@ -1579,12 +1659,19 @@ void ARunner::Tick(float Dt){
  bool Assist=Life>0&&Menu==0&&Held(EKeys::V);
  if(Assist!=LastAssist){Use(Assist?60:61,FRotator::ZeroRotator);LastAssist=Assist;}
  if(Life<=0){
-  Menu=0;View->SetVisibility(false,true);
+  Menu=0;if(View->GetVisibleFlag())View->SetVisibility(false,true);
   EyeHeight=FMath::FInterpTo(EyeHeight,26,Dt,5);Eye->SetRelativeLocation(FVector(0,0,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
   Eye->SetWorldRotation(FMath::RInterpTo(Eye->GetComponentRotation(),FRotator(6,PC->GetControlRotation().Yaw,58),Dt,4));
   return;
- }View->SetVisibility(true,true);
- if(Press(EKeys::E)&&(Menu==3||FVector::Dist(GetActorLocation(),Bench)<460)){Menu=Menu==3?0:3;return;}
+ }if(!View->GetVisibleFlag())View->SetVisibility(true,true); // passing it on rebuilds every piece of the weapon, changed or not
+ LootFor=FMath::Max(0.f,LootFor-Dt);
+ if(Press(EKeys::E)){
+  if(Menu==3){Menu=0;return;}
+  const int32 Near=Menu==0?StashNear(S,GetActorLocation()):-1;
+  if(Near>=0&&!(S->Looted&(1ull<<Near))){bool Can;int32 Amount,Slot;LootSaid=StashHolds(this,S->Stashes[Near],Can,Amount,Slot);LootFor=Can?2.2f:0;if(Can)Use(100+Near,FRotator::ZeroRotator);if(auto F=AGunFX::Get(this))F->Cue(Can?TEXT("Draw"):TEXT("Dry0"),1.f,Can?1.1f:1.f);return;}
+  if(AtCrate()){Menu=3;return;}
+ }
+ if(Menu==3&&!AtCrate()){Menu=0;return;}
  if(Menu==3){if(Click==9)Menu=0;else for(int j=0;j<7;j++)if(Press(Keys[j])||Click==j+1){const FOffer Deal=Offer(this,j);const bool Can=Deal.Open&&Cash>=Deal.Price;Use(40+j,FRotator::ZeroRotator);if(auto F=AGunFX::Get(this))F->Cue(Can?TEXT("Draw"):TEXT("Dry0"),1.f,Can?.85f:1.f);}return;}
  if(WaitRelease){if(Held(EKeys::LeftMouseButton)||Held(EKeys::RightMouseButton))return;WaitRelease=false;}
 
@@ -1784,7 +1871,7 @@ void ARunner::Tick(float Dt){
   PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),(Facing-Eye->GetComponentLocation()).Rotation(),Dt,9));
   if(Foe&&(Shoot-=Dt)<=0){int32 Pick=Gap<650?3:Gap>1500?2:5;FParse::Value(FCommandLine::Get(),TEXT("SoakGun="),Pick);for(int32 Try:{Pick,5,3,2})if(Owned&(1<<Try)&&(!Spare(Try)||*Spare(Try)>0||(Tool==Try&&Clip>0))){Pick=Try;break;}if(Tool!=Pick&&Runs%5==0)Use(30+Pick,Aim);Runs++;Shoot=.16f;}
   AutoFire=Armed;
-  if(FVector::Dist(GetActorLocation(),Bench)<460)for(int32 i:{1,2,4,6,5,3}){const FOffer Deal=Offer(this,i);const bool Refill=(i==1&&Shells>12&&Owned&8)||(i==2&&Carbine>60&&Owned&32)||(i==3&&Cells>8&&Owned&16);if(Deal.Open&&!Refill&&Cash>=Deal.Price){Use(40+i,Aim);UE_LOG(LogTemp,Display,TEXT("SOAK bought %s for %d at %.0fs wave %d, %d left"),*Deal.Name,Deal.Price,Time,S->Wave,Cash);break;}}
+  if(AtCrate())for(int32 i:{1,2,4,6,5,3}){const FOffer Deal=Offer(this,i);const bool Refill=(i==1&&Shells>12&&Owned&8)||(i==2&&Carbine>60&&Owned&32)||(i==3&&Cells>8&&Owned&16);if(Deal.Open&&!Refill&&Cash>=Deal.Price){Use(40+i,Aim);UE_LOG(LogTemp,Display,TEXT("SOAK bought %s for %d at %.0fs wave %d, %d left"),*Deal.Name,Deal.Price,Time,S->Wave,Cash);break;}}
   if(Time>Due){
    static float Every=0;if(Every==0){Every=6;FParse::Value(FCommandLine::Get(),TEXT("SoakEvery="),Every);}Due=Time+Every;int32 Moods[10]={},Horde=0,Jammed=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0){Moods[Z->Mood]++;Horde+=Z->Horde;Jammed+=Z->Stuck>1.5f;}
    UE_LOG(LogTemp,Display,TEXT("SOAK %3.0fs phase %d wave %d clock %.0f cash %d left %d | alive %d horde %d jammed %d | lie %d wait %d feed %d roam %d alert %d search %d hunt %d hit %d stagger %d | kills %d heat %.2f | %.0f fps worst %.0f ms, game %.1f draw %.1f gpu %.1f | spawned %d exposed %d"),Time,S->Phase,S->Wave,S->Clock,Cash,S->HordeRemaining,Alive,Horde,Jammed,Moods[0],Moods[1],Moods[2],Moods[3],Moods[4],Moods[5],Moods[6],Moods[7],Moods[8],S->Kills,S->Heat,Frames/FMath::Max(.01,FPlatformTime::Seconds()-Began),Worst*1000,FPlatformTime::ToMilliseconds(GGameThreadTime),FPlatformTime::ToMilliseconds(GRenderThreadTime),FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),S->Spawned,S->Exposed);Frames=0;Worst=0;
@@ -1837,7 +1924,7 @@ void ARunner::Tick(float Dt){
    if(FParse::Param(FCommandLine::Get(),TEXT("Cabin")))SetActorLocation(FVector(-637,-790,103),false,nullptr,ETeleportType::TeleportPhysics);
    if(FParse::Param(FCommandLine::Get(),TEXT("Grove")))SetActorLocation(FVector(-1110,1710,101),false,nullptr,ETeleportType::TeleportPhysics);
   }
-  if(FParse::Param(FCommandLine::Get(),TEXT("TestWalk")))AddMovementInput(FRotator(0,20*Time,0).Vector(),1);
+  if(FParse::Param(FCommandLine::Get(),TEXT("TestWalk"))){static float Turn=0,Slow=0;Slow=Life>0&&GetVelocity().Size2D()<60?Slow+Dt:0;if(Slow>.5f){Turn+=70;Slow=0;}AddMovementInput(FRotator(0,20*Time+Turn,0).Vector(),1);} // turns away from whatever it walks into
   if(Time<1.25&&!FParse::Param(FCommandLine::Get(),TEXT("Vista")))AddMovementInput(FVector::ForwardVector,1);
   if(Time>1.5&&Choice==0){Choice++;UE_LOG(LogTemp,Display,TEXT("LIT WALK %s connected %d"),*GetActorLocation().ToString(),int(GetNetMode()));Use(20,Aim);}
   if(Time>2.7&&Choice==1&&FParse::Param(FCommandLine::Get(),TEXT("LitShoot"))){Use(1,Aim);}
@@ -1870,6 +1957,39 @@ void ARunner::Tick(float Dt){
     if(!bObserved){Ally->Immunity=0;Ally->Hurt(1000,GetActorLocation());SetActorLocation(Ally->GetActorLocation()+FVector(110,0,0),false,nullptr,ETeleportType::TeleportPhysics);bObserved=true;Use(60,Aim);}
     if(Ally->Life>0&&Helping){Use(61,Aim);Up=Ally->GetActorLocation();Since=Time;UE_LOG(LogTemp,Display,TEXT("REVIVED %d"),Ally->Life);}
     if(Since>0&&Time>Since+3){Since=-1;UE_LOG(LogTemp,Display,TEXT("REVIVED WALK %s moved %.0f mode %d"),FVector::Dist2D(Up,Ally->GetActorLocation())>200?TEXT("PASS"):TEXT("FAIL"),FVector::Dist2D(Up,Ally->GetActorLocation()),int32(Ally->GetCharacterMovement()->MovementMode));PC->ConsoleCommand(TEXT("quit"));}
+   }
+  }
+  if(HasAuthority()&&GetNetMode()==NM_Standalone&&FParse::Param(FCommandLine::Get(),TEXT("TestEscape"))&&S->TownNav.IsValid()&&Time>3){
+   // Makes the whole Extraction run on foot at walking pace (-Jog for a sprint while the breath lasts), from the start and from each far corner.
+   static TArray<FVector> From;static int32 Leg=-1;static TArray<uint16> Cost;static bool On=false;static float Began=0;static int32 Won=0;Immunity=2;Life=100;auto& Nav=*S->TownNav;static float Speed=430;
+   if(Leg<0){if(FParse::Param(FCommandLine::Get(),TEXT("Jog")))Speed=560;From.Add(GetActorLocation()-FVector(0,0,90));TArray<uint16> Way;Nav.Search(Nav.Find(S->Lever-FVector(0,0,90),4,200),Way);TArray<FVector> Far=S->Checks;Far.Sort([&](const FVector& A,const FVector& B){const auto K=[&](const FVector& P){const int I=Nav.Find(P,3,90);return I<0||Way[I]==FTownNav::Far?0:int(Way[I]);};return K(A)>K(B);});for(int i=0;i<Far.Num()&&From.Num()<6;i+=6)From.Add(Far[i]);}
+   const bool Home=Leg>=0&&S->Primed&&FVector::Dist(GetActorLocation(),S->Exit)<330,Done=Home||(Leg>=0&&S->Clock<.3f);
+   if(Leg<0||Done){if(Leg>=0){Won+=Home;UE_LOG(LogTemp,Display,TEXT("ESCAPE TEST from %s: %s, %.1f s left"),*From[Leg].ToCompactString(),Home?TEXT("PASS"):S->Primed?TEXT("FAIL after the lever"):TEXT("FAIL before the lever"),S->Clock);}
+    if(++Leg>=From.Num()){UE_LOG(LogTemp,Display,TEXT("ESCAPE TEST DONE district %d: %d of %d"),S->District,Won,From.Num());PC->ConsoleCommand(TEXT("quit"));Leg=0;}
+    S->Marathon=false;S->Wave=5;S->Phase=2;S->Clock=60;S->Primed=false;On=false;Cost.Reset();Began=Time;SetActorLocation(From[Leg]+FVector(0,0,92),false,nullptr,ETeleportType::TeleportPhysics);SetActorEnableCollision(false);GetCharacterMovement()->SetMovementMode(MOVE_Flying);}
+   if(!Cost.Num()||On!=S->Primed){On=S->Primed;Nav.Search(Nav.Find((On?S->Exit:S->Lever)-FVector(0,0,90),5,220),Cost);}
+   FVector Feet=GetActorLocation()-FVector(0,0,92);FTownNav::FStep Go;GetCharacterMovement()->Velocity=FVector::ZeroVector;static FVector Aim2;static bool Going=false;
+   if(!Going||FVector::Dist(Feet,Aim2)<12){Going=false;if(Nav.Next(Cost,Feet,Go)){Aim2=Go.To;Going=true;}}
+   if(Going){const FVector Way=Aim2-Feet;const double Up=FMath::Abs(Way.Z),Across=Way.Size2D();const bool Steep=Up>FMath::Max(60.,Across*1.2);const double WalkRate=Steep?(Way.Z>0?235:500):Speed;SetActorLocation(Feet+Way.GetClampedToMaxSize(WalkRate*Dt)+FVector(0,0,92),false,nullptr,ETeleportType::TeleportPhysics);}
+  }
+  if(FParse::Param(FCommandLine::Get(),TEXT("TestLoot"))){ // two players: the guest uses, the host watches what the server allowed
+   static float Next=9;static int Turn2=0;static int32 Was=0,Which=-1;static int Bad=0;
+   if(!HasAuthority()){if(Time>Next){Next=Time+.6f;const int32 Close=StashNear(S,GetActorLocation());if(Close>=0)Use(100+Close,Aim);if(AtCrate()==1)Use(41,Aim);else if(FVector::Dist2D(GetActorLocation(),S->Depot)<300)Use(45,Aim);}}
+   else for(TActorIterator<ARunner> Ally(GetWorld());Ally;++Ally)if(*Ally!=this&&Time>9){
+    S->Clock=60;Ally->Immunity=9;Immunity=9;if(Time<Next)break;Next=Time+4;
+    const auto Said=[&](const TCHAR* What,bool Ok){Bad+=!Ok;UE_LOG(LogTemp,Display,TEXT("LOOT TEST %s %s cash %d"),What,Ok?TEXT("PASS"):TEXT("FAIL"),Ally->Cash);};
+    const auto Put=[&](FVector P){Ally->SetActorLocation(P+FVector(0,0,96),false,nullptr,ETeleportType::TeleportPhysics);Was=Ally->Cash;};
+    if(Turn2==1)Said(TEXT("stash"),Which>=0&&(S->Looted>>Which&1)&&Ally->Cash>Was);
+    if(Turn2==2)Said(TEXT("stash only once"),Ally->Cash==Was);
+    if(Turn2==3)Said(TEXT("crate"),(Ally->Owned&8)!=0);
+    if(Turn2==4)Said(TEXT("depot shut"),!(Ally->Perks&1));
+    if(Turn2==5){Said(TEXT("depot open"),(Ally->Perks&1)&&Was-Ally->Cash==1875);UE_LOG(LogTemp,Display,TEXT("LOOT TEST DONE %d failed"),Bad);PC->ConsoleCommand(TEXT("quit"));}
+    if(Turn2==0){for(int32 i=0;i<S->Stashes.Num();i++)if(S->Stashes[i].Kind==1){Which=i;break;}if(Which>=0)Put(S->Stashes[Which].P);}
+    if(Turn2==1)Was=Ally->Cash;
+    if(Turn2==2){Ally->Cash=20000;S->Wave=2;Put(Bench+FVector(150,0,0));}
+    if(Turn2==3){S->Wave=2;Put(S->Depot);}
+    if(Turn2==4){S->Wave=3;Was=Ally->Cash;}
+    Turn2++;break;
    }
   }
   if(Time>11&&Choice==2){UE_LOG(LogTemp,Display,TEXT("RUN score %d personal %d endless %d"),S->Points,Personal,int(S->Marathon));Choice++;UE_LOG(LogTemp,Display,TEXT("LIT SYNC wave %d players %d clock %.1f"),S->Wave,S->PlayerArray.Num(),S->Clock);}
@@ -1994,7 +2114,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    const float Width=FMath::Min(W*.30f,H*.097f*Aspect);
    DrawTexture(Logo,.062f*W,.092f*H,Width,Width/Aspect,0,0,1,1,FLinearColor::White);
   }else DrawText(TEXT("STAY LIT"),Paper,.062*W,.090*H,GEngine->GetLargeFont(),2.9*F,false);
-  Text(TEXT("BLACKRIDGE  /  v0.20.0"),.067,.202,1.13,Gold);
+  Text(TEXT("BLACKRIDGE  /  v0.21.0"),.067,.202,1.13,Gold);
   if(Lobby){
    Text(TEXT("PRIVATE CO-OP LOBBY"),.064,.232,1.05,Paper);
    Rect(.472,.052,.488,.896,Panel);
@@ -2140,12 +2260,13 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  Text(P->Status,.034,.12,1.17,Gold);
  // Keep the current job visible and place a small world marker on the target
  // when it is in view. Distance and turn direction remain visible off screen.
- FVector Objective=Bench;const TCHAR* TargetName=TEXT("SUPPLY CRATE");FString Task,How;bool Urgent=false;
+ FVector Objective=Bench;FString TargetName=TEXT("SUPPLY CRATE");FString Task,How;bool Urgent=false;
+ if(S->DepotOpen()&&FVector::Dist2D(P->GetActorLocation(),S->Depot)<FVector::Dist2D(P->GetActorLocation(),Bench)){Objective=S->Depot;TargetName=TEXT("SUPPLY DEPOT");}
  const bool Leader=P->HasAuthority();
  // The cheapest gun or upgrade still for sale is what to save for next.
  FOffer Goal;for(int32 i=1;i<7;i++){if((i<4&&P->Owned&(1<<(i==1?3:i==2?5:4))))continue;const FOffer Deal=Offer(P,i);if(Deal.Open&&(!Goal.Price||Deal.Price<Goal.Price))Goal=Deal;}
  const bool Afford=Goal.Price&&P->Cash>=Goal.Price;
- if(S->Phase==2){Objective=Exit;TargetName=TEXT("EXIT");Task=TEXT("RUN TO THE EXIT");How=TEXT("Reach the marker before time runs out.");Urgent=true;}
+ if(S->Phase==2){const bool Start=!S->Primed&&!S->Lever.IsZero();Objective=Start?S->Lever:S->Exit;TargetName=Start?S->LeverName:S->ExitName;Task=Start?S->LeverTask:S->ExitTask;How=Start?TEXT("Get there first, then run for the way out."):TEXT("Reach the marker before time runs out.");Urgent=true;}
  else if(S->Phase==0){
   Task=Afford?TEXT("BUY AN UPGRADE"):TEXT("GET READY");
   How=S->Public?TEXT("E at the crate to buy. N votes to start."):Leader?TEXT("E at the crate to buy. N starts the wave."):TEXT("E at the crate to buy.");
@@ -2165,18 +2286,26 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  Text(S->Marathon?FString::Printf(TEXT("ENDLESS  /  WAVE %d"),FMath::Max(1,S->Phase==0?S->Wave+1:S->Wave)):S->Phase==2?FString(TEXT("ESCAPE")):FString::Printf(TEXT("WAVE %d OF 5, THEN ESCAPE"),FMath::Min(5,S->Phase==0?S->Wave+1:S->Wave)),.686,.083,.95,Muted*1.5f);
  Text(Task,.686,.108,1.5,ObjectiveColor);
  Text(How,.686,.147,1.24,Paper);
- Text(FString::Printf(TEXT("%s  %dm  /  %s"),TargetName,int32(FMath::RoundToInt(To.Size2D()*.01)),Direction),.686,.182,1.2,Gold);
+ Text(FString::Printf(TEXT("%s  %dm  /  %s"),*TargetName,int32(FMath::RoundToInt(To.Size2D()*.01)),Direction),.686,.182,1.2,Gold);
  if(S->Phase!=2&&Goal.Price)Text(Afford?FString::Printf(TEXT("CAN BUY  %s"),*Goal.Name):FString::Printf(TEXT("SAVING FOR  %s   $%d / $%d"),*Goal.Name,P->Cash,Goal.Price),.686,.217,1.02,Afford?Mint:Paper);
  // Say what the crate does when standing at it.
- if(P->Menu==0&&P->Life>0&&P->SinceShot>1.5f&&FVector::Dist(P->GetActorLocation(),Bench)<460){
-  Rect(.33,.765,.34,.09,FLinearColor(.005,.012,.017,.8));Centered(TEXT("E  -  Open the supply crate"),.5,.773,1.35,Gold);Centered(TEXT("Guns, ammo, upgrades and healing."),.5,.811,1.25,Paper);
+ if(P->Menu==0&&P->Life>0){
+  const auto Prompt=[&](const FString& Top,const FString& Below,FLinearColor C){Rect(.33,.765,.34,.09,FLinearColor(.005,.012,.017,.8));Centered(Top,.5,.773,1.35,C);Centered(Below,.5,.811,1.25,Paper);};
+  const int32 Near=StashNear(S,P->GetActorLocation());const int32 Shop=P->AtCrate();bool Can=true;int32 Amount=0,Slot=0;
+  if(P->LootFor>0)Centered(P->LootSaid,.5,.70,1.7f,Mint.CopyWithNewOpacity(FMath::Min(1.f,P->LootFor)));
+  if(Near>=0&&!(S->Looted&(1ull<<Near))){const FString What=StashHolds(P,S->Stashes[Near],Can,Amount,Slot);Prompt(Can?TEXT("E  -  Take from the stash"):TEXT("Stash"),What,Can?Gold:Muted*1.6f);}
+  else if(Near>=0&&P->LootFor<=0)Prompt(TEXT("Empty stash"),TEXT("It refills when the wave is cleared."),Muted*1.6f);
+  else if(Shop&&P->SinceShot>1.5f)Prompt(Shop==2?TEXT("E  -  Open the supply depot"):TEXT("E  -  Open the supply crate"),Shop==2?TEXT("Everything is a quarter cheaper here."):TEXT("Guns, ammo, upgrades and healing."),Gold);
+  else if(!S->Depot.IsZero()&&S->Phase<2&&FVector::Dist2D(P->GetActorLocation(),S->Depot)<330&&FMath::Abs(P->GetActorLocation().Z-S->Depot.Z)<260)Prompt(TEXT("Supply depot closed"),TEXT("It opens on every other wave."),Muted*1.6f);
  }
+ // The other crate, when it is open too.
+ if(P->Menu==0&&S->DepotOpen()&&S->Phase==0){const bool Deep=TargetName==TEXT("SUPPLY DEPOT");const FVector Other=Deep?Bench:S->Depot;FVector2D Spot;if(PlayerOwner->ProjectWorldLocationToScreen(Other+FVector(0,0,145),Spot)&&((Spot=P->LensPoint(Spot,FVector2D(W,H))).X>W*.08)&&Spot.X<W*.92&&Spot.Y>H*.265&&Spot.Y<H*.78)Text(FString::Printf(TEXT("%s %dm"),Deep?TEXT("CRATE"):TEXT("DEPOT -25%"),int32(FMath::RoundToInt(FVector::Dist2D(Other,P->GetActorLocation())*.01))),Spot.X/W-.02,Spot.Y/H,1.1,Muted*1.7f);}
  FVector2D Marker;
- if(P->Menu==0&&PlayerOwner->ProjectWorldLocationToScreen(Objective+FVector(0,0,FCString::Strcmp(TargetName,TEXT("INFECTED"))?145:40),Marker)&&((Marker=P->LensPoint(Marker,FVector2D(W,H))).X>W*.08)&&Marker.X<W*.92&&Marker.Y>H*.265&&Marker.Y<H*.78){
+ if(P->Menu==0&&PlayerOwner->ProjectWorldLocationToScreen(Objective+FVector(0,0,TargetName!=TEXT("INFECTED")?145:40),Marker)&&((Marker=P->LensPoint(Marker,FVector2D(W,H))).X>W*.08)&&Marker.X<W*.92&&Marker.Y>H*.265&&Marker.Y<H*.78){
   const float X=Marker.X,Y=Marker.Y,R=12*F;
   DrawLine(X-R,Y,X,Y-R,ObjectiveColor,1.4*F);DrawLine(X,Y-R,X+R,Y,ObjectiveColor,1.4*F);
   DrawLine(X+R,Y,X,Y+R,ObjectiveColor,1.4*F);DrawLine(X,Y+R,X-R,Y,ObjectiveColor,1.4*F);
-  Text(FString::Printf(TEXT("%s %dm"),TargetName,int32(FMath::RoundToInt(To.Size2D()*.01))),X/W+.012,Y/H-.014,1.25,ObjectiveColor);
+  Text(FString::Printf(TEXT("%s %dm"),*TargetName,int32(FMath::RoundToInt(To.Size2D()*.01))),X/W+.012,Y/H-.014,1.25,ObjectiveColor);
  } Text(Weapons[P->Tool],.808,.9,1.38,Paper);
  if(P->Tool>=2){
   Line(.895,.89,.0015,.047,Gold);
@@ -2195,6 +2324,6 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
  }
  if(P->Menu==2||P->Menu==3){
  DrawRect(FLinearColor(.006,.011,.016,.96),W*.20,H*.20,W*.60,H*.60);
- Text(P->Menu==2?FString(TEXT("LIVE SESSION")):FString::Printf(TEXT("SUPPLY CRATE    /    $%d"),P->Cash),.225,.276,2,Gold);if(P->Menu==3)Text(TEXT("Press a number or click. The wave does not stop while you shop."),.225,.33,1.08,Paper);if(P->Menu==2)Text(TEXT("The survival clock continues while this menu is open."),.25,.335,1.08,Paper);Buttons();
+ Text(P->Menu==2?FString(TEXT("LIVE SESSION")):FString::Printf(TEXT("%s    /    $%d"),P->AtCrate()==2?TEXT("SUPPLY DEPOT, 25% OFF"):TEXT("SUPPLY CRATE"),P->Cash),.225,.276,2,Gold);if(P->Menu==3)Text(TEXT("Press a number or click. The wave does not stop while you shop."),.225,.33,1.08,Paper);if(P->Menu==2)Text(TEXT("The survival clock continues while this menu is open."),.25,.335,1.08,Paper);Buttons();
  }
 }
