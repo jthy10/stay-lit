@@ -158,6 +158,12 @@ public:
  UPROPERTY(Replicated) int32 Cash=0;
  UPROPERTY(Replicated) int32 Perks=0; // 1 fast hands, 2 body armor
  void Earn(int32 Amount,bool Kill=false);
+ // Experience: 10 for each hit, 30 for a head shot, 50 more when one bullet kills two or more.
+ UPROPERTY(Replicated) int32 XP=0;
+ // Tells the shooter what the shot was worth. An amount of zero only shows the hit marker.
+ UFUNCTION(Client,Reliable) void Award(int32 Amount,uint8 Heads,uint8 Collaterals);
+ struct FMedal {FString Name;float At=0;};
+ TArray<FMedal> Medals;int32 XpSum=0;float XpAt=-9;
  void Buy(int32 Which);
  int32 AtCrate() const; // 0 no, 1 the crate at the start, 2 the open depot
  FString LootSaid;float LootFor=0;
@@ -184,7 +190,7 @@ public:
  struct FSway {float At=0,Speed=0;void Run(float D,float K,float C){Speed+=(-At*K-Speed*C)*D;At+=Speed*D;}};
  FSway Back,Rise,Roll,Twist,Zap;
  float Stress=0,Steps=0,SidePunch=0,SideTarget=0,PumpClock=9,Smoulder=0,Wisp=0,SinceShot=9,LoadHand=0,LastCue=0,HitFlash=0;
- int32 Burst=0,Predicted=12,HitKind=0;bool Pumped=true,Ejected=true,AutoFire=false;
+ int32 Burst=0,Predicted=12;bool Pumped=true,Ejected=true,AutoFire=false;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;

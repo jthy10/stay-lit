@@ -13,6 +13,15 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Recoil and XP · v0.22.0
+
+Guns kick, every hit counts, and one good bullet can take down two.
+
+- **Real recoil.** Each gun climbs in its own way and only part of it settles, so pull down to stay on target. The rifle drifts in a pattern you can learn. Aim or crouch to steady it.
+- **XP for every hit.** 10 for a hit, 30 for a head shot, with a hit marker and numbers over the crosshair.
+- **Collaterals.** Pistol, shotgun and rifle bullets now go through bodies. Kill two or more with one bullet for 50 more XP.
+- **Head shots land.** Shots to the middle of the face used to count as neck hits. They are head shots now.
+
 ## Finished districts · v0.21.0
 
 All three maps are finished, with real models in place of plain shapes and a reason to explore every corner.

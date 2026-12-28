@@ -177,3 +177,11 @@ Pipeline/Maps/steps.py makes the footsteps and machine sounds and sounds_only.py
 - -MapPlan writes every collider and stash to Saved/Plan<N>.txt.
 
 The generator and its receiver from earlier versions are still in the Map*.bin files; Read() in Ward.cpp skips them. -Arena=6 -TrimMachines is the one-off editor step that cut them out of the older Blackridge meshes.
+
+## Recoil and experience v0.22.0
+
+KickOf() in Ward.cpp holds the recoil of each gun: climb, drift, how long it waits before settling and how much of the climb stays. The rifle follows a fixed drift pattern. Pulling the mouse against the climb uses it up.
+
+ARunner::Use() awards experience: 10 for each infected hit, 30 instead for a head shot, and 50 more when one bullet kills two or more. Pistol, shotgun and rifle bullets pass through bodies and lose force in each; a brute stops them. ARunner::Award() sends the result to the shooter, which shows the hit marker and the numbers.
+
+Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards, saves screenshots, measures the climb of a full magazine and quits. Look for GUN TEST PASS lines in the log.

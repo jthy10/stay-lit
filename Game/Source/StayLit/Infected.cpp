@@ -325,8 +325,9 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
 uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Damage,bool& Head,float Distance){
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());int32 Slot=SSpine1,Bone=Mesh->GetBoneIndex(H.BoneName);
  if(Rig&&Bone!=INDEX_NONE)Slot=Rig->SlotOf(Bone);
- // The skull is judged by distance because small bones share a body with their neighbours.
- Head=FVector::Dist(H.ImpactPoint,SkullPoint())<15.5f*Reach;if(Head)Slot=SHead;else if(Slot==SHead)Slot=SNeck;
+ // A bullet in the head body counts, and so does one close to the skull, because small bones share a
+ // body with their neighbours. The face is further out than that distance, so it needs the first rule.
+ Head=(Tool>=2&&Slot==SHead)||FVector::Dist(H.ImpactPoint,SkullPoint())<15.5f*Reach;if(Head)Slot=SHead;else if(Slot==SHead)Slot=SNeck;
  const bool Left=Slot==SThighL||Slot==SCalfL||Slot==SFootL,LegHit=Slot>=SThighL,ArmHit=Slot>=SArmL&&Slot<=SHandR&&Slot!=SClavicleR;
  if(Rig&&Wounds.Num()<6&&(Tool!=3||FMath::FRand()<.4f)){
   const int32 B=Bone!=INDEX_NONE&&!Head?Bone:Rig->Bone[Slot];FWoundMark W;W.Point=Rig->Rest[B].TransformPosition(Mesh->GetBoneTransform(B).InverseTransformPosition(H.ImpactPoint));W.Size=uint8((Tool==3?5.2f:Head?4.6f:3.6f)*10);Wounds.Add(W);ShowWounds();
