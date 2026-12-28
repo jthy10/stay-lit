@@ -53,6 +53,7 @@ Endless: every wave is bigger and faster than the last.
 Extraction: clear five waves, then you have 60 seconds. First throw the lever the panel
 points to, then reach the exit. On Skybreak the breaker in the dish calls the cable car
 to the Cable House roof. In Pinewood the siren on the lookout wakes the crew bus.
+However late you throw it, you get at least 34 seconds for the run.
 The panel at the top right shows what to do next. How to play is on the title and
 Esc menus.
 
