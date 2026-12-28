@@ -72,7 +72,7 @@ void AField::Relocate(AHollow* Z){
 void AField::Noise(const FVector& Point,float Loudness){if(HasAuthority())for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Hear(Point,Loudness);}
 void AField::Killed(AHollow* Z){
  const bool Boss=Z->Kind==Brute;Kills++;Combo=FMath::Min(5,Combo+1);Chain=4;
- Points+=(Boss?500:100)*Combo*(Bonus>0?2:1);if(Kills%12==0)Bonus=15;Heat=FMath::Min(1.2f,Heat+.02f);
+ Z->Worth=(Boss?500:100)*Combo*(Bonus>0?2:1);Points+=Z->Worth;if(Kills%12==0)Bonus=15;Heat=FMath::Min(1.2f,Heat+.02f);
 }
 // ---- pacing
 void AField::Direct(float D){

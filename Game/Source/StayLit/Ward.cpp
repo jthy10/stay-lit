@@ -1183,9 +1183,9 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
     int Earn=(Head?40:10)*(S->Bonus>0?2:1);Personal+=Earn;S->Points+=Earn;
     // Shotgun pellets land together, so only the first one pays for the hit.
     if(Marks.Num()==1||Z->Health<=0)this->Earn(10,true);
-    if(Z->Health<=0){Eliminations++;Personal+=(Z->Kind==Brute?500:100)*S->Combo*(S->Bonus>0?2:1);this->Earn(Z->Kind==Brute?300:Head?80:60,true);}
+    if(Z->Health<=0){Eliminations++;Personal+=Z->Worth;this->Earn(Z->Kind==Brute?300:Head?80:60,true);}
    }else Seen.Surface=uint8(ESurface::Flesh);
-   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<460){It->Hit(40*(4+Rank)/4,Direction);Touch(*It,false);if(It->Health<=0){Eliminations++;this->Earn(It->Kind==Brute?300:60,true);}}
+   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<460){It->Hit(40*(4+Rank)/4,Direction);Touch(*It,false);if(It->Health<=0){Eliminations++;Personal+=It->Worth;this->Earn(It->Kind==Brute?300:60,true);}}
   }
   if(Z->Kind==Brute)break;Through.AddIgnoredActor(Z);Force*=Passing[Tool];
   }
@@ -1902,7 +1902,13 @@ void ARunner::Tick(float Dt){
     else if(Stage==3){Clear();Place(330,4);Next=Time+.35f;Stage++;}
     else if(Stage==4){Was=XP;Use(1,Look(Line[0]->Chest()));Check(TEXT("body hit"),XP-Was,10);Next=Time+.3f;Stage++;}
     else if(Stage==5){Was=XP;Use(1,Look(Line[0]->SkullPoint()));Check(TEXT("head shot"),XP-Was,30);Next=Time+.25f;Stage++;}
-    else if(Stage==6){PC->ConsoleCommand(TEXT("shot showui"));Next=Time+.5f;Stage++;}
+    else if(Stage==6){PC->ConsoleCommand(TEXT("shot showui"));Next=Time+.5f;Stage=20;}
+    // The twelfth kill starts double cash, and an explosion kills without a direct hit. Both must pay the player what the team gets.
+    else if(Stage==20||Stage==22){Clear();Place(330,0);if(Stage==22)Place(450,0);Next=Time+.35f;Stage++;}
+    else if(Stage==21||Stage==23){
+     const bool Blast=Stage==23;const int32 Team=S->Points,Mine=Personal,Down=Eliminations;if(Blast){Owned|=61;Tool=4;Clip=8;ReloadTime=0;Line[0]->Health=Line[1]->Health=10;Line[1]->SetActorLocation(Line[1]->GetActorLocation()+FVector(0,150,0),false,nullptr,ETeleportType::TeleportPhysics);}else{S->Kills=11;S->Bonus=0;}
+     Use(1,Look(Blast?Line[0]->Chest():Line[0]->SkullPoint()));Check(Blast?TEXT("explosion kills"):TEXT("twelfth kill"),Eliminations-Down,Blast?2:1);Check(Blast?TEXT("explosion score"):TEXT("twelfth kill score"),Personal-Mine,S->Points-Team);
+     if(!Blast)PC->ConsoleCommand(TEXT("shot showui"));Next=Time+.8f;Stage=Blast?7:22;}
     else if(Stage==7){Clear();static const int32 Guns[]={2,3,5};static int32 Which=0;if(Which>2){UE_LOG(LogTemp,Display,TEXT("GUN TEST DONE"));PC->ConsoleCommand(TEXT("quit"));Next=1e9f;}
      else{Owned|=61;Rounds[2]=12;Rounds[3]=6;Rounds[5]=30;Tool=Guns[Which++];Clip=Rounds[Tool];ReloadTime=0;Life=100;PC->SetControlRotation(FRotator(0,0,0));Next=Time+1;Stage++;}}
     else if(Stage==8){AutoFire=true;Began=Time;Top=0;Fired=Clip;Next=Time;Stage++;}
@@ -2017,8 +2023,10 @@ void ALitHUD::DrawHUD(){
   }
  }
  if(P->Menu!=0)return; // the menus show what matters while they are open
- Centered(FString::Printf(TEXT("%s   %d    /    YOU  %d    /    x%d"),S->Marathon?TEXT("ENDLESS"):TEXT("TEAM"),S->Points,P->Personal,FMath::Max(1,S->Combo)),.5,.04,1.23,Gold);
- int Place=1;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Rating()>P->Rating())Place++;Centered(FString::Printf(TEXT("#%d  |  %d%% ACC  |  %d KILLS  |  %d RATING"),Place,P->Accuracy(),P->Eliminations,P->Rating()),.5,.11,1.06,Mint); if(S->Bonus>0)Centered(FString::Printf(TEXT("DOUBLE CASH    %.0fs"),S->Bonus),.5,.075,1.28,Mint);
+ // These sit against the sky, so each line gets a dark plate.
+ const auto Plated=[&](const FString& A,float Y,float Scale,FLinearColor C){const FVector2D Size(Lit::Measure(A,Face(Scale)));Rect(.5f-float(Size.X)/W*.5f-.008f,Y-.003f,float(Size.X)/W+.016f,float(Size.Y)/H+.006f,FLinearColor(.006f,.008f,.01f,.62f));Centered(A,.5,Y,Scale,C);};
+ Plated(FString::Printf(TEXT("%s   %d    /    YOU  %d    /    x%d"),S->Marathon?TEXT("ENDLESS"):TEXT("TEAM"),S->Points,P->Personal,FMath::Max(1,S->Combo)),.04,1.23,Gold);
+ int Place=1;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Rating()>P->Rating())Place++;Plated(FString::Printf(TEXT("#%d  |  %d%% ACC  |  %d KILLS  |  %d RATING"),Place,P->Accuracy(),P->Eliminations,P->Rating()),.077,1.06,Mint);if(S->Bonus>0)Plated(FString::Printf(TEXT("DOUBLE CASH    %.0fs"),S->Bonus),.111,1.28,Mint);
  if(P->Rank)Text(FString::Printf(TEXT("DAMAGE  +%d%%"),P->Rank*25),.817,.835,1.05,Mint);
  if(P->Life<=0){if(P->Bleed>0||!S->Public)Centered(FString::Printf(TEXT("DOWN    %.0fs     /     REVIVE %.0f%%"),P->Bleed,P->Aid*40),.5,.61,1.65,Gold);else Centered(TEXT("YOU ARE BACK ONCE THIS WAVE IS CLEARED"),.5,.61,1.65,Gold);}
  int32 Mates=0,Fallen=0;

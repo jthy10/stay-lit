@@ -13,6 +13,12 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Fixes · v0.22.1
+
+- **Update game** now says when you are up to date. In v0.22.0 it downloaded and installed the same version again.
+- Your score no longer runs ahead of the team's when double cash starts, and explosion kills now count toward it.
+- The score at the top of the screen has a dark backing, so it is readable against the sky.
+
 ## Recoil and XP · v0.22.0
 
 Guns kick, every hit counts, and one good bullet can take down two.

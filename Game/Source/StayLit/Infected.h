@@ -53,6 +53,7 @@ public:
  UPROPERTY(ReplicatedUsing=Make) int32 Kind=-1;
  UPROPERTY(Replicated) int32 Variation=0;
  UPROPERTY(Replicated) int32 Health=62;
+ int32 Worth=0; // team points its death paid; the player who did it gets the same
  UPROPERTY(ReplicatedUsing=Moved) uint8 Mood=Night::Waiting;
  UPROPERTY(Replicated) uint8 Take=0; // which attack, stagger or get-up
  UPROPERTY(ReplicatedUsing=Lamed) uint8 Limbs=0;
