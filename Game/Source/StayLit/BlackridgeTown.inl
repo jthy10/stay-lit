@@ -340,8 +340,9 @@ struct FTownBuilder:FMapBuilder {
    Strew({-W*.5+60,-D*.5+60,W*.5-60,D*.5-200},.6f,26,{LRubble,LCans,LPaper,LLeaf,LBone});for(int i=0;i<9;i++)Stain(i%3?GPuddle:GMoss,FVector(R.FRandRange(-.42f,.42f)*W,R.FRandRange(-.4f,.2f)*D,0),R.FRandRange(200,460),R.FRandRange(160,300),R.FRandRange(0,360),i%3?FColor(16,18,18):Mould);
   }
   {FTurn Sign(*this,FVector(-640,-D*.5+14,H+44),0);for(int e:{-1,1})Tube(TMetal,FVector(e*60,30,0),FVector(e*60,6,150),4,4,7,FColor(80,84,82));Box(TMetal,FVector(0,4,160),FVector(250,14,250),FColor(38,42,44));Box(TGlow,FVector(0,-5,160),FVector(200,6,58),FColor(150,226,246));for(int e:{-1,1})Box(TGlow,FVector(0,-5,160+e*64.5f),FVector(58,6,71),FColor(150,226,246));Solid(FVector(0,4,140),FVector(250,20,280),0,TEXT("Metal"));Light(FVector(0,-190,150),FColor(150,226,246),2300,9000,.9f);}
+  for(int k=0;k<3;k++)for(int e:{-1,1})Box(TMetal,FVector(e*560,D*.5f-250,k*B.Rise+272),FVector(26,18,10),FColor(60,30,26));
   if(!Blind&&!Baking()&&Air.IsValid()){
-   TArray<TWeakObjectPtr<UPointLightComponent>> Red;for(int k=0;k<3;k++)for(int e:{-1,1}){auto L=Light(FVector(e*560,D*.5f-250,k*B.Rise+216),FColor(255,34,18),1000,0,1.4f);Box(TMetal,FVector(e*560,D*.5f-250,k*B.Rise+272),FVector(26,18,10),FColor(60,30,26));Red.Add(L);}
+   TArray<TWeakObjectPtr<UPointLightComponent>> Red;for(int k=0;k<3;k++)for(int e:{-1,1}){auto L=Light(FVector(e*560,D*.5f-250,k*B.Rise+216),FColor(255,34,18),1000,0,1.4f);Red.Add(L);}
    const FVector Mid=At(FVector(0,0,300));const FBox Inside=FBox::BuildAABB(Mid,FVector(FMath::RoundToInt(F.Rotator().Yaw/90)%2?D*.5:W*.5,FMath::RoundToInt(F.Rotator().Yaw/90)%2?W*.5:D*.5,620));
    Air->Live.Add([Red,Mid,Inside,Next=16.f,Go=0.f,Cut=TArray<TWeakObjectPtr<UPointLightComponent>>()](AField* S,const FVector& Eye,float Dt) mutable{
     const bool Near=FVector::DistSquared(Eye,Mid)<FMath::Square(2300.);if(!Near&&Go<=0)return;Next-=Dt;
@@ -488,7 +489,9 @@ struct FTownBuilder:FMapBuilder {
   for(int i=0;i<4;i++){ // produce trays
    Box(TWood,FVector(-108+i*72,-6,94),FVector(62,84,16),FColor(112,88,60),130);
    const FColor Fruit=Shade(i%3==0?FColor(120,40,26):i%3==1?FColor(126,96,34):FColor(58,78,36));
-   for(int k=0;k<6;k++)Box(TPlaster,FVector(-124+i*72+(k%3)*16,-26+(k/3)*34,106),FVector(13,20,12),Fruit,100,FRotator(0,R.FRandRange(0,80),0),16);
+   for(int k=0;k<6;k++){const float Lean=R.FRandRange(0,80);for(int j=0;j<2;j++){ // gone soft, some rolled away
+    if((i*5+k*3+j*7+int(Lean))%5==0)continue;const float S=6.6f+(int(Lean)+j*3)%4*.7f,A=Lean*.08f+j*3;const FVector C(-125+i*72+(k%3)*17+FMath::Cos(A)*2,-34+(k/3)*32+j*16+FMath::Sin(A)*2,102+S*.6f+(j&&k%3==1?7:0));const FColor K=(k+j+i)%4==0?Mix(Fruit,.45f):Fruit;
+    const float Rr[]={.30f,.82f,1.f,.80f,.22f},Zz[]={-.92f,-.5f,.05f,.62f,.9f};for(int q=0;q<4;q++)Tube(TPlaster,C+FVector(0,0,Zz[q]*S),C+FVector(0,0,Zz[q+1]*S),Rr[q]*S,Rr[q+1]*S,8,K,q==3,60);}}
   }
   Solid(FVector(0,0,50),FVector(300,124,100));
   if(R.FRand()<.5f)Crate(FVector(R.FRandRange(-90,90),132,0),58,R.FRandRange(-20,20));

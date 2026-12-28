@@ -9,7 +9,7 @@ struct FSkybreakBuilder:FMapBuilder {
   for(int s=0;s<4;s++){FTurn T(*this,FacePoint(s,B.W,B.D),FaceYaw(s));const float L=s%2?B.D:B.W;
    for(int i=0;i<int(L/210);i++){const float X=R.FRandRange(-.48f,.48f)*L;bool Door=false;for(const auto& G:B.Ways[s][0])Door|=FMath::Abs(G.X-X)<G.W*.5f+130;if(Door)continue;FTurn Q(*this,FVector(X,-34,0),R.FRandRange(-5,5));Mound(R.FRandRange(240,420),R.FRandRange(150,220),R.FRandRange(36,84),TSnow,FColor(206,216,226),X);}
    for(int i=0;i<int(L/60);i++)if(R.FRand()<.6f){const float X=R.FRandRange(-.5f,.5f)*L,Z=B.Levels*B.Rise+2;Tube(TWater,FVector(X,-18,Z),FVector(X,-18,Z-R.FRandRange(16,78)),R.FRandRange(2,5),.4f,5,FColor(170,196,210),false);}
-   for(int i=0;i<int(L/420);i++)Grime(GFrost,R.FRandRange(-.46f,.46f)*L,B.Levels*B.Rise-R.FRandRange(20,70),R.FRandRange(160,300),R.FRandRange(60,120),FColor(104,118,128));}
+   for(int i=0;i<int(L/420);i++)Grime(GStreak,R.FRandRange(-.46f,.46f)*L,B.Levels*B.Rise-R.FRandRange(20,70),R.FRandRange(160,300),R.FRandRange(60,120),FColor(128,142,152));}
   if(Blind)return;FTurn Top(*this,FVector(0,0,B.Levels*B.Rise+1),0);FOwn Own(*this,FVector::ZeroVector); // what the wind has left on the roof
   for(int i=0;i<int(B.W*B.D/52000);i++){const bool Side=i%2==1;FTurn Q(*this,FVector(R.FRandRange(-.5f,.5f)*(B.W-420),R.FRandRange(-.5f,.5f)*(B.D-300),0),(Side?90:0)+R.FRandRange(-14,14));Mound(R.FRandRange(280,430),R.FRandRange(190,290),R.FRandRange(10,22),TSnow,FColor(206,216,226),i*71);}
   for(int s=0;s<4;s++){FTurn Q(*this,FacePoint(s,B.W-150,B.D-150),FaceYaw(s));const float L=(s%2?B.D:B.W)-90;Mound(L,150,34,TSnow,FColor(206,216,226),s*313);}

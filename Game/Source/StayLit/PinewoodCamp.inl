@@ -28,7 +28,7 @@ struct FPinewoodBuilder:FMapBuilder {
   }
   // The great chimney is all that stands clear of the roof.
   Chimney(FVector(-820,120,H),620);Embers(FVector(-560,-160,2+Lift),340,26,true);if(auto Fire=TorchFlame(Root,At(FVector(-620,-220,60)))){Fire->SetCullDistance(6000);FireColumn(Root,At(FVector(-620,-220,90)),1.5f);}Noise(FAtmosphere::Fire,FVector(-600,-200,60));
-  for(int i=0;i<14;i++)Stain(i%3?GAsh:GSoot,FVector(R.FRandRange(-900,900),R.FRandRange(-440,300),H),R.FRandRange(240,460),R.FRandRange(200,340),i*37,i%3?FColor(56,52,48):FColor(12,10,9));Strew({-940,-440,940,300},H+.6f,34,{LRubble,LSplinter,LSplinter});
+  for(int i=0;i<14;i++)Stain(i%3?GAsh:GSoot,FVector(R.FRandRange(-900,900),R.FRandRange(-440,300),H),R.FRandRange(240,460),R.FRandRange(200,340),i*37,i%3?FColor(24,23,22):FColor(12,10,9));Strew({-940,-440,940,300},H+.6f,34,{LRubble,LSplinter,LSplinter});
   Cache(FVector(300,-60,H));Check(FVector(300,-60,H));
  }
  void Sawmill(){
@@ -50,9 +50,9 @@ struct FPinewoodBuilder:FMapBuilder {
    // Sawdust heaped under the benches, still smouldering in the middle.
    for(int i=0;i<3;i++)Mound(260-i*40,170,46,TAsh,FColor(170,120,78),i*300.f);
    for(int i=0;i<4;i++)Swing(FVector(-820+i*420,-90+i*40,H-40),0,4,.5f,[&](){for(int k=0;k<8;k++)Tube(TRust,FVector(0,0,-k*24),FVector(0,0,-k*24-18),3.2f,3.2f,5,FColor(80,62,48),false);Tube(TRust,FVector(0,0,-200),FVector(18,0,-226),5,3,6,FColor(80,62,48));});
-   Light(FVector(-560,60,330),FColor(255,150,80),1100,3600,1,2);Light(FVector(800,-60,470),FColor(255,120,60),1000,3000,1,4);Embers(FVector(-160,-260,1),260,20,false);Noise(FAtmosphere::Creak,FVector(0,0,300));Strew({-Ix+60,-Iy+60,Ix-60,Iy-60},.6f,60,{LSplinter,LSplinter,LRubble,LCans});for(int i=0;i<9;i++)Stain(i%2?GAsh:GDirt,FVector(R.FRandRange(-.4f,.4f)*W,R.FRandRange(-.4f,.3f)*D,0),260,220,i*47,i%2?FColor(60,56,52):FColor(18,14,12));
+   Light(FVector(-560,60,330),FColor(255,150,80),1100,3600,1,2);Light(FVector(800,-60,470),FColor(255,120,60),1000,3000,1,4);Embers(FVector(-160,-260,1),260,20,false);Noise(FAtmosphere::Creak,FVector(0,0,300));Strew({-Ix+60,-Iy+60,Ix-60,Iy-60},.6f,60,{LSplinter,LSplinter,LRubble,LCans});for(int i=0;i<9;i++)Stain(i%2?GAsh:GDirt,FVector(R.FRandRange(-.4f,.4f)*W,R.FRandRange(-.4f,.3f)*D,0),260,220,i*47,i%2?FColor(25,24,23):FColor(18,14,12));
   }
-  {FTurn Top(*this,FVector(0,0,H+Lift),0);for(int s:{-1,1})Rail(FVector(625+s*70,Iy-190,0),FVector(625+s*70,Iy-60,0),Beam);Cache(FVector(-800,200,0));Check(FVector(-400,200,0));Strew({-1000,-450,1000,450},.6f,16,{LRubble,LSplinter});for(int i=0;i<6;i++)Stain(GAsh,FVector(R.FRandRange(-900,900),R.FRandRange(-400,400),0),420,320,i*31,FColor(60,56,52));}
+  {FTurn Top(*this,FVector(0,0,H+Lift),0);for(int s:{-1,1})Rail(FVector(625+s*70,Iy-190,0),FVector(625+s*70,Iy-60,0),Beam);Cache(FVector(-800,200,0));Check(FVector(-400,200,0));Strew({-1000,-450,1000,450},.6f,16,{LRubble,LSplinter});for(int i=0;i<6;i++)Stain(GAsh,FVector(R.FRandRange(-900,900),R.FRandRange(-400,400),0),420,320,i*31,FColor(25,24,23));}
   FTurn Front(*this,FVector(0,-D*.5,0),0);Words(FVector(-420,-20,400),TEXT("HALLORAN TIMBER CO."),44,FColor(180,160,130));
  }
  // Three storeys of open stairs with a glass cabin on top.
@@ -109,7 +109,7 @@ struct FPinewoodBuilder:FMapBuilder {
   FTurn Floor(*this,FVector((Q.X0+Q.X1)*.5,(Q.Y0+Q.Y1)*.5,-Deep),0);
   for(int i=0;i<4;i++){FTurn T(*this,FVector(-160+(i%2)*430,-150+(i/2)*440,0),i*76+20);Tent();}BurnBarrel(FVector(60,70,0),true);Skeleton(FVector(140,-10,.6),60);Sandbags(FVector(420,330,0),14,260);Wire(FVector(-300,560,0),FVector(60,590,0));Cache(FVector(-380,420,0));Cache(FVector(760,-120,0));Check(FVector(0,300,0));Entry(FVector(-420,-160,0));Entry(FVector(300,620,0));
   Prop(TEXT("loader"),FVector(640,60,0),188,.82f,FColor(206,150,62));{FTurn C2(*this,FVector(-700,300,0),20);Prop(TEXT("compressor"),FVector::ZeroVector,0,1.1f,Worn());Model(TEXT("pick"),FVector(60,30,2),70,1,Worn(),FRotator(0,0,88));}
-  Heap(FVector(-60,-560,0),460,220,90,TRock,Rock);Strew({-900,-780,900,780},.6f,60,{LRubble,LRubble,LCans,LPaper,LBone});for(int i=0;i<9;i++)Stain(i%3?GAsh:GPuddle,FVector(R.FRandRange(-560,800),R.FRandRange(-440,700),0),420,320,i*40,i%3?FColor(58,55,51):FColor(16,14,12));Stain(GDrag,FVector(260,-240,0),200,560,-30,Gore);Floodlight(FVector(860,560,0),-140,true);
+  Heap(FVector(-60,-560,0),460,220,90,TRock,Rock);Strew({-900,-780,900,780},.6f,60,{LRubble,LRubble,LCans,LPaper,LBone});for(int i=0;i<9;i++)Stain(i%3?GAsh:GPuddle,FVector(R.FRandRange(-560,800),R.FRandRange(-440,700),0),420,320,i*40,i%3?FColor(24,23,22):FColor(16,14,12));Stain(GDrag,FVector(260,-240,0),200,560,-30,Gore);Floodlight(FVector(860,560,0),-140,true);
  }
  TArray<FTownRect> Gates;                    // where tunnels leave the quarry
  void Floodlight(FVector P,float Yaw,bool On){
@@ -210,7 +210,7 @@ struct FPinewoodBuilder:FMapBuilder {
  void Land(){
   const double E=Edge+300;Floor(E);for(double X=-E;X<E-1;X+=2450)Earth({X,-E,FMath::Min(X+2450,E),E},0,X>-1500?TEXT("Ash"):TEXT("Dirt"));
   R.Initialize(77);for(int i=0;i<620;i++){const FVector P(R.FRandRange(-Edge,Edge),R.FRandRange(-Edge,Edge),1.2f);const float S=R.FRandRange(260,680),Yaw=R.FRandRange(0,360);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,220);if(Hole)continue;const double B=Burn(P.X,P.Y);
-   if(B>.4){Stain(i%4==0?GSoot:GAsh,P,S,S*.7f,Yaw,i%4==0?FColor(8,7,7):FColor(50,46,43));if(i%3==0)Drop(LSplinter,P,1.2f);if(i%11==0)Drop(LBone,P);if(i%6==0)Embers(P,170,9,false);}
+   if(B>.4){Stain(i%4==0?GSoot:GAsh,P,S,S*.7f,Yaw,i%4==0?FColor(8,7,7):FColor(21,20,19));if(i%3==0)Drop(LSplinter,P,1.2f);if(i%11==0)Drop(LBone,P);if(i%6==0)Embers(P,170,9,false);}
    else{Stain(GDirt,P,S,S*.7f,Yaw,FColor(20,17,12));if(i%3)Drop(i%2?LWeed:LLeaf,P,1.2f);}}
   // Beds of coals where whole trees went down, and roots burnt out of the ground.
   for(const FVector& P:{FVector(1500,300,0),FVector(3900,-300,0),FVector(3700,2300,0),FVector(1750,3700,0),FVector(420,1350,0),FVector(2600,-3900,0),FVector(3950,-3200,0)}){FOwn Own(*this,P);Stain(GSoot,P+FVector(0,0,1),560,460,R.FRandRange(0,360),FColor(6,5,5));Embers(P,360,46,true);Model(R.FRand()<.5f?TEXT("roots_flat"):TEXT("roots"),P+FVector(60,0,-10),R.FRandRange(0,360),.7f,FColor(70,62,58));for(int k=0;k<5;k++)Model(R.FRand()<.5f?TEXT("branch_a"):TEXT("branch_b"),P+FVector(R.FRandRange(-160,160),R.FRandRange(-160,160),1),R.FRandRange(0,360),1.2f,FColor(80,72,68));Noise(FAtmosphere::Fire,P+FVector(0,0,40));}
