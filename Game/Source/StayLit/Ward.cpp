@@ -1635,11 +1635,11 @@ void ARunner::Tick(float Dt){
  bool Assist=Life>0&&Menu==0&&Held(EKeys::V);
  if(Assist!=LastAssist){Use(Assist?60:61,FRotator::ZeroRotator);LastAssist=Assist;}
  if(Life<=0){
-  Menu=0;View->SetVisibility(false,true);
+  Menu=0;if(View->GetVisibleFlag())View->SetVisibility(false,true);
   EyeHeight=FMath::FInterpTo(EyeHeight,26,Dt,5);Eye->SetRelativeLocation(FVector(0,0,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
   Eye->SetWorldRotation(FMath::RInterpTo(Eye->GetComponentRotation(),FRotator(6,PC->GetControlRotation().Yaw,58),Dt,4));
   return;
- }View->SetVisibility(true,true);
+ }if(!View->GetVisibleFlag())View->SetVisibility(true,true); // passing it on rebuilds every piece of the weapon, changed or not
  LootFor=FMath::Max(0.f,LootFor-Dt);
  if(Press(EKeys::E)){
   if(Menu==3){Menu=0;return;}

@@ -63,7 +63,9 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  }
  const float Wind=(Map==3?1.3f+1.4f*Whiteout:1.f)*FMath::Lerp(1.f,.45f,Cover)*(1+.6f*FMath::PerlinNoise1D(Clock*.23f));
  for(auto& S:Swings){
-  auto C=S.C.Get();if(!C||FVector::DistSquared(C->GetComponentLocation(),Eye)>FMath::Square(4600.))continue;
+  auto C=S.C.Get();if(!C)continue;const double Off=FVector::DistSquared(C->GetComponentLocation(),Eye);if(Off>FMath::Square(3600.))continue;
+  // Moving one costs the frame a transform for each of its meshes, so only those in view swing, the far ones on every third frame.
+  if(Off>FMath::Square(1400.)&&(GFrameCounter+int32(S.Seed*7))%3)continue;auto Seen=C->GetNumChildrenComponents()?Cast<UPrimitiveComponent>(C->GetChildComponent(0)):nullptr;if(Seen&&!Seen->WasRecentlyRendered(.25f))continue;
   const float T=(Clock+S.Seed)*S.Rate*2.2f,A=S.Amp*Wind;FRotator Q=S.Base;
   if(S.Mode==2)Q.Yaw+=A*3*FMath::Sin(T*.5f);else if(S.Mode==1)Q=(S.Base.Quaternion()*FRotator(0,0,A*FMath::Sin(T)).Quaternion()).Rotator();
   else Q=(S.Base.Quaternion()*FRotator(A*FMath::Sin(T)*.6f,A*.4f*FMath::Sin(T*.31f),A*FMath::Sin(T*.83f+1)).Quaternion()).Rotator();

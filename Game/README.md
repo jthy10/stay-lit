@@ -134,7 +134,7 @@ The uncooked project runs these with UnrealEditor-Cmd -game -NullRHI in seconds.
 
 Offer() and ARunner::Buy() in Ward.cpp hold the whole economy: payouts, prices and what the crate sells; wave timing is in AField there too. HordeTarget() in Ward.h sets wave sizes. Add -Loadout to a -LitTest run to start with every gun.
 
-Source/StayLit/Baked.inl bakes the geometry of each district to Nanite meshes in Content/Night/Baked. Drawn at run time, the same pieces overflowed the engine's non-Nanite shadow queue. The map code stays the source of truth: a baked mesh is used only while it matches the piece the code describes, checked against Content/Ward/Baked<N>.txt. After changing a district or the kit, the log says "baked piece ... is out of date" and that piece is drawn the old way until you bake again. Delete Content/Night/Baked/District<N>_* first, then run one district at a time:
+Source/StayLit/Baked.inl bakes the geometry of each district to Nanite meshes in Content/Night/Baked. Drawn at run time, the same pieces overflowed the engine's non-Nanite shadow queue. The map code stays the source of truth: a baked mesh is used only while it matches the piece the code describes, checked against Content/Ward/Baked<N>.txt. Pipeline/Maps/clear_fronts.py cut the leftovers of the original street out of the first Blackridge meshes; run it again only if those meshes are ever restored. After changing a district or the kit, the log says "baked piece ... is out of date" and that piece is drawn the old way until you bake again. Delete Content/Night/Baked/District<N>_* first, then run one district at a time:
 
     UnrealEditor-Cmd StayLit.uproject /Game/Night/DriveIn -game -NullRHI -Arena=6 -BakeTown
 
