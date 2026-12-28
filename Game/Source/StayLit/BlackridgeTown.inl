@@ -15,6 +15,7 @@ struct FTownLot {
  int32 Kind=LShop,Seed=0;
  bool OpenLeft=true,OpenRight=true,Shallow=false;
  bool Enter=false;                        // rooms inside, or a solid block
+ int32 Trade=0,Title=0;                   // line of business, or the way a home is laid out; how many share it
  int32 Levels=2,Hand=1,Left=0,Right=0;    // Left, Right: level+1 of a hole knocked through to the neighbour
 };
 struct FTownPlan {
@@ -31,6 +32,14 @@ static double TownSetback(double Road){return Road==-400?1150:500;}
 // Existing gas stations with their forecourts.
 static const FTownRect TownStations[]={{5850,5200,7560,6780},{-8250,5200,-6550,6780},{5650,-7700,7200,-5840},{-8345,-7700,-6800,-5840}};
 static const FTownRect TownSquare{750,5200,4200,7700},TownMarket{-4200,-7700,-1550,-5200},TownChurch{-8200,750,-5200,4200},TownMill{5200,-4200,7700,-1550},TownHospital{-8200,-4200,-5200,-1550};
+
+// Each part of town has its own light, its own trades and its own landmark.
+enum EQuarter{QHomes,QSquare,QMarket,QChurch,QMill,QHospital};
+static const FVector2D QuarterMid[]={{0,0},{2475,6450},{-2875,-6450},{-6700,2475},{6450,-2875},{-6700,-2875}};
+static int Quarter(double X,double Y){int Best=QHomes;double Near=3400;for(int i=1;i<6;i++){const double D=FVector2D::Distance(QuarterMid[i],FVector2D(X,Y));if(D<Near){Near=D;Best=i;}}return Best;}
+static FColor QuarterGlow(double X,double Y){static const FColor C[]={FColor(255,184,122),FColor(255,170,86),FColor(255,140,58),FColor(196,190,255),FColor(255,118,34),FColor(186,226,255)};return C[Quarter(X,Y)];}
+static constexpr int Trades=24;
+static bool TradeSuits(int Zone,int Trade){static const uint32 Fits[]={0x40449,0x51044u|1u<<22|1u<<20|1u<<5,1u<<2|1u<<3|1u<<0|1u<<15|1u<<10,1u<<13|1u<<9|1u<<20|1u<<12,1u<<4|1u<<23|1u<<14|1u<<11,1u<<1|1u<<21|1u<<13|1u<<16};return ((Fits[Zone]>>Trade)&1)!=0;}
 
 static FTownPlan MakeTownPlan(){
  FTownPlan Plan;
@@ -128,6 +137,11 @@ static FTownPlan MakeTownPlan(){
  for(auto& L:Plan.Lots){
   const bool Turned=FMath::RoundToInt(L.Yaw/90)%2!=0,Edge=FMath::Max(FMath::Abs(L.C.X),FMath::Abs(L.C.Y))>11400;const double W=2*(Turned?L.H.Y:L.H.X),D=2*(Turned?L.H.X:L.H.Y);
   L.Hand=R.FRand()<.5f?-1:1;L.Levels=L.Kind==LHouse?(R.FRand()<.66f?2:1):R.FRand()<(L.Shallow?.5f:.38f)?3:2;const float Odds=R.FRand();
+  if(L.Kind==LShop||L.Kind==LHouse){ // the trade whose nearest rival is farthest away
+   const int Count=L.Kind==LShop?Trades:8;const int Zone=Quarter(L.C.X,L.C.Y);double Top=-1e9;int Same[Trades]={};double Near[Trades];for(double& N:Near)N=9000;
+   for(const auto& O:Plan.Lots){if(&O==&L)break;if(O.Kind!=L.Kind)continue;Same[O.Trade]++;Near[O.Trade]=FMath::Min(Near[O.Trade],FVector2D::Distance(O.C,L.C));}
+   for(int t=0;t<Count;t++){const double Score=Near[t]-Same[t]*170+(L.Kind==LShop&&TradeSuits(Zone,t)?1300:0)+double((uint32(L.Seed)>>(t%20))&511);if(Score>Top){Top=Score;L.Trade=t;}}L.Title=Same[L.Trade];
+  }
   L.Enter=!Edge&&(L.Kind==LHouse?W>=560&&D>=600&&Odds<.60f:L.Kind==LShop?W>=560&&D>=430&&Odds<.74f:L.Kind!=LShed);
  }
  for(int i=0;i+1<Plan.Lots.Num();i++){
@@ -160,15 +174,21 @@ static bool TownRoad(double X,double Y){
 
 struct FTownBuilder:FMapBuilder {
  static constexpr double Sewer=320; // floor of the drains and of every cellar joined to them
+ static const TCHAR* Family(int I){static const TCHAR* N[]={TEXT("HOLLIS"),TEXT("PIKE"),TEXT("ASHDOWN"),TEXT("MERCER"),TEXT("VANCE"),TEXT("TULLY"),TEXT("GRADY"),TEXT("OSWALD"),TEXT("BECK"),TEXT("LARKIN"),TEXT("MOSS"),TEXT("HARGROVE"),TEXT("DUNNE"),TEXT("CALLOWAY"),TEXT("REED"),TEXT("STROUD"),TEXT("KESSLER"),TEXT("WHITLOCK"),TEXT("NASH"),TEXT("ORR"),TEXT("PRUITT"),TEXT("SAYER"),TEXT("TATE"),TEXT("WYNN"),TEXT("ABBOTT"),TEXT("COLE"),TEXT("FENN"),TEXT("GARNER"),TEXT("IVES")};return N[I%29];}
+ static FString ShopName(const FTownLot& L){
+  static const TCHAR* First[Trades][3]={{TEXT("GENERAL STORE"),TEXT("CORNER PROVISIONS"),TEXT("RIDGE GROCERY")},{TEXT("PHARMACY"),TEXT("COUNTY DRUG"),TEXT("APOTHECARY")},{TEXT("BAKERY"),TEXT("MORNING BREAD"),TEXT("THE OVEN DOOR")},{TEXT("BUTCHER"),TEXT("PRIME CUTS"),TEXT("SMOKEHOUSE")},{TEXT("HARDWARE"),TEXT("NAIL & TIMBER"),TEXT("RIDGE TOOLS")},{TEXT("BLACKRIDGE INN"),TEXT("THE PINES HOTEL"),TEXT("TRAVELLERS REST")},{TEXT("POST OFFICE"),TEXT("PARCEL DEPOT"),TEXT("TELEGRAPH OFFICE")},{TEXT("BARBER"),TEXT("SHARP & SHAVE"),TEXT("THE GOOD CUT")},{TEXT("TAILOR"),TEXT("NEEDLE & THREAD"),TEXT("SUNDAY SUITS")},{TEXT("BOOKS"),TEXT("THE LAST PAGE"),TEXT("LENDING LIBRARY")},{TEXT("DINER"),TEXT("THE BLUE PLATE"),TEXT("NIGHT OWL CAFE")},{TEXT("PAWN SHOP"),TEXT("CASH & LOAN"),TEXT("SECOND CHANCE")},
+   {TEXT("CLOCKMAKER"),TEXT("TIME & TIDE"),TEXT("WATCH REPAIR")},{TEXT("FUNERAL HOME"),TEXT("CHAPEL OF REST"),TEXT("MONUMENTS")},{TEXT("TAVERN"),TEXT("THE LOGGERS ARMS"),TEXT("THE BLACK STAG")},{TEXT("DRY GOODS"),TEXT("FEED & SEED"),TEXT("THE STOCKROOM")},{TEXT("LAUNDRY"),TEXT("SUDS"),TEXT("WHITE LINEN")},{TEXT("TOYS"),TEXT("THE TIN SOLDIER"),TEXT("DOLL HOSPITAL")},{TEXT("SHERIFF"),TEXT("COUNTY JAIL"),TEXT("DEPUTY OFFICE")},{TEXT("PHOTO STUDIO"),TEXT("PORTRAITS"),TEXT("CAMERA HOUSE")},{TEXT("ANTIQUES"),TEXT("OLD THINGS"),TEXT("THE ATTIC")},{TEXT("DENTIST"),TEXT("PAINLESS DENTAL"),TEXT("EYE CLINIC")},{TEXT("BANK"),TEXT("RIDGE SAVINGS"),TEXT("FARMERS TRUST")},{TEXT("RADIO REPAIR"),TEXT("VALVES & WIRE"),TEXT("TELEVISION")}};
+  static const TCHAR* Short[Trades]={TEXT("GROCERY"),TEXT("DRUGS"),TEXT("BREAD"),TEXT("MEATS"),TEXT("TOOLS"),TEXT("ROOMS"),TEXT("PARCELS"),TEXT("BARBERS"),TEXT("TAILORS"),TEXT("BOOKS"),TEXT("CAFE"),TEXT("LOANS"),TEXT("CLOCKS"),TEXT("& SONS UNDERTAKERS"),TEXT("BAR"),TEXT("DRY GOODS"),TEXT("WASH HOUSE"),TEXT("TOYS"),TEXT("SECURITY"),TEXT("PHOTOS"),TEXT("CURIOS"),TEXT("DENTAL"),TEXT("SAVINGS"),TEXT("RADIO")};
+  return L.Title<3?FString(First[L.Trade][L.Title]):FString(Family(L.Title*7+L.Trade*5))+(L.Trade==13?TEXT(" "):TEXT("'S "))+Short[L.Trade];
+ }
  // ---- building types ---------------------------------------------------------
  void Shop(const FTownLot& L,float W,float D){
-  static const TCHAR* Names[]={TEXT("GENERAL STORE"),TEXT("PHARMACY"),TEXT("BAKERY"),TEXT("BUTCHER"),TEXT("HARDWARE"),TEXT("BLACKRIDGE INN"),TEXT("POST OFFICE"),TEXT("BARBER"),TEXT("TAILOR"),TEXT("BOOKS"),TEXT("DINER"),TEXT("PAWN SHOP"),TEXT("CLOCKMAKER"),TEXT("FUNERAL HOME"),TEXT("TAVERN"),TEXT("DRY GOODS"),TEXT("LAUNDRY"),TEXT("TOYS"),TEXT("SHERIFF"),TEXT("PHOTO STUDIO"),TEXT("ANTIQUES"),TEXT("DENTIST"),TEXT("BANK"),TEXT("RADIO REPAIR")};
   static const int Uses[]={RShop,RWard,RMess,RMess,RWorks,RBed,ROffice,RShop,RWorks,RShop,RMess,RStore,RWorks,RMorgue,RMess,RStore,RBath,RShop,RBunk,ROffice,RStore,RWard,ROffice,RLab};
   static const FColor Bricks[]={FColor(214,200,192),FColor(168,150,146),FColor(196,164,136),FColor(140,134,140),FColor(226,206,176)};
   static const FColor Renders[]={FColor(168,158,138),FColor(134,146,140),FColor(158,126,104),FColor(120,124,134)};
   static const FColor Accents[]={FColor(110,34,30),FColor(34,66,62),FColor(42,50,78),FColor(104,78,36),FColor(56,44,52)};
   static const FColor Papers[]={FColor(142,146,126),FColor(150,128,104),FColor(112,130,132),FColor(148,140,122),FColor(126,104,96)};
-  const float Pick=R.FRand();const int Wall=Pick<.58f?TBrick:Pick<.84f?TPlaster:TSiding,Trade=L.Seed%UE_ARRAY_COUNT(Names);
+  const float Pick=R.FRand();const int Wall=Pick<.58f?TBrick:Pick<.84f?TPlaster:TSiding,Trade=L.Trade;
   const FColor T=Wall==TBrick?Bricks[R.RandRange(0,4)]:Renders[R.RandRange(0,3)],Accent=Accents[R.RandRange(0,4)],Stone(134,128,116);
   FBuild B;B.W=W;B.D=D;B.Levels=L.Levels;B.Hand=L.Hand;B.Closed=!L.Enter;B.Joined[1]=!L.OpenRight;B.Joined[3]=!L.OpenLeft;
   B.S.Out=Wall;B.S.To=T;B.S.In=R.FRand()<.2f?TBrick:TPeel;B.S.Ti=Papers[R.RandRange(0,4)];B.S.Trim=Stone;B.S.Frame=R.FRand()<.5f?Accent:FColor(150,142,126);
@@ -190,15 +210,26 @@ struct FTownBuilder:FMapBuilder {
    FTurn Front(*this,FVector(0,-D*.5,0),0);
    for(int S:{-1,1}){Trim(TConcrete,FVector(S*(W*.5-15),-9,132),FVector(30,20,264),Stone);Trim(TConcrete,FVector(S*(W*.5-15),-12,14),FVector(40,28,28),Stone);}
    Trim(TWood,FVector(0,-13,270),FVector(W-4,28,50),Accent);Trim(TConcrete,FVector(0,-20,300),FVector(W+2,42,10),Stone);
-   Words(FVector(0,-29,270),Names[Trade],FMath::Min(40.f,W*.055f),FColor(206,186,142));Grime(GRust,R.FRandRange(-.3f,.3f)*W,236,160,120,Rusty,29);Grime(GStreak,R.FRandRange(-.3f,.3f)*W,262,W*.5f,70,Streak,28);
-   if(R.FRand()<.42f&&!Escape)Awning(0,246,W-90,Accent);
+   { // four ways to letter a shop front
+    const FString Name=ShopName(L);const int Style=(L.Seed>>7)%4;const float Size=FMath::Min(38.f,(W-90)/(Name.Len()*.56f));static const FColor Neon[]={FColor(255,86,52),FColor(255,176,84),FColor(96,220,255),FColor(120,255,170)};
+    if(Style==1){Trim(TMetal,FVector(0,-29,270),FVector(FMath::Min(W-30,WordWidth(Name,Size)+70),4,46),Mix(Accent,.55f));Words(FVector(0,-31.4f,270),Name,Size,FColor(214,206,180),0,SFresh);}
+    else if(Style==2){const bool On=L.Enter&&(L.Seed>>11)%5<3;const FColor N=Neon[(L.Seed>>9)%4];for(int e:{-1,1})Box(TMetal,FVector(0,-31,270+e*19),FVector(WordWidth(Name,Size)+40,5,3),FColor(40,40,42));Words(FVector(0,-30,270),Name,Size,On?N:Mix(N,.4f),0,On?SLit:SPaint);if(On)Light(FVector(0,-74,250),N,620,1500,.5f,(L.Seed>>13)%3?0:2);}
+    else if(Style==3){FTurn S(*this,FVector(0,-26,0),0);const float Sz=FMath::Min(30.f,(W-150)/(Name.Len()*.56f));Board(FVector(0,0,274),Name,Sz,FColor(212,196,152),Mix(Accent,.8f),TWood,FString::Printf(TEXT("EST. 19%02d"),4+(L.Seed>>5)%58));}
+    else Words(FVector(0,-27.6f,270),Name,Size,FColor(206,186,142));
+   }Grime(GRust,R.FRandRange(-.3f,.3f)*W,236,160,120,Rusty,29);Grime(GStreak,R.FRandRange(-.3f,.3f)*W,262,W*.5f,70,Streak,28);
+   const bool Shade1=R.FRand()<.42f&&!Escape;if(Shade1)Awning(0,246,W-90,Accent);
+   if(!Escape&&W>620){ // what the shop left on its step
+    static const TCHAR* Goods[Trades]={TEXT("cask"),TEXT("wheelchair"),TEXT("crate_long"),TEXT("crate_b"),TEXT("ladder"),TEXT("suitcase"),TEXT("bin_clean"),TEXT("barber"),TEXT("dresser"),TEXT("bookshelf"),TEXT("coffee"),TEXT("cabinet"),TEXT("clock"),TEXT("grave_slab"),TEXT("cask_old"),TEXT("crate_a"),TEXT("handtruck"),TEXT("table_long"),TEXT("barrier"),TEXT("sofa"),TEXT("sideboard"),TEXT("chair_school"),TEXT("filing"),TEXT("tv_wood")};
+    const TCHAR* G=Goods[Trade];const FVector S=PropSize(G);const float X=(DoorX>1?-1:1)*(W*.5f-52-S.X*.5f);if(FMath::Abs(X-DoorX)>S.X*.5f+130)Prop(G,FVector(X,-S.Y*.5f-34,0),180,1,FColor(214,208,198),TEXT("Wood"));
+   }
+   if((L.Seed>>15)%3==0&&!Shade1)Pour(FVector(-(W*.5f-R.FRandRange(60,90)),-50,H-8),R.FRandRange(40,96),H-10);
    if(R.FRand()<.5f){const float X=(R.FRand()<.5f?-1:1)*(W*.5-46);Tube(TMetal,FVector(X,-4,372),FVector(X,-104,372),2.5,2.5,5,FColor(40,40,38),false);const FColor C=Accent;Swing(FVector(X,-62,370),0,4.5f,.9f,[&](){for(int e:{-1,1})Tube(TMetal,FVector(0,e*28,0),FVector(0,e*28,-12),1,1,4,FColor(40,40,38),false);Box(TWood,FVector(0,0,-39),FVector(6,76,54),C,130);});if(R.FRand()<.4f)Noise(FAtmosphere::Creak,FVector(X,-62,340));}
    for(int S=2;S<B.Levels;S++)Trim(TConcrete,FVector(0,-9,S*300),FVector(W,20,12),Stone);
    Trim(TConcrete,FVector(0,-15,H-16),FVector(W+4,32,20),Stone);Trim(TConcrete,FVector(0,-21,H+2),FVector(W+4,46,12),Stone);
    for(int i=0;i<int(W/62);i++)if(R.FRand()<.92f)Trim(TConcrete,FVector(-W*.5+31+i*62,-11,H-34),FVector(20,22,16),Stone);
    Tube(TMetal,FVector(W*.5-40,-12,0),FVector(W*.5-40,-12,H-30),6,6,6,FColor(62,62,58),false);Grime(GRust,W*.5f-40,H*.5f,70,H*.7f,Rusty);
    if(Escape)FireEscape(Ex,B);
-   if(L.Enter&&R.FRand()<.3f)Barricade(FVector((DoorX>=0?-1:1)*W*.3f,-110,0),R.FRandRange(-10,10),220);
+   if(L.Enter&&W<=620&&R.FRand()<.4f)Barricade(FVector((DoorX>=0?-1:1)*W*.3f,-110,0),R.FRandRange(-10,10),220);
   }
   for(int S:{-1,1})if(S<0?L.OpenLeft:L.OpenRight){FTurn Side(*this,FVector(S*W*.5,0,0),S*90);Trim(TConcrete,FVector(0,-7,H-8),FVector(D,16,18),Stone);if(R.FRand()<.5f)Fixture(R.FRandRange(-.3f,.3f)*D,R.FRand()<.5f?430.f:150.f);Tube(TMetal,FVector(-D*.5f+30,-10,0),FVector(-D*.5f+30,-10,H),5,5,6,FColor(70,66,60),false);}
   if(FMath::Max(FMath::Abs(L.C.X),FMath::Abs(L.C.Y))<11400){
@@ -226,7 +257,7 @@ struct FTownBuilder:FMapBuilder {
   const int Wall=R.FRand()<.72f?TSiding:R.FRand()<.5f?TBrick:TPlaster;const FColor T=Walls[R.RandRange(0,5)],Roof=Roofs[R.RandRange(0,2)],Frame(166,160,146);
   static const FColor Shut[]={FColor(56,72,66),FColor(88,42,36),FColor(46,52,72),FColor(90,76,52)};ShutterTint=Shut[R.RandRange(0,3)];
   FBuild B;B.W=Bw;B.D=Bd;B.Levels=L.Levels;if(L.Enter&&!HasFlight(B))B.Levels=1;B.Hand=L.Hand;B.Closed=!L.Enter;B.Roof=1;B.Pane=230;B.S.Out=Wall;B.S.To=T;B.S.Ti=Papers[R.RandRange(0,3)];B.S.Frame=Frame;B.S.Trim=Frame;
-  B.Rooms[0]=RHome;B.Rooms[1]=RBed;B.Cellar=R.FRand()<.5f?RCamp:RStore;B.Deep=L.Enter&&HasFlight(B)&&R.FRand()<.5f?300:0;B.Broken=.26f;
+  {static const int Down[]={RHome,RMess,RHome,RCamp,RBunk,RMess,RHome,RBed},Upper[]={RBed,RBed,ROffice,RBed,RHome,RStore,RWorks,RHome};B.Rooms[0]=Down[L.Trade];B.Rooms[1]=Upper[L.Trade];if(L.Trade==1||L.Trade==5){B.FloorM=TTile;B.FloorT=FColor(126,120,104);}}B.Cellar=R.FRand()<.5f?RCamp:RStore;B.Deep=L.Enter&&HasFlight(B)&&R.FRand()<.5f?300:0;B.Broken=.26f;
   const float H=B.Levels*300+Lift,Rise=Bd*.5f*1.07f,Bx=R.FRandRange(-1,1)*(W-Bw)*.5f*.7f,DoorX=0;
   B.Ways[0][0].Add({DoorX,L.Enter?174.f:122.f,0,226,L.Enter?WayDoor:WayShut});if(L.Enter){const int S=B.Hand>0?1:3;B.Ways[S][0].Add({(S==1?-1.f:1.f)*Bd*.12f,174,0,226,R.FRand()<.4f?WayBreach:WayDoor});if(!HasFlight(B))B.Ways[2][0].Add({float(B.Hand*(Bw*.5-24)*.46),174,0,226,WayDoor});}
   Quad(TYard,FVector(-W*.5,-D*.5,1.5),FVector(W*.5,-D*.5,1.5),FVector(W*.5,D*.5,1.5),FVector(-W*.5,D*.5,1.5),FColor(206,206,196),420);
@@ -241,7 +272,7 @@ struct FTownBuilder:FMapBuilder {
     // The porch roof is a ledge: step out of an upstairs window, then drop to the yard.
     Slab({-Pw*.5-14,-Pd-16,Pw*.5+14,-1},262,{},TShingle,Roof,TWood,FColor(96,84,68),14);Trim(TWood,FVector(0,-Pd-17,252),FVector(Pw+30,8,24),Frame);
     if(R.FRand()<.30f){Swing(FVector(50,-Pd*.5,246),0,5,1.3f,[&](){Tube(TMetal,FVector::ZeroVector,FVector(0,0,-16),.8f,.8f,4,FColor(40,38,34),false);Box(TGlow,FVector(0,0,-24),FVector(12,12,16),FColor(255,170,84));});Light(FVector(50,-Pd*.6f,205),FColor(255,158,80),560,900,.5f,1);}
-    if(R.FRand()<.4f)Stain(GDrag,FVector(DoorX,-Pd,6),110,260,0,Gore);
+    if(R.FRand()<.4f)Stain(GDrag,FVector(DoorX,-Pd,6),110,260,0,Gore);if((L.Seed>>9)%3==0)Pour(FVector(((L.Seed>>12)&1?-1:1)*(Pw*.5f-70),-Pd-24,256),90,250);
    }
    Chimney(FVector((R.FRand()<.5f?-1:1)*Bw*.34f,Bd*.12f,H+Rise*.35f),Rise*.65f+90);
   }
@@ -249,6 +280,10 @@ struct FTownBuilder:FMapBuilder {
    const float Z=-D*.5+16,GateX=Bx+DoorX;Fence(FVector(-W*.5+8,Z,0),FVector(GateX-90,Z,0),false);Fence(FVector(GateX+90,Z,0),FVector(W*.5-8,Z,0),false);
    Quad(TCobble,FVector(GateX-55,-D*.5,2.5),FVector(GateX+55,-D*.5,2.5),FVector(GateX+55,Front-120,2.5),FVector(GateX-55,Front-120,2.5),FColor(170,166,158),300);
    Box(TWood,FVector(GateX+118,Z-16,52),FVector(8,8,104),FColor(120,108,90));Box(TMetal,FVector(GateX+118,Z-18,112),FVector(22,42,24),Shade(FColor(96,104,108)));
+   {const FString Who=Family(L.Seed>>4);Words(FVector(GateX+129.6f,Z-18,113),FString::FromInt(2+(L.Seed>>8)%197),15,FColor(200,190,160),90,SFresh);Box(TWood,FVector(GateX+118,Z-21,82),FVector(WordWidth(Who,12)+16,3,17),FColor(116,98,76),130);Words(FVector(GateX+118,Z-23,82),Who,12,FColor(210,200,172));}
+   {static const TCHAR* Left[]={TEXT("bench_red"),TEXT("tyre"),TEXT("stump"),TEXT("bin"),TEXT("wheelchair"),TEXT("stump_b"),TEXT("genset"),TEXT("chair")};const TCHAR* G=Left[L.Trade];const float E=GateX>0?-1:1;Prop(G,FVector(E*(W*.5f-PropSize(G).X*.5f-34),-D*.5f+84,0),R.FRandRange(150,210),1,FColor(206,200,190),TEXT("Wood"));}
+   if(D-(Front+D*.5f)-Bd>170&&L.Trade%2){const float Y=Front+Bd+110;for(int e:{-1,1}){Tube(TWood,FVector(e*W*.32f,Y,0),FVector(e*W*.32f,Y,206),5,4,7,FColor(98,80,62));Box(TWood,FVector(e*W*.32f,Y,196),FVector(8,84,8),FColor(98,80,62));Solid(FVector(e*W*.32f,Y,100),FVector(14,14,200),0,TEXT("Wood"));}
+    for(int s:{-1,1})Tube(TDark,FVector(-W*.32f,Y+s*34,198),FVector(W*.32f,Y+s*34,198),.7f,.7f,4,FColor(150,146,130),false);for(int k=0;k<3;k++){const FColor C=Shade(k%2?FColor(150,144,126):FColor(96,108,122));Swing(FVector((k-1)*W*.2f,Y+(k%2?34:-34),197),0,5,.8f,[&](){for(int q=0;q<4;q++){const float A=-44+q*22.f,P=q%2?4:-4;Sheet(TCloth,FVector(A,-P,-108),FVector(A+22,P,-108),FVector(A+22,P*.2f,0),FVector(A,-P*.2f,0),C);}});}}
    Strew({-W*.5+30,-D*.5+30,W*.5-30,Front-20},.6f,9,{LWeed,LWeed,LLeaf,LCans});Strew({-W*.5+30,Front+Bd+20,W*.5-30,D*.5-10},.6f,8,{LWeed,LLeaf,LSplinter});
   }
  }
@@ -283,14 +318,14 @@ struct FTownBuilder:FMapBuilder {
   B.Ways[0][0].Add({-130,250,0,240,WayArch});B.Ways[0][0].Add({-820,178,0,226,WayBreach});B.Ways[2][0].Add({0,190,0,230,WayDoor});B.Ways[2][0].Add({230,170,45,238,WayBroken});B.Ways[1][0].Add({-D*.24f,190,0,236,WayDoor});B.Ways[3][0].Add({D*.24f,174,0,226,WayDoor});
   const double End=-4880-(-6700);B.Dig.Add({W*.5-24,-300,End+2,-110});B.Dig.Add({-W*.5-430,-330,-W*.5+24,120});Mouths={{End+1,-300,End+60,-110}};
   Structure(B);Mouths.Reset();const float H=3*B.Rise+Lift;
-  {FTurn Cold(*this,FVector(-W*.5-200,-105,-Sewer+Lift),0);TGuardValue<int> G(Band,1);for(int i=0;i<4;i++)Shroud(FVector(-150+i*78,120,0),0);{FTurn Q(*this,FVector(0,-225,0),0);Item(ILockers);}{FTurn Q(*this,FVector(-222,0,0),-90);Item(IBodies);}Light(FVector(0,0,240),FColor(150,200,220),640,1700,.8f,3);Cache(FVector(60,30,0));Noise(FAtmosphere::Flies,FVector(0,60,40));}
+  {FTurn Cold(*this,FVector(-W*.5-200,-105,-Sewer+Lift),0);TGuardValue<int> G(Band,1);for(int i=0;i<4;i++)Shroud(FVector(-150+i*78,120,0),0);{FTurn Q(*this,FVector(0,-225,0),0);Item(ILockers);}{FTurn Q(*this,FVector(-222,0,0),-90);Item(IBodies);}Light(FVector(0,0,240),FColor(150,200,220),640,1700,.8f,3);Cache(FVector(60,30,0),2,2);Noise(FAtmosphere::Flies,FVector(0,60,40));}
   {
    FTurn Front(*this,FVector(0,-D*.5,0),0);
    for(int k=1;k<3;k++)Trim(TConcrete,FVector(0,-10,k*300),FVector(W,22,20),B.S.Trim);Trim(TConcrete,FVector(0,-14,H-8),FVector(W+6,30,24),B.S.Trim);
    // Ambulance canopy: its roof is a way down from the first floor.
    Slab({-460,-330,200,-1},266,{},TDark,FColor(48,48,48),TPlaster,FColor(150,152,142),24);for(float X:{-430.f,-130.f,170.f}){if(X==-130)continue;Tube(TConcrete,FVector(X,-300,0),FVector(X,-300,244),17,17,10,FColor(140,138,128),false);Solid(FVector(X,-300,122),FVector(34,34,244));}
-   Box(TPlaster,FVector(-130,-334,262),FVector(664,10,46),FColor(150,28,22));Words(FVector(-130,-341,262),TEXT("EMERGENCY"),38,FColor(230,226,214));Light(FVector(-130,-240,214),FColor(255,58,40),900,3600,1,2);Noise(FAtmosphere::Buzz,FVector(-130,-300,250));
-   Words(FVector(500,-34,548),TEXT("BLACKRIDGE GENERAL"),58,FColor(226,220,200));
+   Box(TPlaster,FVector(-130,-334,262),FVector(664,10,46),FColor(150,28,22));Words(FVector(-130,-341,262),TEXT("EMERGENCY"),38,FColor(255,226,206),0,SLit);Light(FVector(-130,-240,214),FColor(255,58,40),900,3600,1,2);Noise(FAtmosphere::Buzz,FVector(-130,-300,250));
+   Words(FVector(500,-34,548),TEXT("BLACKRIDGE GENERAL"),58,FColor(170,226,240),0,SLit);for(int e:{-1,1})Box(TMetal,FVector(500,-26,548+e*34),FVector(640,18,5),FColor(56,60,60));Light(FVector(500,-150,560),FColor(170,226,240),1100,3400,.6f,2);
    for(float X:{-930.f,-560.f,330.f,760.f}){Curtain(X,330,860,120,-12,FColor(150,140,96));Grime(GArt+ASymbol,X,700,96,96,FColor(18,16,14),22);}
    for(int i=0;i<7;i++)Tube(TMetal,FVector(-W*.5f+80+i*340,-9,0),FVector(-W*.5f+80+i*340,-9,H),6,6,6,FColor(80,84,78),false);
    Barricade(FVector(420,-120,0),6,340);
@@ -299,10 +334,19 @@ struct FTownBuilder:FMapBuilder {
    FTurn Roof(*this,FVector(0,0,H),0);const FVector P(-230,-170,1.6f);
    for(int i=0;i<28;i++){const float U=i*2*PI/28,V=(i+1)*2*PI/28;const FVector X(FMath::Cos(U),FMath::Sin(U),0),Y(FMath::Cos(V),FMath::Sin(V),0);if(R.FRand()<.85f)Quad(TPlaster,P+X*214,P+X*236,P+Y*236,P+Y*214,FColor(176,170,150));}
    for(int e:{-1,1})Box(TPlaster,P+FVector(e*62,0,0),FVector(26,190,1),FColor(176,170,150));Box(TPlaster,P,FVector(110,26,1),FColor(176,170,150));Stain(GArt+AHelp,FVector(420,-180,2),420,420,0,FColor(200,190,170));
-   Sandbags(FVector(-640,-330,0),0,300);Sandbags(FVector(-800,-180,0),90,260);{FTurn T(*this,FVector(-660,-190,0),0);Tent();}Cache(FVector(-560,-290,0));Floodlight(FVector(120,-420,0),0,true);BurnBarrel(FVector(-420,60,0),true);
+   Sandbags(FVector(-640,-330,0),0,300);Sandbags(FVector(-800,-180,0),90,260);{FTurn T(*this,FVector(-660,-190,0),0);Tent();}Cache(FVector(-560,-290,0),2,2);Floodlight(FVector(120,-420,0),0,true);BurnBarrel(FVector(-420,60,0),true);
    Box(TRust,FVector(620,120,70),FVector(300,170,140),FColor(106,112,106));Solid(FVector(620,120,70),FVector(300,170,140),0,TEXT("Metal"));Tube(TRust,FVector(620,120,150),FVector(620,20,150),36,36,12,FColor(98,92,82));Noise(FAtmosphere::Creak,FVector(620,120,150));
    Swing(FVector(780,-420,300),0,14,1.6f,[&](){Tube(TCloth,FVector::ZeroVector,FVector(150,0,-24),24,11,9,FColor(170,72,24),false);});Tube(TMetal,FVector(780,-420,0),FVector(780,-420,306),4,3,6,FColor(120,120,114),false);Solid(FVector(780,-420,60),FVector(16,16,120),0,TEXT("Metal"));
    Strew({-W*.5+60,-D*.5+60,W*.5-60,D*.5-200},.6f,26,{LRubble,LCans,LPaper,LLeaf,LBone});for(int i=0;i<9;i++)Stain(i%3?GPuddle:GMoss,FVector(R.FRandRange(-.42f,.42f)*W,R.FRandRange(-.4f,.2f)*D,0),R.FRandRange(200,460),R.FRandRange(160,300),R.FRandRange(0,360),i%3?FColor(16,18,18):Mould);
+  }
+  {FTurn Sign(*this,FVector(-640,-D*.5+14,H+44),0);for(int e:{-1,1})Tube(TMetal,FVector(e*60,30,0),FVector(e*60,6,150),4,4,7,FColor(80,84,82));Box(TMetal,FVector(0,4,160),FVector(250,14,250),FColor(38,42,44));Box(TGlow,FVector(0,-5,160),FVector(200,6,58),FColor(150,226,246));for(int e:{-1,1})Box(TGlow,FVector(0,-5,160+e*64.5f),FVector(58,6,71),FColor(150,226,246));Solid(FVector(0,4,140),FVector(250,20,280),0,TEXT("Metal"));Light(FVector(0,-190,150),FColor(150,226,246),2300,9000,.9f);}
+  if(!Blind&&!Baking()&&Air.IsValid()){
+   TArray<TWeakObjectPtr<UPointLightComponent>> Red;for(int k=0;k<3;k++)for(int e:{-1,1}){auto L=Light(FVector(e*560,D*.5f-250,k*B.Rise+216),FColor(255,34,18),1000,0,1.4f);Box(TMetal,FVector(e*560,D*.5f-250,k*B.Rise+272),FVector(26,18,10),FColor(60,30,26));Red.Add(L);}
+   const FVector Mid=At(FVector(0,0,300));const FBox Inside=FBox::BuildAABB(Mid,FVector(FMath::RoundToInt(F.Rotator().Yaw/90)%2?D*.5:W*.5,FMath::RoundToInt(F.Rotator().Yaw/90)%2?W*.5:D*.5,620));
+   Air->Live.Add([Red,Mid,Inside,Next=16.f,Go=0.f,Cut=TArray<TWeakObjectPtr<UPointLightComponent>>()](AField* S,const FVector& Eye,float Dt) mutable{
+    const bool Near=FVector::DistSquared(Eye,Mid)<FMath::Square(2300.);if(!Near&&Go<=0)return;Next-=Dt;
+    if(Next<=0&&Go<=0){Go=8.5f;Next=FMath::FRandRange(34.f,58.f);Cut.Reset();TArray<UPointLightComponent*> All;S->GetComponents(All);for(auto L:All)if(L->IsVisible()&&Inside.IsInside(L->GetComponentLocation())&&!Red.Contains(L)){L->SetVisibility(false);Cut.Add(L);}if(auto K=MapSound(TEXT("Breaker")))UGameplayStatics::SpawnSoundAtLocation(S,K,Mid-FVector(0,0,300),FRotator::ZeroRotator,.9f,.8f,0,FAtmosphere::Spatial(S,3000));}
+    if(Go>0){Go-=Dt;const float C=S->GetWorld()->GetTimeSeconds();for(int i=0;i<Red.Num();i++)if(Red[i].IsValid())Red[i]->SetIntensity(Go>0?700+4600*FMath::Pow(FMath::Max(0.f,FMath::Sin(C*3.4f+i*.9f)),2.f):0);if(Go<=0){for(auto& L:Cut)if(L.IsValid())L->SetVisibility(true);if(auto K=MapSound(TEXT("Breaker")))UGameplayStatics::SpawnSoundAtLocation(S,K,Mid-FVector(0,0,300),FRotator::ZeroRotator,.7f,1.1f,0,FAtmosphere::Spatial(S,3000));}}});
   }
   // The triage yard that was never cleared.
   FTurn Yard(*this,FVector(0,-D*.5,0),0);
@@ -320,12 +364,16 @@ struct FTownBuilder:FMapBuilder {
    const double End=-4880+6050;B.Dig.Add({W*.5-24,-420,End+2,-240});for(int k=0;k<3;k++)B.Dig.Add({-W*.5-230,-520.+k*330,-W*.5+24,-300.+k*330});Mouths={{End+1,-420,End+60,-240}};Structure(B);Mouths.Reset();
    {FTurn Across(*this,FVector::ZeroVector,90);Gable(TSiding,N,W,H+Lift,W*.5f*1.07f,44,T,Roof);Pitch(N,W,H+Lift,W*.5f*1.07f);for(float X=-N*.5f+150;X<N*.5f-60;X+=290){for(int S:{-1,1})Box(TWood,FVector(X,S*W*.25f,H+W*.267f-26),FVector(16,W*.70f,22),FColor(92,74,56),160,FRotator(0,0,S*46.9f));Box(TWood,FVector(X,0,H+6),FVector(18,W-30,22),FColor(92,74,56),160);}}
    for(int S:{-1,1}){FTurn Side(*this,FVector(S*W*.5,0,0),S*90);for(int i=0;i<6;i++){const float X=(i-2.5f)*(N-60)/5.4f;Box(TSiding,FVector(X,-22,200),FVector(40,46,400),T,300,FRotator::ZeroRotator,8|16);Box(TShingle,FVector(X,-20,402),FVector(48,54,10),Roof,200,FRotator(0,0,-18));Solid(FVector(X,-22,200),FVector(40,46,400),0,TEXT("Wood"));}}
-   for(int k=0;k<3;k++){FTurn Vault(*this,FVector(-W*.5-110,-410+k*330,-Sewer+Lift),0);TGuardValue<int> G(Band,1);Box(TConcrete,FVector(-20,0,36),FVector(180,84,72),FColor(150,148,138));Box(TConcrete,FVector(R.FRandRange(-26,10),R.FRandRange(-18,18),78),FVector(196,96,12),FColor(162,160,148),200,FRotator(0,R.FRandRange(-16,16),0));Solid(FVector(-20,0,42),FVector(190,90,84));Skeleton(FVector(60,60,.6f),R.FRandRange(0,360));if(k==1){Cache(FVector(95,-60,0));Light(FVector(60,0,130),FColor(255,150,70),520,1300,.9f,4);}}
+   for(int k=0;k<3;k++){FTurn Vault(*this,FVector(-W*.5-110,-410+k*330,-Sewer+Lift),0);TGuardValue<int> G(Band,1);Box(TConcrete,FVector(-20,0,36),FVector(180,84,72),FColor(150,148,138));Box(TConcrete,FVector(R.FRandRange(-26,10),R.FRandRange(-18,18),78),FVector(196,96,12),FColor(162,160,148),200,FRotator(0,R.FRandRange(-16,16),0));Solid(FVector(-20,0,42),FVector(190,90,84));Skeleton(FVector(60,60,.6f),R.FRandRange(0,360));if(k==1){Cache(FVector(95,-60,0),1,1);Light(FVector(60,0,130),FColor(255,150,70),520,1300,.9f,4);}}
    TGuardValue<int> G(Band,1);const double Iy=N*.5-24;
    for(int Row=0;Row<8;Row++)for(int S:{-1,1}){const float Yy=-Iy+440+Row*118;if(R.FRand()<.14f||Yy>Iy-520)continue;FTurn Q(*this,FVector(S*214,Yy,Lift),R.FRand()<.2f?R.FRandRange(-24,24):0);Box(TWood,FVector(0,0,44),FVector(212,38,6),FColor(104,78,54),160);Box(TWood,FVector(0,-18,72),FVector(212,5,54),FColor(96,72,50),160);for(int e:{-1,1})Box(TWood,FVector(e*104,-2,48),FVector(7,46,96),FColor(84,62,44),160);Solid(FVector(0,-4,46),FVector(212,40,92),0,TEXT("Wood"));}
    Box(TConcrete,FVector(0,Iy-330,Lift+8),FVector(420,190,16),FColor(150,146,136));Deck(FVector(0,Iy-330,Lift+8),FVector(420,190,16));Box(TPlaster,FVector(0,Iy-310,Lift+62),FVector(190,70,92),FColor(170,162,144));Solid(FVector(0,Iy-310,Lift+62),FVector(190,70,92));Stain(GBlood,FVector(0,Iy-420,Lift+16),260,240,0,Gore);{FTurn X(*this,FVector(0,Iy-274,0),0);Grime(GBlood,0,64,150,80,Gore,-70);}
    for(int i=0;i<9;i++){const FVector P(-170+i*42,Iy-300+R.FRandRange(-60,40),Lift+(i==4?108:16));const float Hh=R.FRandRange(8,24);Tube(TPlaster,P,P+FVector(0,0,Hh),3.4f,3.2f,6,FColor(190,180,150));Tube(TGlow,P+FVector(0,0,Hh),P+FVector(0,0,Hh+7),1.8f,.3f,5,FColor(255,176,84),false);}Light(FVector(0,Iy-380,170),FColor(255,152,70),1200,5200,1,4);
-   for(float Yy:{-Iy+600.f,-Iy+1050.f})Swing(FVector(0,Yy,H-10),0,2.4f,.55f,[&](){Tube(TDark,FVector::ZeroVector,FVector(0,0,-170),1.4f,1.4f,4,FColor(24,22,20),false);for(int k=0;k<8;k++){const FQuat Q(FVector::UpVector,k*PI/4);Tube(TRust,FVector(0,0,-170),Q.RotateVector(FVector(76,0,-184)),2,2,4,FColor(70,56,42),false);Tube(TPlaster,Q.RotateVector(FVector(76,0,-184)),Q.RotateVector(FVector(76,0,-170)),3,3,5,FColor(180,170,140));}});
+   for(float Yy:{-Iy+600.f,-Iy+1050.f}){Tube(TDark,FVector(0,Yy,H-10),FVector(0,Yy,H-120),1.4f,1.4f,5,FColor(24,22,20),false);Model(TEXT("chandelier"),FVector(0,Yy,H-262),Yy,1.05f,Worn());Light(FVector(0,Yy,H-300),FColor(255,170,96),900,2100,.6f,4);}
+   Model(TEXT("chair_throne"),FVector(-150,Iy-268,Lift+16),180,1,Worn());for(int e:{-1,1}){Model(TEXT("candelabra"),FVector(e*70,Iy-300,Lift+108),e*20,.8f,Worn());Model(TEXT("bust"),FVector(e*(W*.5f-80),Iy-80,Lift),180,1.15f,Worn());Solid(FVector(e*(W*.5f-80),Iy-80,66),FVector(64,64,130));}
+   // Moonlight through what is left of the coloured glass.
+   if(!Blind&&!Baking()){static const FColor Glass[]={FColor(70,110,255),FColor(255,60,40),FColor(255,176,60),FColor(70,220,150)};for(int k=0;k<4;k++){const int s=k%2?1:-1;auto L=Part<USpotLightComponent>(Root,At(FVector(s*(W*.5f-40),-Iy+520+k*190,H-90)));L->SetRelativeRotation((At(FVector(-s*40,-Iy+560+k*190,0))-At(FVector(s*(W*.5f-40),-Iy+520+k*190,H-90))).Rotation());L->SetLightColor(Glass[k]);L->SetIntensity(9500);L->SetAttenuationRadius(1000);L->SetInnerConeAngle(9);L->SetOuterConeAngle(21);L->SetVolumetricScatteringIntensity(3.2f);L->SetCastShadows(false);L->MaxDrawDistance=3200;L->MaxDistanceFadeRange=700;L->MarkRenderStateDirty();}}
+   if(!Blind&&!Baking()&&Air.IsValid()){const FVector Tower=At(FVector(0,-D*.5f,900));Air->Live.Add([Tower,Was=-1,Left=0,Next=0.f](AField* S,const FVector&,float Dt) mutable{if(S->Wave!=Was){if(Was>=0&&S->Wave>Was)Left=FMath::Clamp(S->Wave,1,6);Was=S->Wave;Next=1.2f;}if(Left>0&&(Next-=Dt)<=0){Left--;Next=2.6f;if(auto K=MapSound(TEXT("Bell")))UGameplayStatics::SpawnSoundAtLocation(S,K,Tower,FRotator::ZeroRotator,.8f,.86f,0,FAtmosphere::Spatial(S,14000));}});} // it counts the waves
    // Organ loft over the west door.
    Slab({-W*.5+24,-Iy,W*.5-24,-Iy+270},290,{},TWood,FColor(120,96,70),TWood,FColor(92,74,56));Rail(FVector(-W*.5+30,-Iy+268,290),FVector(232,-Iy+268,290),FColor(104,80,58),TWood);Rail(FVector(368,-Iy+268,290),FVector(W*.5-30,-Iy+268,290),FColor(104,80,58),TWood);Ladder(FVector(300,-Iy+276,Lift),180,286);for(int k=0;k<13;k++)Tube(TMetal,FVector(-190+k*26,-Iy+34,300),FVector(-190+k*26,-Iy+34,470-FMath::Abs(k-6)*17),9,9,8,FColor(132,120,86));Solid(FVector(-34,-Iy+34,390),FVector(360,40,190),0,TEXT("Metal"));Cache(FVector(-330,-Iy+130,290));Check(FVector(0,-Iy+150,290));for(float X:{-300.f,300.f}){if(X>0)continue;Box(TWood,FVector(X,-Iy+258,145),FVector(18,18,290),FColor(92,74,56));Solid(FVector(X,-Iy+258,145),FVector(18,18,290),0,TEXT("Wood"));}
    Strew({-W*.5+60,-Iy+60,W*.5-60,Iy-200},Lift+.6f,40,{LPaper,LPaper,LSplinter,LRubble,LLeaf});for(int i=0;i<6;i++)Shroud(FVector((i%2?1:-1)*R.FRandRange(360,380),-Iy+520+i*120,Lift),0);Noise(FAtmosphere::Timber,FVector(0,0,400));
@@ -336,8 +384,8 @@ struct FTownBuilder:FMapBuilder {
   {FTurn Back(*this,FacePoint(2,380,360),180);Box(TSiding,FVector(0,7,(Z+H)*.5),FVector(380,14,Z-H),T);Solid(FVector(0,12,(Z+H)*.5),FVector(380,24,Z-H),0,TEXT("Wood"));Box(TPeel,FVector(0,19,(Z+H)*.5),FVector(380,10,Z-H),S.Ti);}
   const FTownRect Hatch{38,-84,162,34};Slab({-166,-156,166,180},Lift,{},TWood,FColor(118,100,78),TWood,FColor(90,76,60));Slab({-190,-180,190,180},Z,{Hatch},TWood,FColor(128,108,84),TWood,FColor(96,80,62));Ladder(FVector(100,34,Lift),0,Z-Lift);
   {
-   FTurn Up(*this,FVector(0,0,Z),0);for(int Side=0;Side<4;Side++){FTurn Face(*this,FacePoint(Side,380,360),FaceYaw(Side));TArray<FGap> G;if(Side!=2)G.Add({0,Side?170.f:200.f,45,245,WayArch});WallRun(Side%2?312:380,300,G,S,1);for(float Zz:{-6.f,292.f})Trim(TWood,FVector(0,-10,Zz),FVector(400,22,20),Frame);Quad(TShingle,FVector(-214,-26,300),FVector(214,-26,300),FVector(0,185,1080),FVector(0,185,1080),Roof,260);if(Side==0){Curtain(-120,-420,20,90,-14,FColor(150,24,18));}}
-   Rail(FVector(36,-84,0),FVector(36,10,0),FColor(96,74,56),TWood);Swing(FVector(-40,0,286),0,7,.55f,[&](){Box(TWood,FVector(0,0,0),FVector(20,260,18),FColor(92,72,54));Tube(TMetal,FVector(0,0,-96),FVector(0,0,-34),62,34,16,FColor(120,96,52),false);Tube(TMetal,FVector(0,0,-34),FVector(0,0,-10),34,10,16,FColor(120,96,52));Tube(TDark,FVector(0,0,-110),FVector(0,0,-40),5,3,6,FColor(30,28,24));},1);Noise(FAtmosphere::Bell,FVector(0,0,220));Cache(FVector(-120,110,0));Check(FVector(-90,60,0));
+   FTurn Up(*this,FVector(0,0,Z),0);for(int Side=0;Side<4;Side++){FTurn Face(*this,FacePoint(Side,380,360),FaceYaw(Side));TArray<FGap> G;if(Side!=2)G.Add({0,Side?170.f:200.f,45,245,WayArch});WallRun(Side%2?312:380,300,G,S,1);for(float Zz:{-6.f,292.f})Trim(TWood,FVector(0,-10,Zz),FVector(400,22,20),Frame);Quad(TShingle,FVector(-214,-26,300),FVector(214,-26,300),FVector(0,185,1080),FVector(0,185,1080),Roof,260);if(Side==0){Drape(TCloth,10,26,[&](int i,int j){const double U=i/10.-.5,V=j/26.,Low=-420+70*FMath::Abs(U)*2*-1+26*Rough(i*40.,3,60);return FVector(-120+U*(104+8*FMath::Sin(V*5)),-17-5*FMath::Sin(U*11+V*3)-4*(1-V)*FMath::Sin(V*9),FMath::Lerp(Low,20.,V));},FColor(112,20,16),110);Tube(TWood,FVector(-178,-20,20),FVector(-62,-20,20),3,3,7,FColor(70,52,40));Grime(GArt+ASymbol,-120,-140,86,86,FColor(196,180,140),27);}}
+   Rail(FVector(36,-84,0),FVector(36,10,0),FColor(96,74,56),TWood);Swing(FVector(-40,0,286),0,7,.55f,[&](){Box(TWood,FVector(0,0,0),FVector(20,260,18),FColor(92,72,54));Tube(TMetal,FVector(0,0,-96),FVector(0,0,-34),62,34,16,FColor(120,96,52),false);Tube(TMetal,FVector(0,0,-34),FVector(0,0,-10),34,10,16,FColor(120,96,52));Tube(TDark,FVector(0,0,-110),FVector(0,0,-40),5,3,6,FColor(30,28,24));},1);Noise(FAtmosphere::Bell,FVector(0,0,220));Light(FVector(0,-60,190),FColor(255,190,120),1500,6500,1.1f);Cache(FVector(-120,110,0),-1,2);Check(FVector(-90,60,0));
    Box(TMetal,FVector(0,0,1130),FVector(9,9,130),FColor(60,60,58));Box(TMetal,FVector(0,0,1150),FVector(62,9,9),FColor(60,60,58));
   }
   Light(FVector(-70,-300,250),FColor(255,150,76),820,1500,.6f,1);Barricade(FVector(150,-300,0),12,220);
@@ -354,7 +402,7 @@ struct FTownBuilder:FMapBuilder {
    for(float X:{-700.f,-350.f,0.f,350.f,700.f})for(float Y:{-190.f,190.f}){if(Y>0&&X>600)continue;Tube(TRust,FVector(X,Y,0),FVector(X,Y,H-20),13,13,8,Steel,false);Solid(FVector(X,Y,H*.5f),FVector(26,26,H),0,TEXT("Metal"));Box(TRust,FVector(X,Y,H-34),FVector(30,30,28),Steel);}
    for(float Y:{-190.f,190.f})Box(TRust,FVector(0,Y,H-42),FVector(2*Ix,16,30),Steel,200);for(float X=-Ix+140;X<Ix;X+=280)Box(TRust,FVector(X,0,H-30),FVector(12,2*Iy,24),Mix(Steel,.8f),200);
    // Saw line: benches, blades and a half-cut trunk still on its carriage.
-   for(int i=0;i<3;i++){FTurn L(*this,FVector(-520+i*520,-20+(i==1?40:0),0),0);Box(TRust,FVector(0,0,44),FVector(300,96,88),FColor(86,96,88));Solid(FVector(0,0,46),FVector(300,100,92),0,TEXT("Metal"));Tube(TMetal,FVector(40,-4,92),FVector(40,4,92),66,66,26,FColor(150,150,146));for(int k=0;k<9;k++)Box(TMetal,FVector(-140+k*35,0,91),FVector(8,92,6),FColor(120,118,110));Tube(TWood,FVector(-170,-10,118),FVector(20,-10,118),27,25,11,FColor(132,104,76));Stain(GBlood,FVector(60,90,0),230,200,0,Gore);Grime(GBlood,60,60,120,70,Gore,51);}
+   for(int i=0;i<3;i++){FTurn L(*this,FVector(-520+i*520,-20+(i==1?40:0),0),0);Model(TEXT("sawbench"),FVector::ZeroVector,0,.86f,FColor(120,136,122));Solid(FVector(0,0,46),FVector(304,112,92),0,TEXT("Metal"));Stain(GBlood,FVector(60,90,0),230,200,0,Gore);Grime(GBlood,60,60,120,70,Gore,51);}
    {FTurn L(*this,FVector(-Ix,-30,0),-90);Item(IEngine);}
    {FTurn L(*this,FVector(Ix-420,-Iy,0),0);Item(IEngine);}{FTurn L(*this,FVector(-Ix+560,-Iy,0),0);Item(IWorkbench);}{FTurn L(*this,FVector(-Ix+240,-Iy,0),0);Item(IRack);}
    // Walkways: along the front, across the hall and along the back to the roof hatch.
@@ -374,7 +422,7 @@ struct FTownBuilder:FMapBuilder {
   FTurn Stack(*this,FVector(-W*.5-190,D*.2f,0),0);Tube(TBrick,FVector::ZeroVector,FVector(0,0,1500),92,60,14,T,true,300);Solid(FVector(0,0,760),FVector(150,150,1520));Tube(TConcrete,FVector(0,0,1500),FVector(0,0,1530),72,72,14,FColor(120,112,104));
   for(const auto& P:Minus({{-190,-190,190,190}},{{-74,-74,74,74}})){const FVector C((P.X0+P.X1)*.5,(P.Y0+P.Y1)*.5,895),S(P.W(),P.D(),10);Deck(C,S,TEXT("Metal"));Box(TRust,C,S,FColor(104,78,58),120);}
   for(int Side=0;Side<4;Side++){FTurn Face(*this,FacePoint(Side,376,376),FaceYaw(Side));if(Side){Rail(FVector(-186,0,900),FVector(186,0,900));}else{Rail(FVector(-186,0,900),FVector(60,0,900));}Box(TRust,FVector(0,70,840),FVector(8,160,8),FColor(90,68,52),160,FRotator(0,0,-36));}
-  Ladder(FVector(124,-192,0),0,900,true);Cache(FVector(0,140,900));Check(FVector(-130,0,900));Light(FVector(0,0,1580),FColor(255,40,26),700,900,1.2f,5);
+  Ladder(FVector(124,-192,0),0,900,true);Cache(FVector(0,140,900),0,2);Check(FVector(-130,0,900));Light(FVector(0,0,1580),FColor(255,40,26),2200,6000,1.4f,5);for(int k=0;k<4;k++){const float A=k*PI/2+.4f;Box(TGlow,FVector(FMath::Cos(A)*66,FMath::Sin(A)*66,1540),FVector(16,16,18),FColor(255,60,30));}
  }
  void Hall(float W,float D){
   const FColor T(206,188,178),Stone(158,152,140),Roof(86,92,100);
@@ -386,7 +434,7 @@ struct FTownBuilder:FMapBuilder {
    for(int i=0;i<4;i++){const float X=-345+i*230;Tube(TPlaster,FVector(X,-190,22),FVector(X,-190,330),28,25,14,FColor(196,190,176),false);Box(TConcrete,FVector(X,-190,12),FVector(78,78,24),Stone,300,FRotator::ZeroRotator,16);Solid(FVector(X,-190,165),FVector(58,58,330));}
    // The portico roof is a balcony below the council chamber's broken window.
    Slab({-420,-250,420,-1},B.Rise+Lift,{},TConcrete,FColor(140,136,126),TPlaster,FColor(186,180,166),34);for(int i=0;i<13;i++)Box(TPlaster,FVector(-408+i*68,-240,B.Rise+24),FVector(16,16,40),FColor(180,174,160));Trim(TPlaster,FVector(0,-240,B.Rise+46),FVector(836,24,8),FColor(186,180,166));Solid(FVector(0,-240,B.Rise+26),FVector(836,18,44));
-   Words(FVector(0,-272,B.Rise-12),TEXT("BLACKRIDGE TOWN HALL"),36,FColor(34,30,26));Light(FVector(0,-150,280),FColor(255,168,96),900,2300,.4f,2);Curtain(-560,360,640,190,-10,FColor(150,142,120));Grime(GArt+AEvac,-560,500,170,170,FColor(150,24,16),20);Curtain(560,360,640,190,-10,FColor(150,142,120));Grime(GArt+ARun,560,500,170,170,FColor(20,18,16),20);
+   Box(TWood,FVector(0,-256,B.Rise-16),FVector(620,8,44),FColor(40,46,44),200);Words(FVector(0,-261,B.Rise-16),TEXT("BLACKRIDGE TOWN HALL"),32,FColor(214,190,126));Light(FVector(0,-150,280),FColor(255,168,96),900,2300,.4f,2);Curtain(-560,360,640,190,-10,FColor(150,142,120));Grime(GArt+AEvac,-560,500,170,170,FColor(150,24,16),20);Curtain(560,360,640,190,-10,FColor(150,142,120));Grime(GArt+ARun,560,500,170,170,FColor(20,18,16),20);
    Trim(TConcrete,FVector(0,-16,B.Rise),FVector(W+6,30,18),Stone);Trim(TConcrete,FVector(0,-22,H-10),FVector(W+6,44,28),Stone);for(int e:{-1,1})Sandbags(FVector(e*300,-330,0),e*12,260);Wire(FVector(-640,-330,0),FVector(-450,-380,0));Box(TConcrete,FVector(0,-130,3),FVector(860,240,6),Stone);
   }
   // Clock tower: climb inside, and the broken face looks down on the square.
@@ -400,7 +448,7 @@ struct FTownBuilder:FMapBuilder {
     for(int k=0;k<12;k++){const float A=k*PI/6;if(!Side&&k>5&&k<11)continue;Box(TDark,FVector(FMath::Sin(A)*100,-7,FMath::Cos(A)*100),FVector(6,3,20),FColor(14,12,10),200,FRotator(-FMath::RadiansToDegrees(A),0,0));}if(Side){Box(TDark,FVector(-22,-9,14),FVector(8,3,58),FColor(12,10,10),200,FRotator(58,0,0));Box(TDark,FVector(-33,-10,18),FVector(6,3,94),FColor(12,10,10),200,FRotator(61,0,0));}}
    Trim(TConcrete,FVector(0,-12,326),FVector(430,28,24),Stone);Quad(TShingle,FVector(-224,-25,330),FVector(224,-25,330),FVector(0,200,800),FVector(0,200,800),Roof,260);
   }
-  Tube(TMetal,FVector(-90,120,40),FVector(-60,120,40),60,60,16,FColor(110,92,54));Tube(TMetal,FVector(-90,110,100),FVector(-76,110,100),36,36,12,FColor(120,100,60));Solid(FVector(-80,120,70),FVector(50,120,140),0,TEXT("Metal"));Cache(FVector(-130,-120,0));Check(FVector(-60,-60,0));Noise(FAtmosphere::Creak,FVector(0,0,120));Light(FVector(-40,0,220),FColor(255,160,80),620,1500,.8f,1);
+  Tube(TMetal,FVector(-90,120,40),FVector(-60,120,40),60,60,16,FColor(110,92,54));Tube(TMetal,FVector(-90,110,100),FVector(-76,110,100),36,36,12,FColor(120,100,60));Solid(FVector(-80,120,70),FVector(50,120,140),0,TEXT("Metal"));Cache(FVector(-130,-120,0),1,2);Check(FVector(-60,-60,0));Noise(FAtmosphere::Creak,FVector(0,0,120));Light(FVector(-40,0,220),FColor(255,160,80),620,1500,.8f,1);
  }
  void Lot(const FTownLot& L){
   R.Initialize(L.Seed);F=FTransform(FRotator(0,L.Yaw,0),FVector(L.C,0));
@@ -452,8 +500,7 @@ struct FTownBuilder:FMapBuilder {
    FTurn T(*this,P,R.FRandRange(-9,9));
    const FColor S=Shade(FColor(142,144,138),.6f);const float H=R.FRandRange(70,112);const FRotator Lean(0,0,R.FRandRange(-9,9));
    Box(TYard,FVector(0,-104,5),FVector(92,176,12),FColor(150,142,130),200,FRotator::ZeroRotator,16);
-   if(R.FRand()<.25f){Box(TConcrete,FVector(0,0,H*.6f),FVector(17,15,H*1.2f),S,150,Lean,16);Box(TConcrete,FVector(0,0,H*.85f),FVector(66,15,16),S,150,Lean);}
-   else{Box(TConcrete,FVector(0,0,H*.42f),FVector(68,17,H*.84f),S,150,Lean,16);Box(TConcrete,FVector(0,0,H*.88f),FVector(48,17,H*.14f),S,150,Lean);}
+   {const float Roll=R.FRand();const TCHAR* Stone=Roll<.26f?TEXT("grave_cross"):Roll<.36f?TEXT("grave_spire"):TEXT("grave_slab");Model(Stone,FVector(0,0,-3),180,H/98,S,Lean);if(R.FRand()<.2f)Model(TEXT("candlestick"),FVector(20,-26,6),0,.5f);}
    Solid(FVector(0,0,H*.5f),FVector(70,22,H));
   }
   // A mausoleum at the back of the plot.
@@ -469,9 +516,11 @@ struct FTownBuilder:FMapBuilder {
   Tube(TMetal,FVector(0,0,890),FVector(0,0,912),250,250,18,FColor(82,70,60));Tube(TWood,FVector(0,0,912),FVector(0,0,1310),215,215,18,FColor(146,124,100),false,240);
   for(float Z:{960.f,1100.f,1250.f})Tube(TMetal,FVector(0,0,Z),FVector(0,0,Z+9),218,218,18,FColor(60,54,48),false);Tube(TShingle,FVector(0,0,1310),FVector(0,0,1480),238,2,18,FColor(110,104,104),false);
   Tube(TMetal,FVector(0,0,890),FVector(0,0,0),16,16,8,Rust,false);Solid(FVector(0,0,200),FVector(34,34,400));
-  Words(FVector(0,-222,1160),TEXT("BLACKRIDGE"),78,FColor(208,196,170));Solid(FVector(0,0,1110),FVector(330,330,400));
+  {const FString Name=TEXT("BLACKRIDGE");for(int i=0;i<Name.Len();i++){FTurn L(*this,FVector::ZeroVector,(i-(Name.Len()-1)*.5f)*13.5f);Words(FVector(0,-216.5f,1178),Name.Mid(i,1),84,FColor(208,196,170));}}
+  Tube(TGlow,FVector(0,0,1480),FVector(0,0,1504),9,6,10,FColor(255,44,24));Light(FVector(0,0,1540),FColor(255,44,24),1500,3000,1.2f,5);
+Solid(FVector(0,0,1110),FVector(330,330,400));
   for(const auto& Q:Minus({{-345,-345,345,345}},{{-165,-165,165,165}})){const FVector C((Q.X0+Q.X1)*.5,(Q.Y0+Q.Y1)*.5,907),S(Q.W(),Q.D(),10);Deck(C,S,TEXT("Metal"));Box(TRust,C,S,FColor(96,74,56),120);}
-  for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,682,682),FaceYaw(s));Rail(FVector(-338,0,912),FVector(s?338:-60,0,912));if(!s)Rail(FVector(60,0,912),FVector(338,0,912));}Ladder(FVector(0,-348,0),0,912,true);Cache(FVector(0,255,912));Check(FVector(-255,0,912));Stain(GArt+AStayLit,FVector(-240,-250,912),150,150,0,FColor(190,180,150));
+  for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,682,682),FaceYaw(s));Rail(FVector(-338,0,912),FVector(s?338:-60,0,912));if(!s)Rail(FVector(60,0,912),FVector(338,0,912));}Ladder(FVector(0,-348,0),0,912,true);Cache(FVector(0,255,912),1,2);Check(FVector(-255,0,912));Stain(GArt+AStayLit,FVector(-240,-250,912),150,150,0,FColor(190,180,150));
  }
  // Drains ring the inner town and join the four landmark cellars.
  static const TArray<FVector>& Lids(){static const TArray<FVector> L={{-4700,1900,0},{-4700,-1250,0},{4700,-1000,0},{4700,2400,0},{-2500,4700,0},{1250,-4700,0},{-2750,-4700,0},{3500,4700,0}};return L;}
@@ -496,25 +545,53 @@ struct FTownBuilder:FMapBuilder {
     Noise(FAtmosphere::Drip,P);Strew({X,-160,X+700,160},.6f,5,{LRubble,LPaper,LCans,LBone});for(int i=0;i<2;i++)Stain(i?GMold:R.FRand()<.4f?GBlood:GPuddle,FVector(X+R.FRandRange(0,700),R.FRandRange(-120,120),1.2f),R.FRandRange(180,380),R.FRandRange(120,240),R.FRandRange(0,360),i?Mould:FColor(20,22,14));
    }
   }
+  // Every main has its own painted line, and every way up says where it comes out.
+  static const FColor Line[]={FColor(168,44,30),FColor(196,150,40),FColor(60,104,150),FColor(70,130,84)};
+  for(int Axis:{0,1})for(int e:{-1,1}){FTurn T(*this,Axis?FVector(e*4700,0,0):FVector(0,e*4700,0),Axis?90:0);const FColor C=Line[Axis*2+(e>0)];for(double X=-4200;X<4200;X+=700)for(int s:{-1,1}){if(R.FRand()<.12f)continue;FTurn W(*this,FVector(X+350,s*179.4f,0),s>0?0:180);Quad(TPeel,FVector(-316,0,96),FVector(316,0,96),FVector(316,0,110),FVector(-316,0,110),C,200);}}
+  {static const TCHAR* Up[]={TEXT("CHURCH ROAD"),TEXT("HOSPITAL GATE"),TEXT("MILL ROAD"),TEXT("EAST SHOPS"),TEXT("NORTH MAIN"),TEXT("SOUTH MAIN"),TEXT("MARKET"),TEXT("FOUNDERS SQUARE")};const auto& L=Lids();
+   for(int i=0;i<L.Num();i++){const bool Along=FMath::Abs(L[i].X)>4600;FTurn T(*this,FVector(L[i].X+(Along?179:0),L[i].Y+(Along?-215:179),0),Along?-90:0);FOwn Own(*this,FVector::ZeroVector);Board(FVector(0,0,150),Up[i],21,FColor(224,214,186),FColor(34,58,52),TMetal,TEXT("WAY UP"),SFresh);Light(FVector(0,-150,206),FColor(150,190,255),720,2000,1.1f);}}
+  if(!Blind&&!Baking()&&Air.IsValid()){ // storm water comes through every minute and a half
+   auto Flow=Part<USceneComponent>(Root,FVector(0,0,-Sewer));TMap<int32,FBatch> Loose;{const FTransform Old=F;F=FTransform::Identity;Into=&Loose;for(int e:{-1,1}){Quad(TWater,FVector(-4880,e*4700-179,0),FVector(4880,e*4700-179,0),FVector(4880,e*4700+179,0),FVector(-4880,e*4700+179,0),FColor(66,74,58));for(int f:{-1,1})Quad(TWater,FVector(e*4700-179,f>0?180:-4520,0),FVector(e*4700+179,f>0?180:-4520,0),FVector(e*4700+179,f>0?4520:180,0),FVector(e*4700-179,f>0?4520:180,0),FColor(66,74,58));}Into=nullptr;F=Old;}
+   for(auto& Pair:Loose)if(auto M=Pair.Value.Draw(Flow,Layer(Pair.Key),FVector::ZeroVector,0,false,Paint(Pair.Key)))M->SetCastShadow(false);
+   Flow->SetVisibility(false,true);TWeakObjectPtr<USceneComponent> Wf(Flow);
+   Air->Live.Add([Wf,Told=false,Seen=false](AField* S,const FVector& Eye,float) mutable{if(!Wf.IsValid())return;const float C=FMath::Fmod(S->GetWorld()->GetTimeSeconds(),92.f);const bool Under=Eye.Z<-60;if(C<60)Told=false;
+    if(C>62&&!Told){Told=true;if(Under)if(auto K=MapSound(TEXT("Shift")))UGameplayStatics::SpawnSoundAtLocation(S,K,Eye+FVector(900,0,0),FRotator::ZeroRotator,.7f,.7f,0,FAtmosphere::Spatial(S,3000));}
+    const float H=34*FMath::SmoothStep(65.f,71.f,C)*(1-FMath::SmoothStep(82.f,91.f,C));const bool Show=Under&&H>1.4f;if(Show!=Seen){Seen=Show;Wf->SetVisibility(Show,true);}if(Show)Wf->SetRelativeLocation(FVector(0,0,-Sewer+H+1.2f*FMath::Sin(C*2.3f)));});
+  }
   // Corner cisterns: pillars, deeper water and whoever tried to live down here.
   for(int e:{-1,1})for(int f:{-1,1}){
    FTurn T(*this,FVector(e*4700,f*4700,0),0);for(int a:{-1,1})for(int b:{-1,1}){Tube(TBrick,FVector(a*225,b*225,0),FVector(a*225,b*225,250),44,40,10,S.To,false);Solid(FVector(a*225,b*225,122),FVector(76,76,244));}
-   if(e*f>0){Dress({-430,-430,430,430},RCamp,{{-190,-430,190,430},{-430,-190,430,190}},8);BurnBarrel(FVector(330,330,0),true);Cache(FVector(-340,330,0));}else{Quad(TWater,FVector(-420,-420,2),FVector(420,-420,2),FVector(420,420,2),FVector(-420,420,2),FColor(60,70,54));for(int i=0;i<4;i++)Shroud(FVector(R.FRandRange(-360,360),R.FRandRange(-360,360),2),R.FRandRange(0,360));Cache(FVector(340,-330,0));Light(FVector(0,0,210),FColor(150,214,180),760,2100,1.2f,3);Noise(FAtmosphere::Flies,FVector::ZeroVector);}
+   if(e*f>0){Dress({-430,-430,430,430},RCamp,{{-190,-430,190,430},{-430,-190,430,190}},8);BurnBarrel(FVector(330,330,0),true);Cache(FVector(-340,330,0),0,2);}else{Quad(TWater,FVector(-420,-420,2),FVector(420,-420,2),FVector(420,420,2),FVector(-420,420,2),FColor(60,70,54));for(int i=0;i<4;i++)Shroud(FVector(R.FRandRange(-360,360),R.FRandRange(-360,360),2),R.FRandRange(0,360));Cache(FVector(340,-330,0),1,2);Light(FVector(0,0,210),FColor(150,214,180),760,2100,1.2f,3);Noise(FAtmosphere::Flies,FVector::ZeroVector);}
    Check(FVector(0,330,0));
   }
-  Cache(FVector(-5180,100,0));Cache(FVector(5180,1020,0));Cache(FVector(-550,5080,0));Cache(FVector(-300,-5090,0));Dress({-5290,-190,-4900,390},RStore,{{-4990,-190,-4880,390}},4);Dress({4900,710,5290,1340},RCamp,{{4880,710,4990,1340}},4);
+  Cache(FVector(-5180,100,0),2,1);Cache(FVector(5180,1020,0),0,1);Cache(FVector(-550,5080,0),1,1);Cache(FVector(-300,-5090,0),2,1);Dress({-5290,-190,-4900,390},RStore,{{-4990,-190,-4880,390}},4);Dress({4900,710,5290,1340},RCamp,{{4880,710,4990,1340}},4);
   for(FVector P:{FVector(-5290,100,130),FVector(5290,1000,130)}){FTurn T(*this,P,P.X<0?90:-90);Grime(GArt+(P.X<0?AWater:ABelow),0,0,190,190,Gore,2);}
  }
  // Clearings in the woodland: three failed camps, a hunting stand and a crash.
  void Camps(){
   R.Initialize(808);
-  for(int i=0;i<3;i++){const auto& C=TownCamps[i==2?3:i];const FVector P((C.X0+C.X1)*.5,(C.Y0+C.Y1)*.5,0);for(int k=0;k<3;k++){FTurn T(*this,P+FVector(FMath::Cos(k*2.1f+.5f)*300,FMath::Sin(k*2.1f+.5f)*280,0),k*120+R.FRandRange(0,60));Tent();}BurnBarrel(P,i!=1);Crate(P+FVector(90,-70,0),62,20);Strew(C,.8f,22,{LCans,LPaper,LLeaf,LWeed,LSplinter,LBone});Stain(GDrag,P+FVector(120,60,.6),160,320,40,Gore);Stain(GBlood,P+FVector(160,150,.6),260,240,0,Gore);Skeleton(P+FVector(190,-190,.6),70);Noise(i?FAtmosphere::Radio:FAtmosphere::Flies,P);Cache(P+FVector(-110,120,0));}
+  for(int i=0;i<3;i++){const auto& C=TownCamps[i==2?3:i];const FVector P((C.X0+C.X1)*.5,(C.Y0+C.Y1)*.5,0);for(int k=0;k<3;k++){FTurn T(*this,P+FVector(FMath::Cos(k*2.1f+.5f)*300,FMath::Sin(k*2.1f+.5f)*280,0),k*120+R.FRandRange(0,60));Tent();}BurnBarrel(P,i!=1);Crate(P+FVector(90,-70,0),62,20);Strew(C,.8f,22,{LCans,LPaper,LLeaf,LWeed,LSplinter,LBone});Stain(GDrag,P+FVector(120,60,.6),160,320,40,Gore);Stain(GBlood,P+FVector(160,150,.6),260,240,0,Gore);Skeleton(P+FVector(190,-190,.6),70);Noise(i?FAtmosphere::Radio:FAtmosphere::Flies,P);Cache(P+FVector(-110,120,0),i%3,0);}
   {
    const auto& C=TownCamps[2];FTurn T(*this,FVector((C.X0+C.X1)*.5,(C.Y0+C.Y1)*.5,0),0);const float Z=420;const FColor K(112,90,66);TGuardValue<int> G(Band,1);
    for(int a:{-1,1})for(int b:{-1,1}){Tube(TWood,FVector(a*186,b*186,0),FVector(a*150,b*150,Z+250),13,10,7,K,false);Solid(FVector(a*176,b*176,110),FVector(28,28,220),0,TEXT("Wood"));}for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,340,340),FaceYaw(s));Box(TWood,FVector(0,0,200),FVector(460,8,14),K,160,FRotator(s%2?44:-44,0,0));if(s)Rail(FVector(-168,6,Z),FVector(168,6,Z),K,TWood);else{Rail(FVector(-168,6,Z),FVector(56,6,Z),K,TWood);}Box(TWood,FVector(0,6,Z+34),FVector(s?336:210,6,58),Shade(K),160);}
    Slab({-170,-170,170,170},Z,{},TWood,K,TWood,Mix(K,.7f));Box(TRust,FVector(0,0,Z+262),FVector(400,390,7),FColor(100,82,66),200,FRotator(4,0,0));Ladder(FVector(112,-174,0),0,Z);Cache(FVector(-110,110,Z));Check(FVector(0,40,Z));Drop(LCans,FVector(60,90,Z));Grime(GArt+AStayLit,0,90,120,120,FColor(180,170,150),190);
   }
   {const auto& C=TownCamps[4];FTurn T(*this,FVector((C.X0+C.X1)*.5,(C.Y0+C.Y1)*.5,0),24);Coach(FVector(0,40,0),0,860,FColor(150,112,40),TEXT("COUNTY SCHOOLS"),true);Stain(GTyre,FVector(-720,40,.6),240,900,90,FColor(16,14,12));Cache(FVector(-330,0,46));Noise(FAtmosphere::Creak,FVector(0,0,120));Entry(FVector(-560,40,0));}
+ }
+ static constexpr double DepotX=7440,DepotY=-3420;
+ void Guide(FVector P){
+  static const TCHAR* Names[]={TEXT(""),TEXT("FOUNDERS SQUARE"),TEXT("MARKET"),TEXT("CHURCH"),TEXT("TIMBER MILL"),TEXT("HOSPITAL")};static const FColor Backs[]={FColor(0,0,0),FColor(110,82,34),FColor(120,40,28),FColor(58,54,104),FColor(136,66,22),FColor(36,92,112)};
+  TArray<int> Order{1,2,3,4,5};Order.Sort([&](int A,int B){return FVector2D::Distance(QuarterMid[A],FVector2D(P))<FVector2D::Distance(QuarterMid[B],FVector2D(P));});
+  float Z=222;for(int k=0;k<3;k++){const FVector To(QuarterMid[Order[k]],0);if(FVector::Dist2D(To,P)<700)continue;Pointer(P,To,Names[Order[k]],FColor(226,218,196),Backs[Order[k]],Z);Z+=45;}
+  if(FVector::Dist2D(P,FVector(DepotX,DepotY,0))<9000)Pointer(P,FVector(DepotX,DepotY,0),TEXT("SUPPLY DEPOT"),FColor(210,240,200),FColor(36,84,50),Z);
+ }
+ // Standing water deep enough to splash in, with what floated there.
+ void Flood(FVector P,float W,float D){
+  FTurn T(*this,P,0);Deck(FVector(0,0,0),FVector(W*.7f,D*.7f,9),TEXT("Water"));FOwn Own(*this,FVector::ZeroVector);const float Seed=R.FRandRange(0,900);
+  Drape(TWater,28,3,[&](int i,int j){const double A=-(i%28)*2*PI/28,Q=j/3.,E=Q*(1+.42*Rough(FMath::Cos(A)*70+Seed,FMath::Sin(A)*70,46));return FVector(FMath::Cos(A)*W*.5*E,FMath::Sin(A)*D*.5*E,5.4-Q*1.2);},FColor(56,64,62),420);
+  for(int i=0;i<5;i++)Model(i%2?TEXT("trashbag"):TEXT("carton"),FVector(R.FRandRange(-.34f,.34f)*W,R.FRandRange(-.34f,.34f)*D,-14),R.FRandRange(0,360),1,Worn(),FRotator(R.FRandRange(-20,20),0,R.FRandRange(-20,20)));Model(TEXT("branch_a"),FVector(W*.2f,-D*.24f,-4),R.FRandRange(0,360),1.6f,Worn());
+  for(int i=0;i<10;i++)Drop(i%2?LLeaf:LPaper,FVector(R.FRandRange(-.4f,.4f)*W,R.FRandRange(-.4f,.4f)*D,5.6f));Prop(TEXT("barrier_striped"),FVector(-W*.24f,D*.5f+30,0),R.FRandRange(-14,14),1,Worn());Prop(TEXT("barrier"),FVector(W*.2f,-D*.5f-30,0),R.FRandRange(-14,14),1,Worn());
+  Noise(FAtmosphere::Drip,FVector(0,0,4));
  }
  void Streets(){
   const FColor Road(150,150,152),Walk(150,148,142);
@@ -542,7 +619,7 @@ struct FTownBuilder:FMapBuilder {
     if(Busy(At,Axis?TownY:TownX,60)||(FMath::Abs(Road0)<TownWoods&&FMath::Abs(At)<TownWoods+200))continue;
     const int S=Step%2?1:-1;const double Edge=Road0+S*Kerb;
     const FVector P=Axis?FVector(Edge,At,0):FVector(At,Edge,0);
-    if(!Reserved(P.X,P.Y))Lamp(P,Axis?(S>0?-90:90):(S>0?0:180),R.FRand()<.62f);
+    {const bool On=R.FRand()<(Quarter(P.X,P.Y)==QHomes?.52f:.74f);if(!Reserved(P.X,P.Y))Lamp(P,Axis?(S>0?-90:90):(S>0?0:180),On,QuarterGlow(P.X,P.Y));}
     // Kerbside life on the other pavement.
     const double Other=Road0-S*(Kerb-46);const FVector Q=Axis?FVector(Other,At+R.FRandRange(-240,240),0):FVector(At+R.FRandRange(-240,240),Other,0);
     const float Roll=R.FRand(),Yaw=Axis?90:0;
@@ -570,9 +647,21 @@ struct FTownBuilder:FMapBuilder {
    const double Road0=Axis?TownX[k]:TownY[k],Half=TownSetback(Road0);if(FMath::Abs(Road0)<TownWoods&&FMath::Abs(A)<TownWoods+200)continue;
    const double O=Road0+R.FRandRange(-1,1)*(Half-60),U=A+R.FRandRange(-240,240);const FVector P=Axis?FVector(O,U,3):FVector(U,O,3);const float Roll=R.FRand();
    if(Roll<.46f)Stain(GPuddle,P,R.FRandRange(200,560),R.FRandRange(160,380),R.FRandRange(0,360),FColor(20,21,21));else if(Roll<.56f)Stain(GTyre,P,220,R.FRandRange(500,900),(Axis?0:90)+R.FRandRange(-24,24),FColor(12,12,12));else if(Roll<.63f)Stain(R.FRand()<.5f?GDrag:GBlood,P,R.FRandRange(130,240),R.FRandRange(200,420),R.FRandRange(0,360),Gore);else if(Roll<.8f)Stain(GCrack,P,R.FRandRange(240,460),R.FRandRange(240,460),R.FRandRange(0,360),FColor(20,20,20));else Stain(GMoss,P,R.FRandRange(160,360),R.FRandRange(120,260),R.FRandRange(0,360),Mould);
-   static const int Kinds[]={LPaper,LLeaf,LCans,LRubble,LWeed,LShard,LSplinter,LPaper,LBone};for(int i=0;i<3;i++)Drop(Kinds[R.RandRange(0,i==2?8:6)],P+FVector(R.FRandRange(-320,320),R.FRandRange(-320,320),0));
+   static const int Kinds[]={LPaper,LLeaf,LCans,LRubble,LLeaf,LShard,LSplinter,LPaper,LBone};for(int i=0;i<3;i++)Drop(Kinds[R.RandRange(0,i==2?8:6)],P+FVector(R.FRandRange(-320,320),R.FRandRange(-320,320),0));
    if(R.FRand()<.03f)Shroud(P+FVector(120,60,0),R.FRandRange(0,360));
   }
+  // Rain runs down both gutters to the drains.
+  for(int Axis:{0,1})for(int k=0;k<7;k++)for(int S:{-1,1})for(double A=-11300;A<11300;A+=470){
+   const double Road0=Axis?TownX[k]:TownY[k],E0=Road0+S*(TownSetback(Road0)-252);if(Busy(A+235,Axis?TownY:TownX,10)||(FMath::Abs(Road0)<TownWoods&&FMath::Abs(A+235)<TownWoods+260))continue;
+   const FVector P=Axis?FVector(E0,A+235,3.7):FVector(A+235,E0,3.7);if(NearLid(P.X,P.Y))continue;FTurn T(*this,P,Axis?90:0);const double In=S*(Axis?-1:1)*-1.;
+   Quad(TWater,FVector(-236,-18,0),FVector(236,-18,0),FVector(236,18,0),FVector(-236,18,0),FColor(52,58,58),220);Box(TConcrete,FVector(0,-In*22,1),FVector(470,9,9),FColor(116,114,108),260,FRotator::ZeroRotator,16);
+   if(R.FRand()<.2f){Quad(TDark,FVector(-34,-19,.4),FVector(34,-19,.4),FVector(34,19,.4),FVector(-34,19,.4),FColor(5,5,5));for(int i=0;i<7;i++)Box(TRust,FVector(-30+i*10,0,1),FVector(4,40,3),FColor(70,58,48),120,FRotator::ZeroRotator,16);if(R.FRand()<.4f)Drop(LLeaf,FVector(-50,0,.6f));}
+  }
+  // Low ground where the drains have given up.
+  struct FLow {FVector P;float W,D;};for(const FLow& L:{FLow{{-4700,-7300,0},880,1700},FLow{{4700,-7000,0},860,1500},FLow{{8200,-2500,0},880,1800},FLow{{-8700,2500,0},860,1700},FLow{{2300,8200,0},1900,860},FLow{{-2600,-8200,0},1700,840},FLow{{-8700,-6300,0},840,1300},FLow{{8200,6300,0},840,1300}})Flood(L.P,L.W,L.D);
+  // A post at each crossing names the nearest landmarks.
+  for(double X:{-8700.,-4700.,-400.,4700.,8200.})for(double Y:{-8200.,-4700.,-400.,4700.,8200.}){if(TownInWoods(X,Y))continue;const FVector P(X+TownSetback(X)-60,Y+TownSetback(Y)-60,0);if(!Reserved(P.X,P.Y))Guide(P);}
+  for(FVector P:{FVector(-3500,-760,0),FVector(3500,-760,0),FVector(-760,3500,0),FVector(-760,-3500,0)})Guide(P);
   // Telephone line down two streets.
   for(double X:{-8330.,8560.}){
    FVector Last;bool Has=false;
@@ -595,7 +684,9 @@ struct FTownBuilder:FMapBuilder {
    Fence(FVector(2475+S*640,5250,0),FVector(2475+S*1080,5250,0),true);
    Barrel(FVector(2475+S*980,6700,0));Clutter(FVector(2475+S*990,5700,0),90);
   }
-  {FTurn T(*this,FVector(2475,5290,0),0);for(int S:{-1,1})Box(TWood,FVector(S*250,0,170),FVector(20,20,340),FColor(90,72,54));Box(TWood,FVector(0,0,318),FVector(560,12,58),FColor(72,60,48));Words(FVector(0,-8,318),TEXT("FOUNDERS SQUARE"),42,FColor(214,194,150));Words(FVector(0,8,318),TEXT("FOUNDERS SQUARE"),42,FColor(214,194,150),180);for(int S:{-1,1})Solid(FVector(S*250,0,170),FVector(24,24,340));}
+  {FTurn T(*this,FVector(2475,5290,0),0);for(int S:{-1,1})Box(TWood,FVector(S*250,0,170),FVector(20,20,340),FColor(90,72,54));Box(TWood,FVector(0,0,318),FVector(560,12,58),FColor(72,60,48));Words(FVector(0,-6.4f,318),TEXT("FOUNDERS SQUARE"),42,FColor(214,194,150));Words(FVector(0,6.4f,318),TEXT("FOUNDERS SQUARE"),42,FColor(214,194,150),180);for(int e:{-1,1})Box(TWood,FVector(0,0,318+e*31),FVector(580,18,8),FColor(58,48,38));for(int S:{-1,1})Solid(FVector(S*250,0,170),FVector(24,24,340));}
+  for(int k=0;k<4;k++){const float A=k*PI/2+PI/4;Festoon(FVector(2475,5950,430),FVector(2475+FMath::Cos(A)*860,5980+FMath::Sin(A)*700,k>1?392:392),FColor(255,186,104),14,k!=2);}
+  {const FVector S(2475,6640,0);Model(TEXT("statue"),S,180,1.15f,FColor(170,176,168));Box(TConcrete,S+FVector(0,0,-4),FVector(270,270,30),FColor(128,124,114));Solid(S+FVector(0,0,120),FVector(200,200,240));}
   // Market.
   Ground(TownMarket,TCobble,2.9f,FColor(168,160,146),340);
   static const FColor Cloth[]={FColor(118,38,30),FColor(38,72,66),FColor(116,84,36),FColor(48,52,84)};
@@ -606,9 +697,11 @@ struct FTownBuilder:FMapBuilder {
   {FTurn T(*this,FVector(-3285,-6440,0),0); // open market hall
    for(int A:{-1,1})for(int B:{-1,0,1}){Box(TWood,FVector(B*350,A*150,175),FVector(24,24,350),FColor(104,80,56),160);Solid(FVector(B*350,A*150,175),FVector(28,28,350));}
    Gable(TWood,760,360,350,150,40,FColor(122,96,70),FColor(112,100,98));Light(FVector(0,0,300),FColor(255,170,96),1100,3000,.5f);
-   Words(FVector(0,-184,380),TEXT("BLACKRIDGE MARKET"),44,FColor(216,196,152));Words(FVector(0,184,380),TEXT("BLACKRIDGE MARKET"),44,FColor(216,196,152),180);
+   for(int s:{0,1}){FTurn Q(*this,FVector(0,s?164:-164,0),s*180);Board(FVector(0,0,318),TEXT("BLACKRIDGE MARKET"),38,FColor(226,200,150),FColor(96,40,30),TWood,s?TEXT("OPEN AT FIRST LIGHT"):TEXT("FRESH EVERY DAY"));}
    Crate(FVector(-60,-10,0),84,12);Crate(FVector(36,14,0),70,-9);Barrel(FVector(118,-20,0));}
   for(FVector P:{FVector(-4120,-7560,0),FVector(-2300,-5330,0),FVector(-4120,-5330,0),FVector(-2300,-7560,0)})Lamp(P,P.X<-3200?-90:90,true);
+  for(int Row=0;Row<4;Row++)Festoon(FVector(-4060,-7200+Row*500,372),FVector(-2470,-7200+Row*500+(Row%2?60:-60),372),FColor(255,138,62),20,Row!=1);
+  for(int Row=0;Row<4;Row++)for(double X:{-4060.,-2470.}){const FVector P(X,-7200+Row*500+(X>-3000?(Row%2?60:-60):0),0);Tube(TWood,P,P+FVector(0,0,340),5,4,7,FColor(92,74,56));Solid(P+FVector(0,0,120),FVector(14,14,240),0,TEXT("Wood"));}
   // Churchyard.
   Graves();
   for(int S:{-1,1}){Fence(FVector(-6700+S*1500,760,0),FVector(-6700+S*1500,4190,0),true,true);}
@@ -618,12 +711,12 @@ struct FTownBuilder:FMapBuilder {
   // Mill yard.
   WaterTower(FVector(5700,-3750,0));
   for(int i=0;i<3;i++){const FVector P(6350+i*330,-3950,0);Tube(TMetal,P,P+FVector(0,0,620),130,130,16,FColor(140,138,130),false);Tube(TMetal,P+FVector(0,0,620),P+FVector(0,0,740),138,14,16,FColor(112,104,96));Solid(P+FVector(0,0,310),FVector(230,230,620));}
-  for(int i=0;i<4;i++){ // stacked logs
-   const FVector P(6250+i*360,-3240,0);for(int k=0;k<6;k++){const float X=(k<3?k-1:k<5?k-3.5f:0)*52,Z=26+(k<3?0:k<5?45:90);Tube(TWood,P+FVector(X,-170,Z),P+FVector(X,170,Z),26,24,9,Shade(FColor(132,104,76)));}
+  for(int i=0;i<3;i++){ // stacked logs
+   const FVector P(6250+i*360,-3240,0);for(int k=0;k<3;k++)Model(TEXT("log_big"),P+FVector(k<2?(k?41:-41):0,k*9-9,k<2?-2:67),90+(k==1?180:0),.82f,Worn());
    Solid(P+FVector(0,0,60),FVector(160,344,120));
   }
-  Noise(FAtmosphere::Creak,FVector(5700,-3750,700));Lamp(FVector(5400,-3000,0),-90,true);Lamp(FVector(7560,-3500,0),90,true);
-  for(FVector P:{FVector(5320,-2700,90),FVector(7600,-3000,90),FVector(5290,-1820,90)})Clutter(FVector(P.X,P.Y,0),P.Z);
+  Noise(FAtmosphere::Creak,FVector(5700,-3750,700));Lamp(FVector(5400,-3000,0),-90,true,FColor(255,118,34));Lamp(FVector(7560,-3960,0),90,true,FColor(255,118,34));Depot(FVector(DepotX,DepotY,0),-90,TEXT("MILL YARD"));
+  for(FVector P:{FVector(5320,-2700,90),FVector(7600,-2960,90),FVector(5290,-1820,90)})Clutter(FVector(P.X,P.Y,0),P.Z);
  }
  // The woodland floor and road, redrawn so the ground can be opened up.
  void Woodland(){
@@ -634,7 +727,7 @@ struct FTownBuilder:FMapBuilder {
 };
 
 static void BuildTown(AField* Field){
- const double Start=FPlatformTime::Seconds();FTownBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();
+ const double Start=FPlatformTime::Seconds();FTownBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;B.WetOn=.75f;B.Grubby=.45f;TownRooms.Reset();
  for(const auto& L:TownPlan().Lots)B.Lot(L);
  for(const auto& P:TownPlan().Bridges)B.PlankBridge(P.Key,P.Value);
  B.Drains();B.Camps();B.Places();B.Streets();B.Woodland();

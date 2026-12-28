@@ -9,8 +9,9 @@ redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe
 DISTRICTS
 1 SKYBREAK RELAY - A listening station buried in a blizzard. Climb into the great radar
                    dish, go down the missile silo, or take the tunnels between them.
-2 PINEWOOD       - A logging camp the fire went through. Burnt lodge, sawmill, fire
-                   lookout and quarry, joined by an old mine under your feet.
+                   A siren warns you before each whiteout. Get inside or stay close.
+2 PINEWOOD       - A logging camp the fire went through, still burning to the east. Burnt
+                   lodge, sawmill, fire lookout and quarry, joined by an unsteady old mine.
 3 BLACKRIDGE     - A whole town in the rain, from the sewers to the rooftops, with a
                    sealed hospital, church, mill, market and 87 buildings to enter.
 Most buildings have more than one way in. Look for stairs, ladders, broken windows,
@@ -49,7 +50,9 @@ The first wave comes after ten seconds. Thunder announces every wave. Once a wav
 dead you get twenty seconds before the next. Press N to start it early.
 In a private lobby only the host can.
 Endless: every wave is bigger and faster than the last.
-Extraction: clear five waves, then reach the exit within 60 seconds.
+Extraction: clear five waves, then you have 60 seconds. First throw the lever the panel
+points to, then reach the exit. On Skybreak the breaker in the dish calls the cable car
+to the Cable House roof. In Pinewood the siren on the lookout wakes the crew bus.
 The panel at the top right shows what to do next. How to play is on the title and
 Esc menus.
 
@@ -65,6 +68,15 @@ Full heal $300. Shotgun $1500, assault rifle $3000, Arc Reel $5000. Once you own
 gun, the same button sells its ammunition for $400, $500 or $600.
 Damage +25% per rank, four ranks, $2000 for the first and $2000 more for each next.
 Fast hands $2500: quicker reloads. Body armor $3500: 35% less damage.
+
+A second crate, the SUPPLY DEPOT, stands deep in every map. Its shutters are open on
+every other wave and it charges a quarter less. Follow the signs. Its beacon is
+green when open and red when shut.
+
+STASHES
+Look for the small chemical lights: orange is ammunition, green is cash, blue is healing.
+Press E to take one. It is gone for everyone until the wave is cleared, then it refills.
+The best ones are in the worst places.
 
 INFECTED
 Shamblers, limpers, walkers, joggers, crawlers, sprinters and heavies all come for you

@@ -13,6 +13,17 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Finished districts · v0.21.0
+
+All three maps are finished, with real models in place of plain shapes and a reason to explore every corner.
+
+- **Stashes.** Ammunition, cash and healing are hidden across each map, marked by small colored lights. They refill when a wave is cleared, and the best are in the riskiest places.
+- **A second supply crate.** The Supply Depot stands deep in each map and opens on every other wave. Signposts lead the way.
+- **A real escape.** Extraction on Skybreak and Pinewood now ends with a run: throw the lever, then reach the cable car or the crew bus before the clock runs out.
+- **Skybreak Relay** has wind-carved drifts, pipe runs and buried machines to cross between, a new arctic sky, and a blizzard that calms, warns you, then closes in.
+- **Pinewood** shows where the fire went: charcoal and embers to the east, green pines to the west, and a mine that shifts over your head.
+- **Blackridge** gives each part of town its own light, landmark and trades. Signposts name the nearest ones, the hospital keeps losing power, and storm water rises in the sewers.
+
 ## Waves and the supply crate · v0.20.0
 
 The game is now all about killing infected. The generator, torches, barricades and fuel runs are gone.
