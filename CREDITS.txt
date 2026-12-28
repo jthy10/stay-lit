@@ -97,3 +97,156 @@ LAYERED DISTRICTS    /    v0.19.0
 
 The rebuilt districts, their graffiti and grime sheet, weather, surfaces and ambient sounds are
 original work for STAY LIT, built on the game's existing credited textures.
+
+FINISHED DISTRICTS    /    v0.21.0
+
+Models, ground and rock textures and one night sky from Poly Haven, CC0 1.0.
+https://polyhaven.com/license
+Changes: scaled, split into single objects, reduced and relit as Unreal Nanite meshes with
+shared weathering for snow, soot, rain, dirt and rust. The sky was darkened and recoloured.
+
+Models
+Ammo Box by DanKit    https://polyhaven.com/a/ammo_box
+Arm Chair 01 by Kirill Sannikov    https://polyhaven.com/a/ArmChair_01
+Barber Shop Chair 01 by Fernando Quinn    https://polyhaven.com/a/BarberShopChair_01
+Bark Debris 01 by Greg Zaal and Jenelle van Heerden    https://polyhaven.com/a/bark_debris_01
+Barrel_01 by Jorge Camacho    https://polyhaven.com/a/Barrel_01
+Barrel 02 by Jorge Camacho    https://polyhaven.com/a/Barrel_02
+Barrel 03 by Serhii Khromov    https://polyhaven.com/a/barrel_03
+Barrel Stove by MP    https://polyhaven.com/a/barrel_stove
+Boombox by Thomas Paul Mouilleron    https://polyhaven.com/a/boombox
+Boulder 01 by Rico Cilliers    https://polyhaven.com/a/boulder_01
+Brass Candleholders by Tina    https://polyhaven.com/a/brass_candleholders
+Cardboard Box 01 by Rahul Chaudhary    https://polyhaven.com/a/cardboard_box_01
+Cash Register 01 by Joe Seabuhr    https://polyhaven.com/a/CashRegister_01
+Cement Bag by PierreB3D    https://polyhaven.com/a/cement_bag
+Chandelier 02 by Kirill Sannikov    https://polyhaven.com/a/Chandelier_02
+Coffee Cart 01 by Joe Seabuhr    https://polyhaven.com/a/CoffeeCart_01
+Concrete Road Barrier by Amal Kumar    https://polyhaven.com/a/concrete_road_barrier
+Concrete Road Barrier 02 by Amal Kumar    https://polyhaven.com/a/concrete_road_barrier_02
+Dead Tree Trunk by Rob Tuytel    https://polyhaven.com/a/dead_tree_trunk
+Dead Tree Trunk 02 by Jenelle van Heerden and Rico Cilliers    https://polyhaven.com/a/dead_tree_trunk_02
+Dining Table by Aron Łyczek    https://polyhaven.com/a/dining_table
+Drawer Cabinet by Ulan Cabanilla    https://polyhaven.com/a/drawer_cabinet
+Dry Branches Medium 01 by Rico Cilliers    https://polyhaven.com/a/dry_branches_medium_01
+Electric Stove by Kuutti Siitonen    https://polyhaven.com/a/electric_stove
+Exterior Aircon Unit by Monsta3D    https://polyhaven.com/a/exterior_aircon_unit
+Fire Hydrant by Gonçalo Felício    https://polyhaven.com/a/fire_hydrant
+Flood Lights by James Ray Cock    https://polyhaven.com/a/flood_lights
+Gothic Statue by Benny Weimer    https://polyhaven.com/a/gothic_statue
+Gothic Bed 01 by Kirill Sannikov    https://polyhaven.com/a/GothicBed_01
+Hand Truck by Mutanzom3D    https://polyhaven.com/a/hand_truck
+Hanging Industrial Lamp by Kuutti Siitonen    https://polyhaven.com/a/hanging_industrial_lamp
+Industrial Caged Sconce by Ulan Cabanilla    https://polyhaven.com/a/industrial_caged_sconce
+Industrial Storage Cart by Jule Bielitz    https://polyhaven.com/a/industrial_storage_cart
+Industrial Wall Lamp by Kuutti Siitonen    https://polyhaven.com/a/industrial_wall_lamp
+Korean Fire Extinguisher 01 by UM JOORIN    https://polyhaven.com/a/korean_fire_extinguisher_01
+Korean Public Payphone 01 by UM JOORIN    https://polyhaven.com/a/korean_public_payphone_01
+Marble Bust 01 by Rico Cilliers    https://polyhaven.com/a/marble_bust_01
+Medical Box by Ulan Cabanilla    https://polyhaven.com/a/medical_box
+Metal Jerrycan by Sean Buckley    https://polyhaven.com/a/metal_jerrycan
+Metal Jerrycan Green by Ulan Cabanilla    https://polyhaven.com/a/metal_jerrycan_green
+Metal Office Desk by Ulan Cabanilla    https://polyhaven.com/a/metal_office_desk
+Metal Stool 01 by Ulan Cabanilla    https://polyhaven.com/a/metal_stool_01
+Metal Tool Chest by Yann Kervran and John Hutcheson    https://polyhaven.com/a/metal_tool_chest
+Metal Toolbox by Mateusz Sadek    https://polyhaven.com/a/metal_toolbox
+Metal Trash Can by GurJas Studios    https://polyhaven.com/a/metal_trash_can
+Modular Street Seating by Stuart Attenborrow    https://polyhaven.com/a/modular_street_seating
+Mountainside by Dario Barresi and Rico Cilliers    https://polyhaven.com/a/mountainside
+Mounted Fluorescent Lights by Ulan Cabanilla    https://polyhaven.com/a/mounted_fluorescent_lights
+Namaqualand Boulder 02 by Greg Zaal and Rico Cilliers    https://polyhaven.com/a/namaqualand_boulder_02
+Namaqualand Boulder 05 by Jenelle van Heerden and Dario Barresi    https://polyhaven.com/a/namaqualand_boulder_05
+Namaqualand Cliff 01 by Jenelle van Heerden and Rico Cilliers    https://polyhaven.com/a/namaqualand_cliff_01
+Namaqualand Cliff 02 by Dario Barresi and Rico Cilliers    https://polyhaven.com/a/namaqualand_cliff_02
+Old Bed Frame by Luca B    https://polyhaven.com/a/old_bed_frame
+Old Drill Press by Harsh Vardhan Singh    https://polyhaven.com/a/old_drill_press
+Old Military Compressor by Brian Speight    https://polyhaven.com/a/old_military_compressor
+Old Military Crate by Jack Mavar    https://polyhaven.com/a/old_military_crate
+Old Tyre by MP    https://polyhaven.com/a/old_tyre
+Overhead Crane by Timothy3D    https://polyhaven.com/a/overhead_crane
+Painted Wooden Bench by Kirill Sannikov    https://polyhaven.com/a/painted_wooden_bench
+Painted Wooden Cabinet by Kirill Sannikov    https://polyhaven.com/a/painted_wooden_cabinet
+Painted Wooden Cabinet 02 by Kirill Sannikov    https://polyhaven.com/a/painted_wooden_cabinet_02
+Painted Wooden Chair 01 by Kuutti Siitonen    https://polyhaven.com/a/painted_wooden_chair_01
+Picke Dirty 01 by Dennis Halbeck    https://polyhaven.com/a/picke_dirty_01
+Pine Roots by Rob Tuytel    https://polyhaven.com/a/pine_roots
+Plastic Crate 01 by PierreB3D    https://polyhaven.com/a/plastic_crate_01
+Plastic Crate 03 by Pacific Penguin    https://polyhaven.com/a/plastic_crate_03
+Portable Generator by James Ray Cock    https://polyhaven.com/a/portable_generator
+Portable Searchlight by Elijah Cragg    https://polyhaven.com/a/portable_searchlight
+Portable Welding Cart by Georgii Gorbunov    https://polyhaven.com/a/portable_welding_cart
+Potted Plant 04 by James Ray Cock    https://polyhaven.com/a/potted_plant_04
+Power Box 01 by Rico Cilliers and Yann Kervran    https://polyhaven.com/a/power_box_01
+Propane Tank by Slinc    https://polyhaven.com/a/propane_tank
+Rock 07 by Jenelle van Heerden    https://polyhaven.com/a/rock_07
+Rock Face 01 by Dario Barresi    https://polyhaven.com/a/rock_face_01
+Rock Face 02 by Dario Barresi and Rico Cilliers    https://polyhaven.com/a/rock_face_02
+Rock Moss Set 01 by Kless Gyzen    https://polyhaven.com/a/rock_moss_set_01
+Rollershutter Door by MP    https://polyhaven.com/a/rollershutter_door
+Root Cluster 01 by Jenelle van Heerden and Rico Cilliers    https://polyhaven.com/a/root_cluster_01
+Russian Food Cans 01 by Kosan Aziz    https://polyhaven.com/a/russian_food_cans_01
+Rusted Spade 01 by Blemonade    https://polyhaven.com/a/rusted_spade_01
+Rusted Wheel Rim 01 by John Hutcheson    https://polyhaven.com/a/rusted_wheel_rim_01
+Scandinavian Masonry Heater by Kuutti Siitonen    https://polyhaven.com/a/scandinavian_masonry_heater
+School Chair 01 by Ethan Place    https://polyhaven.com/a/SchoolChair_01
+School Desk 01 by Ethan Place    https://polyhaven.com/a/SchoolDesk_01
+Security Light by Maximilian Schuster    https://polyhaven.com/a/security_light
+Shelf 01 by Gabriel Radić    https://polyhaven.com/a/Shelf_01
+Sledgehammer 01 by Dylan Guzman    https://polyhaven.com/a/sledgehammer_01
+Small Lpg Tank by Ulan Cabanilla    https://polyhaven.com/a/small_lpg_tank
+Sofa 01 by Kirill Sannikov    https://polyhaven.com/a/Sofa_01
+Sofa 02 by Kirill Sannikov    https://polyhaven.com/a/sofa_02
+Steel Frame Shelves 01 by James Ray Cock    https://polyhaven.com/a/steel_frame_shelves_01
+Steel Frame Shelves 03 by Ulan Cabanilla    https://polyhaven.com/a/steel_frame_shelves_03
+Street Lamp 01 by Josh Dean    https://polyhaven.com/a/street_lamp_01
+Street Lamp 02 by Josh Dean    https://polyhaven.com/a/street_lamp_02
+Television 01 by Gabriel Radić    https://polyhaven.com/a/Television_01
+Television 02 by Benny Weimer    https://polyhaven.com/a/television_02
+Tool Cart by Savva Zakharov    https://polyhaven.com/a/tool_cart
+Trashbag by Benny Weimer    https://polyhaven.com/a/trashbag
+Tree Stump 01 by Rob Tuytel    https://polyhaven.com/a/tree_stump_01
+Tree Stump 02 by Rob Tuytel    https://polyhaven.com/a/tree_stump_02
+Utility Box 01 by James Ray Cock    https://polyhaven.com/a/utility_box_01
+Utility Box 02 by James Ray Cock    https://polyhaven.com/a/utility_box_02
+Vintage Cabinet 01 by Rico Cilliers    https://polyhaven.com/a/vintage_cabinet_01
+Vintage Day Bed by Aron Łyczek    https://polyhaven.com/a/vintage_day_bed
+Vintage Grandfather Clock 01 by Yann Kervran and James Ray Cock    https://polyhaven.com/a/vintage_grandfather_clock_01
+Vintage Radio Transceiver by Mateusz Sadek    https://polyhaven.com/a/vintage_radio_transceiver
+Vintage Spacecraft Instrument by Michał Wiśniewski    https://polyhaven.com/a/vintage_spacecraft_instrument
+Vintage Suitcase by Maximilian Schuster    https://polyhaven.com/a/vintage_suitcase
+Water Manhole Cover by Raunox    https://polyhaven.com/a/water_manhole_cover
+Wet Floor Sign 01 by Fran Calvente    https://polyhaven.com/a/WetFloorSign_01
+Wheelchair 01 by Garreth Dean    https://polyhaven.com/a/wheelchair_01
+Wine Barrel 01 by James Ray Cock    https://polyhaven.com/a/wine_barrel_01
+Wine Bottles 01 by Rico Cilliers and Jurita Burger    https://polyhaven.com/a/wine_bottles_01
+Wooden Axe by Ulan Cabanilla    https://polyhaven.com/a/wooden_axe
+Wooden Barrels 01 by James Ray Cock    https://polyhaven.com/a/wooden_barrels_01
+Wooden Bookshelf Worn by Ulan Cabanilla    https://polyhaven.com/a/wooden_bookshelf_worn
+Wooden Crate 01 by James Ray Cock    https://polyhaven.com/a/wooden_crate_01
+Wooden Crate 02 by James Ray Cock and Jurita Burger    https://polyhaven.com/a/wooden_crate_02
+Wooden Display Shelves 01 by James Ray Cock    https://polyhaven.com/a/wooden_display_shelves_01
+Wooden Ladder by Miroslav Turura    https://polyhaven.com/a/wooden_ladder
+Wooden Military Crate by Prabhjinder Singh    https://polyhaven.com/a/wooden_military_crate
+Wooden Picnic Table by Ulan Cabanilla    https://polyhaven.com/a/wooden_picnic_table
+Wooden Table 02 by Serhii Khromov    https://polyhaven.com/a/wooden_table_02
+Wooden Chair 01 by Jake Mobley    https://polyhaven.com/a/WoodenChair_01
+Wooden Table 01 by Ethan Place    https://polyhaven.com/a/WoodenTable_01
+Wooden Table 02 by Fran Calvente    https://polyhaven.com/a/WoodenTable_02
+Wooden Table 03 by Gabriel Radić    https://polyhaven.com/a/WoodenTable_03
+Worn Metal Rack by Luca B    https://polyhaven.com/a/worn_metal_rack
+
+Textures
+Snow 02 by Rob Tuytel    https://polyhaven.com/a/snow_02
+Snow Field Aerial by Rob Tuytel    https://polyhaven.com/a/snow_field_aerial
+Burned Ground 01 by Rob Tuytel    https://polyhaven.com/a/burned_ground_01
+Forest Ground 04 by Rob Tuytel and Rico Cilliers    https://polyhaven.com/a/forest_ground_04
+Cliff Side by James Ray Cock, Jenelle van Heerden and Dario Barresi    https://polyhaven.com/a/cliff_side
+Pine Bark by Dimitrios Savva    https://polyhaven.com/a/pine_bark
+
+Sky
+Qwantani Moonrise (Pure Sky) by Greg Zaal and Jarod Guest    https://polyhaven.com/a/qwantani_moonrise_puresky
+
+The cars, pickup, bus, ambulance, snowcat, loader, helicopter, containers, radar dish,
+radome, rocket, control desk, tape racks, generator, mine cart, cable wheel, saw bench, bell,
+lockers, filing cabinets, hospital beds and gravestones are original models made for STAY LIT. The footsteps on ash, metal and water, breaker, winch, klaxon, carrier tone,
+settling mine and falling timber are original synthesis.

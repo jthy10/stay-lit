@@ -137,6 +137,12 @@ for row in TABLE: save(dress(*row))
 save(dress("Town/M_Yard", "Soil", 122, .72, .14, .75, .42, .26, YARD))
 FLOOR = dict(YARD); FLOOR["colour"] = YARD["colour"].replace("float3(.46,.43,.38),float3(.62,.57,.49)", "float3(.34,.31,.27),float3(.52,.46,.38)")
 save(dress("NextIteration/M_forrest_ground_03", "Soil", 122, .80, .14, .80, .50, .30, FLOOR))
+# The scanned ground of the finished maps already has its relief; it only needs the weather and the glow.
+WILD = dict(YARD); WILD["colour"] = "c*=lerp(1,.50,mud)*lerp(1,.42,pond);"
+save(dress("Props/M_ForestGround", "Soil", 122, .30, .10, .40, .20, .16, WILD))
+m = dress("Props/M_SnowDeep", "Crystal", 96, .34, .08, .20, .06, .08, {"rough": "float spark=smoothstep(.45,.9,(Z.a*w.z+Y.a*w.y+X.a*w.x))*saturate(1.2-Depth/700);r=lerp(r,.10,spark);"})
+m.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_SUBSURFACE)
+prop(m, colour(m, .30, .46, .66)[0], "", "SUBSURFACE_COLOR"); prop(m, const(m, .42)[0], "", "OPACITY"); save(m)
 save(dress("Town/M_Cobble", G, 58, .34, .14, .55, .20, .14, {"ripples": 1}))
 save(dress("Blackwood/M_Asphalt", G, 46, .46, .16, .60, .30, .18, {"ripples": 1}))
 for p in ("M_Macadam", "M_Road"): save(dress(p, G, 50, .40, .14, .55, .24, .14, {"ripples": 1}))

@@ -33,6 +33,17 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  }
  Cover=FMath::FInterpTo(Cover,CoverGoal,D,2.4f);
  Airborne.Tick(Eye,Feet.Z,Cover,Below);
+ if(Map==3){
+  // Calm, then a siren, then a whiteout everyone shares: it runs on the server's clock.
+  static constexpr float Round=96;const float T=float(FMath::Fmod(double(World->GetGameState()?World->GetGameState()->GetServerWorldTimeSeconds():Clock)+8.,double(Round)));
+  const float Goal=FParse::Param(FCommandLine::Get(),TEXT("Whiteout"))?1.f:FMath::SmoothStep(54.f,66.f,T)*(1-FMath::SmoothStep(80.f,92.f,T));Whiteout=Goal;
+  if(T>=49&&T<52&&Warned<=0&&Loud>0){Warned=20;if(auto W=MapSound(TEXT("Klaxon")))UGameplayStatics::SpawnSoundAtLocation(Field,W,FVector(-2700,2300,1200),FRotator::ZeroRotator,.8f*FMath::Min(Loud,1.5f),.8f,0,Spatial(Field,9000));}Warned-=D;
+  // Players keep about twelve metres in the worst of it; beacons and lamps still carry further.
+  if(Fog.IsValid()&&FMath::Abs(Goal-FogSeen)>.01f){FogSeen=Goal;Fog->SetFogDensity(FogPower*FMath::Lerp(.62f,1.9f,Goal));Fog->SetVolumetricFogExtinctionScale(FMath::Lerp(.7f,1.7f,Goal));if(Dome.IsValid())Dome->SetScalarParameterValue(TEXT("Storm"),FMath::Lerp(.18f,1.f,Goal));}
+  if(Squall.IsValid()&&Falling.IsValid()){const bool Show=Goal>.12f&&Falling->GetVisibleFlag();if(Squall->GetVisibleFlag()!=Show)Squall->SetVisibility(Show,true);Squall->SetWorldLocation(FVector(Eye.X+70,Eye.Y-50,Feet.Z-90));}
+ }
+ for(auto& L:Live)L(Field,Eye,D);
+ for(int32 i=0;i<Field->Stashes.Num();i++)if(auto C=Field->Stashes[i].Full.Get()){const bool Show=!(Field->Looted&(1ull<<i));if(C->GetVisibleFlag()!=Show)C->SetVisibility(Show,true);}
  // Open sky stops at the door: indoors is lit by lamps, windows and your own torch.
  if(Fill.IsValid())Fill->SetIntensity(FillPower*FMath::Lerp(1.f,Below?.13f:.40f,Cover));
  if(Map==6&&(Storm-=D)<=0){Storm=FMath::FRandRange(16.f,44.f);Flash=1;const float Wait=FMath::FRandRange(.5f,2.8f);TWeakObjectPtr<AField> Weak(Field);const float V=(Cover>.7f?.34f:.62f)*FMath::Min(Loud,1.6f);FTimerHandle T;World->GetTimerManager().SetTimer(T,FTimerDelegate::CreateLambda([Weak,V](){if(Weak.IsValid())if(auto W=MapSound(FMath::RandBool()?TEXT("Thunder0"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(Weak.Get(),W,V,FMath::FRandRange(.85f,1.05f));}),Wait,false);}
@@ -51,7 +62,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   }
   C->SetIntensity(L.Power*FMath::Max(0.f,K));
  }
- const float Wind=(Map==3?1.7f:1.f)*FMath::Lerp(1.f,.45f,Cover)*(1+.6f*FMath::PerlinNoise1D(Clock*.23f));
+ const float Wind=(Map==3?1.3f+1.4f*Whiteout:1.f)*FMath::Lerp(1.f,.45f,Cover)*(1+.6f*FMath::PerlinNoise1D(Clock*.23f));
  for(auto& S:Swings){
   auto C=S.C.Get();if(!C||FVector::DistSquared(C->GetComponentLocation(),Eye)>FMath::Square(4600.))continue;
   const float T=(Clock+S.Seed)*S.Rate*2.2f,A=S.Amp*Wind;FRotator Q=S.Base;
@@ -63,7 +74,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  auto Bed=[&](TWeakObjectPtr<UAudioComponent>& Slot,const TCHAR* Name,float Volume){
   auto C=Slot.Get();if(!C||!C->IsPlaying()){if(auto W=MapSound(Name)){C=UGameplayStatics::SpawnSound2D(Field,W,1,1,FMath::FRandRange(0.f,3.f));Slot=C;}}if(C)C->SetVolumeMultiplier(FMath::Max(.001f,Volume));
  };
- Bed(Outside,Map==6?TEXT("Rain"):Map==5?TEXT("Embers"):TEXT("Blizzard"),Loud*(Map==6?.30f:Map==5?.34f:.36f)*(Below?.06f:FMath::Lerp(1.f,.34f,Cover)));
+ Bed(Outside,Map==6?TEXT("Rain"):Map==5?TEXT("Embers"):TEXT("Blizzard"),Loud*(Map==6?.30f:Map==5?.34f:.24f+.34f*Whiteout)*(Below?.06f:FMath::Lerp(1.f,.34f,Cover)));
  Bed(Under,Below||Cover>.6f?TEXT("Below"):TEXT("Wind"),Loud*(Below?.34f:.17f)*FMath::Lerp(Map==6?.35f:.8f,1.f,Cover));
 }
 USoundAttenuation* FAtmosphere::Spatial(UObject* Owner,float Range){

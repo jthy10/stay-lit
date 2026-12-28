@@ -152,4 +152,28 @@ Source/StayLit/Baked.inl bakes the geometry of each district to Nanite meshes in
 
 Revive test: host with "/Game/Night/DriveIn?listen?arena=5" -LitTest -LitLocalHost -TestAid -Vista, join with 127.0.0.1 -LitTest -TestWalk -Vista, and look for REVIVED WALK PASS in the host log.
 
+## Finished districts v0.21.0
+
+Props.inl (included by MapKit.inl) places the models: Model() draws one, Prop() adds a collider of its own size, Item() is a piece of furniture. The sizes are in PropTable.inl, so the server never loads a mesh. Models are instanced and are not part of the bake.
+
+Pipeline/Props rebuilds /Game/Night/Props. Every source is listed in CREDITS.txt.
+
+| Step | Script | Runs in |
+| --- | --- | --- |
+| Build the original models | model.py | Blender |
+| Split, scale and reduce the Poly Haven models listed in props.txt | prepare.py | Blender |
+| Write PropTable.inl | table.py | Python |
+| Prop, sign and glass materials | materials.py | Unreal Python commandlet |
+| Ground, rock, bark, smoke, rain and sky | surfaces.py (STAYLIT_TEX, STAYLIT_SKY) | Unreal Python commandlet |
+| Import the models | import.py (STAYLIT_PROPS, STAYLIT_PROPS_RAW) | Unreal Python commandlet |
+
+Pipeline/Maps/steps.py makes the footsteps and machine sounds and sounds_only.py imports them. An import waits for any running Build.bat; give it a TMP folder of its own to avoid that.
+
+- Cache(P, Kind, Tier) marks a stash. Stashes() keeps at most 48, picks the hand-set ones first and spreads out the rest. AField::Looted holds one bit for each and is cleared after every wave.
+- Depot() is the second crate; AField::DepotOpen() decides when it trades.
+- AField::Lever and Exit describe the Extraction run and Primed says the lever has been thrown.
+- Atmosphere.inl runs the Skybreak blizzard on server time. Add -Whiteout to hold it at its worst.
+- Decoration that needs random numbers goes inside FOwn, so it never changes the layout. The collision hash in the MAP kit log line must match on server and client.
+- -MapPlan writes every collider and stash to Saved/Plan<N>.txt.
+
 The generator and its receiver from earlier versions are still in the Map*.bin files; Read() in Ward.cpp skips them. -Arena=6 -TrimMachines is the one-off editor step that cut them out of the older Blackridge meshes.
