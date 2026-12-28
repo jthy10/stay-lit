@@ -8,10 +8,10 @@ void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,u
  int32 Flesh=0,Hard=0;
  for(int32 i=0;i<Marks.Num();i++){
   const FVector At=Marks[i].Point,Way=(At-FVector(Origin)).GetSafeNormal();const auto Surface=ESurface(Marks[i].Surface);
-  if(i<3)F->Trace(From,At,Weapon);
+  // One bullet can leave several marks as it passes through bodies, but it draws one streak.
+  if(Weapon==3?i<3:i==Marks.Num()-1)F->Trace(From,At,Weapon);
   if(Surface==ESurface::Flesh||Surface==ESurface::Head){
    F->Blood(At,Way,Surface,Weapon==3?.55f:1,Flesh++>1);
-   if(Mine){Shooter->HitFlash=1;Shooter->HitKind=FMath::Max(Shooter->HitFlash>.9f?Shooter->HitKind:0,Surface==ESurface::Head?1:0);}
   }else if(Surface!=ESurface::None)F->Strike(At,Marks[i].Normal,Way,Surface,Hard++>1);
  }
 }
@@ -111,7 +111,7 @@ void AField::Fresh(){
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;
  int32 Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){
-  P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=FParse::Param(FCommandLine::Get(),TEXT("Loadout"))?61:5;P->Cash=0;P->Perks=0;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,8,30,0,0,0};P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->Shells=P->Owned&8?24:0;P->Carbine=P->Owned&32?120:0;P->Cells=P->Owned&16?16:0;P->Stress=0;
+  P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=FParse::Param(FCommandLine::Get(),TEXT("Loadout"))?61:5;P->Cash=0;P->XP=0;P->Perks=0;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,8,30,0,0,0};P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->Shells=P->Owned&8?24:0;P->Carbine=P->Owned&32?120:0;P->Cells=P->Owned&16?16:0;P->Stress=0;
   P->SetActorLocation(FVector(-800,162*Index++,100),false,nullptr,ETeleportType::TeleportPhysics);P->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
  }
 }

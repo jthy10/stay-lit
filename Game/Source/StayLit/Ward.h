@@ -44,9 +44,13 @@ class AField : public AGameStateBase {
  GENERATED_BODY()
 public:
  AField();
+ virtual void PostInitializeComponents() override;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+ // Set on the copy that stands behind the title screens: scenery around Focus and nothing else.
+ bool Stage=false;double Cut=0;FVector Focus=FVector::ZeroVector;
+ void Scenery();
  UPROPERTY(ReplicatedUsing=OnDistrict) int32 District=-1;
  UPROPERTY(Replicated) int32 Wave=0;
  UPROPERTY(Replicated) int32 HordeRemaining=0;
@@ -148,7 +152,7 @@ public:
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> LensMaterial;
  UFUNCTION(Server,Reliable) void SetGait(uint8 Mode);
  void ApplyGait(uint8 Mode);
- void ShadowLights();
+ void ShadowLights(AField* S=nullptr);
  FVector2D LensPoint(FVector2D Screen,FVector2D Size) const;
  UPROPERTY() TObjectPtr<USceneComponent> View;
  UPROPERTY() TObjectPtr<USceneComponent> Body;
@@ -158,6 +162,12 @@ public:
  UPROPERTY(Replicated) int32 Cash=0;
  UPROPERTY(Replicated) int32 Perks=0; // 1 fast hands, 2 body armor
  void Earn(int32 Amount,bool Kill=false);
+ // Experience: 10 for each hit, 30 for a head shot, 50 more when one bullet kills two or more.
+ UPROPERTY(Replicated) int32 XP=0;
+ // Tells the shooter what the shot was worth. An amount of zero only shows the hit marker.
+ UFUNCTION(Client,Reliable) void Award(int32 Amount,uint8 Heads,uint8 Collaterals);
+ struct FMedal {FString Name;float At=0;};
+ TArray<FMedal> Medals;int32 XpSum=0;float XpAt=-9;
  void Buy(int32 Which);
  int32 AtCrate() const; // 0 no, 1 the crate at the start, 2 the open depot
  FString LootSaid;float LootFor=0;
@@ -184,7 +194,7 @@ public:
  struct FSway {float At=0,Speed=0;void Run(float D,float K,float C){Speed+=(-At*K-Speed*C)*D;At+=Speed*D;}};
  FSway Back,Rise,Roll,Twist,Zap;
  float Stress=0,Steps=0,SidePunch=0,SideTarget=0,PumpClock=9,Smoulder=0,Wisp=0,SinceShot=9,LoadHand=0,LastCue=0,HitFlash=0;
- int32 Burst=0,Predicted=12,HitKind=0;bool Pumped=true,Ejected=true,AutoFire=false;
+ int32 Burst=0,Predicted=12;bool Pumped=true,Ejected=true,AutoFire=false;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
@@ -216,6 +226,7 @@ public:
  FProcHandle Patch;
  void BuildWeapon();
  void StartRoom(bool Public);
+ FString Code; // an invite typed or pasted in the menu
  void StopRoom();
  void LeaveMatch();
  bool Leaving=false;float AutoLobby=1;int32 LastLeft=0;
@@ -224,7 +235,7 @@ public:
  FProcHandle Relay;
  FString Dir,Status,Invite;
  bool Joining=false,Travelled=false,Host=false;
- int32 Menu=0,Shown=-1,Choice=0,Hover=0,Sensitivity=325,AimPercent=75;
+ int32 Menu=0,Shown=-1,Choice=0,Sensitivity=325,AimPercent=75;
  bool MouseReady=false,WaitRelease=false,OptionsReady=false,Invert=false;
  UPROPERTY() TArray<TObjectPtr<USceneComponent>> Bones;
  float Pace=0;
@@ -239,9 +250,6 @@ class ALitHUD: public AHUD {
 public:
  virtual void DrawHUD() override;
  int32 LastCash=-1,Gain=0,LastWave=0,LastPhase=0;float GainUntil=0,BannerUntil=0;FString Banner,BannerNote;
- class UTexture2D* GetMapPreview(int32 ChoiceIndex);
- UPROPERTY() TArray<TObjectPtr<class UTexture2D>> MapPreviews;
- bool PreviewAttempted[4]={false,false,false,false};
 };
 
 

@@ -13,6 +13,8 @@ struct FInfectedPose {
  FQuat4f Torso=FQuat4f::Identity,Skull=FQuat4f::Identity;
  float Jaw=.1f,Girth=1,Limbs=1,Hang[2]={0,0};
  bool Plant=false;float Step=.016f;
+ // Survivors on the title screen: both hands go to these places, measured from the chest.
+ bool Hold=false;FVector Hand[2]={FVector::ZeroVector,FVector::ZeroVector};FQuat Palm[2]={FQuat::Identity,FQuat::Identity};
 };
 UCLASS(Transient,NotBlueprintable)
 class UInfectedAnim : public UAnimInstance {
@@ -32,6 +34,9 @@ struct FWoundMark {
 namespace Night {
 enum EMood:uint8 {Lying,Waiting,Feeding,Roaming,Alert,Searching,Hunting,Striking,Staggered,Rising,Moods};
 enum EKind:int32 {Shambler,Limper,Walker,Jogger,Brute,Sprinter,Crawler,KindCount};
+// A healthy person made from one of the scanned bodies, and where their chest is right now.
+bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Cloth);
+FTransform ChestOf(const USkeletalMeshComponent* Mesh);
 enum ELimb:uint8 {LeftLeg=1,RightLeg=2,Legless=4,LeftArm=8,RightArm=16};
 }
 UCLASS()

@@ -22,6 +22,29 @@ static const float Targets[KindCount]={62,80,122,248,112,430,64};
 static const TCHAR* Bodies[]={TEXT("Delivery_Male_01"),TEXT("Male_Adult_08"),TEXT("Female_Adult_01"),TEXT("Male_Adult_14"),TEXT("Medical_Female_01"),TEXT("Business_Male_06"),TEXT("Female_Adult_08"),TEXT("Male_Adult_18"),TEXT("Police_Male_06"),TEXT("Construction_Male_04")};
 static USkeletalMesh* BodyMesh(int32 i){return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/%s.%s"),Bodies[i],Bodies[i]));}
 static UTexture* BodyTexture(int32 i,const TCHAR* Part){const FString N=FString::Printf(TEXT("T_%s_%s"),Bodies[i],Part);return LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/Textures/%s.%s"),*N,*N),nullptr,LOAD_NoWarn);}
+namespace Night {
+bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Cloth){
+ Body=FMath::Clamp(Body,0,int32(UE_ARRAY_COUNT(Bodies))-1);auto Asset=BodyMesh(Body);if(!Asset||Clips().IsEmpty())return false;
+ Mesh->SetSkeletalMeshAsset(Asset);Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());Mesh->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;Mesh->bReceivesDecals=false;
+ auto Flesh=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Infected/M_Infected.M_Infected"));auto Hair=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Infected/M_InfectedHair.M_InfectedHair"));
+ const auto Rig=FRig::For(Asset);const auto Names=Mesh->GetMaterialSlotNames();
+ for(int32 i=0;i<Names.Num();i++){
+  const FString Name=Names[i].ToString();const bool IsHair=Name.Contains(TEXT("opacity")),IsHead=Name.Contains(TEXT("head"));
+  if(Name.Contains(TEXT("helmet"))||Name.Contains(TEXT("tools"))){Mesh->ShowMaterialSection(i,i,false,0);continue;}
+  auto M=UMaterialInstanceDynamic::Create(IsHair?Hair:Flesh,Mesh);Mesh->SetMaterial(i,M);
+  if(auto T=BodyTexture(Body,IsHair?TEXT("opacity_D"):IsHead?TEXT("head_D"):TEXT("body_D")))M->SetTextureParameterValue(TEXT("Color"),T);if(IsHair)continue;
+  if(auto T=BodyTexture(Body,IsHead?TEXT("head_N"):TEXT("body_N")))M->SetTextureParameterValue(TEXT("Normal"),T);
+  M->SetScalarParameterValue(TEXT("Gore"),0);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetVectorParameterValue(TEXT("Flesh"),FLinearColor(.94f,.90f,.86f));
+  if(Rig){M->SetVectorParameterValue(TEXT("Forward"),FLinearColor(Rig->Face.GetForwardVector()));M->SetVectorParameterValue(TEXT("Right"),FLinearColor(Rig->Face.GetRightVector()));}
+ }
+ return true;
+}
+FTransform ChestOf(const USkeletalMeshComponent* Mesh){
+ const auto Rig=Mesh?FRig::For(Mesh->GetSkeletalMeshAsset()):nullptr;if(!Rig)return Mesh?Mesh->GetComponentTransform():FTransform::Identity;
+ const int32 B=Rig->Bone[SSpine2];const FTransform T=Mesh->GetBoneTransform(B);
+ return FTransform(T.GetRotation()*(Rig->Align[SSpine2]*Rig->Face.Inverse()*Rig->Rest[B].GetRotation()).Inverse(),T.GetLocation());
+}
+}
 void AHollow::Preload(UObject* Owner,TArray<TObjectPtr<UObject>>& Keep){
  if(Keep.Num())return;Clips();
  for(int32 i=0;i<UE_ARRAY_COUNT(Bodies);i++){auto M=BodyMesh(i);Keep.Add(M);FRig::For(M);for(auto P:{TEXT("body_D"),TEXT("body_N"),TEXT("head_D"),TEXT("head_N"),TEXT("opacity_D")})Keep.Add(BodyTexture(i,P));}
@@ -325,8 +348,9 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
 uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Damage,bool& Head,float Distance){
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());int32 Slot=SSpine1,Bone=Mesh->GetBoneIndex(H.BoneName);
  if(Rig&&Bone!=INDEX_NONE)Slot=Rig->SlotOf(Bone);
- // The skull is judged by distance because small bones share a body with their neighbours.
- Head=FVector::Dist(H.ImpactPoint,SkullPoint())<15.5f*Reach;if(Head)Slot=SHead;else if(Slot==SHead)Slot=SNeck;
+ // A bullet in the head body counts, and so does one close to the skull, because small bones share a
+ // body with their neighbours. The face is further out than that distance, so it needs the first rule.
+ Head=(Tool>=2&&Slot==SHead)||FVector::Dist(H.ImpactPoint,SkullPoint())<15.5f*Reach;if(Head)Slot=SHead;else if(Slot==SHead)Slot=SNeck;
  const bool Left=Slot==SThighL||Slot==SCalfL||Slot==SFootL,LegHit=Slot>=SThighL,ArmHit=Slot>=SArmL&&Slot<=SHandR&&Slot!=SClavicleR;
  if(Rig&&Wounds.Num()<6&&(Tool!=3||FMath::FRand()<.4f)){
   const int32 B=Bone!=INDEX_NONE&&!Head?Bone:Rig->Bone[Slot];FWoundMark W;W.Point=Rig->Rest[B].TransformPosition(Mesh->GetBoneTransform(B).InverseTransformPosition(H.ImpactPoint));W.Size=uint8((Tool==3?5.2f:Head?4.6f:3.6f)*10);Wounds.Add(W);ShowWounds();

@@ -2,7 +2,7 @@
 // things that swing, and a soundscape of beds, sources and distant events.
 static USoundBase* MapSound(const FString& Name){return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);}
 void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
- auto World=Field->GetWorld();Clock+=D;const int Map=Field->District;const FVector Eye=Viewer->GetPawnViewLocation(),Feet=Viewer->GetActorLocation()-FVector(0,0,90);
+ auto World=Field->GetWorld();Clock+=D;const int Map=Field->District;const FVector Eye=Watch.Get(Viewer->GetPawnViewLocation()),Feet=Watch.IsSet()?Eye-FVector(0,0,140):Viewer->GetActorLocation()-FVector(0,0,90);
  const auto Runner=Cast<ARunner>(Viewer);const float Loud=Runner?Runner->RainLevel/15.f:1.f;
  if((Poll-=D)<=0){
   Poll=.2f;Below=Feet.Z<-140;FCollisionQueryParams Skip(NAME_None,false,Viewer);FHitResult H;int Hits=0;bool Roof=false;
@@ -74,7 +74,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  }
  // Two beds cross over at the threshold: weather outside, a low room tone underneath.
  auto Bed=[&](TWeakObjectPtr<UAudioComponent>& Slot,const TCHAR* Name,float Volume){
-  auto C=Slot.Get();if(!C||!C->IsPlaying()){if(auto W=MapSound(Name)){C=UGameplayStatics::SpawnSound2D(Field,W,1,1,FMath::FRandRange(0.f,3.f));Slot=C;}}if(C)C->SetVolumeMultiplier(FMath::Max(.001f,Volume));
+  auto C=Slot.Get();if(!C||!C->IsPlaying()){if(auto W=MapSound(Name)){C=Score(Field,W,1,FMath::FRandRange(0.f,3.f));Slot=C;}}if(C)C->SetVolumeMultiplier(FMath::Max(.001f,Volume));
  };
  Bed(Outside,Map==6?TEXT("Rain"):Map==5?TEXT("Embers"):TEXT("Blizzard"),Loud*(Map==6?.30f:Map==5?.34f:.24f+.34f*Whiteout)*(Below?.06f:FMath::Lerp(1.f,.34f,Cover)));
  Bed(Under,Below||Cover>.6f?TEXT("Below"):TEXT("Wind"),Loud*(Below?.34f:.17f)*FMath::Lerp(Map==6?.35f:.8f,1.f,Cover));
