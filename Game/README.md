@@ -55,7 +55,7 @@ The CZ and Marksman reloads use separate support hand, magazine and action secti
 
 
 ## Windows releases
-Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer and the ZIP with sign.ps1 using their absolute paths and the matching v-prefixed release tag (build-release.ps1 does all of this). Publish both with their .sig files: players update from the installer, and the lobby server only installs a signed ZIP. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
+Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer and the ZIP with sign.ps1 using their absolute paths and the matching v-prefixed release tag (build-release.ps1 does all of this, including building the updater again, and stops if the package holds an old helper or the version numbers disagree). Publish both with their .sig files: players update from the installer, and the lobby server only installs a signed ZIP. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
 
 Blackwood Map6 is generated using Pipeline/Field/blackwood.cjs with the source
 Ward directory containing Map5.bin. The packaged Windows build also supports
@@ -195,4 +195,4 @@ KickOf() in Ward.cpp holds the recoil of each gun: climb, drift, how long it wai
 
 ARunner::Use() awards experience: 10 for each infected hit, 30 instead for a head shot, and 50 more when one bullet kills two or more. Pistol, shotgun and rifle bullets pass through bodies and lose force in each; a brute stops them. ARunner::Award() sends the result to the shooter, which shows the hit marker and the numbers.
 
-Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards, saves screenshots, measures the climb of a full magazine and quits. Look for GUN TEST PASS lines in the log.
+Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards and that the player and the team score the same for a kill, saves screenshots, measures the climb of a full magazine and quits. Look for GUN TEST PASS lines in the log.
