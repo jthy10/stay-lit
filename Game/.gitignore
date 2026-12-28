@@ -7,3 +7,4 @@ Saved/
 *.sln
 Pipeline/Blackwood/Audio/*.wav
 Build/Windows/FileOpenOrder/
+Pipeline/Surface/Maps/

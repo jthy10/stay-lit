@@ -13,6 +13,18 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## New graphics · v0.21.0
+
+Every surface, light and sky has been reworked.
+
+- **Real surfaces.** Brick, boards, snow, ash, rust and mud have their own relief, roughness and shaded hollows.
+- **Blackridge is wet.** Dark mud and puddles replace the pale ground, rain runs down the walls, and drops ring in standing water.
+- **A sky for each district.** Storm clouds over Blackridge, wildfire smoke over Pinewood and a polar night over Skybreak, all in high dynamic range.
+- **Softer shadows and thicker light.** Shadows blur with distance, and lamps and your torch cut visible beams through the air.
+- **Light passes through things.** Snow, leaves, cloth and infected skin glow when lit from behind.
+- **Mist, dust, smoke and embers** drift through every district, and bullets throw chips, splashes and dust.
+- **Motion blur and a colour grade for each district.** Blackridge is cold blue and lamp gold, Pinewood smoulders, Skybreak freezes.
+
 ## Waves and the supply crate · v0.20.0
 
 The game is now all about killing infected. The generator, torches, barricades and fuel runs are gone.

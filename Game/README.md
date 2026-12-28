@@ -130,6 +130,18 @@ Checks, each printed to the log:
 
 The uncooked project runs these with UnrealEditor-Cmd -game -NullRHI in seconds.
 
+## Surface pass v0.21.0
+
+Pipeline/Surface builds the look that lies on top of every material. Run it with any Python that has numpy, then in the editor:
+
+    python make-surface.py detail
+    python make-surface.py sky night      (also: smoke, polar)
+    UnrealEditor-Cmd StayLit.uproject -run=pythonscript -script=<abs path>/surfaces.py -nullrhi
+
+make-surface.py writes wrapping noise maps (slope, height and roughness) and one 4096 HDR sky per district from the painted night in Pipeline/Render/Maps. Its output folder is not tracked. surfaces.py wraps what each material already outputs with projected relief, roughness, cavity occlusion and tone; it can be run again after any older material script. It also sets up the subsurface materials (snow, cloth, needles, skin), rain on roads and bare ground, and the particle and fog-bank materials in Content/Night/Surface.
+
+Source/StayLit/Particles.inl holds the airborne dust, mist, embers and smoke, which move in the vertex shader. Puddles and water reflect through Lumen: with Lumen lighting the engine skips planar reflections, so a mirror plane only costs frames. The grade of each district and the shadow rays are set in ARunner::ApplyPresentation.
+
 ## Waves and baked districts v0.20.0
 
 Offer() and ARunner::Buy() in Ward.cpp hold the whole economy: payouts, prices and what the crate sells; wave timing is in AField there too. HordeTarget() in Ward.h sets wave sizes. Add -Loadout to a -LitTest run to start with every gun.

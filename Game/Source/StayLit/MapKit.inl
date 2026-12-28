@@ -159,7 +159,7 @@ struct FMapBuilder {
  }
  UPointLightComponent* Light(FVector P,FColor C,float Radius,float Power,float Haze=.5f,int Flicker=0){
   auto L=Bulb(Root,F.TransformPosition(P),C,Radius,Power);
-  L->SetSourceRadius(14);L->SetVolumetricScatteringIntensity(Haze);
+  L->SetSourceRadius(20);L->SetVolumetricScatteringIntensity(Haze);
   L->MaxDrawDistance=5600;L->MaxDistanceFadeRange=1500;L->MarkRenderStateDirty();LightCount++;
   if(Flicker&&Air.IsValid())Air->Flickers.Add({L,Power,float(R.FRandRange(0,100)),uint8(Flicker)});
   return L;
@@ -789,7 +789,7 @@ struct FMapBuilder {
  // ---- what people left behind ---------------------------------------------------
  void BurnBarrel(FVector P,bool Alight){
   Tube(TRust,P,P+FVector(0,0,88),29,29,10,FColor(96,66,46),false);Tube(TDark,P+FVector(0,0,70),P+FVector(0,0,72),27,27,10,FColor(14,12,10));Solid(P+FVector(0,0,44),FVector(52,52,88),0,TEXT("Metal"));Stain(GSoot,P,190,190,0,FColor(12,11,10));
-  if(!Alight)return;if(auto Fire=TorchFlame(Root,At(P+FVector(0,0,46))))Fire->SetCullDistance(6000);
+  if(!Alight)return;if(auto Fire=TorchFlame(Root,At(P+FVector(0,0,46))))Fire->SetCullDistance(6000);FireColumn(Root,At(P+FVector(0,0,88)));
   Light(P+FVector(0,0,130),FColor(255,140,58),900,5200,1.1f,4);Noise(FAtmosphere::Fire,P+FVector(0,0,90));
  }
  void Tent(){ // a ridge tent two metres long, open at the front

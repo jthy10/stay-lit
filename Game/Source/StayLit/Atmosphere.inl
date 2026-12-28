@@ -32,6 +32,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   }
  }
  Cover=FMath::FInterpTo(Cover,CoverGoal,D,2.4f);
+ Airborne.Tick(Eye,Feet.Z,Cover,Below);
  // Open sky stops at the door: indoors is lit by lamps, windows and your own torch.
  if(Fill.IsValid())Fill->SetIntensity(FillPower*FMath::Lerp(1.f,Below?.13f:.40f,Cover));
  if(Map==6&&(Storm-=D)<=0){Storm=FMath::FRandRange(16.f,44.f);Flash=1;const float Wait=FMath::FRandRange(.5f,2.8f);TWeakObjectPtr<AField> Weak(Field);const float V=(Cover>.7f?.34f:.62f)*FMath::Min(Loud,1.6f);FTimerHandle T;World->GetTimerManager().SetTimer(T,FTimerDelegate::CreateLambda([Weak,V](){if(Weak.IsValid())if(auto W=MapSound(FMath::RandBool()?TEXT("Thunder0"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(Weak.Get(),W,V,FMath::FRandRange(.85f,1.05f));}),Wait,false);}

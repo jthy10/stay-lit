@@ -26,6 +26,9 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/TextureCube.h"
+#include "Components/PlanarReflectionComponent.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/ReverbEffect.h"
@@ -101,7 +104,7 @@ static UMaterialInterface* Surface(const TCHAR* Name){
  return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Render/M_%s.M_%s"),Name,Name));
 }
 static UPointLightComponent* Bulb(USceneComponent* Parent,FVector P,FColor Color,float Radius,float Watts){
- auto L=Part<UPointLightComponent>(Parent,P);L->SetCastShadows(false);L->SetLightColor(FLinearColor::FromSRGBColor(Color));L->SetAttenuationRadius(Radius);L->SetIntensity(Watts);L->SetSourceRadius(11);return L;
+ auto L=Part<UPointLightComponent>(Parent,P);L->SetCastShadows(false);L->SetLightColor(FLinearColor::FromSRGBColor(Color));L->SetAttenuationRadius(Radius);L->SetIntensity(Watts);L->SetSourceRadius(16);return L;
 }
 static TArray<UStaticMesh*> BlackwoodPineMeshes(){
  TArray<UStaticMesh*> Meshes;
@@ -265,7 +268,10 @@ static float Tune(const TCHAR* Key,float Value){
  if(FParse::Param(FCommandLine::Get(),TEXT("LitTest")))FParse::Value(FCommandLine::Get(),Key,Value);
  return Value;
 }
+// 0 off, 1 the nearest water only, 2 from further away. Set by the graphics preset.
+#include "Particles.inl"
 struct FAtmosphere {
+ FAirborne Airborne;
  struct FFlicker {TWeakObjectPtr<UPointLightComponent> L;float Power,Seed;uint8 Mode;};
  struct FSwing {TWeakObjectPtr<USceneComponent> C;FRotator Base;float Amp,Rate,Seed;uint8 Mode;};
  struct FSource {FVector P;uint8 Kind;float Next;};
@@ -290,13 +296,21 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  // One night HDRI drives everything: the visible sky, image-based light, reflections and
  // the colour of the distance. The angle puts its moon where the moonlight comes from.
  constexpr float SkyAngle=209.2f;
- auto Night=LoadObject<UTextureCube>(nullptr,TEXT("/Game/Night/Render/T_night.T_night"));
+ // Each district has its own: rain cloud, smoke lit by the fire line, or a clear polar night.
+ const FString Hour=Burnt?TEXT("T_sky_smoke"):White?TEXT("T_sky_polar"):TEXT("T_sky_night");
+ auto Night=LoadObject<UTextureCube>(nullptr,*FString::Printf(TEXT("/Game/Night/Surface/%s.%s"),*Hour,*Hour),nullptr,LOAD_NoWarn);
+ if(!Night)Night=LoadObject<UTextureCube>(nullptr,TEXT("/Game/Night/Render/T_night.T_night"));
+ if(auto Weather=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Night/Surface/Weather.Weather"),nullptr,LOAD_NoWarn))if(auto Now=Parent->GetWorld()->GetParameterCollectionInstance(Weather))Now->SetScalarParameterValue(TEXT("Rain"),Blackwood?1:0);
+ if(Mood){
+  Mood->Airborne.Make(Parent,Map);
+  // Puddles all over town lie at one height, so one sheet covers every street.
+ }
  auto Dome=UMaterialInstanceDynamic::Create(Finish(5),Parent);
- Dome->SetScalarParameterValue(TEXT("Angle"),SkyAngle);
- Dome->SetScalarParameterValue(TEXT("Level"),Tune(TEXT("SkyLevel="),Blackwood?.40f:Burnt?.30f:.34f));
+ Dome->SetScalarParameterValue(TEXT("Angle"),SkyAngle);Dome->SetTextureParameterValue(TEXT("Picture"),Night);
+ Dome->SetScalarParameterValue(TEXT("Level"),Tune(TEXT("SkyLevel="),Blackwood?.46f:Burnt?.30f:.34f));
  B.Draw(Parent,5,FVector::ZeroVector,0,false,Dome);
  auto Moon=Part<UDirectionalLightComponent>(Parent);
- Moon->SetRelativeRotation(FRotator(-31,142,0));Moon->SetIntensity(Blackwood?1.7f:Burnt?1.25f:1.5f);Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?1.35f:2.4f);ContactShadow(Moon,28);
+ Moon->SetRelativeRotation(FRotator(-31,142,0));Moon->SetIntensity(Blackwood?1.7f:Burnt?1.25f:1.5f);Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?2.2f:3.4f);ContactShadow(Moon,28);
  if(Mood)Mood->Moon=Moon;
  {
   // Moonlight scattered by low cloud keeps the shaded side of every street readable.
@@ -327,7 +341,7 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  // Distance takes its colour from the HDRI, so far streets sink into the sky behind them.
  // A second, low layer lies as mist along the ground.
  Fog->SetInscatteringColorCubemap(Night);Fog->SetInscatteringColorCubemapAngle(SkyAngle);
- Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.35f:Burnt?.42f:.60f));
+ Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.26f:Burnt?.42f:.60f));
  Fog->SetFullyDirectionalInscatteringColorDistance(24000);Fog->SetNonDirectionalInscatteringColorDistance(1500);
  Fog->SetSecondFogHeightFalloff(2);Fog->SetSecondFogDensity(Tune(TEXT("MistLevel="),.02f));
  if(Blackwood)for(int side:{-1,1})for(int j=0;j<3;j++){
@@ -335,7 +349,7 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
   L->SetRelativeRotation(FRotator(-53,-90*side,0));
   L->SetLightColor((j+side)%2?FLinearColor(1,.47,.19):FLinearColor(.53,.8,1));
   L->SetAttenuationRadius(1620);L->SetInnerConeAngle(18);L->SetOuterConeAngle(41);
-  L->SetIntensity(Blackwood?8200:12800);L->SetVolumetricScatteringIntensity(Blackwood?1.8:2.6);L->SetSourceRadius(Blackwood?24:16);L->SetCastShadows(j==1);if(j==1)ContactShadow(L,20);
+  L->SetIntensity(Blackwood?8200:12800);L->SetVolumetricScatteringIntensity(Blackwood?3.2:2.6);L->SetSourceRadius(Blackwood?24:16);L->SetCastShadows(j==1);if(j==1)ContactShadow(L,20);
  }
  auto Fill=Part<USkyLightComponent>(Parent);
  Fill->SourceType=SLS_SpecifiedCubemap;Fill->CubemapResolution=256;Fill->SourceCubemapAngle=SkyAngle;
@@ -400,7 +414,7 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
     auto Light=Bulb(Root,P,C,Rad,W*(Blackwood?350:510));
     if(Blackwood){
      Light->SetSourceRadius(18);
-     Light->SetVolumetricScatteringIntensity(.85f);
+     Light->SetVolumetricScatteringIntensity(1.5f);
      Light->SetCastShadows(NumLights<=2);
     }
    }
@@ -578,7 +592,7 @@ void AField::OnDistrict(){
  if(FParse::Param(FCommandLine::Get(),TEXT("TrimMachines"))){TrimMachines();return;}
 #endif
  Read(District==6?TEXT("Map6"):TEXT("Map5"),RootComponent);
- AHollow::Preload(this,Loaded);if(auto F=AGunFX::Get(this))F->Warm();
+ AHollow::Preload(this,Loaded);if(auto F=AGunFX::Get(this)){F->Warm();F->Wet=District==6;}
  DressDistrict(this);
  if(GetNetMode()!=NM_DedicatedServer&&!Hosting()){Sky(RootComponent,District,Air.Get());Air->Falling=District==6?Drizzle(RootComponent):District==5?Flurry(RootComponent,TEXT("AshFall"),2600,2.1f):Flurry(RootComponent,TEXT("SnowFall"),11000,2.5f);}
  if(HasAuthority()){const double Start=FPlatformTime::Seconds();TownNav=MakeShared<FTownNav>();TownNav->Build(this,Hops);UE_LOG(LogTemp,Display,TEXT("NAV %d nodes, %d links in %.2fs"),TownNav->Nodes.Num(),TownNav->Links.Num(),FPlatformTime::Seconds()-Start);if(FParse::Param(FCommandLine::Get(),TEXT("LitTest"))||FParse::Param(FCommandLine::Get(),TEXT("LitSoak")))CheckRoutes();}
@@ -931,6 +945,8 @@ void ARunner::EndPlay(const EEndPlayReason::Type Reason){ if(NameEditor.IsValid(
   PresentationCVar(TEXT("r.Streaming.PoolSize"),1024);
   PresentationCVar(TEXT("r.Streaming.FullyLoadUsedTextures"),0);
   PresentationCVar(TEXT("r.TSR.History.ScreenPercentage"),100);
+  PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"),7);
+  PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountLocal"),7);
  }
  if(IsLocallyControlled()&&AcousticRoom>0)UGameplayStatics::DeactivateReverbEffect(this,TEXT("BlackwoodInterior"));
  if(Joining&&Travelled&&!Dir.IsEmpty()){PendingDirectory=Dir;PendingHandle=Relay;}
@@ -1231,6 +1247,9 @@ void ARunner::ApplyPresentation(){
  PresentationCVar(TEXT("r.Streaming.PoolSize"),GraphicsPreset==0?800:GraphicsPreset==1?1400:GraphicsPreset==2?2000:3200);
  PresentationCVar(TEXT("r.Streaming.FullyLoadUsedTextures"),GraphicsPreset==3?1:0);
  PresentationCVar(TEXT("r.TSR.History.ScreenPercentage"),GraphicsPreset==3?200:100);
+ // Soft shadow edges come from many rays per light; each preset spends what it can.
+ PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"),GraphicsPreset==0?4:GraphicsPreset==3?12:8);
+ PresentationCVar(TEXT("r.Shadow.Virtual.SMRT.RayCountLocal"),GraphicsPreset==0?4:GraphicsPreset==3?12:8);
  auto& PP=Eye->PostProcessSettings;
  PP.bOverride_bMegaLights=true;PP.bMegaLights=GraphicsPreset>=2;
  const bool Lens=(PostEffects&32)!=0,Graded=(PostEffects&8)!=0;
@@ -1260,16 +1279,24 @@ void ARunner::ApplyPresentation(){
  PP.bOverride_MotionBlurAmount=true;
  // Per-pixel velocity, camera and objects alike, as from a 180 degree shutter at 30 frames.
  // The blur length follows real time, so it looks the same at any frame rate.
- PP.MotionBlurAmount=PostEffects&4?.5f:0.f;
+ PP.MotionBlurAmount=PostEffects&4?.6f:0.f;
  PP.bOverride_MotionBlurMax=true;PP.MotionBlurMax=4.f;
  PP.bOverride_MotionBlurTargetFPS=true;PP.MotionBlurTargetFPS=30;
  PP.bOverride_MotionBlurPerObjectSize=true;PP.MotionBlurPerObjectSize=0;
  PresentationCVar(TEXT("r.MotionBlurQuality"),PostEffects&4?(GraphicsPreset==0?2:GraphicsPreset==3?4:3):0);
- // A small sensor: muted colour, lifted blacks and a hard highlight roll-off.
- PP.ColorSaturation=Graded?FVector4(1,1,1,.80):FVector4(1,1,1,1);
- PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,1.03):FVector4(1,1,1,1);
- PP.bOverride_ColorOffset=true;PP.ColorOffset=Graded?FVector4(.0012,.0017,.0021,0):FVector4(0,0,0,0);
- PP.bOverride_FilmToe=true;PP.FilmToe=Graded?.46f:.55f;
+ // Each district has its own grade: shadows lean one way, lamps and fire the other, and black is black.
+ // Blackridge: teal shade against sodium light. Pinewood: slate shade against fire. Skybreak: clean, cold blue.
+ const auto Place=GetWorld()->GetGameState<AField>();const int32 Where=Graded&&Place?Place->District:-1;const bool Town=Where==6,Forest=Where==5,Snow=Where==3;
+ const FVector4 Even(1,1,1,1);
+ PP.ColorSaturation=Graded?FVector4(1,1,1,Forest?.88:Snow?.90:1.04):Even;
+ PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,Snow?1.10:Town?1.20:1.12):Even;
+ PP.bOverride_ColorOffset=true;PP.ColorOffset=FVector4(0,0,0,0);
+ PP.bOverride_ColorSaturationShadows=true;PP.ColorSaturationShadows=Graded?FVector4(1,1,1,.86):Even;
+ PP.bOverride_ColorGainShadows=true;PP.ColorGainShadows=Town?FVector4(.80,1.02,1.12,.96):Forest?FVector4(.95,1.0,1.06,1):Snow?FVector4(.90,1.0,1.12,1):Even;
+ PP.bOverride_ColorGainMidtones=true;PP.ColorGainMidtones=Town?FVector4(1.0,1.0,.99,1.02):Forest?FVector4(1.03,.99,.95,1.02):Snow?FVector4(.98,1.0,1.03,1.02):Even;
+ PP.bOverride_ColorGainHighlights=true;PP.ColorGainHighlights=Town?FVector4(1.12,1.0,.86,1.06):Forest?FVector4(1.09,.99,.87,1):Snow?FVector4(1.02,1.0,.98,1):Even;
+ PP.bOverride_ColorCorrectionShadowsMax=true;PP.ColorCorrectionShadowsMax=.10f;PP.bOverride_ColorCorrectionHighlightsMin=true;PP.ColorCorrectionHighlightsMin=.45f;
+ PP.bOverride_FilmToe=true;PP.FilmToe=Graded?.56f:.55f;
  PP.FilmShoulder=Graded?.20f:.26f;
  PP.FilmGrainIntensity=0;PP.VignetteIntensity=0;
  PP.bOverride_LensFlareIntensity=true;PP.LensFlareIntensity=0;
@@ -1370,8 +1397,8 @@ void ARunner::Tick(float Dt){
   Lamp->SetIntensity(15000);
   Lamp->SetAttenuationRadius(4600);Lamp->SetOuterConeAngle(35);Lamp->SetInnerConeAngle(30);
   Lamp->SetLightColor(FLinearColor(1,.955,.87));
-  Lamp->SetVolumetricScatteringIntensity(.7f);
-  Lamp->SetSourceRadius(1.5f);
+  Lamp->SetVolumetricScatteringIntensity(1.f);
+  Lamp->SetSourceRadius(3.5f);
   ContactShadow(Lamp,10);
   if(auto Beam=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Bodycam/M_Beam.M_Beam"),nullptr,LOAD_NoWarn))Lamp->SetLightFunctionMaterial(Beam);
   Lamp->SetVisibility(!FParse::Param(FCommandLine::Get(),TEXT("NoLamp")));
@@ -1994,7 +2021,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
    const float Width=FMath::Min(W*.30f,H*.097f*Aspect);
    DrawTexture(Logo,.062f*W,.092f*H,Width,Width/Aspect,0,0,1,1,FLinearColor::White);
   }else DrawText(TEXT("STAY LIT"),Paper,.062*W,.090*H,GEngine->GetLargeFont(),2.9*F,false);
-  Text(TEXT("BLACKRIDGE  /  v0.20.0"),.067,.202,1.13,Gold);
+  Text(TEXT("BLACKRIDGE  /  v0.21.0"),.067,.202,1.13,Gold);
   if(Lobby){
    Text(TEXT("PRIVATE CO-OP LOBBY"),.064,.232,1.05,Paper);
    Rect(.472,.052,.488,.896,Panel);

@@ -13,7 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
-static constexpr int32 Capacity[]={110,8,130,170};
+static constexpr int32 Capacity[]={170,8,220,280};
 static constexpr int32 BulletMarks=48,BloodMarks=44,CaseCount=30;
 static float Any(float A,float B){return FMath::FRandRange(A,B);}
 static UMaterialInterface* Look(const TCHAR* Name){return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/FX/%s.%s"),Name,Name));}
@@ -163,9 +163,14 @@ void AGunFX::Strike(const FVector& Point,const FVector& Normal,const FVector& Wa
  const int32 S=int32(Surface);const FVector Bounce=(Way-2*(Way|Normal)*Normal).GetSafeNormal();
  if(!Quiet)At(Vary(Names[S],Takes[S]),Point,.8f,Any(.93f,1.08f),0);
  Mark(false,Point,Normal,Any(3.4f,5.2f),Tones[S]);
- const int32 Sparks=S==1?13:S==0?5:0,Chips=S==1?0:S==4?9:6,Puffs=S==1?1:Quiet?2:4;
+ const int32 Sparks=S==1?13:S==0?5:0,Chips=S==1?2:S==4?14:S==3?11:12,Puffs=S==1?1:Quiet?2:4;const bool Splash=Wet&&S!=1&&S<4&&Normal.Z>.75;
  for(int32 i=0;i<Sparks;i++){FMote M;M.P=Point+Normal*2;M.V=(Bounce*.7f+Normal*.5f+FMath::VRand()*.7f)*Any(200,900);M.Life=Any(.12f,.45f);M.Size=Any(.22f,.42f);M.Drag=1.5f;M.Fall=980;M.Streak=true;M.C=FColor(255,190,96,235);Emit(Spark,M);}
  for(int32 i=0;i<Chips;i++){FMote M;M.P=Point+Normal*2;M.V=(Normal+FMath::VRand()*.8f)*Any(110,430);M.Life=Any(.35f,.8f);M.Size=Any(.3f,.95f);M.Fall=980;M.Drag=.6f;M.C=Dust[S];M.C.A=255;Emit(Drop,M);}
+ // Metal also sheds a few slow, glowing flakes that fall away after the flash.
+ if(S==1&&!Quiet)for(int32 i=0;i<5;i++){FMote M;M.P=Point+Normal*2;M.V=(Normal+FMath::VRand()*.9f)*Any(60,240);M.Life=Any(.5f,1.1f);M.Size=Any(.18f,.3f);M.Drag=.8f;M.Fall=720;M.Streak=true;M.C=FColor(255,120,36,210);Emit(Spark,M);}
+ // Standing water jumps in a crown; dry ground leaves a haze that hangs and sinks.
+ if(Splash)for(int32 i=0;i<16;i++){FMote M;const float A=Any(0,2*PI);M.P=Point+Normal;M.V=FVector(FMath::Cos(A),FMath::Sin(A),0)*Any(20,110)+Normal*Any(120,330);M.Life=Any(.3f,.6f);M.Size=Any(.25f,.7f);M.Fall=980;M.C=FColor(120,136,150,150);Emit(Drop,M);}
+ else if(!Quiet&&S!=1&&S<4)for(int32 i=0;i<2;i++){FMote M;M.P=Point+Normal*Any(6,14);M.V=Normal*Any(14,44)+FMath::VRand()*9;M.Life=Any(1.8f,3.2f);M.Size=Any(7,11);M.Grow=Any(26,44);M.Drag=1.6f;M.Fall=2;M.Turn=Any(0,360);M.Spin=Any(-9,9);M.Seed=Any(0,1);M.C=Dust[S];M.C.A=uint8(Any(24,42));Emit(Smoke,M);}
  for(int32 i=0;i<Puffs;i++){FMote M;M.P=Point+Normal*Any(2,7);M.V=Normal*Any(40,190)+FMath::VRand()*30;M.Life=Any(.5f,1.25f);M.Size=Any(3,6);M.Grow=Any(12,30);M.Drag=4;M.Fall=-6;M.Turn=Any(0,360);M.Spin=Any(-30,30);M.Seed=Any(0,1);M.C=Dust[S];M.C.A=uint8(Any(70,125));Emit(Smoke,M);}
 }
 void AGunFX::Blood(const FVector& Point,const FVector& Way,ESurface Part,float Amount,bool Quiet){

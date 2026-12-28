@@ -25,7 +25,7 @@ struct FPinewoodBuilder:FMapBuilder {
    Light(FVector(0,-130,262),FColor(255,150,74),900,2600,.8f,2);
   }
   // The great chimney is all that stands clear of the roof.
-  Chimney(FVector(-820,120,H),620);Embers(FVector(-560,-160,2+Lift),340,26,true);if(auto Fire=TorchFlame(Root,At(FVector(-620,-220,60))))Fire->SetCullDistance(6000);Noise(FAtmosphere::Fire,FVector(-600,-200,60));
+  Chimney(FVector(-820,120,H),620);Embers(FVector(-560,-160,2+Lift),340,26,true);if(auto Fire=TorchFlame(Root,At(FVector(-620,-220,60))))Fire->SetCullDistance(6000);FireColumn(Root,At(FVector(-620,-220,90)),1.5f);Noise(FAtmosphere::Fire,FVector(-600,-200,60));
   for(int i=0;i<14;i++)Stain(i%3?GAsh:GSoot,FVector(R.FRandRange(-900,900),R.FRandRange(-440,300),H),R.FRandRange(240,460),R.FRandRange(200,340),i*37,i%3?FColor(96,90,86):FColor(12,10,9));Strew({-940,-440,940,300},H+.6f,34,{LRubble,LSplinter,LSplinter});
   Cache(FVector(300,-60,H));Check(FVector(300,-60,H));
  }
