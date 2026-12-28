@@ -109,6 +109,7 @@ struct FMapBuilder {
  }
  // Grime lying on a floor.
  void Stain(int Kind,FVector P,float W,float H,float Yaw,FColor T){
+  if(Kind==GMoss)Kind=GMold; // moss climbs walls from the foot; on the ground it lies in patches
   if(Kind==GBlood&&Field->District==3){Kind=GDirt;T=FColor(92,14,10);} // snow soaks it up
   if(Kind==GBlood){Kind=GPuddle;T=FColor(FMath::Min(255,int(T.R*.8f)),T.G/3,T.B/3);W*=.8f;H*=.8f;}
   TGuardValue<int> G(Band,2);T.A=uint8(R.RandRange(0,255));const FQuat Q(FVector::UpVector,FMath::DegreesToRadians(Yaw));

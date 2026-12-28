@@ -383,6 +383,8 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
     B.P.Add(Vec());B.N.Add(Vec());float u=Real(),v=Real();B.UV.Emplace(u,v);B.C.Add(Tint);
    }
    bool Keep=true;if(Machines&&(L==9||L==20))Keep=false;else if(Machines){FBox Bound(ForceInit);for(int j=Start;j<B.P.Num();j++)Bound+=B.P[j];Keep=Bound.Min.Z>-30&&Bound.GetSize().GetMax()<560&&Beside(Bound.GetCenter(),265);}
+   // A row of cut-out house fronts used to close the east end of town; it would now stand in the middle of it.
+   if(Name==TEXT("Map6")&&(L==2||L==8||L==11)){FBox Bound(ForceInit);for(int j=Start;j<B.P.Num();j++)Bound+=B.P[j];Keep=!(Bound.Min.X>3640&&Bound.Max.X<3710&&Bound.Max.Z<620);}
    int IndexCount=Num();for(int j=0;j<IndexCount;j+=3){
     int A=Num(),D=Num(),E=Num();
     if(!Keep)continue;
@@ -1898,7 +1900,7 @@ void ARunner::Tick(float Dt){
    if(FParse::Param(FCommandLine::Get(),TEXT("Cabin")))SetActorLocation(FVector(-637,-790,103),false,nullptr,ETeleportType::TeleportPhysics);
    if(FParse::Param(FCommandLine::Get(),TEXT("Grove")))SetActorLocation(FVector(-1110,1710,101),false,nullptr,ETeleportType::TeleportPhysics);
   }
-  if(FParse::Param(FCommandLine::Get(),TEXT("TestWalk"))){static float Turn=0;if(Life>0&&GetVelocity().Size2D()<60)Turn+=3;AddMovementInput(FRotator(0,20*Time+Turn,0).Vector(),1);} // turns away from whatever it walks into
+  if(FParse::Param(FCommandLine::Get(),TEXT("TestWalk"))){static float Turn=0,Slow=0;Slow=Life>0&&GetVelocity().Size2D()<60?Slow+Dt:0;if(Slow>.5f){Turn+=70;Slow=0;}AddMovementInput(FRotator(0,20*Time+Turn,0).Vector(),1);} // turns away from whatever it walks into
   if(Time<1.25&&!FParse::Param(FCommandLine::Get(),TEXT("Vista")))AddMovementInput(FVector::ForwardVector,1);
   if(Time>1.5&&Choice==0){Choice++;UE_LOG(LogTemp,Display,TEXT("LIT WALK %s connected %d"),*GetActorLocation().ToString(),int(GetNetMode()));Use(20,Aim);}
   if(Time>2.7&&Choice==1&&FParse::Param(FCommandLine::Get(),TEXT("LitShoot"))){Use(1,Aim);}
