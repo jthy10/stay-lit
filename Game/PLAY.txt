@@ -18,11 +18,12 @@ Most buildings have more than one way in. Look for stairs, ladders, broken windo
 manholes, roof bridges and holes in the floor. Infected can follow you to every floor
 and jump down after you.
 Blackridge always uses Endless. The other two support Extraction and Endless.
-Hover a district card for an actual map preview, mode and difficulty details.
+Select District on the title screen to pick a district, mode and difficulty. The
+game remembers your choice, and PLAY starts it straight away.
 
 SOLO OR CO-OP
-On the title screen choose Solo survival or Multiplayer. Everyone needs the same
-release. Set your saved display name on the title screen or inside a lobby.
+On the title screen PLAY starts a solo game and Multiplayer opens the lobbies.
+Everyone needs the same release. Set your saved display name on the title screen or inside a lobby.
 
 MULTIPLAYER
 There is one public lobby for each map, for up to eight players. Pick a map to
@@ -37,11 +38,11 @@ horde is beaten. Hordes grow with more than two players. Friendly fire is off.
 PRIVATE LOBBY FOR TWO
 Open Multiplayer, then Private lobby. The host chooses the district, mode,
 difficulty and friendly fire. Friendly fire defaults off.
-Host: create a lobby, click Copy lobby invitation, privately send the whole code.
-Choose the district when both players are connected.
-Guest: copy the full code, select Join invite in the game. Allow up to a minute.
+Host: select Copy invite once it is ready and send it privately. Select Start when
+your friend is connected.
+Guest: open Multiplayer, then Join with invite, and paste it. Allow up to a minute.
 Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
-Only share the invitation with your teammate. Esc then Leave session closes it.
+Only share the invitation with your teammate. Esc then Leave match closes it.
 
 YOUR GOAL
 Kill every infected in the wave, earn cash, buy better guns and go again. You lose
@@ -93,7 +94,9 @@ WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
 1 pickaxe, 2 pistol, 3 shotgun, 4 assault rifle, 5 Arc Reel; mouse wheel cycles.
 Left click fires, right click aims, R reloads.
 E opens the supply crate. N starts the next wave. Hold V to revive a nearby partner.
-Esc menu; F11 fullscreen. The clock continues while the menu is open.
+Esc menu; F11 fullscreen. The match keeps running while the menu is open.
+Every key above except Esc, F11, the wheel and the crate numbers can be changed in
+Settings, Controls.
 
 FIGHT AND SURVIVE
 Only the pistol has endless ammunition.
@@ -106,6 +109,11 @@ Personal rating uses points, headshots and accuracy after at least five shots.
 An entire shotgun blast counts as one shot. The ranking resets each match.
 
 SETTINGS AND AUDIO
+Settings has five tabs: Gameplay, Controls, Graphics, Audio and Accessibility.
+Gameplay has look speed and field of view. Graphics has resolution, window mode,
+VSync and frame limit.
+Accessibility has text size, colorblind-safe colors and reduced motion.
+Master, effects, music and rain each have their own volume.
 Look speed, aim speed, vertical inversion, rain and music/ambience are adjustable.
 Body motion FULL gives the camera weight and shake; REDUCED keeps it steady.
 Sensor noise and Camera lens can each be turned off in the graphics settings.

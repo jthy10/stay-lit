@@ -80,11 +80,21 @@ struct FMapBuilder {
   const int CX=FMath::Clamp(int((Mid.X+12000)/Cell),0,Most),CY=FMath::Clamp(int((Mid.Y+12000)/Cell),0,Most);
   return Batches.FindOrAdd(((M*4+Band)*16+CX)*16+CY);
  }
+ // The title screen shows one corner of a district, so it builds only what stands near the camera
+ // and takes finished pieces as they are.
+ TMap<int32,bool> Finished;TWeakObjectPtr<UPointLightComponent> Spent;
+ bool Far(const FVector& P) const{return Field->Cut>0&&!Into&&FVector::DistSquared2D(P,Field->Focus)>Field->Cut*Field->Cut;}
+ bool Spared(int M,const FVector& Mid){
+  if(Field->Cut<=0||Into)return false;if(Far(Mid))return true;
+  const double Cell=Band?2000:4000;const int Most=Band?11:5;const int32 Key=((M*4+Band)*16+FMath::Clamp(int((Mid.X+12000)/Cell),0,Most))*16+FMath::Clamp(int((Mid.Y+12000)/Cell),0,Most);
+  if(const bool* Was=Finished.Find(Key))return *Was;
+  const bool Have=Bakery(Field->District).Known.Contains(FString::Printf(TEXT("SM_%d"),Key));if(Have)Batches.FindOrAdd(Key);return Finished.Add(Key,Have);
+ }
  const bool Blind=!Baking()&&(Hosting()||!FApp::CanEverRender()); // a headless match needs the colliders, not the pictures
  uint32 Sum=0;                                // same on every machine, or players and server disagree about walls
  void Quad(int M,FVector A,FVector B,FVector C,FVector D,FColor T,float Tile=300){
   if(Blind)return;
-  A=F.TransformPosition(A);B=F.TransformPosition(B);C=F.TransformPosition(C);D=F.TransformPosition(D);
+  A=F.TransformPosition(A);B=F.TransformPosition(B);C=F.TransformPosition(C);D=F.TransformPosition(D);if(Spared(M,(A+C)*.5))return;
   FVector N=FVector::CrossProduct(B-A,C-A);if(!N.Normalize()){N=FVector::CrossProduct(C-A,D-A);if(!N.Normalize())return;}
   FVector U=FMath::Abs(N.Z)>.98?FVector::ForwardVector:FVector::CrossProduct(FVector::UpVector,N).GetSafeNormal();
   const FVector V=FVector::CrossProduct(N,U);
@@ -95,7 +105,7 @@ struct FMapBuilder {
  // A quad with its own texture coordinates: A and B at V=1, C and D at V=0; U runs from B to A.
  void Sheet(int M,FVector A,FVector B,FVector C,FVector D,FColor T,FVector2D U=FVector2D(0,1),FVector2D V=FVector2D(0,1)){
   if(Blind)return;
-  A=F.TransformPosition(A);B=F.TransformPosition(B);C=F.TransformPosition(C);D=F.TransformPosition(D);
+  A=F.TransformPosition(A);B=F.TransformPosition(B);C=F.TransformPosition(C);D=F.TransformPosition(D);if(Spared(M,(A+C)*.5))return;
   const FVector N=FVector::CrossProduct(B-A,C-A).GetSafeNormal();if(N.IsZero())return;
   FBatch& O=Bin(M,(A+C)*.5);const int S=O.P.Num();
   O.P.Append({A,B,C,D});O.N.Append({N,N,N,N});O.C.Append({T,T,T,T});
@@ -153,6 +163,7 @@ struct FMapBuilder {
  }
  // Surface is what boots and bullets hear: Wood, Metal, Stone, Dirt, Snow or Water.
  void Hull(FVector C,FVector S,FRotator Turn,const TCHAR* Surface,bool Walk){
+  if(Field->Cut>0&&FVector::DistSquared2D(F.TransformPosition(C),Field->Focus)>FMath::Square(900.+S.Size2D()*.5))return;
   auto B=NewObject<UBoxComponent>(Field,FName(*FString::Printf(TEXT("Town_%d"),Colliders++)));
   B->SetupAttachment(Root);B->SetNetAddressable();B->SetBoxExtent(S*.5,false);
   B->SetRelativeLocationAndRotation(F.TransformPosition(C),(F.GetRotation()*Turn.Quaternion()).Rotator());
@@ -169,6 +180,8 @@ struct FMapBuilder {
   Hull((A+B)*.5-Q.RotateVector(FVector::UpVector)*8,FVector(Way.Size()+3,Width,16),Q,Surface,true);
  }
  UPointLightComponent* Light(FVector P,FColor C,float Radius,float Power,float Haze=.5f,int Flicker=0){
+  // One dark lamp stands in for all the ones too far off to matter.
+  if(Far(F.TransformPosition(P))){if(Flicker)R.FRand();if(!Spent.IsValid()){Spent=Bulb(Root,FVector::ZeroVector,C,1,0);Spent->SetVisibility(false);}return Spent.Get();}
   auto L=Bulb(Root,F.TransformPosition(P),C,Radius,Power);
   L->SetSourceRadius(20);L->SetVolumetricScatteringIntensity(Haze);
   L->MaxDrawDistance=5600;L->MaxDistanceFadeRange=1500;L->MarkRenderStateDirty();LightCount++;
@@ -757,7 +770,7 @@ struct FMapBuilder {
  void FinishLitter(){
   const FTransform Old=F;F=FTransform::Identity;int Count=0;
   for(int Kind=0;Kind<LITTERS;Kind++){
-   if(Litters[Kind].IsEmpty())continue;TMap<int32,FBatch> Loose;Into=&Loose;DrawLitter(Kind);Into=nullptr;Count+=Litters[Kind].Num();
+   Litters[Kind].RemoveAll([this](const FTransform& T){return Far(T.GetLocation());});if(Litters[Kind].IsEmpty())continue;TMap<int32,FBatch> Loose;Into=&Loose;DrawLitter(Kind);Into=nullptr;Count+=Litters[Kind].Num();
    for(auto& Pair:Loose){
     auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     H->SetCullDistances(Kind==LRubble?3600:2300,Kind==LRubble?4600:3100);H->SetCastShadow(false);H->RegisterComponent();H->AddInstances(Litters[Kind],false);
@@ -793,8 +806,8 @@ struct FMapBuilder {
  }
  // ---- wild country: shared by the outlying districts -------------------------------
  // One drawn piece, instanced wherever it is needed.
- void Crowd(const TArray<FTransform>& Where,float Cull,bool Shadow,TFunctionRef<void()> Draw){
-  if(Where.IsEmpty())return;const FTransform Old=F;F=FTransform::Identity;TMap<int32,FBatch> Loose;Into=&Loose;Draw();Into=nullptr;F=Old;
+ void Crowd(TArray<FTransform> Where,float Cull,bool Shadow,TFunctionRef<void()> Draw){
+  if(Where.IsEmpty())return;Where.RemoveAll([this](const FTransform& T){return Far(T.GetLocation());});const FTransform Old=F;F=FTransform::Identity;TMap<int32,FBatch> Loose;Into=&Loose;Draw();Into=nullptr;F=Old;
   const int Set=Crowds++;for(auto& Pair:Loose){
    const FString Name=FString::Printf(TEXT("SM_crowd%d_%d"),Set,Pair.Key);if(Baking()){Bakery(Field->District).Add(Name,Pair.Value,Paint(Pair.Key),Pair.Key);continue;}
    auto Solid=Bakery(Field->District).Find(Name,Pair.Value,Pair.Key);auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Solid?Solid:Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);if(Cull>0)H->SetCullDistances(Cull*.8f,Cull);H->SetCastShadow(Shadow);H->RegisterComponent();H->AddInstances(Where,false);}
@@ -808,6 +821,7 @@ struct FMapBuilder {
   for(int j=0;j<Nv;j++)for(int i=0;i<Nu;i++){
    const FVector V[4]={At2(i,j),At2(i+1,j),At2(i+1,j+1),At2(i,j+1)};FVector N=FVector::CrossProduct(V[2]-V[0],V[3]-V[1]);if(!N.Normalize())continue;
    const bool Cap=Top>=0&&N.Z>Flat;const FVector U=FMath::Abs(N.Z)>.72?FVector::ForwardVector:FMath::Abs(N.X)>FMath::Abs(N.Y)?FVector::RightVector:FVector::ForwardVector,W=FMath::Abs(N.Z)>.72?FVector::RightVector:FVector::UpVector;
+   if(Spared(Cap?Top:M,(V[0]+V[2])*.5))continue;
    FBatch& O=Bin(Cap?Top:M,(V[0]+V[2])*.5);const int S=O.P.Num();const FVector Ns[4]={Nor(i,j),Nor(i+1,j),Nor(i+1,j+1),Nor(i,j+1)};
    for(int q=0;q<4;q++){O.P.Add(V[q]);O.N.Add((M==TSnow||M==TAsh?Ns[q]:Ns[q]*.8+N*.2).GetSafeNormal());O.C.Add(Mix(Cap?Ct:C,float(.94+.22*Rough(V[q].X+V[q].Z,V[q].Y-V[q].Z,520))));O.UV.Add(FVector2D((V[q]|U)/Tile,-(V[q]|W)/Tile));}if(FVector::DistSquared(V[0],V[2])>FVector::DistSquared(V[1],V[3]))O.I.Append({S,S+3,S+1,S+1,S+3,S+2});else O.I.Append({S,S+2,S+1,S,S+3,S+2});Vertices+=4;
   }
@@ -903,11 +917,12 @@ struct FMapBuilder {
    for(const auto& S:Field->Stashes)Out+=FString::Printf(TEXT("stash %.0f %.0f %.0f\n"),S.P.X,S.P.Y,S.P.Z);FFileHelper::SaveStringToFile(Out,*(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Plan%d.txt"),Field->District)));
   }
   int Pieces=0,Solids=0;
-  for(auto& Pair:Batches){
+  int Turn=0;for(auto& Pair:Batches){
+   if(!(Turn++&7)&&Field->Cut<=0)ULitUI::Step(Field,.50f+.32f*Turn/Batches.Num(),TEXT("Raising the buildings"));
    const int M=Pair.Key/1024,Tier=Pair.Key/256%4;const FString Name=FString::Printf(TEXT("SM_%d"),Pair.Key);
    auto Look=Paint(M);if(!Look)Look=Night::Finish(Layer(M));if(Baking()){Bakery(Field->District).Add(Name,Pair.Value,Look,M);continue;}
    UPrimitiveComponent* C=nullptr;
-   if(auto Solid=Bakery(Field->District).Find(Name,Pair.Value,M)){
+   if(auto Solid=Field->Cut>0&&Pair.Value.P.IsEmpty()?LoadObject<UStaticMesh>(nullptr,*(Bakery(Field->District).Folder(M)+TEXT(".")+Name),nullptr,LOAD_NoWarn):Bakery(Field->District).Find(Name,Pair.Value,M)){
     auto Still=NewObject<UStaticMeshComponent>(Field);Still->SetupAttachment(Root);Still->SetMobility(EComponentMobility::Movable);Still->SetStaticMesh(Solid);Still->SetMaterial(0,Look);Still->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     // Same lighting as the drawn version. The place never moves, so its shadows can stay cached.
     const int Kind=Layer(M);Still->SetCastShadow(Kind!=2&&Kind!=5&&Kind!=1&&Kind!=14);Still->bAffectDistanceFieldLighting=false;Still->ShadowCacheInvalidationBehavior=EShadowCacheInvalidationBehavior::Static;Still->RegisterComponent();C=Still;Solids++;

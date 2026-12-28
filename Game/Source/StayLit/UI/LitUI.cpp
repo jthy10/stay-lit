@@ -1,0 +1,240 @@
+#include "LitUI.h"
+#include "LitBridge.h"
+#include "LitParts.h"
+#include "MenuStage.h"
+#include "../Ward.h"
+#include "../LobbyLink.h"
+#include "Dom/JsonObject.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Framework/Application/SlateApplication.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Serialization/JsonSerializer.h"
+#include "Sound/SoundBase.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+using namespace Lit;
+static TWeakObjectPtr<ULitUI> One;
+// Null for the lobby server's headless matches and for tests without a picture.
+ULitUI* ULitUI::Get(){return FApp::CanEverRender()&&FSlateApplication::IsInitialized()?One.Get():nullptr;}
+ULitUI* ULitUI::Get(const UObject*){return Hosted()?nullptr:Get();}
+void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);One=this;Entered=FPlatformTime::Seconds();}
+void ULitUI::Deinitialize(){
+ if(Root.IsValid()&&GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef());
+ Root.Reset();if(One.Get()==this)One=nullptr;Super::Deinitialize();
+}
+AMenuStage* ULitUI::Scene() const{return Stage.Get();}
+bool ULitUI::Modal() const{return Popup||List||Listening<Acts;}
+bool ULitUI::Bright(const SLitHot* W) const{return Hot.Pin().Get()==W;}
+void ULitUI::Hover(TSharedRef<SLitHot> W,bool In){
+ if(!In){if(!Steer&&Hot.Pin()==W)Hot.Reset();return;}
+ if(!W->Usable())return;Steer=false;if(Hot.Pin()==W)return;Hot=W;Sound(TEXT("MenuHover"),1.6f);
+}
+void ULitUI::Sound(const TCHAR* Name,float Volume,float Pitch){
+ const auto P=Me.Get();if(!P)return;if(auto W=LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/CombatAudio/%s.%s"),Name,Name),nullptr,LOAD_NoWarn))UGameplayStatics::PlaySound2D(P,W,Volume,Pitch);
+}
+ULitUI::EScreen ULitUI::Pick(ARunner* P,AField* S) const{
+ const auto Link=ULobbyLink::Get(P);
+ if(Going>=0||(LoadedAt>0&&FPlatformTime::Seconds()-LoadStart-LoadedAt<.55))return Loading;
+ if(S->District<0){
+  if(Link&&Link->Travelled)return Loading;
+  if(P->GetNetMode()==NM_Client||P->Menu==6)return Room;
+  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;}
+  return Main;
+ }
+ if(S->Phase>=3)return Results;
+ switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;}
+ return None;
+}
+void ULitUI::Frame(ARunner* P,AField* S,float D){
+ if(!GEngine||!GEngine->GameViewport)return;
+ Me=P;Field=S;const auto PC=Cast<APlayerController>(P->GetController());
+ if(!Applied){Applied=true;Prefs().Apply(P->GetWorld());}
+ if(!Asked)AskForUpdate();
+ if(!Root.IsValid())SAssignNew(Root,SLitRoot);
+ if(!Root->GetParentWidget().IsValid()){GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(),50);Prefs().Apply(P->GetWorld());Dirty=true;}
+ const auto Link=ULobbyLink::Get(P);
+ if(S->District<0&&Link&&Link->Travelled&&LoadMap!=Link->Lobby&&Link->Lobby){LoadMap=Link->Lobby;LoadDifficulty=Link->Difficulty;const auto R=Link->Room(LoadMap);LoadEndless=!R||R->Endless;Dirty=true;}
+ const EScreen Next=Pick(P,S);
+ if(Next==Settings&&Screen!=Settings)Tab=P->Menu==7?2:P->Menu==5?1:0;
+ if(Next!=Screen||Dirty){
+  if(Next!=Screen){Age=0;Entered=FPlatformTime::Seconds();DrawnFrames=0;Steer=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;}
+  if(Next==Loading&&Screen!=Loading&&!Departing()){TipIndex=FMath::Rand();Part=ShownPart=0;}
+  Hot.Reset();Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen);
+ }
+ Age+=D;if(Screen==Loading)DrawnFrames++;ShownPart=FMath::FInterpTo(ShownPart,Part,D,9);
+ // Live player counts on the map cards: listen in quietly while choosing.
+ if(Link&&P->GetNetMode()==NM_Standalone&&S->District<0){
+  if(Screen==MapSelect&&!PassiveLink){PassiveLink=1;if(!Link->Active())Link->Open(P->LocalDisplayName);}
+  else if(Screen!=MapSelect&&PassiveLink){PassiveLink=0;if(Screen!=Online&&Screen!=Crew&&!Link->Travelled){Link->Close();Link->Failure.Reset();}}
+ }
+ // The loading screen clears away once the match has drawn a few frames behind it.
+ Root->Body->SetRenderOpacity(Screen==Loading&&LoadedAt>0?FMath::Clamp(1-float(FPlatformTime::Seconds()-LoadStart-LoadedAt-.25)/.3f,0.f,1.f):1.f);
+ if(PC&&!P->NameEditor.IsValid())Navigate(PC);
+ SetStage(P,S,D);
+}
+void ULitUI::SetStage(ARunner* P,AField* S,float D){
+ const auto PC=Cast<APlayerController>(P->GetController());
+ if(S->District>=0||(Screen==Loading&&DrawnFrames>1)){
+  if(auto Old=Stage.Get()){if(PC&&PC->GetViewTarget()==Old)PC->SetViewTarget(P);Old->Destroy();GEngine->ForceGarbageCollection(true);}Stage=nullptr;Curtain=1;WantMap=-1;return;
+ }
+ if(Screen==Loading||!PC)return;
+ const auto Link=ULobbyLink::Get(P);
+ const int32 Map=Screen==Crew&&Link&&Link->Lobby?Link->Lobby:Screen==Online||Screen==MapSelect?MapAt(P->PreviewChoice):Prefs().Map;
+ if(Map!=WantMap){WantMap=Map;WantFor=0;}WantFor+=D;
+ const bool Right=Stage.IsValid()&&Stage->District==Map;
+ Curtain=FMath::FInterpConstantTo(Curtain,Right&&Stage->GetGameTimeSinceCreation()>.25f?0.f:1.f,D,Right?1.6f:Calm()?20.f:5.f);
+ if(!Right&&Curtain>=1&&WantFor>.12f&&Age>.05f){
+  if(auto Old=Stage.Get()){Old->Destroy();GEngine->ForceGarbageCollection(true);}
+  FActorSpawnParameters How;How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+  auto New=P->GetWorld()->SpawnActor<AMenuStage>(AMenuStage::StaticClass(),FTransform::Identity,How);Stage=New;if(New)New->Build(P,Map);
+ }
+ if(auto Now=Stage.Get()){
+  if(PC->GetViewTarget()!=Now)PC->SetViewTarget(Now);
+  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide?AMenuStage::Clear:AMenuStage::Camp);
+  if(Screen==Loadout)Now->Exhibit(Item);
+  TArray<AMenuStage::FMate> Who;
+  if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready});
+  else if(Screen==Room){const int32 N=S->PlayerArray.Num();for(int32 i=0;i<2;i++)Who.Add({i<N,i<N});}
+  if(Who.Num())Now->Muster(Who);
+ }
+}
+// ---- the arrow keys
+void ULitUI::Navigate(APlayerController* PC){
+ const auto Hit=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
+ if(Listening<Acts){
+  if((Listened+=.016f)<.05f)return;
+  if(Hit(EKeys::Escape)){Listening=Acts;CloseList();return;}
+  TArray<FKey> All;EKeys::GetAllKeys(All);for(const FKey& K:All)if(Bindable(K)&&Hit(K)){Bind(EAct(Listening),K);Sound(TEXT("MenuSelect"),1.8f);Listening=Acts;CloseList();return;}
+  return;
+ }
+ if(Hit(EKeys::Escape)){if(List){CloseList();return;}if(Popup){ClosePopup();return;}}
+ if(Screen==None||Screen==Loading)return;
+ int32 X=int32(Hit(EKeys::Right)||Hit(EKeys::Gamepad_DPad_Right))-int32(Hit(EKeys::Left)||Hit(EKeys::Gamepad_DPad_Left)),Y=int32(Hit(EKeys::Down)||Hit(EKeys::Gamepad_DPad_Down))-int32(Hit(EKeys::Up)||Hit(EKeys::Gamepad_DPad_Up));
+ // Held arrows repeat, which matters most on sliders.
+ const int32 HX=int32(PC->IsInputKeyDown(EKeys::Right))-int32(PC->IsInputKeyDown(EKeys::Left)),HY=int32(PC->IsInputKeyDown(EKeys::Down))-int32(PC->IsInputKeyDown(EKeys::Up));
+ if(X||Y)Repeat=.38f;else if(HX||HY){if((Repeat-=FApp::GetDeltaTime())<=0){Repeat=.07f;X=HX;Y=HY;}}
+ auto Now=Hot.Pin();
+ if(Hit(EKeys::Enter)||Hit(EKeys::Gamepad_FaceButton_Bottom)){if(Steer&&Now)Now->Press();return;}
+ if(!X&&!Y)return;
+ TArray<TSharedRef<SLitHot>> All;Root->Hots(All);if(All.IsEmpty())return;
+ if(!Now||!Steer||!All.ContainsByPredicate([&](const TSharedRef<SLitHot>& W){return W==Now;})){
+  if(!Now){auto First=All.FindByPredicate([](const TSharedRef<SLitHot>& W){return W->Usable();});if(!First)return;Now=*First;Hot=Now;Steer=true;Sound(TEXT("MenuHover"),1.6f);return;}
+  Steer=true;
+ }
+ if(X&&Now->Adjust(X)){Sound(TEXT("MenuHover"),1.1f);return;}
+ const auto Mid=[](const TSharedPtr<SLitHot>& W){return FVector2D(W->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(.5f,.5f)));};
+ const auto Half=[](const TSharedPtr<SLitHot>& W){return FVector2D(W->GetTickSpaceGeometry().GetAbsoluteSize())*.5;};
+ const FVector2D From=Mid(Now),Way(X,X?0:Y),HalfFrom=Half(Now);double Best=1e12;TSharedPtr<SLitHot> To;
+ for(auto& W:All){
+  if(W==Now||!W->Usable())continue;const FVector2D Off=Mid(W)-From,H=Half(W);const double Along=Off|Way;if(Along<4)continue;
+  // Distance sideways only counts past the edges of the two boxes, so wide buttons line up with narrow ones.
+  const double Side=X?FMath::Max(0.,FMath::Abs(Off.Y)-H.Y-HalfFrom.Y):FMath::Max(0.,FMath::Abs(Off.X)-H.X-HalfFrom.X);
+  const double Score=Along+Side*3.5+(X?FMath::Abs(Off.Y):FMath::Abs(Off.X))*.15;if(Score<Best){Best=Score;To=W;}
+ }
+ if(To){Hot=To;Steer=true;Sound(TEXT("MenuHover"),1.6f);}
+}
+void ULitUI::Listen(EAct A){
+ Listening=A;Listened=0;List=true;
+ // Mouse buttons are swallowed by the menu, so catch them here.
+ Root->Pop(SNew(SBorder).BorderImage(Brush().White).BorderBackgroundColor(FLinearColor(0,0,0,.35f)).OnMouseButtonDown_Lambda([this](const FGeometry&,const FPointerEvent& E){
+  if(Listening<Acts&&Bindable(E.GetEffectingButton())){Bind(EAct(Listening),E.GetEffectingButton());Sound(TEXT("MenuSelect"),1.8f);}Listening=Acts;CloseList();return FReply::Handled();}));
+}
+void ULitUI::OpenList(TSharedRef<SWidget>,FVector2D Corner,float Width,const TArray<FString>& Options,int32 Now,TFunction<void(int32)> Set){
+ auto Rows=SNew(SVerticalBox);const TWeakObjectPtr<ULitUI> Weak(this);TSharedPtr<SLitHot> Chosen;
+ for(int32 i=0;i<Options.Num();i++){auto B=Button(0,T(Options[i]),ELook::Quiet,21,FMargin(16,9),[Weak,Set,i]{if(auto U=Weak.Get())U->CloseList();Set(i);},true,FText_(),i==Now);if(i==Now)Chosen=B;Rows->AddSlot().AutoHeight()[B];}
+ const FVector2D At=Root->ToLocal(Corner);const float High=Options.Num()*46.f+16,Y=FMath::Max(12.,At.Y+High>1060?At.Y-High-46:At.Y);List=true;
+ Root->Pop(SNew(SOverlay)
+  +SOverlay::Slot()[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).OnMouseButtonDown_Lambda([Weak](const FGeometry&,const FPointerEvent&){if(auto U=Weak.Get())U->CloseList();return FReply::Handled();})]
+  +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(At.X,Y,0,0)[SNew(SBorder).BorderImage(Brush().Plate).BorderBackgroundColor(FLinearColor(.0045f,.004f,.0035f,.985f)).Padding(FMargin(4,8))[SNew(SBox).WidthOverride(Width-8)[Rows]]]);
+ Hot=Chosen; // arrows start from the current choice
+}
+void ULitUI::CloseList(){List=false;if(Root)Root->Pop(nullptr);}
+void ULitUI::OpenPopup(TSharedRef<SWidget> W,TSharedPtr<SWidget> Focus_){
+ Popup=true;Hot.Reset();Root->Over(W);
+ if(Focus_)if(auto P=Me.Get())if(auto PC=Cast<APlayerController>(P->GetController())){FInputModeGameAndUI Mode;Mode.SetWidgetToFocus(Focus_);Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);PC->SetInputMode(Mode);FSlateApplication::Get().SetKeyboardFocus(Focus_,EFocusCause::SetDirectly);}
+}
+void ULitUI::ClosePopup(){
+ if(!Popup)return;Popup=false;if(Root)Root->Over(SNew(SBox).Visibility(EVisibility::Collapsed));Hot.Reset();if(auto P=Me.Get())P->MouseReady=false; // hands the keyboard back to the game view
+ FSlateApplication::Get().SetAllUserFocusToGameViewport();
+}
+// ---- loading
+void ULitUI::Depart(int32 Map,bool Endless,int32 Hard){
+ if(Going>=0)return;Going=LoadMap=Map;LoadEndless=Endless;LoadDifficulty=Hard;TipIndex=FMath::Rand();Part=ShownPart=0;Doing=TEXT("Heading out");LoadedAt=-1;LoadStart=FPlatformTime::Seconds();
+}
+bool ULitUI::Drawn() const{return Screen==Loading&&DrawnFrames>3&&Age>(Calm()?.1f:.42f);}
+void ULitUI::Pump(){
+ static bool Inside=false;static double Last=0;const double Now=FPlatformTime::Seconds();if(Inside||Now-Last<.028)return;
+ Inside=true;FSlateApplication::Get().Tick(ESlateTickType::TimeAndWidgets);Last=FPlatformTime::Seconds();Inside=false;
+}
+void ULitUI::Step(AField* S,float Part_,const TCHAR* What){
+ auto U=Get();if(!U||Hosted()||!U->Root.IsValid()||!S||S->GetGameInstance()!=U->GetGameInstance())return;
+ if(auto V=S->GetWorld()->GetGameViewport())if(!U->Root->GetParentWidget().IsValid())V->AddViewportWidgetContent(U->Root.ToSharedRef(),50);
+ if(U->Screen!=Loading){
+  U->LoadMap=S->District;U->LoadEndless=S->Marathon||EndlessOnly(S->District);U->LoadDifficulty=S->Difficulty;U->TipIndex=FMath::Rand();U->LoadStart=FPlatformTime::Seconds();U->Screen=Loading;U->Entered=FPlatformTime::Seconds();U->Age=1;U->Root->Page(Build(Loading),Loading);
+ }
+ U->Part=U->ShownPart=Part_;U->Doing=What;U->Pump();
+}
+void ULitUI::Done(){auto U=Get();if(U&&U->Screen==Loading)U->Loaded();}
+void ULitUI::Loaded(){Part=1;LoadedAt=float(FPlatformTime::Seconds()-LoadStart);}
+// ---- one quiet question to GitHub per run: is there a newer release?
+static int64 Order(const FString& V){TArray<FString> N;FString(V).Replace(TEXT("v"),TEXT("")).ParseIntoArray(N,TEXT("."));int64 O=0;for(int32 i=0;i<3;i++)O=O*10000+(N.IsValidIndex(i)?FCString::Atoi(*N[i]):0);return O;}
+void ULitUI::AskForUpdate(){
+ Asked=true;const FString Line(FCommandLine::Get());FString Fake;
+ const TWeakObjectPtr<ULitUI> Weak(this);const auto Judge=[Weak](FString Tag){if(auto U=Weak.Get())if(Order(Tag)>Order(Version())){U->NewVersion=Tag.StartsWith(TEXT("v"))?Tag.Mid(1):Tag;UE_LOG(LogTemp,Display,TEXT("UPDATE available %s"),*U->NewVersion);}};
+ if(FParse::Value(*Line,TEXT("LitNewest="),Fake)){Judge(Fake);return;} // -LitNewest=9.9.9 shows the badge for a test
+ if(Line.Contains(TEXT("-Lit"))||Line.Contains(TEXT("-Arena="))||GIsEditor)return;
+ auto Ask=FHttpModule::Get().CreateRequest();Ask->SetURL(TEXT("https://api.github.com/repos/jthy10/stay-lit/releases/latest"));Ask->SetVerb(TEXT("GET"));Ask->SetHeader(TEXT("User-Agent"),TEXT("StayLit"));Ask->SetHeader(TEXT("Accept"),TEXT("application/vnd.github+json"));Ask->SetTimeout(12);
+ Ask->OnProcessRequestComplete().BindLambda([Judge](FHttpRequestPtr,FHttpResponsePtr R,bool Ok){
+  if(!Ok||!R.IsValid()||R->GetResponseCode()!=200)return;TSharedPtr<FJsonObject> J;const auto Reader=TJsonReaderFactory<>::Create(R->GetContentAsString());FString Tag;
+  if(FJsonSerializer::Deserialize(Reader,J)&&J.IsValid()&&J->TryGetStringField(TEXT("tag_name"),Tag))Judge(Tag);});
+ Ask->ProcessRequest();
+}
+// ---- the root
+void SLitScale::Construct(const FArguments& A){SetVisibility(EVisibility::SelfHitTestInvisible);ChildSlot[SNew(SDPIScaler).Visibility(EVisibility::SelfHitTestInvisible).DPIScale_Lambda([this]{return Scale;})[A._Content.Widget]];}
+void SLitScale::Tick(const FGeometry& G,const double,const float){const FVector2D S(G.GetLocalSize());if(S.X>8&&S.Y>8)Scale=float(FMath::Min(S.X/1920,S.Y/1080));}
+void SLitRoot::Construct(const FArguments&){
+ SetVisibility(EVisibility::SelfHitTestInvisible);
+ ChildSlot[SNew(SLitScale)[SAssignNew(Layers,SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+  +SOverlay::Slot()[SAssignNew(Body,SBox).Visibility(EVisibility::SelfHitTestInvisible)]
+  +SOverlay::Slot()[SAssignNew(Dialog,SBox).Visibility(EVisibility::SelfHitTestInvisible)]
+  +SOverlay::Slot()[SAssignNew(Drop,SBox).Visibility(EVisibility::SelfHitTestInvisible)]]];
+}
+void SLitRoot::Page(TSharedRef<SWidget> W,ULitUI::EScreen S){
+ if(S==ULitUI::None){Body->SetContent(SNew(SBox).Visibility(EVisibility::Collapsed));return;}
+ // The invisible sheet keeps clicks between buttons away from the game.
+ Body->SetContent(SNew(SOverlay)
+  +SOverlay::Slot()[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})]
+  +SOverlay::Slot()[Backdrop()]+SOverlay::Slot()[W]+SOverlay::Slot()[Sparks()]);
+}
+void SLitRoot::Over(TSharedRef<SWidget> W){Dialog->SetContent(W);}
+void SLitRoot::Pop(TSharedPtr<SWidget> W){Drop->SetContent(W?W.ToSharedRef():StaticCastSharedRef<SWidget>(SNew(SBox).Visibility(EVisibility::Collapsed)));}
+FVector2D SLitRoot::ToLocal(FVector2D A) const{return FVector2D(Layers->GetTickSpaceGeometry().AbsoluteToLocal(A));}
+static void Gather(const TSharedRef<SWidget>& W,TArray<TSharedRef<SLitHot>>& Out){
+ if(!W->GetVisibility().IsVisible())return;static const TSet<FName> Kinds={TEXT("SLitHot"),TEXT("SLitSlider"),TEXT("SLitToggle"),TEXT("SLitPick"),TEXT("SLitBind")};
+ if(Kinds.Contains(W->GetType())){Out.Add(StaticCastSharedRef<SLitHot>(W));return;}
+ if(auto C=W->GetChildren())for(int32 i=0;i<C->Num();i++)Gather(C->GetChildAt(i),Out);
+}
+void SLitRoot::Hots(TArray<TSharedRef<SLitHot>>& Out) const{for(auto& B:{Drop,Dialog,Body}){Gather(B.ToSharedRef(),Out);if(Out.Num())return;}}
+// Test steps that go through the same input path as a real mouse and keyboard.
+bool ULitUI::Script(const FString& Verb,const FString& Value){
+ if(Verb==TEXT("tab")){Tab=FCString::Atoi(*Value);Rebuild();return true;}
+ if(Verb==TEXT("item")){Item=FCString::Atoi(*Value);Rebuild();return true;}
+ if(!FSlateApplication::IsInitialized())return false;auto& App=FSlateApplication::Get();
+ if(Verb==TEXT("key")){const FKey K(*Value);const FKeyEvent E(K,FModifierKeysState(),App.GetUserIndexForKeyboard(),false,0,0);App.ProcessKeyDownEvent(E);App.ProcessKeyUpEvent(E);return true;}
+ if(Verb!=TEXT("tap")&&Verb!=TEXT("hover"))return false;
+ FString X,Y;if(!Root.IsValid()||!Value.Split(TEXT(" "),&X,&Y))return true;
+ const auto& G=Root->GetTickSpaceGeometry();const FVector2D At=FVector2D(G.LocalToAbsolute(FVector2f(FCString::Atof(*X)/1920.f,FCString::Atof(*Y)/1080.f)*FVector2f(G.GetLocalSize())));
+ const auto Event=[&](const TSet<FKey>& Down){return FPointerEvent(0,FSlateApplicationBase::CursorPointerIndex,At,At-FVector2D(1,0),Down,EKeys::LeftMouseButton,0,FModifierKeysState());};
+ App.SetCursorPos(At);App.ProcessMouseMoveEvent(Event({}));
+ if(Verb==TEXT("tap")){App.ProcessMouseButtonDownEvent(nullptr,Event({EKeys::LeftMouseButton}));App.ProcessMouseButtonUpEvent(Event({}));}
+ UE_LOG(LogTemp,Display,TEXT("MENU %s %s"),*Verb,*Value);return true;
+}

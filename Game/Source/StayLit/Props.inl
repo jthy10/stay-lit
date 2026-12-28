@@ -13,7 +13,7 @@
   ~FOwn(){B.R=Old;}
  };
  void Model(const TCHAR* Name,FVector P,float Yaw=0,float Scale=1,FColor T=FColor::White,FRotator Lean=FRotator::ZeroRotator){
-  if(Blind||Baking())return;check(!Into);
+  if(Blind||Baking()||Far(F.TransformPosition(P)))return;check(!Into);
   auto& S=Props.FindOrAdd(Name);S.At.Add(FTransform((FRotator(0,Yaw,0).Quaternion()*Lean.Quaternion()),P,FVector(Scale))*F);S.Tint.Add(FLinearColor(T));
  }
  // A model with a collider of its own size. Tight < 1 leaves out handles and feet.
@@ -36,7 +36,7 @@
  // ---- signs: part of the board or wall they are on -----------------------------------
  enum ELetters{SPaint,SFresh,SLit};
  void Words(FVector P,const FString& Text,float Size,FColor C,float Yaw=0,int Look=SPaint){
-  if(Blind||Baking())return;
+  if(Blind||Baking()||Far(F.TransformPosition(P)))return;
   auto L=Part<UTextRenderComponent>(Root,F.TransformPosition(P));L->SetRelativeRotation(FRotator(0,F.Rotator().Yaw-90+Yaw,0));
   if(auto M=LoadObject<UMaterialInterface>(nullptr,Look==SLit?TEXT("/Game/Night/Props/M_LetteringLit.M_LetteringLit"):TEXT("/Game/Night/Props/M_Lettering.M_Lettering"),nullptr,LOAD_NoWarn)){
    if(Look==SFresh){auto D=UMaterialInstanceDynamic::Create(M,Field);D->SetScalarParameterValue(TEXT("Age"),.18f);M=D;}L->SetTextMaterial(M);}
@@ -208,6 +208,7 @@
   auto C=Part<UStaticMeshComponent>(On,P);C->SetStaticMesh(M);C->SetRelativeRotation(FRotator(0,Yaw,0));C->SetRelativeScale3D(FVector(Scale));C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCullDistance(4200);const FLinearColor K(T);for(int i=0;i<3;i++)C->SetCustomPrimitiveDataFloat(i,(&K.R)[i]);return C;
  }
  void Stashes(){
+  if(Field->Cut>0){Field->Stashes.Empty();return;}
   // Keep them apart, at most one bit each in what the server sends.
   // The hand-picked ones first, then whatever is farthest from the rest, so every district gets its share.
   const TArray<FStash> All=Field->Stashes;TArray<FStash> Keep;
