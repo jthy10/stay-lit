@@ -22,6 +22,16 @@ Guns kick, every hit counts, and one good bullet can take down two.
 - **Collaterals.** Pistol, shotgun and rifle bullets now go through bodies. Kill two or more with one bullet for 50 more XP.
 - **Head shots land.** Shots to the middle of the face used to count as neck hits. They are head shots now.
 
+## New menus · v0.22.0
+
+Every menu has been rebuilt around the game's own 3D world.
+
+- **A live main menu.** The scene behind it is the map you picked, in its own weather. PLAY starts a solo game at once and remembers your map, mode and difficulty.
+- **Loadout.** Turn every gun and upgrade around in 3D, with its real damage, fire rate and price.
+- **Lobbies.** Survivors stand together with name plates and ready marks until the countdown. Private lobbies are now three clear steps.
+- **Settings for everything.** Resolution, window mode, VSync, frame limit, field of view, master and effects volume, key rebinding, text size, colorblind-safe colors and reduced motion.
+- **In the match.** New loading, pause, supply crate and results screens, with everyone's kills, accuracy and XP side by side.
+
 ## Finished districts · v0.21.0
 
 All three maps are finished, with real models in place of plain shapes and a reason to explore every corner.
