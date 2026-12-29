@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.22.2   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.23.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -10,7 +10,7 @@ DISTRICTS
 1 SKYBREAK RELAY - A listening station buried in a blizzard. Climb into the great radar
                    dish, go down the missile silo, or take the tunnels between them.
                    A siren warns you before each whiteout. Get inside or stay close.
-2 PINEWOOD       - A logging camp the fire went through, still burning to the east. Burnt
+2 PINEWOOD       - A logging camp the fire went through, still burning to the west. Burnt
                    lodge, sawmill, fire lookout and quarry, joined by an unsteady old mine.
 3 BLACKRIDGE     - A whole town in the rain, from the sewers to the rooftops, with a
                    sealed hospital, church, mill, market and 87 buildings to enter.
@@ -67,13 +67,21 @@ XP
 Each hit is worth 10 XP and a head shot 30. Kill two or more with one bullet for a
 collateral, worth 50 more. Pistol, shotgun and rifle bullets go through bodies.
 
+ACHIEVEMENTS
+There are 78, from Bronze through Silver and Gold to Blackout, worth 10 to 100 points.
+Your points decide your survivor title. A few stay secret until you earn them.
+Challenges are about how you play a wave: only the pistol, no reloading, no healing,
+flashlight off. Break one and it starts again with the next wave. The tablet shows how
+yours are going. Achievements work alone and with others and are saved on this PC.
+See them all under Achievements on the title screen or the tablet.
+
 SUPPLY CRATE
 You start with a pickaxe and a pistol. Press E at the supply crate near the start to
 spend your cash, even in the middle of a wave.
-Full heal $300. Shotgun $1500, assault rifle $3000, Arc Reel $5000. Once you own a
-gun, the same button sells its ammunition for $400, $500 or $600.
-Damage +25% per rank, four ranks, $2000 for the first and $2000 more for each next.
-Fast hands $2500: quicker reloads. Body armor $3500: 35% less damage.
+Full heal $300. Shotgun $1500, assault rifle $3000, ray gun $20000. Once you own a
+gun, the same button sells its ammunition for $400, $500 or $1500.
+Damage +25% per rank, four ranks: $2500, $5500, $9000 and $13000.
+Fast hands $3500: quicker reloads. Body armor $5000: 35% less damage.
 
 A second crate, the SUPPLY DEPOT, stands deep in every map. Its shutters are open on
 every other wave and it charges a quarter less. Follow the signs. Its beacon is
@@ -91,12 +99,22 @@ them limp, then crawl. Arm shots weaken their attacks.
 
 CONTROLS
 WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
-1 pickaxe, 2 pistol, 3 shotgun, 4 assault rifle, 5 Arc Reel; mouse wheel cycles.
+1 pickaxe, 2 pistol, 3 shotgun, 4 assault rifle, 5 ray gun; mouse wheel cycles.
+Hold fire with the ray gun, but watch the bar under its name: at the end it overheats,
+burns your hand and will not fire for about two and a half seconds.
 Left click fires, right click aims, R reloads.
 E opens the supply crate. N starts the next wave. Hold V to revive a nearby partner.
-Esc menu; F11 fullscreen. The match keeps running while the menu is open.
+Esc takes out your tablet; F11 fullscreen.
 Every key above except Esc, F11, the wheel and the crate numbers can be changed in
 Settings, Controls.
+
+MAP AND TABLET
+The round map at the top left turns with you. It shows the crate, the depot, your goal
+and your teammates, with the name of the area you are in under it. It draws only the
+floor you are on. Turn it off in Settings, Gameplay.
+Esc pulls out your tablet, with the menu and the whole district with its areas named.
+Playing alone, that stops the game, infected included. With others the match keeps
+running, so find cover first.
 
 FIGHT AND SURVIVE
 Only the pistol has endless ammunition.
@@ -110,11 +128,12 @@ An entire shotgun blast counts as one shot. The ranking resets each match.
 
 SETTINGS AND AUDIO
 Settings has five tabs: Gameplay, Controls, Graphics, Audio and Accessibility.
-Gameplay has look speed and field of view. Graphics has resolution, window mode,
+Gameplay has look speed, field of view and the minimap.
+Graphics has resolution, window mode,
 VSync and frame limit.
 Accessibility has text size, colorblind-safe colors and reduced motion.
-Master, effects, music and rain each have their own volume.
-Look speed, aim speed, vertical inversion, rain and music/ambience are adjustable.
+Master, effects, music and weather each have their own volume.
+Look speed, aim speed and vertical inversion are adjustable.
 Body motion FULL gives the camera weight and shake; REDUCED keeps it steady.
 Sensor noise and Camera lens can each be turned off in the graphics settings.
 Blackridge keeps its original layered ambience. Graphics presets are Low, High,

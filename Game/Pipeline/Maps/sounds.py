@@ -34,10 +34,7 @@ for i in range(3): # timber
     for k in range(7 + 3 * i): a = int(rng.random() ** 1.6 * R * .8); m = int(R * .05); x[a:a + m] += noise(.05, 300, 3200)[:m] * np.exp(-np.arange(m) / (R * .007)) * rng.uniform(.3, 1)
     save("Wood%d" % i, room(x, .5, .3), .8)
 T = t(4); hum = sum(np.sin(2 * np.pi * 120 * k * T) / k ** 1.1 for k in range(1, 16)); save("Buzz", hum * (.55 + .45 * (slow(4, 14, 9) > .32)) + noise(4, 2500, 8000) * .5, .5, False)
-save("Rain", noise(9, 500, 9000, -.25) + noise(9, 90, 420) * .35 * slow(9, 1.2, 2), .6, False)
 save("Wind", noise(14, 60, 520, -.4) * (.25 + slow(14, .8, 3)) + noise(14, 700, 1500) * slow(14, .7, 4) ** 3 * .5, .75, False)
-g = 330 + 210 * slow(14, .9, 5); g = np.round(g * 1); T = t(14); ph = 2 * np.pi * np.cumsum(g) / R
-save("Blizzard", noise(14, 180, 3400, -.35) * (.35 + slow(14, 1.1, 6)) + noise(14, 60, 260) * .6 + np.sin(ph) * slow(14, 1.4, 7) ** 4 * np.sin(np.pi * T / 14) * .5, .75, False)
 crack = np.zeros(int(R * 9))
 for k in range(210): a = rng.integers(0, len(crack) - 700); m = rng.integers(60, 600); crack[a:a + m] += rng.standard_normal(m) * np.exp(-np.arange(m) / (m * .17)) * rng.random() ** 3
 save("Embers", crack * .9 + noise(9, 70, 700, -.4) * .16 * (.4 + slow(9, 2, 8)), .7, False)

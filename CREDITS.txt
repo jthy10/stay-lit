@@ -32,7 +32,26 @@ https://polyhaven.com/a/concrete_road_barrier
 Tyre by MP
 https://polyhaven.com/a/old_tyre
 
-Doorbell and Arc Reel are original designs with Poly Haven surface detail.
+Doorbell is an original design with Poly Haven surface detail. The pickaxe is original.
+
+WEAPONS    /    Models and first-person animation
+fps animated carbine by DJMaesen (bumstrum): rifle, gloves, sleeves and their motion
+https://sketchfab.com/3d-models/62977bb4c53047a185b9f3a0cdf56b87
+shotgun animated by DJMaesen (bumstrum): shotgun hand motion and loose shell
+https://sketchfab.com/3d-models/226237e0f49c4f69a9fc5a78df6a236c
+heavy pistol animated by DJMaesen (bumstrum): two-handed hold, pistol magazine and motion
+https://sketchfab.com/3d-models/b7c78c533ced40cd986c44594b778ed6
+knife Animated by DJMaesen (bumstrum): the hand on the pickaxe
+https://sketchfab.com/3d-models/f3140db917cc43389c14b5b2536c1dc8
+Remington 870 Tactical Shotgun by Johan Pindeville: shotgun
+https://sketchfab.com/3d-models/7c8a8f89d3464573bea6bf06082677a1
+Ray Gun for Assignment - Pew pew by Michael Kelly (moonrocket): ray gun
+https://sketchfab.com/3d-models/66918bdb17634334a024eed11f3bd5fd
+All licensed under Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes include scaling, fitting guns to hands, edited timing, one shared set of
+gloves, mesh reduction, removed maker's marks and parts, and new Unreal materials.
+Ray gun sounds are original.
 Patient face and wardrobe textures include original AI-generated art.
 Additional software licenses are in StayLit/Binaries/Win64/Tools.
 
@@ -257,3 +276,11 @@ Fonts: Barlow and Barlow Condensed by Jeremy Tribby. Copyright 2017 The Barlow P
 https://github.com/jpt/barlow   Licensed under the SIL Open Font License, Version 1.1.
 The license text is in Content/Ward/UI/Barlow-OFL.txt. The files are unchanged.
 Menu icons, textures and pictures of the weapons are original work for STAY LIT.
+
+RECORDED WEATHER    /    v0.23.0
+
+Rain, wind, blizzard and thunder: Sonniss GameAudioGDC bundles (2015, 2016, 2018, 2019, 2020),
+licensed for use in games. Contributors: Soundopolis, GainWalkers, 2496 Sound Effects, Sound Ex
+Machina, Ivo Vicic, Pole Position Production, Hzandbits, Borys Peter and Soundrangers.
+Changes: cut, filtered, evened out, layered and joined into loops. Every source file is listed in
+Pipeline/Maps/weather-sources.txt. https://sonniss.com/gameaudiogdc/

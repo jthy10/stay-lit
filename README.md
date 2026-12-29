@@ -13,6 +13,20 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Arsenal, tablet and achievements · v0.23.0
+
+New guns, real hands, a map in your corner and a lot more to earn.
+
+- **New shotgun and assault rifle.** Complete, detailed models in the loadout and in the match, held by proper gloved hands that pump, load shells and swap magazines.
+- **The Arc Reel is now a ray gun.** $20,000 of rapid fire. Watch the heat bar: run it to the end and it burns your hand and locks for about two and a half seconds.
+- **A tablet for a pause menu.** Esc pulls a battered field tablet with a solar panel out of your pocket, with the whole district and its areas on the screen. Playing alone, the game stops until you put it away.
+- **Minimap and named areas.** A round map turns with you and shows the crate, the depot, your goal and your teammates. Every part of every district now has a name.
+- **78 achievements.** Multi-kills, combos, collaterals, long shots, waves cleared, and challenges such as five waves with only the pistol or three without being hurt. Four tiers, a few secrets, and a survivor title that grows with your score. The tablet shows which challenges this match can still earn.
+- **Real weather.** Rain, wind, thunder and the blizzard are new recordings, far quieter than before, and walls and roofs muffle them. The Weather slider now starts from a sensible middle.
+- **Blackridge is closed in.** The gaps behind the outer buildings now end in yards and a wooded bank instead of nothing.
+- **Pinewood's sawmill stairs** no longer have planks hanging in the air.
+- **Upgrades cost a little more:** damage from $2500, fast hands $3500, body armor $5000.
+
 ## Pickaxe · v0.22.2
 
 - The pickaxe in a match is now the detailed one from the loadout screen, held with the point forward, ready to swing. Your teammates hold the same one.
@@ -50,7 +64,7 @@ All three maps are finished, with real models in place of plain shapes and a rea
 - **A second supply crate.** The Supply Depot stands deep in each map and opens on every other wave. Signposts lead the way.
 - **A real escape.** Extraction on Skybreak and Pinewood now ends with a run: throw the lever, then reach the cable car or the crew bus before the clock runs out.
 - **Skybreak Relay** has wind-carved drifts, pipe runs and buried machines to cross between, a new arctic sky, and a blizzard that calms, warns you, then closes in.
-- **Pinewood** shows where the fire went: charcoal and embers to the east, green pines to the west, and a mine that shifts over your head.
+- **Pinewood** shows where the fire went: charcoal and embers to the west, green pines to the east, and a mine that shifts over your head.
 - **Blackridge** gives each part of town its own light, landmark and trades. Signposts name the nearest ones, the hospital keeps losing power, and storm water rises in the sewers.
 
 ## New graphics · v0.21.0
@@ -70,7 +84,7 @@ Every surface, light and sky has been reworked.
 The game is now all about killing infected. The generator, torches, barricades and fuel runs are gone.
 
 - **Start with a pistol.** Every hit and kill pays cash, and head shots pay more.
-- **Spend it at the supply crate:** shotgun, assault rifle, Arc Reel, ammunition, damage ranks, fast hands and body armor.
+- **Spend it at the supply crate:** shotgun, assault rifle, ray gun, ammunition, damage ranks, fast hands and body armor.
 - **Faster, bigger waves.** The first arrives after ten seconds and the breaks last twenty. Thunder announces each one.
 - **Revived players can move again.** Joined players used to stay stuck in the ground after a revive.
 - **Smoother shadows.** The districts are now Nanite meshes, which take far less work to shadow.
@@ -146,8 +160,9 @@ Hover each district to see a real in-game preview, its setting and available mod
 - **Goal:** kill every infected in the wave. You lose when everyone is down.
 - **Cash:** $10 a hit, $60 a kill, $80 for a head shot kill, $300 for a heavy, and a bonus for clearing the wave. Your cash is your own.
 - **Supply crate:** press **E** near the start to buy guns, ammunition, healing and upgrades, even mid-wave.
-- **Prices:** shotgun $1500, assault rifle $3000, Arc Reel $5000, damage from $2000, fast hands $2500, body armor $3500, full heal $300.
+- **Prices:** shotgun $1500, assault rifle $3000, ray gun $20000, damage from $2500, fast hands $3500, body armor $5000, full heal $300.
 - **Aim:** a head shot kills all but the heavies. Leg shots cripple. Only the pistol has endless ammunition.
+- **Tablet:** press **Esc** for the menu and a map of the whole district. Playing alone, it pauses the game.
 - **Extraction:** clear five waves and reach the exit within sixty seconds. **Endless:** every wave is bigger than the last.
 - Revive a downed partner by holding **V** within 2.2 metres for 2.5 seconds. Everyone needs the same game version.
 
@@ -178,11 +193,11 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 | Left click | Fire | Right click | Aim |
 | R / F | Reload / Flashlight | E | Supply crate |
 | 1 / 2 | Pickaxe / Pistol | 3 / 4 | Shotgun / Rifle |
-| 5 | Arc Reel | Mouse wheel | Cycle weapons |
+| 5 | Ray gun | Mouse wheel | Cycle weapons |
 | N | Start the next wave | V | Revive partner |
-| Esc / F11 | Menu / Fullscreen | | |
+| Esc / F11 | Tablet / Fullscreen | | |
 
-Settings include look and aim sensitivity, rain, music/ambience, FPS display, graphics presets, body motion, sensor noise and camera lens. Graphics quality adapts if video memory headroom becomes too low.
+Settings include look and aim sensitivity, the minimap, weather, music/ambience, FPS display, graphics presets, body motion, sensor noise and camera lens. Graphics quality adapts if video memory headroom becomes too low.
 
 ## About this build
 

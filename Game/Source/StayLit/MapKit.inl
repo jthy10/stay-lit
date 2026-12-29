@@ -634,7 +634,9 @@ struct FMapBuilder {
     for(const auto& G:Gaps)if(G.Z0<60&&G.Kind!=WayShut){ // keep the step inside free
      const FTransform T(FRotator(0,FaceYaw(Side),0),FacePoint(Side,B.W,B.D));const FVector P=T.TransformPosition(FVector(G.X-G.W*.5-20,0,0)),Q=T.TransformPosition(FVector(G.X+G.W*.5+20,170,0));Keep.Add(Span(P.X,P.Y,Q.X,Q.Y));
     }
-    if(B.Closed&&B.Joined[Side])continue;
+    if(B.Closed&&B.Joined[Side]){ // hidden by the neighbour, except the storeys that stand above a lower one
+     if(k<2)continue;FTurn Face(*this,FacePoint(Side,B.W,B.D),FaceYaw(Side));FOwn Own(*this,FVector(0,0,90));WallRun(L,B.Rise,{},B.S,13);continue;
+    }
     FTurn Face(*this,FacePoint(Side,B.W,B.D),FaceYaw(Side));WallRun(L,B.Rise,Gaps,B.S,(B.Joined[Side]?0:1)|(k==0?2:0)|(B.Closed?12:0));
    }
    if(B.Closed)continue;
@@ -767,8 +769,17 @@ struct FMapBuilder {
   auto M=NewObject<UStaticMesh>(Owner);FStaticMaterial Slot(Look,TEXT("Look"));Slot.UVChannelData=FMeshUVChannelInfo(1.f);M->GetStaticMaterials().Add(Slot);
   UStaticMesh::FBuildMeshDescriptionsParams How;How.bFastBuild=true;How.bBuildSimpleCollision=false;How.bCommitMeshDescription=false;M->BuildFromMeshDescriptions({&D},How);return M;
  }
+ // Litter is scattered over whole floors, so some of it lands across a stairwell or a hatch. Only what has a floor under it stays.
+ // Long pieces have to be held up all round; a tin can only needs a table under its middle.
+ int DropLoose(){
+  if(Blind||Baking())return 0;int Gone=0;const auto W=Field->GetWorld();const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);const FCollisionQueryParams Plain;
+  const auto Held=[&](const FVector& P,double Deep){return W->LineTraceTestByObjectType(P+FVector(0,0,30),P-FVector(0,0,Deep),Fixed,Plain);};
+  for(int Kind=0;Kind<LITTERS;Kind++){const bool Long=Kind==LSplinter||Kind==LRubble||Kind==LBone;
+   Gone+=Litters[Kind].RemoveAll([&](const FTransform& T){const FVector P=T.GetLocation();if(Far(P))return false;if(!Held(P,45))return true;const double Q=(Kind==LBone?70:55)*T.GetScale3D().X;for(int k=0;k<8;k++)if(!Held(P+FRotator(0,k*45,0).RotateVector(FVector(Q,0,0)),Long?45:120))return true;return false;});}
+  return Gone;
+ }
  void FinishLitter(){
-  const FTransform Old=F;F=FTransform::Identity;int Count=0;
+  const int Gone=DropLoose();const FTransform Old=F;F=FTransform::Identity;int Count=0;
   for(int Kind=0;Kind<LITTERS;Kind++){
    Litters[Kind].RemoveAll([this](const FTransform& T){return Far(T.GetLocation());});if(Litters[Kind].IsEmpty())continue;TMap<int32,FBatch> Loose;Into=&Loose;DrawLitter(Kind);Into=nullptr;Count+=Litters[Kind].Num();
    for(auto& Pair:Loose){
@@ -776,7 +787,7 @@ struct FMapBuilder {
     H->SetCullDistances(Kind==LRubble?3600:2300,Kind==LRubble?4600:3100);H->SetCastShadow(false);H->RegisterComponent();H->AddInstances(Litters[Kind],false);
    }
   }
-  F=Old;UE_LOG(LogTemp,Display,TEXT("MAP litter %d pieces"),Count);
+  F=Old;UE_LOG(LogTemp,Display,TEXT("MAP litter %d pieces, %d had no floor under them"),Count,Gone);
  }
  // ---- ground -------------------------------------------------------------------
  // Paving, tessellated so each patch belongs to the right cull batch, with pits left open.

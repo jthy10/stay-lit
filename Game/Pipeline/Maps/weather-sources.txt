@@ -1,0 +1,24 @@
+# Recordings behind weather.py, all from the Sonniss GameAudioGDC bundles. License: https://ftpmirror.your.org/pub/misc/sonniss2020/individual/License.pdf
+# Download each to <raw folder>/<name>.wav outside the repository, then: python weather.py <raw folder> <out folder>
+r_drain  https://ftpmirror.your.org/pub/misc/sonniss2018/individual/GainWalkers%20-%20Urban%20Rain/DRAIN_Exterior%2C%20Street%2C%20Light%20Flowing%2C%20Loop.wav
+r_alley  https://ftpmirror.your.org/pub/misc/sonniss2019/individual/2496SoundEffects%20-%20Rain%20in%20the%20City/Rain%20On%20Concrete%20In%20Alley%20Splattering%20Dripping%20.wav
+r_puddle  https://ftpmirror.your.org/pub/misc/sonniss/individual/Soundopolis%20-%20Natures%20Fury_Rain_01/Rain_Splatty_Puddle_Drips_Fienup_003.wav
+r_medium  https://ftpmirror.your.org/pub/misc/sonniss/individual/Soundopolis%20-%20Natures%20Fury_Rain_01/Rain_Medium_Fienup_008.wav
+r_gutter  https://ftpmirror.your.org/pub/misc/sonniss2019/individual/Sound%20Ex%20Machina%20-%20RAIN%20CITY/Soft%20rain%2C%20water%20flowing%20down%20from%20the%20roof%20and%20splashes%20on%20cement%2C%20city%20ambience%2C%20loop.wav
+r_urban  https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Ivo%20Vicic%20-%20Rain%20in%20urban%20and%20natural%20environment/01%20Rain%20urban_gentle%201_MS%20STEREO.WAV
+r_pit  https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Ivo%20Vicic%20-%20Rain%20in%20urban%20and%20natural%20environment/22%20Rain_drainage%20pit%20MS%20STEREO.WAV
+r_porch  https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Ivo%20Vicic%20-%20Rain%20in%20urban%20and%20natural%20environment/92%20Rain_mountain_cabin_porch%20MS%20STEREO.WAV
+r_metal  https://ftpmirror.your.org/pub/misc/sonniss2019/individual/Pole%20Position%20-%20Thunder%20%26%20Rain/rain_medium_steady_some_drops_on_metal_h4n.wav
+t_crack  https://ftpmirror.your.org/pub/misc/sonniss/individual/Soundopolis%20-%20Natures%20Fury_Thunder/Thunder_Crack_Fienup_016.wav
+t_boom  https://ftpmirror.your.org/pub/misc/sonniss/individual/Soundopolis%20-%20Natures%20Fury_Thunder/Thunder_Boom_Fienup_005.wav
+t_deep  https://ftpmirror.your.org/pub/misc/sonniss/individual/Soundopolis%20-%20Natures%20Fury_Thunder/Thunder_Rumble_Deep_Fienup_003.wav
+t_mount  https://ftpmirror.your.org/pub/misc/sonniss2018/individual/Soundrangers%20%3F%20Thunder/thunder_mountainous_distant_03.wav
+w_bliz  https://ftpmirror.your.org/pub/misc/sonniss2019/individual/Ivo%20Vicic%20-%20Winter%20textures%20vol.1/07%20Blizzard_Snow%20melting_wind_MS%20stereo.wav
+w_harsh  https://ftpmirror.your.org/pub/misc/sonniss2018/individual/Soundrangers%20-%20Wind/wind_harsh_mountain_02_30_loop.wav
+w_desert  https://ftpmirror.your.org/pub/misc/sonniss2018/individual/Soundrangers%20-%20Wind/wind_desert_01_60_loop.wav
+w_wires  https://ftpmirror.your.org/pub/misc/sonniss2018/individual/Ivo%20Vicic%20-%20Bora%20wind%20-%20European%20local%20wind/38%20Wind_hurricane_wires_whistle.wav
+w_power  https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Ivo%20Vicic%20-%20Wind/22%20Wind%20strong_hi%20voltage%20power%20lines_winter_near%20field.wav
+w_howl  https://ftpmirror.your.org/pub/misc/sonniss2016/individual/Hzandbits%20-%20Howling%20Winds%20-%20Interior/Wind%2CInt%2CHowl%2CTonal%2CMumble.wav
+w_vocal  https://ftpmirror.your.org/pub/misc/sonniss2016/individual/Hzandbits%20-%20Howling%20Winds%20-%20Interior/Wind%2CInt%2CHowl%2CForceful%2CTonal%2CVocal%2CGust.wav
+w_attic  https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Ivo%20Vicic%20-%20Wind/63%20Wind%20strong_indoor_attick%20window%20near%20field%2002.wav
+w_open  https://ftpmirror.your.org/pub/misc/sonniss2019/individual/Borys%20Peter%20-%20Blowing%20winds/wind%20winter%20open%20space%20v2.wav

@@ -20,6 +20,7 @@ public:
  void Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,bool Indoor);
  void Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVector& Carried);
  void Wisp(const FVector& Muzzle,float Strength);
+ void Steam(const FVector& Vent,const FVector& Way,float Strength);
  void Trace(const FVector& From,const FVector& To,int32 Tool);
  void Strike(const FVector& Point,const FVector& Normal,const FVector& Way,ESurface Surface,bool Quiet=false);
  void Blood(const FVector& Point,const FVector& Way,ESurface Part,float Amount,bool Quiet=false);

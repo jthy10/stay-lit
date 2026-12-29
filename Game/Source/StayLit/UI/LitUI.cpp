@@ -1,5 +1,6 @@
 #include "LitUI.h"
 #include "LitBridge.h"
+#include "LitFeats.h"
 #include "LitParts.h"
 #include "MenuStage.h"
 #include "../Ward.h"
@@ -47,11 +48,11 @@ ULitUI::EScreen ULitUI::Pick(ARunner* P,AField* S) const{
  if(S->District<0){
   if(Link&&Link->Travelled)return Loading;
   if(P->GetNetMode()==NM_Client||P->Menu==6)return Room;
-  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;}
+  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;}
   return Main;
  }
  if(S->Phase>=3)return Results;
- switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;}
+ switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;case 11:return Awards;}
  return None;
 }
 void ULitUI::Frame(ARunner* P,AField* S,float D){
@@ -65,11 +66,14 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(S->District<0&&Link&&Link->Travelled&&LoadMap!=Link->Lobby&&Link->Lobby){LoadMap=Link->Lobby;LoadDifficulty=Link->Difficulty;const auto R=Link->Room(LoadMap);LoadEndless=!R||R->Endless;Dirty=true;}
  const EScreen Next=Pick(P,S);
  if(Next==Settings&&Screen!=Settings)Tab=P->Menu==7?2:P->Menu==5?1:0;
+ if(Next==Awards&&Screen!=Awards)Tab=0;
+ if(Screen==Results&&Next!=Results)Earned.Reset();
  if(Next!=Screen||Dirty){
   if(Next!=Screen){Age=0;Entered=FPlatformTime::Seconds();DrawnFrames=0;Steer=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;}
   if(Next==Loading&&Screen!=Loading&&!Departing()){TipIndex=FMath::Rand();Part=ShownPart=0;}
-  Hot.Reset();Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen);
+  Hot.Reset();Route=nullptr;Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen,S->District>=0&&(Screen==Pause||Screen==Settings||Screen==Guide||Screen==Awards));
  }
+ Announce(P,S,D);
  Age+=D;if(Screen==Loading)DrawnFrames++;ShownPart=FMath::FInterpTo(ShownPart,Part,D,9);
  // Live player counts on the map cards: listen in quietly while choosing.
  if(Link&&P->GetNetMode()==NM_Standalone&&S->District<0){
@@ -80,6 +84,16 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  Root->Body->SetRenderOpacity(Screen==Loading&&LoadedAt>0?FMath::Clamp(1-float(FPlatformTime::Seconds()-LoadStart-LoadedAt-.25)/.3f,0.f,1.f):1.f);
  if(PC&&!P->NameEditor.IsValid())Navigate(PC);
  SetStage(P,S,D);
+}
+// Achievements wait here until there is a quiet corner of the screen to show them in.
+void ULitUI::Announce(ARunner* P,AField* S,float D){
+ if(S->District<0)Earned.Reset();
+ int32 New=-1;while(TakeFeat(New)){Waiting.Add(New);Earned.AddUnique(New);}
+ // The results list them all at once instead.
+ if(Screen==Results){if(Waiting.Num()){int32 Best=0;for(int32 i:Waiting)if(Feats().IsValidIndex(i))Best=FMath::Max(Best,int32(Feats()[i].Tier));Chime(P,Best);Waiting.Reset();}Toast=-1;return;}
+ if(Screen!=None&&Screen!=CrateShop&&Screen!=Main)return;
+ if(Toast>=0&&(ToastAge+=D)>ToastStay)Toast=-1;
+ if(Toast<0&&Waiting.Num()){Toast=Waiting[0];Waiting.RemoveAt(0);ToastAge=0;if(Feats().IsValidIndex(Toast)){Chime(P,int32(Feats()[Toast].Tier));UE_LOG(LogTemp,Display,TEXT("FEAT shown %s"),*Feats()[Toast].Id.ToString());}else Toast=-1;}
 }
 void ULitUI::SetStage(ARunner* P,AField* S,float D){
  const auto PC=Cast<APlayerController>(P->GetController());
@@ -99,7 +113,7 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(auto Now=Stage.Get()){
   if(PC->GetViewTarget()!=Now)PC->SetViewTarget(Now);
-  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide?AMenuStage::Clear:AMenuStage::Camp);
+  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards?AMenuStage::Clear:AMenuStage::Camp);
   if(Screen==Loadout)Now->Exhibit(Item);
   TArray<AMenuStage::FMate> Who;
   if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready});
@@ -130,12 +144,13 @@ void ULitUI::Navigate(APlayerController* PC){
   if(!Now){auto First=All.FindByPredicate([](const TSharedRef<SLitHot>& W){return W->Usable();});if(!First)return;Now=*First;Hot=Now;Steer=true;Sound(TEXT("MenuHover"),1.6f);return;}
   Steer=true;
  }
+ if(Route){TSharedPtr<SLitHot> To;if(Route(Now,X,Y,To)){if(To&&To!=Now){Hot=To;Steer=true;Sound(TEXT("MenuHover"),1.6f);}return;}}
  if(X&&Now->Adjust(X)){Sound(TEXT("MenuHover"),1.1f);return;}
  const auto Mid=[](const TSharedPtr<SLitHot>& W){return FVector2D(W->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(.5f,.5f)));};
  const auto Half=[](const TSharedPtr<SLitHot>& W){return FVector2D(W->GetTickSpaceGeometry().GetAbsoluteSize())*.5;};
  const FVector2D From=Mid(Now),Way(X,X?0:Y),HalfFrom=Half(Now);double Best=1e12;TSharedPtr<SLitHot> To;
  for(auto& W:All){
-  if(W==Now||!W->Usable())continue;const FVector2D Off=Mid(W)-From,H=Half(W);const double Along=Off|Way;if(Along<4)continue;
+  if(W==Now||W->Listed||!W->Usable())continue;const FVector2D Off=Mid(W)-From,H=Half(W);const double Along=Off|Way;if(Along<4)continue;
   // Distance sideways only counts past the edges of the two boxes, so wide buttons line up with narrow ones.
   const double Side=X?FMath::Max(0.,FMath::Abs(Off.Y)-H.Y-HalfFrom.Y):FMath::Max(0.,FMath::Abs(Off.X)-H.X-HalfFrom.X);
   const double Score=Along+Side*3.5+(X?FMath::Abs(Off.Y):FMath::Abs(Off.X))*.15;if(Score<Best){Best=Score;To=W;}
@@ -205,11 +220,14 @@ void SLitRoot::Construct(const FArguments&){
  SetVisibility(EVisibility::SelfHitTestInvisible);
  ChildSlot[SNew(SLitScale)[SAssignNew(Layers,SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
   +SOverlay::Slot()[SAssignNew(Body,SBox).Visibility(EVisibility::SelfHitTestInvisible)]
+  +SOverlay::Slot()[SNew(SBox).Visibility_Lambda([]{auto U=ULitUI::Get();return U&&U->Toast>=0&&(U->Screen==ULitUI::None||U->Screen==ULitUI::CrateShop||U->Screen==ULitUI::Main)?EVisibility::HitTestInvisible:EVisibility::Collapsed;})[Toast()]]
   +SOverlay::Slot()[SAssignNew(Dialog,SBox).Visibility(EVisibility::SelfHitTestInvisible)]
   +SOverlay::Slot()[SAssignNew(Drop,SBox).Visibility(EVisibility::SelfHitTestInvisible)]]];
 }
-void SLitRoot::Page(TSharedRef<SWidget> W,ULitUI::EScreen S){
+void SLitRoot::Page(TSharedRef<SWidget> W,ULitUI::EScreen S,bool OnTablet){
+ const bool Fresh=!Held;Held=OnTablet;
  if(S==ULitUI::None){Body->SetContent(SNew(SBox).Visibility(EVisibility::Collapsed));return;}
+ if(OnTablet){Body->SetContent(Tablet(W,Fresh));return;}
  // The invisible sheet keeps clicks between buttons away from the game.
  Body->SetContent(SNew(SOverlay)
   +SOverlay::Slot()[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})]

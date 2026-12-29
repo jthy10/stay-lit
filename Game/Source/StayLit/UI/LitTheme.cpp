@@ -58,6 +58,14 @@ const FBrushes& Brush(){
  B.FadeDown=Image(Paint(4,256,[&](float,float V,int32,int32){return Smooth(1-V);}),FVector2D(4,256));
  B.Round=Image(Paint(64,64,[&](float U,float V,int32,int32){return FMath::Pow(Smooth(1-FVector2f(U-.5f,V-.5f).Size()*2),1.4f);}),FVector2D(64,64));
  B.Vignette=Image(Paint(256,256,[&](float U,float V,int32,int32){return .9f*Smooth((FVector2f((U-.5f)*1.9f,(V-.5f)*1.9f).Size()-.52f)/.85f);}),FVector2D(256,256));
+ // The map: a disc, its dark rim and bright edge, markers, and the cone of the lamp.
+ const auto Far=[](float U,float V){return FVector2f(U-.5f,V-.5f).Size()*2;};
+ B.Disc=Image(Paint(256,256,[&](float U,float V,int32,int32){return FMath::Clamp((.99f-Far(U,V))*128,0.f,1.f);}),FVector2D(256,256));
+ B.Ring=Image(Paint(512,512,[&](float U,float V,int32,int32){const float D=Far(U,V);return FMath::Max(FMath::Clamp((.036f-FMath::Abs(D-.955f))*256,0.f,1.f),D<.93f?.75f*FMath::Pow(FMath::Clamp((D-.55f)/.4f,0.f,1.f),2.2f):0.f);}),FVector2D(512,512));
+ B.Hair=Image(Paint(512,512,[&](float U,float V,int32,int32){return FMath::Clamp((.0085f-FMath::Abs(Far(U,V)-.94f))*256+.5f,0.f,1.f);}),FVector2D(512,512));
+ B.Dot=Image(Paint(64,64,[&](float U,float V,int32,int32){const float D=Far(U,V);return D<.62f?FMath::Clamp((.62f-D)*32+.5f,0.f,1.f):FMath::Clamp((.07f-FMath::Abs(D-.86f))*32+.5f,0.f,1.f)*.8f;}),FVector2D(64,64));
+ B.Arrow=Image(Paint(64,64,[&](float U,float V,int32,int32){const float X=FMath::Abs(U-.5f)*2,Y=V;const float Side=(Y-.08f)*.82f-X,Foot=.92f-Y-(.24f*(1-FMath::Min(1.f,X/.7f)));return FMath::Clamp(FMath::Min(Side*.77f*32,Foot*64)+.5f,0.f,1.f);}),FVector2D(64,64));
+ B.Cone=Image(Paint(128,128,[&](float U,float V,int32,int32){const FVector2f D(U-.5f,.5f-V);const float L=D.Size()*2,A=FMath::Abs(FMath::Atan2(D.X,FMath::Max(D.Y,1e-4f)));return D.Y<=0?0.f:Smooth((.62f-A)/.12f)*Smooth(1-L);}),FVector2D(128,128));
  // Joins end to end sideways, and thins out to nothing above and below.
  B.Smoke=Image(Paint(512,256,[&](float U,float V,int32,int32){return FMath::Pow(Smooth(.42f+1.15f*Tiled(U,V,3.4f,5)),1.6f)*FMath::Square(FMath::Sin(V*PI));}),FVector2D(512,256));
  auto Dirt=Image(Paint(256,256,[&](float U,float V,int32 x,int32 y){const float N=Tiled(U,V,7,5),S=FMath::PerlinNoise2D(FVector2D(x*.73,y*.71));return FMath::Max(0.f,N*.9f-.08f)+(S>.62f?.35f:0);}),FVector2D(256,256));Dirt->Tiling=ESlateBrushTileType::Both;Dirt->ImageSize=FVector2D(512,512);B.Grime=Dirt;

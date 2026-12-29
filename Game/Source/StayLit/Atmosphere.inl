@@ -3,7 +3,7 @@
 static USoundBase* MapSound(const FString& Name){return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);}
 void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  auto World=Field->GetWorld();Clock+=D;const int Map=Field->District;const FVector Eye=Watch.Get(Viewer->GetPawnViewLocation()),Feet=Watch.IsSet()?Eye-FVector(0,0,140):Viewer->GetActorLocation()-FVector(0,0,90);
- const auto Runner=Cast<ARunner>(Viewer);const float Loud=Runner?Runner->RainLevel/15.f:1.f;
+ const auto Runner=Cast<ARunner>(Viewer);const float Loud=Runner?Runner->RainLevel/50.f:1.f;
  if((Poll-=D)<=0){
   Poll=.2f;Below=Feet.Z<-140;FCollisionQueryParams Skip(NAME_None,false,Viewer);FHitResult H;int Hits=0;bool Roof=false;
   for(int i=0;i<5;i++){const FVector Way=i?FVector(i==1?.8:i==2?-.8:0,i==3?.8:i==4?-.8:0,1):FVector(0,0,1);if(World->LineTraceSingleByObjectType(H,Eye,Eye+Way*650,FCollisionObjectQueryParams(ECC_WorldStatic),Skip)){Hits++;Roof|=!i;}}
@@ -46,7 +46,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  for(int32 i=0;i<Field->Stashes.Num();i++)if(auto C=Field->Stashes[i].Full.Get()){const bool Show=!(Field->Looted&(1ull<<i));if(C->GetVisibleFlag()!=Show)C->SetVisibility(Show,true);}
  // Open sky stops at the door: indoors is lit by lamps, windows and your own torch.
  if(Fill.IsValid())Fill->SetIntensity(FillPower*FMath::Lerp(1.f,Below?.13f:.40f,Cover));
- if(Map==6&&(Storm-=D)<=0){Storm=FMath::FRandRange(16.f,44.f);Flash=1;const float Wait=FMath::FRandRange(.5f,2.8f);TWeakObjectPtr<AField> Weak(Field);const float V=(Cover>.7f?.34f:.62f)*FMath::Min(Loud,1.6f);FTimerHandle T;World->GetTimerManager().SetTimer(T,FTimerDelegate::CreateLambda([Weak,V](){if(Weak.IsValid())if(auto W=MapSound(FMath::RandBool()?TEXT("Thunder0"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(Weak.Get(),W,V,FMath::FRandRange(.85f,1.05f));}),Wait,false);}
+ if(Map==6&&(Storm-=D)<=0){Storm=FMath::FRandRange(16.f,44.f);Flash=1;const float Wait=FMath::FRandRange(.5f,2.8f);TWeakObjectPtr<AField> Weak(Field);const float V=(Cover>.7f?.34f:.62f)*FMath::Min(Loud,1.6f);FTimerHandle T;World->GetTimerManager().SetTimer(T,FTimerDelegate::CreateLambda([Weak,V](){if(Weak.IsValid())if(auto W=MapSound(FString::Printf(TEXT("Storm%d"),FMath::RandRange(0,3))))UGameplayStatics::PlaySound2D(Weak.Get(),W,V,FMath::FRandRange(.85f,1.05f));}),Wait,false);}
  if(Scatter.IsValid()){
   Flash=FMath::Max(0.f,Flash-D*2.3f);const float Bolt=Flash>.72f||(Flash>.3f&&Flash<.5f)?Flash:0;
   Scatter->SetIntensity(ScatterPower*(1-(Below?1.f:.8f)*Cover)+Bolt*(Below?0.f:FMath::Lerp(5.5f,.8f,Cover)));
@@ -72,13 +72,34 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   else Q=(S.Base.Quaternion()*FRotator(A*FMath::Sin(T)*.6f,A*.4f*FMath::Sin(T*.31f),A*FMath::Sin(T*.83f+1)).Quaternion()).Rotator();
   C->SetRelativeRotation(Q);
  }
- // Two beds cross over at the threshold: weather outside, a low room tone underneath.
- auto Bed=[&](TWeakObjectPtr<UAudioComponent>& Slot,const TCHAR* Name,float Volume){
-  auto C=Slot.Get();if(!C||!C->IsPlaying()){if(auto W=MapSound(Name)){C=Score(Field,W,1,FMath::FRandRange(0.f,3.f));Slot=C;}}if(C)C->SetVolumeMultiplier(FMath::Max(.001f,Volume));
+ // Weather is layered from long recordings of different lengths. Outside: a far wash, close drops and wind that
+ // comes and goes. A roof takes the top off all of it and brings in what is heard underneath.
+ auto Bed=[&](TWeakObjectPtr<UAudioComponent>& Slot,const TCHAR* Name,float Volume,float From=3){
+  auto C=Slot.Get();if(!C||!C->IsPlaying()){if(auto W=MapSound(Name)){C=Score(Field,W,.001f,FMath::FRandRange(0.f,From));Slot=C;}}if(C)C->SetVolumeMultiplier(FMath::Max(.001f,Volume));return C;
  };
- Bed(Outside,Map==6?TEXT("Rain"):Map==5?TEXT("Embers"):TEXT("Blizzard"),Loud*(Map==6?.30f:Map==5?.34f:.24f+.34f*Whiteout)*(Below?.06f:FMath::Lerp(1.f,.34f,Cover)));
- Bed(Under,Below||Cover>.6f?TEXT("Below"):TEXT("Wind"),Loud*(Below?.34f:.17f)*FMath::Lerp(Map==6?.35f:.8f,1.f,Cover));
+ const auto Layer=[&](const TCHAR* Name,float Volume,float Muffle=20000){
+  auto& B=Beds.FindOrAdd(Name);const bool Fresh=!B.C.IsValid();auto C=Bed(B.C,Name,Loud*Volume,20);if(!C)return;
+  if(Fresh||FMath::Abs(B.Muffle/Muffle-1)>.03f){B.Muffle=Muffle;C->SetLowPassFilterEnabled(Muffle<19000);C->SetLowPassFilterFrequency(Muffle);}
+ };
+ const float In=Below?1.f:FMath::SmoothStep(.2f,1.f,Cover),Through=20000*FMath::Pow(Below?.012f:.035f,In); // down to 700 Hz behind walls, 240 Hz under the street
+ // Two slow drifts that never line up make the gusts; one swell every ten seconds or so.
+ const float Gust=FMath::Clamp(.5f+1.1f*FMath::PerlinNoise1D(Clock*.17f)+.5f*FMath::PerlinNoise1D(Clock*.43f+31),0.f,1.f);
+ if(Map==6){
+  const float Out=Below?.05f:FMath::Lerp(1.f,.40f,In);
+  Layer(TEXT("RainFar"),.19f*Out,Through);Layer(TEXT("RainNear"),(.24f+.09f*Gust)*Out,Through);
+  Layer(TEXT("RainRoof"),(Below?.04f:.24f)*In);Layer(TEXT("WindTown"),(.05f+.18f*Gust*Gust)*(Below?.1f:FMath::Lerp(1.f,.6f,In)),Through);
+  Bed(Under,TEXT("Below"),Loud*(Below?.30f:.08f)*In);
+ }else if(Map==3){
+  const float Out=Below?.08f:FMath::Lerp(1.f,.36f,In),Blow=FMath::Max(.35f*Gust,Whiteout*(.72f+.28f*Gust));
+  Layer(TEXT("Blizzard"),(.30f+.26f*Whiteout+.10f*Gust)*Out,Through);Layer(TEXT("Gale"),.62f*Blow*Blow*Out,Through);
+  Layer(TEXT("Howl"),(.09f+.20f*Gust+.24f*Whiteout*Gust)*(Below?.25f:FMath::Lerp(1.f,.6f,In)),FMath::Max(Through,1400.f));
+  Layer(TEXT("StormIn"),(.20f+.10f*Gust+.24f*Whiteout)*In*(Below?.5f:1.f));Bed(Under,TEXT("Below"),Loud*(Below?.30f:.08f)*In);
+ }else{
+  Bed(Outside,TEXT("Embers"),Loud*.34f*(Below?.06f:FMath::Lerp(1.f,.34f,Cover)));
+  Bed(Under,Below||Cover>.6f?TEXT("Below"):TEXT("Wind"),Loud*(Below?.34f:.17f)*FMath::Lerp(.8f,1.f,Cover));
+ }
 }
+void FAtmosphere::Hush(){for(auto& B:{Outside,Under})if(B.IsValid())B->Stop();for(auto& B:Beds)if(B.Value.C.IsValid())B.Value.C->Stop();Beds.Reset();}
 USoundAttenuation* FAtmosphere::Spatial(UObject* Owner,float Range){
  auto Settings=NewObject<USoundAttenuation>(Owner);auto& A=Settings->Attenuation;A.bAttenuate=A.bSpatialize=true;A.AttenuationShapeExtents=FVector(120,0,0);A.FalloffDistance=Range;A.bEnableOcclusion=true;A.OcclusionTraceChannel=ECC_Visibility;A.OcclusionLowPassFilterFrequency=1700;A.OcclusionVolumeAttenuation=.5f;A.OcclusionInterpolationTime=.2f;A.bEnableReverbSend=true;A.ReverbWetLevelMin=.1f;A.ReverbWetLevelMax=.4f;return Settings;
 }

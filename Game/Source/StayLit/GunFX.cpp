@@ -77,9 +77,9 @@ USoundBase* AGunFX::Sound(const FString& Name){
  Library.Add(Name,S);return S;
 }
 void AGunFX::Warm(){
- static const struct{const TCHAR* Name;int32 Takes;} All[]={{TEXT("Alert"),4},{TEXT("Case"),4},{TEXT("CaseWood"),2},{TEXT("Death"),3},{TEXT("Dry"),3},{TEXT("FarPistol"),3},{TEXT("FarRifle"),3},{TEXT("FarShotgun"),2},{TEXT("Feed"),3},{TEXT("HitDirt"),2},{TEXT("HitFlesh"),3},{TEXT("HitGlass"),1},{TEXT("HitHead"),2},{TEXT("HitMetal"),2},{TEXT("HitStone"),2},{TEXT("HitWood"),2},{TEXT("Idle"),4},{TEXT("Pain"),3},{TEXT("Pump"),3},{TEXT("Shell"),2},{TEXT("ShellIn"),4},{TEXT("ShotPistol"),5},{TEXT("ShotRifle"),6},{TEXT("ShotShotgun"),4},{TEXT("TailInPistol"),2},{TEXT("TailInRifle"),2},{TEXT("TailInShotgun"),2},{TEXT("TailOutPistol"),2},{TEXT("TailOutRifle"),2},{TEXT("TailOutShotgun"),2},{TEXT("ZombieAttack"),4},{TEXT("ZombieGroan"),4}};
+ static const struct{const TCHAR* Name;int32 Takes;} All[]={{TEXT("Alert"),4},{TEXT("Case"),4},{TEXT("CaseWood"),2},{TEXT("Death"),3},{TEXT("Dry"),3},{TEXT("FarPistol"),3},{TEXT("FarRifle"),3},{TEXT("FarShotgun"),2},{TEXT("Feed"),3},{TEXT("HitDirt"),2},{TEXT("HitFlesh"),3},{TEXT("HitGlass"),1},{TEXT("HitHead"),2},{TEXT("HitMetal"),2},{TEXT("HitStone"),2},{TEXT("HitWood"),2},{TEXT("Idle"),4},{TEXT("Pain"),3},{TEXT("Pump"),3},{TEXT("Shell"),2},{TEXT("ShellIn"),4},{TEXT("RayShot"),4},{TEXT("ShotPistol"),5},{TEXT("ShotRifle"),6},{TEXT("ShotShotgun"),4},{TEXT("TailInPistol"),2},{TEXT("TailInRifle"),2},{TEXT("TailInShotgun"),2},{TEXT("TailOutPistol"),2},{TEXT("TailOutRifle"),2},{TEXT("TailOutShotgun"),2},{TEXT("ZombieAttack"),4},{TEXT("ZombieGroan"),4}};
  for(const auto& E:All)for(int32 i=0;i<E.Takes;i++)Sound(FString::Printf(TEXT("%s%d"),E.Name,i));
- for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall")})Sound(Name);
+ for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall"),TEXT("RayBurn"),TEXT("RayCell")})Sound(Name);
 }
 // A different take from last time, so repeated sounds never machine-gun.
 FString AGunFX::Vary(const TCHAR* Name,int32 Count){
@@ -102,8 +102,7 @@ void AGunFX::Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,
  const FVector Ear=[&]{auto PC=GetWorld()->GetFirstPlayerController();return PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():Muzzle;}();
  const float Gap=FVector::Dist(Ear,Muzzle);
  if(Arc){
-  // The reel has no recorded source of its own, so it keeps its original discharge.
-  if(auto S=LoadObject<USoundBase>(nullptr,TEXT("/Game/Night/report2.report2"),nullptr,LOAD_NoWarn)){if(Mine)UGameplayStatics::PlaySound2D(this,S,.75f,Pitch);else UGameplayStatics::PlaySoundAtLocation(this,S,Muzzle,FRotator::ZeroRotator,.8f,Pitch,0,Reaches[2]);}
+  const FString Zap=Vary(TEXT("RayShot"),4);if(Mine)Cue(Zap,.72f,Pitch);else At(Zap,Muzzle,.85f,Pitch,2);
  }else{
   const float Level=Tool==3?1.15f:Tool==5?.92f:.95f,Away=FMath::Clamp((Gap-1800)/3200.f,0.f,1.f);
   const FString Body=Vary(*(FString(TEXT("Shot"))+Name),Takes);
@@ -118,7 +117,7 @@ void AGunFX::Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,
    T->SetWorldLocation(Muzzle);T->SetVolumeMultiplier((Indoor?.72f:.62f)*(Tool==3?1.2f:1.f));T->Play();
   }
  }
- static const float Watts[]={0,0,34000,78000,30000,38000};static const float Fires[]={0,0,13,27,15,19};
+ static const float Watts[]={0,0,34000,78000,21000,38000};static const float Fires[]={0,0,13,27,9,19};
  Lights[Slot]->SetWorldLocation(Muzzle+Way*14+FVector(0,0,3));Lights[Slot]->SetLightColor(Arc?FLinearColor(.12,.7,1):FLinearColor(1,.60,.27));
  Power[Slot]=Watts[Tool]*Any(.8f,1.15f);Glow[Slot]=1;Lights[Slot]->SetIntensity(Power[Slot]);Lights[Slot]->SetVisibility(true);
  const FColor Hot=Arc?FColor(60,170,255,255):FColor(255,150,58,255);
@@ -131,6 +130,10 @@ void AGunFX::Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,
 void AGunFX::Wisp(const FVector& Muzzle,float Strength){
  FMote M;M.P=Muzzle+FMath::VRand();M.V=FVector(Any(-5,5),Any(-5,5),Any(18,34));M.Life=Any(.7f,1.2f);M.Size=1.2f;M.Grow=Any(5,9);M.Drag=1.2f;M.Turn=Any(0,360);M.Spin=Any(-50,50);M.Seed=Any(0,1);M.C=FColor(150,150,154,uint8(52*FMath::Clamp(Strength,0.f,1.f)));Emit(Smoke,M);
 }
+void AGunFX::Steam(const FVector& Vent,const FVector& Way,float Strength){
+ FMote M;M.P=Vent;M.V=Way*Any(38,85)*(.4f+.6f*Strength)+FVector(0,0,Any(10,26));M.Life=Any(.45f,.95f);M.Size=Any(.8f,1.6f);M.Grow=Any(9,17);M.Drag=2.6f;M.Turn=Any(0,360);M.Spin=Any(-70,70);M.Seed=Any(0,1);M.C=FColor(196,202,208,uint8(40+70*FMath::Clamp(Strength,0.f,1.f)));Emit(Smoke,M);
+ if(FMath::FRand()<.35f*Strength){FMote S;S.P=Vent;S.V=(Way+FMath::VRand()*.6f)*Any(60,260);S.Life=Any(.15f,.4f);S.Size=Any(.12f,.25f);S.Fall=500;S.Drag=1.5f;S.Streak=true;S.C=FColor(255,130,40,230);Emit(Spark,S);}
+}
 void AGunFX::Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVector& Carried){
  const int32 i=NextCase++%CaseCount;FCase& C=Cases[i];C=FCase();C.P=Port;C.Age=0;C.Rest=false;C.Shell=Tool==3;
  C.V=Carried+Right*Any(150,235)+FVector(0,0,Any(95,165))+FMath::VRand()*22;C.R=Right.Rotation();C.Spin=FVector(Any(-900,900),Any(500,1300),Any(-700,700));
@@ -141,7 +144,15 @@ void AGunFX::Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVe
 void AGunFX::Trace(const FVector& From,const FVector& To,int32 Tool){
  const FVector Path=To-From;const float Length=Path.Size();if(Length<250)return;
  const FVector Way=Path/Length;
- if(Tool==4||Tool==7){ // a jagged arc, built from short bright segments
+ if(Tool==4){ // a hot thread of light with a bolt running along it
+  const float Speed=15000;
+  for(int32 i=0;i<2;i++){FMote M;M.P=From+Path*.5;M.V=Way*.01;M.Life=i?.045f:.09f;M.Size=i?.34f:.95f;M.Grow=Length*.5f;M.Streak=true;M.C=i?FColor(215,255,255,255):FColor(40,170,255,150);Emit(Spark,M);}
+  for(int32 i=0;i<3;i++){FMote M;M.P=From+Way*(20+i*42);M.V=Way*Speed;M.Life=FMath::Min((Length-(20+i*42))/Speed,.16f);M.Size=1.5f-.35f*i;M.Streak=true;M.C=FColor(120,235,255,255);if(M.Life>.004f)Emit(Spark,M);}
+  for(int32 i=0;i<7;i++){FMote M;M.P=To-Way*2;M.V=(FMath::VRand()-Way*.6f)*Any(120,620);M.Life=Any(.1f,.34f);M.Size=Any(.25f,.5f);M.Drag=2.4f;M.Fall=300;M.Streak=true;M.C=FColor(90,215,255,235);Emit(Spark,M);}
+  FMote M;M.P=To-Way*3;M.Life=.07f;M.Size=Any(15,21);M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=FColor(60,185,255,255);Emit(Flame,M);
+  return;
+ }
+ if(Tool==7){ // a jagged arc, built from short bright segments
   const int32 Steps=FMath::Clamp(int32(Length/90),3,Tool==7?40:26);FVector A=From;
   for(int32 i=1;i<=Steps;i++){const FVector B=From+Path*(double(i)/Steps)+(i<Steps?FMath::VRand()*Any(4,Tool==7?26:15):FVector::ZeroVector);FMote M;M.P=(A+B)*.5;M.V=(B-A).GetSafeNormal()*.01;M.Life=Tool==7?.5f:.1f;M.Size=Tool==7?2.6f:1.1f;M.Grow=float((B-A).Size())*.5f;M.Streak=true;M.C=FColor(70,190,255,255);Emit(Spark,M);A=B;}
   return;
