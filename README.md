@@ -13,6 +13,10 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Pickaxe · v0.22.2
+
+- The pickaxe in a match is now the detailed one from the loadout screen, held with the point forward, ready to swing. Your teammates hold the same one.
+
 ## Fixes · v0.22.1
 
 - **Update game** now says when you are up to date. In v0.22.0 it downloaded and installed the same version again.
