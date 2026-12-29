@@ -247,7 +247,86 @@ void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
  if(Floor.bBlockingHit&&Floor.ImpactNormal.Z>.5)Fall=0;
  const float Gone=FVector::Dist2D(GetActorLocation(),Before);
  if(Speed>20){Stuck=Gone<Speed*D*.3f?Stuck+D:FMath::Max(0.f,Stuck-2*D);}
- if(GetActorLocation().Z<-1400)S->Relocate(this);
+ if(GetActorLocation().Z<-1400){Rung=4;S->NoteStuck(this,4,false);if(S->Relocate(this,true)){Settle();S->NoteStuck(this,4,true);Rung=0;}else S->Withdraw(this);} // fell out of the map
+}
+// ---- getting unstuck
+// Back to a clean start after being moved somewhere else.
+void AHollow::Settle(){
+ Climbing=Ledge=false;Fall=0;Steer=0;Stuck=0;Idle=Laps=Retry=0;Closest=FTownNav::Far;Push=FVector::ZeroVector;Anchor=GetActorLocation();
+}
+// A short way along the route, to a clear piece of floor that leads to the prey.
+bool AHollow::Hop(AField* S){
+ auto Nav=S->TownNav.Get();const auto Hunted=Cast<ARunner>(Prey.Get());if(!Nav||!Hunted||Nav->First.IsEmpty())return false;
+ const FVector From=Feet(),Goal_=Hunted->GetActorLocation();const double Tall=Hull->GetScaledCapsuleHalfHeight(),Wide=Hull->GetScaledCapsuleRadius();
+ const auto& Cost=Nav->Route(Hunted,Goal_-FVector(0,0,Hunted->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),GetWorld()->GetTimeSeconds());
+ // Someone may be watching: then it is only a step or two.
+ const double Reach2=S->Unseen(From,900)?420:210;const int32 Ring=FMath::CeilToInt(Reach2/FTownNav::Size),X=FTownNav::Axis(From.X),Y=FTownNav::Axis(From.Y);
+ TArray<TPair<double,int32>> Pick;
+ for(int32 j=FMath::Max(0,Y-Ring);j<=FMath::Min(FTownNav::N-1,Y+Ring);j++)for(int32 i=FMath::Max(0,X-Ring);i<=FMath::Min(FTownNav::N-1,X+Ring);i++){
+  const int32 C=j*FTownNav::N+i;
+  for(int32 k=Nav->First[C];k<Nav->First[C+1];k++){
+   if(!Cost.IsValidIndex(k)||Cost[k]==FTownNav::Far)continue;const FVector P=Nav->Point(k);const double Gap=FVector::Dist2D(P,From);
+   if(Gap<60||Gap>Reach2||FMath::Abs(P.Z-From.Z)>160||FVector::Dist2D(P,Goal_)<250)continue;
+   Pick.Emplace(Cost[k]*FTownNav::Unit+Gap*.5,k);
+  }
+ }
+ Pick.Sort([](const TPair<double,int32>& A,const TPair<double,int32>& B){return A.Key<B.Key;});
+ FCollisionQueryParams Mine(NAME_None,false,this);
+ for(int32 n=0;n<FMath::Min(24,Pick.Num());n++){
+  const FVector At=Nav->Point(Pick[n].Value);FHitResult Floor;
+  if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,60),At-FVector(0,0,60),FCollisionObjectQueryParams(ECC_WorldStatic),Mine)||Floor.bStartPenetrating||Floor.ImpactNormal.Z<.65)continue;
+  const FVector P=Floor.ImpactPoint+FVector(0,0,Tall+4);
+  if(GetWorld()->OverlapBlockingTestByChannel(P,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(Wide,Tall),Mine))continue;
+  SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);return true;
+ }
+ return false;
+}
+// Looks twice a second for one that is getting nowhere, whatever the reason: wedged, jittering, walking
+// in circles, hanging on a ladder or without a route. Each step it takes to free it is stronger than the last.
+void AHollow::Watch(float D,AField* S){
+ if((Watched+=D)<.5f)return;const float Step=Watched;Watched=0;const FVector Pos=GetActorLocation();
+ const auto Free=[&]{if(Rung){S->NoteStuck(this,Rung,true);Rung=0;}};
+ const auto Rest=[&]{Free();Idle=Laps=Retry=0;Closest=FTownNav::Far;Anchor=Pos;};
+ if(!Climbing&&(Mood==Staggered||Mood==Rising||Mood==Alert))return;
+ const auto Hunted=Cast<ARunner>(Prey.Get());
+ if(!Climbing&&Mood!=Hunting&&Mood!=Searching){Rest();return;}
+ if(!Hunted||Hunted->Life<=0){Rest();return;}
+ const FVector To=Hunted->GetActorLocation()-Pos;const double Gap=To.Size2D();
+ if(!Climbing&&Gap<118*Reach+60&&FMath::Abs(To.Z)<170&&Clear(Hunted->GetActorLocation())){Rest();return;}
+ // Nearer along the route than ever before counts as progress, and so does ground covered.
+ uint16 Cost=FTownNav::Far;
+ if(auto Nav=S->TownNav.Get()){
+  const auto& All=Nav->Route(Hunted,Hunted->GetActorLocation()-FVector(0,0,Hunted->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),GetWorld()->GetTimeSeconds());
+  const int32 Here=Nav->Find(Feet());if(All.IsValidIndex(Here))Cost=All[Here];
+ }
+ if(FVector::DistSquared(Hunted->GetActorLocation(),PreyAt)>FMath::Square(400.)){PreyAt=Hunted->GetActorLocation();Closest=Cost;Laps=0;}
+ // Queueing behind others, or already as near as the floor allows, is waiting rather than being stuck.
+ float Rate=Cost<=15?.25f:1.f;
+ if(Rate==1)for(TActorIterator<AHollow> O(GetWorld());O;++O){
+  if(*O==this||O->Health<=0)continue;const FVector Off=O->GetActorLocation()-Pos;
+  if(Off.SizeSquared()<FMath::Square(115.)&&((Off.GetSafeNormal2D()|Heading)>.3||(Off.GetSafeNormal2D()|To.GetSafeNormal2D())>.5)){Rate=.25f;break;}
+ }
+ const float Stride=FMath::Clamp(Swift(Mood==Searching)*1.1f,45.f,120.f);
+ if(int32(Cost)+10<int32(Closest)){Closest=Cost;Idle=Laps=0;Anchor=Pos;}
+ else{
+  Laps=Mood==Searching?0:Laps+Step*Rate;
+  if(FVector::DistSquared(Pos,Anchor)>FMath::Square(double(Stride))){Idle=0;Anchor=Pos;}else Idle+=Step*Rate;
+ }
+ const float Time=FMath::Max(Idle,Laps-10);
+ if(Time<1){Free();return;}
+ if(Time>2.5f&&Rung<1){
+  Rung=1;S->NoteStuck(this,1,false);
+  const FVector Ahead=To.GetSafeNormal2D(),Side=FVector(-Ahead.Y,Ahead.X,0)*(FMath::RandBool()?1:-1);
+  Climbing=Ledge=false;Fall=0;Heading=(Side-Ahead*.4).GetSafeNormal2D();Push=Heading*260;Steer=.6f;return;
+ }
+ if(Time>5&&Rung<2){Rung=2;S->NoteStuck(this,2,false);if(Hop(S)){Climbing=Ledge=false;Fall=0;Steer=0;Push=FVector::ZeroVector;Anchor=GetActorLocation();}return;}
+ if(Time>16){
+  Rung=4;S->NoteStuck(this,4,false);if(S->Relocate(this,true)){Settle();Free();}else S->Withdraw(this);return;
+ }
+ if(Time>9&&(Retry-=Step)<=0){
+  Retry=2;if(Rung<3){Rung=3;S->NoteStuck(this,3,false);}
+  if(S->Relocate(this)){Settle();Free();}
+ }
 }
 void AHollow::Act(float D,AField* S){
  if(Climbing){Cool-=D;Age+=D;Shock=FMath::Max(0.f,Shock-70*D);Scale(D);return;}
@@ -308,7 +387,6 @@ void AHollow::Act(float D,AField* S){
   Way=(GetActorForwardVector()*.65+Heading*.35).GetSafeNormal2D();Speed*=FMath::GetMappedRangeValueClamped(FVector2f(-.2f,.8f),FVector2f(.15f,1.f),Facing);
   if(Ledge&&FVector::Dist2D(Landing,Pos)<20&&Hanging())Speed=0;
   if(Speed<=0)Turn(Diff,6);
-  if(Stuck>4){Stuck=0;S->Relocate(this);}
   break;}
  case Striking:{
   const float Rate=Kind==Sprinter?1.55f:Kind==Brute?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
@@ -475,7 +553,7 @@ void AHollow::Tick(float D){
   return;
  }
  if(S->Phase>=3)return;
- if(HasAuthority()){Think(D,S);Act(D,S);if(Health<=0)return;}
+ if(HasAuthority()){Think(D,S);Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
  if(!Night::Hosting())Speak(D);
  Animate(D);
 }

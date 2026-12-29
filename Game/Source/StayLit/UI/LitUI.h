@@ -48,6 +48,10 @@ public:
  int32 Tab=0;              // settings page, or group of achievements
  int32 Item=2;             // loadout: 0-4 guns, 5-8 upgrades
  float Age=0;              // seconds on this screen
+ // Done with the tablet: seconds since it was put away, or -1. It is punched, breaks, and is thrown.
+ float Toss=-1;
+ static constexpr float Smash=.3f,Free=.98f,TossEnd=1.3f; // the fist lands; the gun is back; all gone
+ bool Handful() const {return Toss>=0&&Toss<Free;}
  double Entered=0;
  FString NewVersion;       // set only when a newer release exists
  TWeakObjectPtr<ARunner> Me;TWeakObjectPtr<AField> Field;

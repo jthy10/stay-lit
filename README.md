@@ -13,6 +13,12 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Smash the tablet, free the infected · v0.24.0
+
+- **A tablet you really hold.** Esc pulls it out of your pocket and you hold it in both gloved hands. When you are finished you punch the screen, it cracks and dies, and you toss it away.
+- **Infected no longer stay stuck.** The game notices one that is getting nowhere and frees it: first a nudge, then a short hop, then a new way in out of your sight. A wave never waits for one that cannot reach you.
+- **Stuck spots are written down.** The game keeps a list on your PC of where infected get stuck, so those places can be fixed.
+
 ## Arsenal, tablet and achievements · v0.23.0
 
 New guns, real hands, a map in your corner and a lot more to earn.

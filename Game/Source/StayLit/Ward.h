@@ -68,7 +68,14 @@ public:
  int32 PickKind(bool Horde) const;
  bool Unseen(const FVector& Feet,double Min) const;
  bool FindSpawn(const FVector& Around,double Min,double Max,float Heading,FVector& Out);
- void Relocate(AHollow* Z);
+ bool Relocate(AHollow* Z,bool Force=false);
+ void Withdraw(AHollow* Z);
+ // Infected that got stuck: how many now, how often, what freed them and where it happens.
+ struct FStuckSpot {FVector P;int32 Count;};struct FOwed {int32 Kind,Health;};
+ TArray<FStuckSpot> StuckSpots;TArray<FOwed> Owed;int32 StuckNow=0,StuckTimes=0,StuckFreed[6]={};
+ void NoteStuck(AHollow* Z,int32 Stage_,bool Freed);
+ void StuckReport();
+ virtual void EndPlay(const EEndPlayReason::Type Why) override;
  void Noise(const FVector& Point,float Loudness);
  void Killed(AHollow* Z);
  void Fresh();

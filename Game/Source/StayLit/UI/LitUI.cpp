@@ -68,7 +68,13 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(Next==Settings&&Screen!=Settings)Tab=P->Menu==7?2:P->Menu==5?1:0;
  if(Next==Awards&&Screen!=Awards)Tab=0;
  if(Screen==Results&&Next!=Results)Earned.Reset();
- if(Next!=Screen||Dirty){
+ if(Toss>=0){Toss+=FMath::Min(D,.05f);if(Next!=None||P->Life<=0||Toss>TossEnd){Toss=-1;Dirty=true;}}
+ // The page stays where it is, so the fist goes through whatever was on the screen.
+ if(Next==None&&Screen!=None&&Root->Held&&S->District>=0&&P->Life>0&&!Calm()){
+  Toss=0;Screen=None;Age=0;Dirty=false;Steer=false;Root->Held=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;Hot.Reset();Route=nullptr;
+  Root->Body->SetVisibility(EVisibility::HitTestInvisible);
+ }
+ if(Next!=Screen||(Dirty&&Toss<0)){
   if(Next!=Screen){Age=0;Entered=FPlatformTime::Seconds();DrawnFrames=0;Steer=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;}
   if(Next==Loading&&Screen!=Loading&&!Departing()){TipIndex=FMath::Rand();Part=ShownPart=0;}
   Hot.Reset();Route=nullptr;Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen,S->District>=0&&(Screen==Pause||Screen==Settings||Screen==Guide||Screen==Awards));
@@ -82,7 +88,7 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  }
  // The loading screen clears away once the match has drawn a few frames behind it.
  Root->Body->SetRenderOpacity(Screen==Loading&&LoadedAt>0?FMath::Clamp(1-float(FPlatformTime::Seconds()-LoadStart-LoadedAt-.25)/.3f,0.f,1.f):1.f);
- if(PC&&!P->NameEditor.IsValid())Navigate(PC);
+ if(PC&&!P->NameEditor.IsValid()&&Toss<0)Navigate(PC);
  SetStage(P,S,D);
 }
 // Achievements wait here until there is a quiet corner of the screen to show them in.
@@ -225,7 +231,7 @@ void SLitRoot::Construct(const FArguments&){
   +SOverlay::Slot()[SAssignNew(Drop,SBox).Visibility(EVisibility::SelfHitTestInvisible)]]];
 }
 void SLitRoot::Page(TSharedRef<SWidget> W,ULitUI::EScreen S,bool OnTablet){
- const bool Fresh=!Held;Held=OnTablet;
+ const bool Fresh=!Held;Held=OnTablet;Body->SetVisibility(EVisibility::SelfHitTestInvisible);
  if(S==ULitUI::None){Body->SetContent(SNew(SBox).Visibility(EVisibility::Collapsed));return;}
  if(OnTablet){Body->SetContent(Tablet(W,Fresh));return;}
  // The invisible sheet keeps clicks between buttons away from the game.

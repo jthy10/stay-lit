@@ -63,12 +63,43 @@ int32 AField::PickKind(bool Horde) const{
  const float Odds[]={FMath::Max(3.f,18.f-4*W),FMath::Max(3.f,12.f-3*W),28,FMath::Min(46.f,14.f+6*W),0,W<2?0:FMath::Min(24.f,3.f+3*W),Horde?5.f:9.f};
  float Roll=0;for(float O:Odds)Roll+=O;Roll*=FMath::FRand();for(int32 i=0;i<7;i++)if((Roll-=Odds[i])<=0)return i;return Walker;
 }
-void AField::Relocate(AHollow* Z){
- const FVector Feet=Z->GetActorLocation()-FVector(0,0,90);if(Feet.Z>-1200&&!Unseen(Feet,900))return;
+// Moves one to a hidden, reachable place near a survivor. Without Force it stays put while anyone can see it.
+bool AField::Relocate(AHollow* Z,bool Force){
+ const FVector Feet=Z->Feet();if(!Force&&Feet.Z>-1200&&!Unseen(Feet,900))return false;
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);
- FVector P;if(Up.Num()&&FindSpawn(Up[FMath::RandHelper(Up.Num())]->GetActorLocation(),Closest(),Closest()*2.2,-1,P))Z->SetActorLocation(P+FVector(0,0,Z->Hull->GetScaledCapsuleHalfHeight()+4),false,nullptr,ETeleportType::TeleportPhysics);
- else if(Feet.Z<-1200)Z->Destroy();
+ FVector P;if(!Up.Num()||!FindSpawn(Up[FMath::RandHelper(Up.Num())]->GetActorLocation(),Closest(),Closest()*2.2,-1,P))return false;
+ Z->SetActorLocation(P+FVector(0,0,Z->Hull->GetScaledCapsuleHalfHeight()+4),false,nullptr,ETeleportType::TeleportPhysics);return true;
 }
+// Nothing could free it: take it away and let the wave send the same one again from somewhere better.
+void AField::Withdraw(AHollow* Z){
+ NoteStuck(Z,5,true);if(Z->Horde&&Phase>0)Owed.Add({Z->Kind,Z->Health});Z->Destroy();
+}
+// ---- where they get stuck
+// Written to the log and to Saved/Stuck/<district>.csv, so the places themselves can be put right.
+void AField::NoteStuck(AHollow* Z,int32 Stage_,bool Freed){
+ static const TCHAR* Ways[]={TEXT("none"),TEXT("nudge"),TEXT("hop"),TEXT("relocate"),TEXT("forced"),TEXT("withdrawn")};
+ const int32 How=FMath::Clamp(Stage_,0,5);const FVector P=Freed?Z->Caught:Z->GetActorLocation();
+ if(Freed){StuckFreed[How]++;Z->Noted=false;}
+ else if(!Z->Noted){
+  Z->Noted=true;
+  StuckTimes++;Z->Caught=P;FStuckSpot* Spot=StuckSpots.FindByPredicate([&](const FStuckSpot& Q){return FVector::DistSquared(Q.P,P)<FMath::Square(250.);});
+  if(Spot)Spot->Count++;else if(StuckSpots.Num()<400)StuckSpots.Add({P,1});
+ }
+ UE_LOG(LogTemp,Display,TEXT("%s map %d wave %d at (%.0f, %.0f, %.0f) kind %d mood %d %s %s"),Freed?TEXT("UNSTUCK"):TEXT("STUCK"),District,Wave,P.X,P.Y,P.Z,Z->Kind,int32(Z->Mood),Freed?TEXT("by"):TEXT("trying"),Ways[How]);
+ const FString File=FPaths::ProjectSavedDir()/TEXT("Stuck")/FString::Printf(TEXT("%d.csv"),District);const int64 Size=IFileManager::Get().FileSize(*File);if(Size>1024*1024)return;
+ FString Line=Size<=0?TEXT("time,wave,map,x,y,z,kind,mood,event,stage\n"):TEXT("");
+ Line+=FString::Printf(TEXT("%s,%d,%d,%.0f,%.0f,%.0f,%d,%d,%s,%s\n"),*FDateTime::UtcNow().ToIso8601(),Wave,District,P.X,P.Y,P.Z,Z->Kind,int32(Z->Mood),Freed?TEXT("freed"):TEXT("stuck"),Ways[How]);
+ FFileHelper::SaveStringToFile(Line,*File,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
+}
+void AField::StuckReport(){
+ if(StuckTimes>0){
+  UE_LOG(LogTemp,Display,TEXT("STUCK SUMMARY map %d: %d times, freed by nudge %d, hop %d, relocate %d, forced %d, withdrawn %d"),District,StuckTimes,StuckFreed[1],StuckFreed[2],StuckFreed[3],StuckFreed[4],StuckFreed[5]);
+  StuckSpots.Sort([](const FStuckSpot& A,const FStuckSpot& B){return A.Count>B.Count;});
+  for(int32 i=0;i<FMath::Min(8,StuckSpots.Num());i++)UE_LOG(LogTemp,Display,TEXT("STUCK SPOT %d times at (%.0f, %.0f, %.0f)"),StuckSpots[i].Count,StuckSpots[i].P.X,StuckSpots[i].P.Y,StuckSpots[i].P.Z);
+ }
+ StuckSpots.Reset();StuckNow=StuckTimes=0;for(int32& N:StuckFreed)N=0;
+}
+void AField::EndPlay(const EEndPlayReason::Type Why){StuckReport();Super::EndPlay(Why);}
 void AField::Noise(const FVector& Point,float Loudness){if(HasAuthority())for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Hear(Point,Loudness);}
 void AField::Killed(AHollow* Z){
  const bool Boss=Z->Kind==Brute;Kills++;Combo=FMath::Min(5,Combo+1);Chain=4;
@@ -77,21 +108,21 @@ void AField::Killed(AHollow* Z){
 // ---- pacing
 void AField::Direct(float D){
  // Heat is how hard the players are pressed right now; it decides when the next wave of a horde is fair.
- Heat=0;int32 Dead=0,Hunters=0;AHollow* Oldest=nullptr;
- for(TActorIterator<AHollow> Z(GetWorld());Z;++Z){if(Z->Health<=0){Dead++;if(!Oldest||Z->Down>Oldest->Down)Oldest=*Z;}else Hunters++;}
+ Heat=0;int32 Dead=0,Hunters=0,Held=0;AHollow* Oldest=nullptr;
+ for(TActorIterator<AHollow> Z(GetWorld());Z;++Z){if(Z->Health<=0){Dead++;if(!Oldest||Z->Down>Oldest->Down)Oldest=*Z;}else{Hunters++;Held+=Z->Rung>0;}}StuckNow=Held;
  for(TActorIterator<ARunner> R(GetWorld());R;++R){
   if(!R->GetController())continue;int32 Near=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Active()&&FVector::DistSquared(Z->GetActorLocation(),R->GetActorLocation())<FMath::Square(750.))Near++;
   R->Stress=FMath::Clamp(R->Stress-.05f*D+Near*.018f*D,0.f,1.2f);Heat=FMath::Max(Heat,R->Life<=0?1.f:R->Stress+Near*.05f);
  }
  if(Dead>15&&Oldest&&Oldest->Down>3)Oldest->Destroy();
- if(Phase==1)HordeRemaining=Hunters+FMath::Max(0,HordeTarget()-Seed);
+ if(Phase==1)HordeRemaining=Hunters+FMath::Max(0,HordeTarget()-Seed)+Owed.Num();
  Reinforce-=D;if(Phase!=0)Siege(D);
 }
 void AField::Siege(float D){
  if(Reinforce>0)return;
  int32 Alive=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)Alive++;
  const int32 Cap=FMath::Min(38,16+Wave*4+Difficulty*2);
- if(Alive>=Cap||(Phase==1&&Seed>=HordeTarget())){Reinforce=.3f;return;}
+ if(Alive>=Cap||(Phase==1&&Seed>=HordeTarget()&&Owed.IsEmpty())){Reinforce=.3f;return;}
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);if(Up.IsEmpty())return;
  ARunner* Target=Up[Seed%Up.Num()];
  if(PulseLeft<=0){
@@ -103,11 +134,14 @@ void AField::Siege(float D){
  }
  FVector P;const double Out=Closest()*(District==6?1.9:1.8);
  if(!FindSpawn(Target->GetActorLocation(),Closest(),Out,Misses>5?-1:PulseAngle,P)){Misses++;Reinforce=.12f;return;}
+ // One that had to be withdrawn comes back first, just as hurt as it was.
+ if(Owed.Num()){const FOwed Back=Owed.Last();if(auto Z=Spawn(P,Back.Kind,Hunting,true)){Owed.Pop();Z->Health=Back.Health;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}Reinforce=.3f;return;}
  const bool Boss=Wave>=4&&((Seed==4&&Wave%2==0)||Seed%29==28);
  if(auto Z=Spawn(P,Boss?Brute:PickKind(true),Hunting,true)){Seed++;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}
  Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:1.f);
 }
 void AField::Fresh(){
+ StuckReport();Owed.Reset();
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;
  int32 Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){
