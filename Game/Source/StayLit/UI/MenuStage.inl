@@ -21,6 +21,16 @@ struct FKeepsake {
    P.Value.Draw(Root,FMapBuilder::Layer(P.Key),FVector::ZeroVector,0,false,P.Key==TGlass?Night::Finish(20):B.Paint(P.Key));
   }}
 };
+// The hand tool, in the loadout and in every hand. Its old mesh file is four blocks.
+static void Pickaxe(AField* Set,USceneComponent* Root,const FTransform& At){
+ FKeepsake K(Set,Root);K.B.F=At;const FColor Ash(150,112,74),Steel(150,150,146);
+ K.Turn(TWood,FVector::ZeroVector,{{.01,-30},{2.4,-29.6},{2.9,-27},{2.2,-20},{1.9,0},{2.1,20},{2.7,30},{2.9,37},{.01,37.4}},Ash,40);for(int32 i=0;i<7;i++)K.Turn(TCloth,FVector(0,0,-24+i*2.1),{{2.1,0},{2.7,.4},{2.7,1.7},{2.1,2.1}},FColor(70,58,48));
+ K.B.Tube(TMetal,FVector(0,-4.2,33),FVector(0,4.2,33),4.6f,4.6f,32,Steel);
+ // The head is one long bow: a point on one end, a flat chisel on the other.
+ for(int32 f=0;f<4;f++)K.B.Drape(TMetal,2,36,[&](int i,int j){const double u=FMath::Clamp(j/36.,0.,1.)*2-1,a=FMath::Clamp(i,0,2)-1,E=FMath::Abs(u),High=3.6*(1-FMath::Pow(E,1.6)*(u<0?.94:.80)),Wide=u<0?3*(1-.92*FMath::Pow(E,1.8)):3*(1-.45*E)+2.2*FMath::Pow(E,4.);
+   const double y=(f==0?-1:f==1?1:f==2?a:-a)*Wide,z=(f==0?-a:f==1?a:f==2?-1:1)*High;return FVector(u*31,y,34.5-7.5*u*u+z);},Steel,50);
+ K.Show(Root);
+}
 AMenuStage::AMenuStage(){
  PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.TickGroup=TG_PostUpdateWork;SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Stage")));
  Eye=CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));Eye->SetupAttachment(RootComponent);Eye->SetFieldOfView(60);
@@ -95,15 +105,8 @@ FVector AMenuStage::Crown(int32 i) const{return Crew.IsValidIndex(i)?Crew[i].At+
 void AMenuStage::Exhibit(int32 Which){
  if(Item==Which)return;Item=Which;if(Piece){TArray<USceneComponent*> Old;Piece->GetChildrenComponents(true,Old);for(auto C:Old)C->DestroyComponent();Piece->DestroyComponent();}
  Piece=Part<USceneComponent>(Set->GetRootComponent(),Out(190,0,140));Angle=FVector2D(Which<5?-28:155,6);Push=FVector2D::ZeroVector;auto Inner=Part<USceneComponent>(Piece);
- if(Which==0){ // the hand tool's own file is four blocks, too plain to be seen this close
-  FKeepsake K(Set,Inner);const FColor Ash(150,112,74),Steel(150,150,146);
-  K.Turn(TWood,FVector::ZeroVector,{{.01,-30},{2.4,-29.6},{2.9,-27},{2.2,-20},{1.9,0},{2.1,20},{2.7,30},{2.9,37},{.01,37.4}},Ash,40);for(int32 i=0;i<7;i++)K.Turn(TCloth,FVector(0,0,-24+i*2.1),{{2.1,0},{2.7,.4},{2.7,1.7},{2.1,2.1}},FColor(70,58,48));
-  K.B.Tube(TMetal,FVector(0,-4.2,33),FVector(0,4.2,33),4.6f,4.6f,32,Steel);
-  // The head is one long bow: a point on one end, a flat chisel on the other.
-  for(int32 f=0;f<4;f++)K.B.Drape(TMetal,2,36,[&](int i,int j){const double u=FMath::Clamp(j/36.,0.,1.)*2-1,a=FMath::Clamp(i,0,2)-1,E=FMath::Abs(u),High=3.6*(1-FMath::Pow(E,1.6)*(u<0?.94:.80)),Wide=u<0?3*(1-.92*FMath::Pow(E,1.8)):3*(1-.45*E)+2.2*FMath::Pow(E,4.);
-    const double y=(f==0?-1:f==1?1:f==2?a:-a)*Wide,z=(f==0?-a:f==1?a:f==2?-1:1)*High;return FVector(u*31,y,34.5-7.5*u*u+z);},Steel,50);
-  K.Show(Inner);
- }else if(Which<5)Read(FString::Printf(TEXT("Carry%d"),Slots5[FMath::Clamp(Which,0,4)]),Inner);
+ if(Which==0)Pickaxe(Set,Inner,FTransform::Identity);
+ else if(Which<5)Read(FString::Printf(TEXT("Carry%d"),Slots5[FMath::Clamp(Which,0,4)]),Inner);
  else{
   FKeepsake K(Set,Inner);auto& B=K.B;const FColor Brass(214,158,74),Dull(150,104,48),Copper(190,102,58),Dark(46,47,46),Canvas(92,94,70),Strap(62,64,48);
   if(Which==5)for(int32 i=0;i<5;i++){ // rifle rounds, larger than life
