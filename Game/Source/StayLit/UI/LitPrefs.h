@@ -13,7 +13,7 @@ struct FPrefs {
  int32 Fov=104;             // hip view with the body camera lens
  int32 FrameLimit=90;       // 0 is unlimited
  int32 TextSize=100,Colors=Standard;
- bool VSync=false,Calm=false; // Calm is reduced motion
+ bool VSync=false,Calm=false,MiniMap=true; // Calm is reduced motion
  FKey Keys[Acts];
  FPrefs();
  void Load();

@@ -166,6 +166,15 @@ public:
  UPROPERTY(Replicated) int32 XP=0;
  // Tells the shooter what the shot was worth. An amount of zero only shows the hit marker.
  UFUNCTION(Client,Reliable) void Award(int32 Amount,uint8 Heads,uint8 Collaterals);
+ // Achievements, see Feats.inl. The server reports what happened; the owner's game counts it.
+ UFUNCTION(Client,Reliable) void Feat(uint8 Kind,int32 A,int32 B);
+ int32 FeatBits=0,FeatKills=0;bool FeatIn=false;
+ void FeatMark(int32 Bits);
+ void FeatFresh();
+ void FeatHurt();
+ void FeatBuy(int32 Which);
+ void FeatStep(float D);
+ void FeatSave();
  struct FMedal {FString Name;float At=0;};
  TArray<FMedal> Medals;int32 XpSum=0;float XpAt=-9;
  void Buy(int32 Which);
@@ -182,7 +191,7 @@ public:
  UPROPERTY(Replicated) int32 Cells=0;
  UPROPERTY(Replicated) bool LampOn=true;
  int32* Spare(int32 Which) {return Which==3?&Shells:Which==5?&Carbine:Which==4?&Cells:nullptr;}
- static int32 Capacity(int32 Which) {static const int32 Size[]={0,0,12,6,8,30,0,0,0};return Size[Which];}
+ static int32 Capacity(int32 Which) {static const int32 Size[]={0,0,12,6,40,30,0,0,0};return Size[Which];}
  void BeginReload();
  void StepReload(float D);
  void Hurt(int32 Damage,const FVector& From);
@@ -219,12 +228,27 @@ public:
  UPROPERTY(Replicated) float Bleed=0;
  UPROPERTY(Replicated) float Aid=0;
  UPROPERTY() TObjectPtr<USceneComponent> Carry;
- int RemoteTool=-1,RainLevel=15,MusicLevel=55; float FootClock=0;
+ int RemoteTool=-1,RainLevel=50,MusicLevel=55; float FootClock=0;
  bool Endless=false,Helping=false,LastAssist=false,GuideChecked=false;
  float Immunity=0,Recovery=0;bool Calling=false;
  FString PatchPath;
  FProcHandle Patch;
  void BuildWeapon();
+ // First-person arms and gun, see Arsenal.inl.
+ UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Arms;
+ UPROPERTY() TObjectPtr<USceneComponent> Haft;
+ UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Tubes;
+ UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CarryTubes;
+ float DrawClock=9,LoadTail=9,LastLoad=0;bool FirstShell=true,WasLoading=false,StockAway=false,ShellShown=false;
+ bool BuildArms();
+ void PoseArms(float T,float D);
+ // Ray gun heat, 0 to 1. Burnt counts down while it is too hot to fire.
+ UPROPERTY(Replicated) float Heat=0;
+ UPROPERTY(Replicated) float Burnt=0;
+ float HotSeen=0,SinceHeat=9,SteamClock=0;bool WasBurnt=false;
+ void HeatStep(float D);
+ void AddHeat();
+ void ShowHeat(float D);
  void StartRoom(bool Public);
  FString Code; // an invite typed or pasted in the menu
  void StopRoom();
@@ -242,7 +266,7 @@ public:
  float SmoothReload=0,Step=0,Zoom=0,Kick=0,Cool=0,LocalDelay=0,DamageTime=0,SwayX=0,SwayY=0;
  int32 LastHealth=100;
  bool bRangeSpawned=false,bObserved=false;
- TArray<int32> Rounds={0,0,12,6,8,30,0,0,0};
+ TArray<int32> Rounds={0,0,12,6,40,30,0,0,0};
 };
 UCLASS()
 class ALitHUD: public AHUD {

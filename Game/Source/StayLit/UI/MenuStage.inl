@@ -80,8 +80,8 @@ void AMenuStage::Recruit(int32 i,int32 Which,int32 Weapon){
  const auto Grip=[&](int32 s,const FVector& At,const FVector& Fingers,const FVector& Palm){
   // The wrist sits behind the knuckles, so step back along the hand. Rest hands point outwards, palms down.
   W.Hand[s]=S.Hold.TransformPosition(At)-S.Hold.TransformVectorNoScale(Fingers.GetSafeNormal())*8;W.Palm[s]=S.Hold.GetRotation()*FRotationMatrix::MakeFromYZ(s?Fingers:-Fingers,-Palm).ToQuat();};
- Grip(1,FVector(1,2.5,-5),FVector(.86,-.12,-.42),FVector(-.1,-1,-.1));
- if(Short)Grip(0,FVector(3,-2.5,-6),FVector(.80,.36,-.40),FVector(.1,1,.2));else Grip(0,FVector(Weapon==3?39:35,-1.5,-4.5),FVector(.55,.62,.42),FVector(-.1,.45,.88));
+ Grip(1,FVector(-1,2,-4.4),FVector(.86,-.12,-.42),FVector(-.1,-1,-.1));
+ if(Short)Grip(0,FVector(.5,-2.5,-6),FVector(.80,.36,-.40),FVector(.1,1,.2));else Grip(0,FVector(Weapon==3?35:26,-1.5,Weapon==3?-2.6:-.4),FVector(.55,.62,.42),FVector(-.1,.45,.88));
 }
 void AMenuStage::Place(int32 i,const FVector& At,float Yaw){auto& S=Crew[i];S.At=At;S.Yaw=Yaw;if(auto M=S.Mesh.Get()){const auto Rig=FRig::For(M->GetSkeletalMeshAsset());M->SetWorldLocationAndRotation(At,FRotator(0,Yaw-(Rig?Rig->Face.Rotator().Yaw:0),0));}}
 void AMenuStage::Show(EShot To){
@@ -134,6 +134,7 @@ void AMenuStage::Exhibit(int32 Which){
  // Centre it on its own middle, at one size on screen.
  FBox Bound(ForceInit);TArray<USceneComponent*> All;Inner->GetChildrenComponents(true,All);
  for(auto C:All)if(auto P=Cast<UProceduralMeshComponent>(C)){P->SetCastShadow(true);for(int32 i=0;i<P->GetNumSections();i++)for(const auto& V:P->GetProcMeshSection(i)->ProcVertexBuffer)Bound+=P->GetRelativeTransform().TransformPosition(V.Position);}
+ else if(auto Solid=Cast<UStaticMeshComponent>(C))if(Solid->GetStaticMesh()&&Which<5){Solid->SetCastShadow(true);Bound+=Solid->GetStaticMesh()->GetBoundingBox().TransformBy(Solid->GetRelativeTransform());}
  UE_LOG(LogTemp,Display,TEXT("STAGE piece %d is %s"),Which,*Bound.GetSize().ToString());
  if(Bound.IsValid){const FVector S=Bound.GetSize();const double K=FMath::Min3(92/FMath::Max(1.,S.X),62/FMath::Max(1.,S.Z),3.2);Piece->SetRelativeScale3D(FVector(K));Inner->SetRelativeLocation(-Bound.GetCenter());}
 }
@@ -189,6 +190,6 @@ void AMenuStage::Tick(float D){
 void AMenuStage::EndPlay(const EEndPlayReason::Type Reason){
  if(Reason==EEndPlayReason::Destroyed)if(auto P=Mine.Get())P->BlackwoodPresentation=false; // the match sets up its own look
  for(auto& F:Far)if(auto Z=F.Body.Get())Z->Destroy();
- if(Set){if(Set->Air.IsValid())for(auto& Bed:{Set->Air->Outside,Set->Air->Under})if(Bed.IsValid())Bed->Stop();Set->Destroy();}
+ if(Set){if(Set->Air.IsValid())Set->Air->Hush();Set->Destroy();}
  Super::EndPlay(Reason);
 }

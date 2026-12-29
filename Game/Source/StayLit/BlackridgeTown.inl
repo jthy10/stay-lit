@@ -551,7 +551,7 @@ Solid(FVector(0,0,1110),FVector(330,330,400));
   // Every main has its own painted line, and every way up says where it comes out.
   static const FColor Line[]={FColor(168,44,30),FColor(196,150,40),FColor(60,104,150),FColor(70,130,84)};
   for(int Axis:{0,1})for(int e:{-1,1}){FTurn T(*this,Axis?FVector(e*4700,0,0):FVector(0,e*4700,0),Axis?90:0);const FColor C=Line[Axis*2+(e>0)];for(double X=-4200;X<4200;X+=700)for(int s:{-1,1}){if(R.FRand()<.12f)continue;FTurn W(*this,FVector(X+350,s*179.4f,0),s>0?0:180);Quad(TPeel,FVector(-316,0,96),FVector(316,0,96),FVector(316,0,110),FVector(-316,0,110),C,200);}}
-  {static const TCHAR* Up[]={TEXT("CHURCH ROAD"),TEXT("HOSPITAL GATE"),TEXT("MILL ROAD"),TEXT("EAST SHOPS"),TEXT("NORTH MAIN"),TEXT("SOUTH MAIN"),TEXT("MARKET"),TEXT("FOUNDERS SQUARE")};const auto& L=Lids();
+  {static const TCHAR* Up[]={TEXT("CHURCH ROAD"),TEXT("HOSPITAL GATE"),TEXT("MILL ROAD"),TEXT("WEST SHOPS"),TEXT("NORTH MAIN"),TEXT("SOUTH MAIN"),TEXT("MARKET"),TEXT("FOUNDERS SQUARE")};const auto& L=Lids();
    for(int i=0;i<L.Num();i++){const bool Along=FMath::Abs(L[i].X)>4600;FTurn T(*this,FVector(L[i].X+(Along?179:0),L[i].Y+(Along?-215:179),0),Along?-90:0);FOwn Own(*this,FVector::ZeroVector);Board(FVector(0,0,150),Up[i],21,FColor(224,214,186),FColor(34,58,52),TMetal,TEXT("WAY UP"),SFresh);Light(FVector(0,-150,206),FColor(150,190,255),720,2000,1.1f);}}
   if(!Blind&&!Baking()&&Air.IsValid()){ // storm water comes through every minute and a half
    auto Flow=Part<USceneComponent>(Root,FVector(0,0,-Sewer));TMap<int32,FBatch> Loose;{const FTransform Old=F;F=FTransform::Identity;Into=&Loose;for(int e:{-1,1}){Quad(TWater,FVector(-4880,e*4700-179,0),FVector(4880,e*4700-179,0),FVector(4880,e*4700+179,0),FVector(-4880,e*4700+179,0),FColor(66,74,58));for(int f:{-1,1})Quad(TWater,FVector(e*4700-179,f>0?180:-4520,0),FVector(e*4700+179,f>0?180:-4520,0),FVector(e*4700+179,f>0?4520:180,0),FVector(e*4700-179,f>0?4520:180,0),FColor(66,74,58));}Into=nullptr;F=Old;}
@@ -610,6 +610,21 @@ Solid(FVector(0,0,1110),FVector(330,330,400));
    auto Strip=[&](double A,double B){return Axis?FTownRect{A,-11965,B,11965}:FTownRect{-11965,A,11965,B};};
    Clip(Strip(Road0-Half,Road0-Kerb),TCobble,1.2f+Axis*.4f,Walk,340);Clip(Strip(Road0+Kerb,Road0+Half),TCobble,1.2f+Axis*.4f,Walk,340);
    Clip(Strip(Road0-Kerb,Road0+Kerb),TAsphalt,2.2f+Axis*.4f,Road,600);
+  }
+  // The county line: yards between and behind the last row of buildings, the verge past the blockades, and a wooded
+  // bank beyond it. Without them the gaps between those buildings looked out on nothing.
+  const auto Belt=[&](double A,double B,int M,FColor C){Ground({-B,A,B,B},M,.6f,C,420);Ground({-B,-B,B,-A},M,.6f,C,420);Ground({A,-A,B,A},M,.6f,C,420);Ground({-B,-A,-A,A},M,.6f,C,420);};
+  Belt(11400,12000,TYard,FColor(190,190,184));Belt(12000,12700,TForest,FColor(116,112,98));
+  const auto Bank=[](double A,double V){
+   const double D=12680+9000*V*V+300*V;const FVector2D P(FMath::Cos(A),FMath::Sin(A));const double K=D/FMath::Max(FMath::Abs(P.X),FMath::Abs(P.Y)),X=P.X*K,Y=P.Y*K;
+   return FVector(X,Y,FMath::SmoothStep(0.,.42,V)*(150+420*V+900*V*V)*(1+.5*Rough(X,Y,2600)+.22*Rough(X,Y,700)));};
+  {TGuardValue<int> Horizon(Band,3);Drape(TForest,320,24,[&](int i,int j){return Bank(-(i%320)*2*PI/320,double(j)/24)-FVector(0,0,j?0:4);},FColor(104,102,88),420);}
+  // The town's own pines, thick along the foot of the bank and thinner towards the crest.
+  if(!Blind&&!Baking()&&BlackwoodPineMeshes().Num()==3){
+   FRandomStream Own(61207);TArray<FTransform> Pines[3];
+   for(int i=0;i<330;i++){const double A=Own.FRandRange(0,2*PI),V=.03+.8*FMath::Pow(Own.FRand(),1.5f);const int k=i%3;const FBox Box3=BlackwoodPineMeshes()[k]->GetBoundingBox();const double S=Own.FRandRange(720,1300)/Box3.GetSize().Z;const FVector P=Bank(A,V);
+    Pines[k].Add(FTransform(FRotator(0,Own.FRandRange(0,360),0),P-FVector(0,0,Box3.Min.Z*S+14),FVector(S)));}
+   for(int k=0;k<3;k++){auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(BlackwoodPineMeshes()[k]);H->SetCollisionEnabled(ECollisionEnabled::NoCollision);H->SetCastShadow(false);H->RegisterComponent();H->AddInstances(Pines[k],false);}
   }
   // Worn centre lines on the highway.
   for(int Axis:{0,1})for(double At=-11700;At<11700;At+=620){if(FMath::Abs(At)<TownWoods+300)continue;const FVector P=Axis?FVector(-400,At,3.4):FVector(At,-400,3.4);const double A=Axis?8:140,B=Axis?140:8;Quad(TPlaster,P+FVector(-A,-B,0),P+FVector(A,-B,0),P+FVector(A,B,0),P+FVector(-A,B,0),FColor(118,112,92));}

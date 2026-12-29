@@ -120,7 +120,9 @@ Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), 
 | 34 motion clips | 100STYLE, CMU sequences | CC BY 4.0, CMU | Pipeline/Infected/mocap.py to Content/Ward/Mocap.bin |
 | 92 weapon, impact and voice sounds | Sonniss GameAudioGDC | Sonniss GDC license | Pipeline/Guns/audio.cjs, audio-sources.txt |
 | Smoke, blood and bullet holes | Original | | Pipeline/Guns/fx-textures.py |
-| Shotgun pump and hands | Existing game mesh | | Pipeline/Guns/shotgun.cjs |
+| First-person arms, rifle, shotgun, ray gun, pistol magazine | Sketchfab, authors in CREDITS.txt | CC BY 4.0 | Pipeline/Guns/viewmodels.py, arsenal.py, icons.py |
+| Ray gun sounds | Original | | Pipeline/Guns/raygun-audio.py |
+| Older gun meshes, kept as a fallback | Existing game mesh | | Pipeline/Guns/shotgun.cjs |
 
 Keep the raw Sonniss recordings out of the repository.
 
@@ -178,6 +180,8 @@ Pipeline/Props rebuilds /Game/Night/Props. Every source is listed in CREDITS.txt
 | Ground, rock, bark, smoke, rain and sky | surfaces.py (STAYLIT_TEX, STAYLIT_SKY) | Unreal Python commandlet |
 | Import the models | import.py (STAYLIT_PROPS, STAYLIT_PROPS_RAW) | Unreal Python commandlet |
 
+Pipeline/Maps/weather.py builds the rain, wind, blizzard and thunder from the recordings in weather-sources.txt, which stay outside the repository; weather_only.py imports them. FAtmosphere::Tick mixes the layers.
+
 Pipeline/Maps/steps.py makes the footsteps and machine sounds and sounds_only.py imports them. An import waits for any running Build.bat; give it a TMP folder of its own to avoid that.
 
 - Cache(P, Kind, Tier) marks a stash. Stashes() keeps at most 48, picks the hand-set ones first and spreads out the rest. AField::Looted holds one bit for each and is cleared after every wave.
@@ -192,6 +196,20 @@ The generator and its receiver from earlier versions are still in the Map*.bin f
 ## Recoil and experience v0.22.0
 
 KickOf() in Ward.cpp holds the recoil of each gun: climb, drift, how long it waits before settling and how much of the climb stays. The rifle follows a fixed drift pattern. Pulling the mouse against the climb uses it up.
+
+Arsenal.inl holds the first-person weapons. Each gun is one skinned mesh with both arms and a single animation (SK_View<slot> in Content/Night/Guns/View); PoseArms() picks the moment to show from the reload clock, the pump and the last shot. ArmSet() has the hip and aimed positions, the lens the gun is drawn with, the muzzle and the ejection port. To rebuild: viewmodels.py in Blender, raygun-audio.py, then arsenal.py in Unreal. Ray gun heat is kept by the server (HeatStep, AddHeat).
+
+## Tablet, minimap and weather v0.23.0
+
+MiniMap.inl draws one sheet for each floor from the walkable boxes on a worker thread; +Y is north and +X is west. Places.inl names the areas: the first box that holds a point wins, so small and underground places come first. The minimap, the tablet and the area name all read from there.
+
+Esc opens the tablet, drawn by Tablet() in LitScreens.cpp around UI/tablet.png. Pipeline/Menus/tablet.py renders that picture in Blender (scale 1.5); its Glass numbers must match GlassAt and GlassSize. With nobody else in the match (Lit::Solo) the world is really paused, and only the player still ticks, for the menu.
+
+## Achievements v0.23.0
+
+Feats.inl holds the list and the rules, UI/LitFeats.h what the screens may read, and UI/FeatScreens.inl and UI/FeatHud.inl the page, the pop-up and the callouts. The server tells each player what happened; the player's own game counts it and saves to Saved/Achievements.txt. Never rename an Id: it is the key in that file.
+
+## Experience
 
 ARunner::Use() awards experience: 10 for each infected hit, 30 instead for a head shot, and 50 more when one bullet kills two or more. Pistol, shotgun and rifle bullets pass through bodies and lose force in each; a brute stops them. ARunner::Award() sends the result to the shooter, which shows the hit marker and the numbers.
 

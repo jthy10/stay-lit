@@ -31,4 +31,9 @@ const TCHAR* QualityName(int32 i);
 const TCHAR* EffectName(int32 i);
 FString Version();
 bool Hosted();
+// ---- the map, from MiniMap.inl. Places are fractions of the picture, from its top left corner.
+struct FSheetView {class UTexture2D* Picture=nullptr;FVector2D Here;float Yaw=0;bool Below=false;struct FMark {FString Name;FVector2D At;double Kind;};TArray<FMark> Names,Marks;};
+bool MapSheet(const ARunner* P,FSheetView& Out); // Names carry the size of the area in Kind; Marks 0 crate, 1 open depot, 2 closed depot, 3 exit, 4 teammate
+FString PlaceName(const ARunner* P);
+bool Solo(const ARunner* P);            // nobody else is in the match, so it can stop
 }

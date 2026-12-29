@@ -21,7 +21,7 @@ def bring(file, base):
 
 for f in sorted(glob.glob(HERE + "/Sounds/*.wav")):
     s = bring(f, BASE + "/Audio")
-    s.set_editor_property("looping", os.path.basename(f)[:-4] in ("Buzz", "Rain", "Wind", "Blizzard", "Embers", "Below", "Flies", "Winch", "Carrier"))
+    s.set_editor_property("looping", os.path.basename(f)[:-4] in ("Buzz", "Wind", "Embers", "Below", "Flies", "Winch", "Carrier"))
     LIB.save_loaded_asset(s)
 marks = bring(HERE + "/Textures/Marks.png", BASE)
 marks.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_BC7)

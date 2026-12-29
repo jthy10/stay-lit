@@ -15,7 +15,7 @@ static const TArray<FActRow>& Table(){
   {TEXT("Sprint"),TEXT("Sprint"),EKeys::LeftShift},{TEXT("Crouch"),TEXT("Crouch"),EKeys::LeftControl},{TEXT("Jump"),TEXT("Jump"),EKeys::SpaceBar},
   {TEXT("Fire"),TEXT("Fire"),EKeys::LeftMouseButton},{TEXT("Aim"),TEXT("Aim"),EKeys::RightMouseButton},{TEXT("Reload"),TEXT("Reload"),EKeys::R},{TEXT("Torch"),TEXT("Flashlight"),EKeys::F},
   {TEXT("Crate"),TEXT("Supply crate"),EKeys::E},{TEXT("Revive"),TEXT("Revive (hold)"),EKeys::V},{TEXT("CallWave"),TEXT("Start the wave"),EKeys::N},
-  {TEXT("Slot1"),TEXT("Pickaxe"),EKeys::One},{TEXT("Slot2"),TEXT("Pistol"),EKeys::Two},{TEXT("Slot3"),TEXT("Shotgun"),EKeys::Three},{TEXT("Slot4"),TEXT("Assault rifle"),EKeys::Four},{TEXT("Slot5"),TEXT("Arc Reel"),EKeys::Five}};
+  {TEXT("Slot1"),TEXT("Pickaxe"),EKeys::One},{TEXT("Slot2"),TEXT("Pistol"),EKeys::Two},{TEXT("Slot3"),TEXT("Shotgun"),EKeys::Three},{TEXT("Slot4"),TEXT("Assault rifle"),EKeys::Four},{TEXT("Slot5"),TEXT("Ray gun"),EKeys::Five}};
  return T;
 }
 static const TCHAR* Section=TEXT("NightShift");
@@ -28,13 +28,13 @@ void FPrefs::Load(){
  Int(TEXT("District"),Map,3,6);if(Map==4)Map=6;
  Int(TEXT("Master"),Master,0,100);Int(TEXT("Effects"),Effects,0,100);Int(TEXT("FieldOfView"),Fov,80,120);
  Int(TEXT("FrameLimit"),FrameLimit,0,240);Int(TEXT("TextSize"),TextSize,90,130);Int(TEXT("ColorSet"),Colors,0,2);
- GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
+ GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++){FString Name;if(GConfig->GetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),Name,GGameUserSettingsIni)){const FKey K(*Name);if(K.IsValid()&&Bindable(K))Keys[i]=K;}}
 }
 void FPrefs::Save() const{
  const auto Int=[](const TCHAR* Name,int32 V){GConfig->SetInt(Section,Name,V,GGameUserSettingsIni);};
  Int(TEXT("District"),Map);Int(TEXT("Master"),Master);Int(TEXT("Effects"),Effects);Int(TEXT("FieldOfView"),Fov);Int(TEXT("FrameLimit"),FrameLimit);Int(TEXT("TextSize"),TextSize);Int(TEXT("ColorSet"),Colors);
- GConfig->SetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
+ GConfig->SetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++)GConfig->SetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),*Keys[i].ToString(),GGameUserSettingsIni);
  GConfig->Flush(false,GGameUserSettingsIni);
 }

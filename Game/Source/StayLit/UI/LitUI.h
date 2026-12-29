@@ -11,7 +11,7 @@ UCLASS()
 class ULitUI : public UGameInstanceSubsystem {
  GENERATED_BODY()
 public:
- enum EScreen:uint8 {None,Main,MapSelect,Loadout,Guide,Settings,Online,Crew,Room,Pause,CrateShop,Results,Loading};
+ enum EScreen:uint8 {None,Main,MapSelect,Loadout,Guide,Settings,Online,Crew,Room,Pause,CrateShop,Results,Loading,Awards};
  static ULitUI* Get();
  static ULitUI* Get(const UObject* Owner);
  virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -45,7 +45,7 @@ public:
  float Part=0,ShownPart=0;FString Doing;int32 LoadMap=6,LoadDifficulty=1,TipIndex=0;bool LoadEndless=true;
 
  EScreen Screen=None;
- int32 Tab=0;              // settings page
+ int32 Tab=0;              // settings page, or group of achievements
  int32 Item=2;             // loadout: 0-4 guns, 5-8 upgrades
  float Age=0;              // seconds on this screen
  double Entered=0;
@@ -54,12 +54,19 @@ public:
  AMenuStage* Scene() const;
  float Curtain=1;          // how far the scene is faded out behind the menu
  TWeakPtr<SLitHot> Focus() const {return Hot;}
+ // A page with a scrolling list moves the highlight itself. False leaves it to the usual search.
+ TFunction<bool(const TSharedPtr<SLitHot>&,int32,int32,TSharedPtr<SLitHot>&)> Route;
+ static constexpr float ToastStay=5.2f;
+ int32 Toast=-1;float ToastAge=0; // the achievement being announced
+ TArray<int32> Earned;     // this match, oldest first
 private:
  EScreen Pick(ARunner* P,AField* S) const;
  void Navigate(class APlayerController* PC);
  void SetStage(ARunner* P,AField* S,float D);
  void AskForUpdate();
  void Pump();
+ void Announce(ARunner* P,AField* S,float D);
+ TArray<int32> Waiting;
  TSharedPtr<SLitRoot> Root;
  TWeakPtr<SLitHot> Hot;
  bool Steer=false,Dirty=false,Applied=false,Asked=false,Popup=false,List=false;
@@ -78,7 +85,8 @@ class SLitRoot : public SCompoundWidget {
 public:
  SLATE_BEGIN_ARGS(SLitRoot){} SLATE_END_ARGS()
  void Construct(const FArguments&);
- void Page(TSharedRef<SWidget> W,ULitUI::EScreen S);
+ void Page(TSharedRef<SWidget> W,ULitUI::EScreen S,bool OnTablet=false);
+ bool Held=false; // the tablet is already up
  void Over(TSharedRef<SWidget> W);   // dialogs and lists
  void Pop(TSharedPtr<SWidget> W);    // drop down list, on top of everything
  void Hots(TArray<TSharedRef<SLitHot>>& Out) const; // what the arrow keys can reach
@@ -88,6 +96,9 @@ public:
 namespace Lit {
 TSharedRef<SWidget> Build(ULitUI::EScreen S);
 TSharedRef<SWidget> Backdrop();  // shade, smoke and grime behind a page
+TSharedRef<SWidget> Tablet(TSharedRef<SWidget> Page,bool Fresh); // the pause pages, on the screen of a handheld
+TSharedRef<SWidget> Toast();     // the achievement pop-up
+void Chime(class AActor* Near,int32 Tier);
 TSharedRef<SWidget> Sparks();    // drifting embers in front of the scene
 void AskInvite();
 void ConfirmQuit();

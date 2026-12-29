@@ -1,15 +1,27 @@
 // Every menu screen, built from the parts in LitParts.h. Layouts are for a 1920x1080 page.
 #include "LitUI.h"
 #include "LitBridge.h"
+#include "LitFeats.h"
 #include "LitParts.h"
 #include "MenuStage.h"
 #include "../Ward.h"
 #include "../LobbyLink.h"
+#include "Brushes/SlateImageBrush.h"
+#include "Brushes/SlateNoResource.h"
+#include "Components/AudioComponent.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerState.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "ImageUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "TimerManager.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Styling/SlateTypes.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -17,6 +29,8 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
+#include "Widgets/Layout/SDPIScaler.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -68,12 +82,12 @@ public:
   float Whole=0,LeftSide=0,Bottom=0,Top=Title?.75f:0,Bite=.55f,Smoke=.10f;
   switch(Scr){
   case E::Main:LeftSide=.55f;Bottom=.62f;break;case E::Loadout:LeftSide=.55f;Bottom=.4f;Whole=.10f;break;
-  case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:Whole=.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
+  case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:case E::Awards:Whole=Scr==E::Awards?.68f:.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
   case E::Crew:case E::Room:Bottom=.72f;LeftSide=Scr==E::Room?.75f:.30f;break;
-  case E::Pause:Whole=.16f;LeftSide=.94f;Bite=.4f;break;case E::CrateShop:Bottom=1;Whole=.10f;Bite=.2f;break;
+  case E::CrateShop:Bottom=1;Whole=.10f;Bite=.2f;break;
   case E::Results:{const float K=FMath::Clamp(Since()/.8f,0.f,1.f);Whole=.66f*K;LeftSide=.5f*K;break;}default:Smoke=0;}
   if(Whole>0)All(B.White,Fade(Ink(),Whole));
-  if(LeftSide>0)Box(O,L+1,G,B.FadeLeft,FVector2D::ZeroVector,FVector2D(Scr==E::Pause?820:S.X*.62,S.Y),Fade(Ink(),LeftSide));
+  if(LeftSide>0)Box(O,L+1,G,B.FadeLeft,FVector2D::ZeroVector,FVector2D(S.X*.62,S.Y),Fade(Ink(),LeftSide));
   if(Bottom>0){const double H=Scr==E::CrateShop?640:S.Y*.5;Box(O,L+1,G,B.FadeUp,FVector2D(0,S.Y-H),FVector2D(S.X,H),Fade(Ink(),Bottom));}
   if(Top>0)Box(O,L+1,G,B.FadeDown,FVector2D::ZeroVector,FVector2D(S.X,210),Fade(Ink(),Top));
   if(Bite>0)All(B.Vignette,Fade(FLinearColor(0,0,0),Bite),1);
@@ -91,7 +105,7 @@ private:
 };
 TSharedRef<SWidget> Backdrop(){
  return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
- +OS[SNew(SBackgroundBlur).BlurStrength_Lambda([]{auto U=UI();const auto S=U?U->Screen:ULitUI::None;return S==ULitUI::Settings||S==ULitUI::Guide?9.f:S==ULitUI::Results?FMath::Min(6.f,Since()*6):S==ULitUI::MapSelect||S==ULitUI::Online?5.f:0.f;})]
+ +OS[SNew(SBackgroundBlur).BlurStrength_Lambda([]{auto U=UI();const auto S=U?U->Screen:ULitUI::None;return S==ULitUI::Settings||S==ULitUI::Guide||S==ULitUI::Awards?9.f:S==ULitUI::Results?FMath::Min(6.f,Since()*6):S==ULitUI::MapSelect||S==ULitUI::Online?5.f:0.f;})]
  +OS[SNew(SLitAir)];
 }
 TSharedRef<SWidget> Sparks(){return SNew(SLitAir).Front(true);}
@@ -113,7 +127,7 @@ static TSharedRef<SWidget> TopBar(){
  const auto At=[](ULitUI::EScreen S){return [S]{return UI()->Screen==S;};};
  auto Tabs=HB
  +HS[Tab(TEXT("PLAY"),0,[]{return UI()->Screen==ULitUI::Main||UI()->Screen==ULitUI::MapSelect||UI()->Screen==ULitUI::Online;})]
- +HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
+ +HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
  auto Name=Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Quiet,24,FMargin(14,10),nullptr,true,FText_(),false,TEXT("player"));
  return SNew(SBox).VAlign(VAlign_Top).Padding(72,34,60,0)[HB
   +HS.VAlign(VAlign_Center)[Logo(62)]
@@ -333,13 +347,13 @@ static TSharedRef<SWidget> GuidePage(){
   +VS[HB
    +HS[Reveal(VB+VS[Part(TEXT("CLEAR THE WAVE"),TEXT("Kill every infected, take the cash, buy something better and go again. Endless waves keep growing. In Extraction you clear five, then have 60 seconds to throw the lever and reach the exit."))]
      +VS.Padding(0,28,0,0)[Part(TEXT("GET PAID"),TEXT("A hit pays $10, a kill $60, a head shot kill $80 and a heavy $300. Clearing a wave pays everyone a bonus. Stashes marked by small lights hold cash, ammo and first aid. Hits also earn XP: 10 each, 30 for a head shot, and 50 more for killing two or more with one bullet."))],.04f)]
-   +HS.Padding(48,0)[Reveal(VB+VS[Part(TEXT("SPEND IT AT THE CRATE"),TEXT("You start with a pistol. The supply crate sells guns, ammo, damage, faster reloads, armor and healing, even mid-wave. The depot deep in the map opens every other wave and charges a quarter less."))]
-     +VS.Padding(0,28,0,0)[Part(TEXT("STAY UP"),TEXT("Health comes back after six seconds without a hit. Head shots kill, leg shots cripple. Only the pistol has endless ammo. The run ends when everyone is down."))],.1f)]
+   +HS.Padding(48,0)[Reveal(VB+VS[Part(TEXT("SPEND IT AT THE CRATE"),TEXT("You start with a pistol. The supply crate sells guns, ammo, damage, faster reloads, armor and healing, even mid-wave. Save up for the ray gun, but let it cool before it burns your hand. The depot deep in the map opens every other wave and charges a quarter less."))]
+     +VS.Padding(0,28,0,0)[Part(TEXT("STAY UP"),TEXT("Health comes back after six seconds without a hit. Head shots kill, leg shots cripple. Only the pistol has endless ammo. Your tablet has a map of the whole district, and playing alone it pauses the game. The run ends when everyone is down."))],.1f)]
    +HS[Reveal(VB+VS[HB+HS[Text(T(TEXT("CONTROLS")),EFace::Head,36,FSlateColor(Cream()),20)]]+VS.Padding(0,14,0,0)[HB
      +HS[Keys({{Move,TEXT("Move")},{K(Sprint),TEXT("Sprint")},{K(Crouching),TEXT("Crouch")},{K(Jumping),TEXT("Jump")},{K(Fire),TEXT("Fire")},{K(Aiming),TEXT("Aim")},{K(Reload),TEXT("Reload")}})]
-     +HS.Padding(34,0,0,0)[Keys({{K(Crate),TEXT("Crate or stash")},{K(Revive),TEXT("Hold to revive")},{K(CallWave),TEXT("Start the wave")},{K(Torch),TEXT("Flashlight")},{K(Slot1)+TEXT(" - ")+K(Slot5),TEXT("Weapons")},{TEXT("ESC"),TEXT("Menu")}})]],.16f)]]
+     +HS.Padding(34,0,0,0)[Keys({{K(Crate),TEXT("Crate or stash")},{K(Revive),TEXT("Hold to revive")},{K(CallWave),TEXT("Start the wave")},{K(Torch),TEXT("Flashlight")},{K(Slot1)+TEXT(" - ")+K(Slot5),TEXT("Weapons")},{TEXT("ESC"),TEXT("Tablet")}})]],.16f)]]
   +VS.Padding(0,40,0,0)[HB+HS[Button(9,T(TEXT("GOT IT")),ELook::Primary,40,FMargin(54,12))]
-   +HS.VAlign(VAlign_Center).Padding(26,0)[SNew(SBox).Visibility(Seen([]{return Playing();}))[Text(T(TEXT("The match keeps running while you read.")),EFace::Bold,20,FSlateColor(Ember()))]]];
+   +HS.VAlign(VAlign_Center).Padding(26,0)[SNew(SBox).Visibility(Seen([]{return Playing();}))[Text(Live([]{return FString(Solo(Me())?TEXT("The game is paused."):TEXT("The match keeps running while you read."));}),EFace::Bold,20,FSlateColor(Ember()))]]];
  auto O=SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(72,70,0,0)[Body];if(!Playing())O->AddSlot()[TopBar()];return O;
 }
 
@@ -361,7 +375,8 @@ static TArray<TSharedRef<SWidget>> SettingRows(int32 Tab){
   R.Add(SNew(SLitToggle).Name(TEXT("Invert vertical look")).Note(TEXT("Moving the mouse up looks down.")).Get(Mine(&ARunner::Invert)).Set(Flip(&ARunner::Invert)));
   R.Add(SNew(SLitSlider).Name(TEXT("Field of view")).Note(TEXT("How much you see to each side. A wider view shows more but makes things look smaller. Aiming is not affected.")).Low(80).High(120).Step(1).Get(Pref(&FPrefs::Fov)).Set(Store(&FPrefs::Fov)));
   R.Add(SNew(SLitToggle).Name(TEXT("Full body motion")).Note(TEXT("The camera sways, leans and dips with your body. Turn it off for a steadier view.")).Get(Mine(&ARunner::FullMotion)).Set(Flip(&ARunner::FullMotion)));
-  R.Add(SNew(SLitToggle).Name(TEXT("Frame rate counter")).Note(TEXT("Shows frames per second in the top corner during a match.")).Get(Mine(&ARunner::ShowFPS)).Set(Flip(&ARunner::ShowFPS)));break;
+  R.Add(SNew(SLitToggle).Name(TEXT("Frame rate counter")).Note(TEXT("Shows frames per second in the top corner during a match.")).Get(Mine(&ARunner::ShowFPS)).Set(Flip(&ARunner::ShowFPS)));
+  R.Add(SNew(SLitToggle).Name(TEXT("Minimap")).Note(TEXT("A round map in the corner that turns with you, with the name of the area. The full map is on your tablet.")).Get([]{return Prefs().MiniMap;}).Set([](bool V){Put([=]{Prefs().MiniMap=V;});}));break;
  case 1:for(int32 i=0;i<Acts;i++)R.Add(SNew(SLitBind).Act(EAct(i)));break;
  case 2:{
   TArray<FString> Quality;for(int32 i=0;i<4;i++)Quality.Add(QualityName(i));
@@ -398,22 +413,93 @@ static TSharedRef<SWidget> SettingsPage(){
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,48)[HB
   +HS[Button(9,T(TEXT("DONE")),ELook::Primary,36,FMargin(48,11))]
   +HS.Padding(14,0)[Button(0,T(Tab==1?TEXT("RESET KEYS"):TEXT("RESET ALL")),ELook::Plain,28,FMargin(24,15),[Tab]{if(Tab!=1){ConfirmReset();return;}Prefs().ResetKeys();Prefs().Save();UI()->Rebuild();})]
-  +HS.VAlign(VAlign_Center).Padding(14,0)[SNew(SBox).Visibility(Seen([]{return Playing();}))[Text(T(TEXT("The match keeps running.")),EFace::Bold,20,FSlateColor(Ember()))]]];
+  +HS.VAlign(VAlign_Center).Padding(14,0)[SNew(SBox).Visibility(Seen([]{return Playing();}))[Text(Live([]{return FString(Solo(Me())?TEXT("The game is paused."):TEXT("The match keeps running."));}),EFace::Bold,20,FSlateColor(Ember()))]]];
  if(!Playing())O->AddSlot()[TopBar()];return O;
 }
 
 // ---- during a match
+// The survivor's own tablet. The picture is a render (Pipeline/Menus/tablet.py) with a hole of
+// exactly this shape for the screen; everything on the screen is live.
+static const FVector2D GlassAt(192,172),GlassSize(1536,864);
+class SLitRise : public SCompoundWidget {
+public:
+ SLATE_BEGIN_ARGS(SLitRise){} SLATE_DEFAULT_SLOT(FArguments,Content) SLATE_END_ARGS()
+ void Construct(const FArguments& A){ChildSlot[A._Content.Widget];SetVisibility(EVisibility::SelfHitTestInvisible);SetRenderTransformPivot(FVector2D(.62,1.1));if(Calm())return;Place(0);RegisterActiveTimer(0,FWidgetActiveTimerDelegate::CreateSP(this,&SLitRise::Step));}
+private:
+ float Age=0;
+ // Up out of a pocket low on the right, turning level, with a small settle at the end.
+ void Place(float K){const float E=1-FMath::Pow(1-K,3.4f),Over=FMath::Sin(K*PI)*K*.05f,Off=1-E-Over;SetRenderTransform(FSlateRenderTransform(FQuat2f(FMath::DegreesToRadians(17*Off)),FVector2f(260*Off,1240*Off)));}
+ EActiveTimerReturnType Step(double,float D){Age+=FMath::Min(D,.05f);const float K=FMath::Clamp(Age/.46f,0.f,1.f);Place(K);return K<1?EActiveTimerReturnType::Continue:EActiveTimerReturnType::Stop;}
+};
+TSharedRef<SWidget> Tablet(TSharedRef<SWidget> Page_,bool Fresh){
+ if(Fresh)if(auto U=UI())U->Sound(TEXT("MenuSelect"),1.2f,.7f);
+ const auto Awake=[Fresh]{return !Fresh||Calm()?1.f:FMath::Clamp((Since()-.34f)/.22f,0.f,1.f);};
+ auto Glass=SNew(SOverlay)
+  +OS[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
+   const FVector2D S(G.GetLocalSize());const auto& B=Brush();Box(O,L,G,B.White,FVector2D::ZeroVector,S,Fade(FLinearColor(.0026f,.0042f,.0048f),A));
+   for(int32 i=1;i<24;i++)Box(O,L+1,G,B.White,FVector2D(i*80,0),FVector2D(1,S.Y),Fade(Teal(),.022f*A));for(int32 i=1;i<14;i++)Box(O,L+1,G,B.White,FVector2D(0,i*80),FVector2D(S.X,1),Fade(Teal(),.022f*A));
+   Box(O,L+1,G,B.FadeUp,FVector2D(0,S.Y-360),FVector2D(S.X,360),Fade(Teal(),.045f*A));
+   if(!Calm()){const double Y=FMath::Fmod(Now()*70,S.Y+300)-300;Box(O,L+2,G,B.FadeUp,FVector2D(0,Y),FVector2D(S.X,300),Fade(Teal(),.018f*A));}})]
+  +OS[Page_]
+  // The strip along the top of the screen.
+  +OS.VAlign(VAlign_Top)[SNew(SLitDraw).Size(FVector2D(1920,46)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
+   const auto P=Me();const auto S=Field();if(!P||!S)return;const auto F=Font(EFace::Bold,19,60);const double W=G.GetLocalSize().X;Box(O,L,G,Brush().White,FVector2D::ZeroVector,FVector2D(W,46),Fade(FLinearColor(.001f,.002f,.0024f),.9f*A));Box(O,L+1,G,Brush().White,FVector2D(0,45),FVector2D(W,1),Fade(Teal(),.35f*A));
+   Write(O,L+1,G,TEXT("FIELD UNIT 07"),F,FVector2D(72,12),Fade(Soft(),A));const FString Mid=MapName(S->District)+TEXT("   /   ")+PlaceName(P);const FVector2D M=Measure(Mid,F);Write(O,L+1,G,Mid,F,FVector2D((W-M.X)*.5,12),Fade(Teal(),A));
+   // It runs off the panel on top, slowly, even at night.
+   const FString Sun=TEXT("SOLAR  41%");const FVector2D N=Measure(Sun,F);Write(O,L+1,G,Sun,F,FVector2D(W-150-N.X,12),Fade(Soft(),A));const int32 Lit_=2+(Calm()?0:int32(FMath::Fmod(Now()*1.4,3.)));
+   Box(O,L+1,G,Brush().White,FVector2D(W-132,13),FVector2D(56,20),Fade(Soft(),.35f*A));Box(O,L+1,G,Brush().White,FVector2D(W-76,18),FVector2D(4,10),Fade(Soft(),.35f*A));for(int32 i=0;i<5;i++)Box(O,L+2,G,Brush().White,FVector2D(W-129+i*10.4,16),FVector2D(8,14),Fade(i<2?Teal():Mix(Teal(),FLinearColor::White,.3f),(i<Lit_?.95f:.12f)*A));})]
+  // A little of the night sky in the glass, over everything.
+  +OS[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const FVector2D S(G.GetLocalSize());Box(O,L,G,Brush().FadeDown,FVector2D::ZeroVector,FVector2D(S.X,S.Y*.42),Fade(FLinearColor(.6f,.75f,.9f),.028f*A));Box(O,L,G,Brush().Grime,FVector2D::ZeroVector,S,Fade(FLinearColor(.7f,.75f,.75f),.03f*A));Box(O,L+1,G,Brush().Vignette,FVector2D::ZeroVector,S,Fade(FLinearColor::Black,.35f*A));})];
+ const auto Frame=Picture(TEXT("UI/tablet.png"));
+ auto Unit=SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+  +OS.Padding(FMargin(GlassAt.X,GlassAt.Y,1920-GlassAt.X-GlassSize.X,1080-GlassAt.Y-GlassSize.Y))[SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)[SNew(SOverlay)
+   +OS[SNew(SImage).Image(Brush().White).ColorAndOpacity(FLinearColor(.002f,.002f,.002f))]
+   +OS[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).Padding(0).ColorAndOpacity_Lambda([Awake]{return FLinearColor(1,1,1,Awake());})[SNew(SDPIScaler).DPIScale(float(GlassSize.X/1920))[Glass]]]]]
+  +OS.Padding(0,0,0,-180)[SNew(SLitPicture).Image(Frame).Cover(false)];
+ // Two small lights on the case.
+ Unit->AddSlot()[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const float K=Calm()?1.f:.6f+.4f*FMath::Sin(float(FMath::Fmod(Now(),600.))*2.2f);const FLinearColor C=Solo(Me())?Teal():Ember();Box(O,L,G,Brush().Round,FVector2D(1690,146),FVector2D(26,26),Fade(C,.55f*K*A));Box(O,L+1,G,Brush().Round,FVector2D(1698,154),FVector2D(10,10),Fade(Mix(C,FLinearColor::White,.4f),A));})];
+ TSharedRef<SWidget> Up=Fresh?StaticCastSharedRef<SWidget>(SNew(SLitRise)[Unit]):StaticCastSharedRef<SWidget>(Unit);
+ const auto Dark=[Fresh]{return !Fresh||Calm()?1.f:FMath::Clamp(Since()/.3f,0.f,1.f);};
+ return SNew(SOverlay)
+  +OS[SNew(SBorder).BorderImage(Brush().White).BorderBackgroundColor(TAttribute<FSlateColor>::CreateLambda([Dark]{return FSlateColor(Fade(Ink(),.46f*Dark()));})).OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})]
+  +OS[SNew(SBackgroundBlur).Visibility(EVisibility::HitTestInvisible).BlurStrength_Lambda([Dark]{return 7*Dark();})]
+  +OS[SNew(SImage).Image(Brush().Vignette).ColorAndOpacity(FLinearColor(0,0,0,.7f)).Visibility(EVisibility::HitTestInvisible)]
+  +OS[Up];
+}
+// The whole district with its areas named, north at the top.
+static void DrawChart(const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
+ FSheetView V;const FVector2D S(G.GetLocalSize());const auto& B=Brush();Box(O,L,G,B.White,FVector2D::ZeroVector,S,Fade(FLinearColor(.002f,.003f,.0036f),.9f*A));
+ if(!MapSheet(Me(),V)){const auto F=Font(EFace::Bold,20,60);const FString W=TEXT("DRAWING THE MAP");Write(O,L+1,G,W,F,(S-Measure(W,F))*.5,Fade(Dim(),A));return;}
+ static FSlateBrush Paper;Paper.SetResourceObject(V.Picture);Paper.ImageSize=S;Paper.DrawAs=ESlateBrushDrawType::Image;Box(O,L+1,G,&Paper,FVector2D::ZeroVector,S,Fade(FLinearColor::White,A));
+ TArray<FBox2D> Taken;const auto Free=[&](const FBox2D& X){for(auto& T:Taken)if(T.Intersect(X))return false;return X.Min.X>4&&X.Min.Y>4&&X.Max.X<S.X-4&&X.Max.Y<S.Y-4;};
+ const auto Tag=[&](const FString& N,FVector2D At,float Size,FLinearColor C,bool Always){const auto F=Font(EFace::Bold,Size,30);const FVector2D M=Measure(N,F);At-=M*.5;At.X=FMath::Clamp(At.X,6.,FMath::Max(6.,S.X-M.X-6));const FBox2D X(At-FVector2D(3,0),At+M+FVector2D(3,0));if(!Always&&!Free(X))return;Taken.Add(X);Box(O,L+3,G,B.White,X.Min,X.GetSize(),Fade(FLinearColor(.002f,.003f,.004f),.72f*A));Write(O,L+4,G,N,F,At,Fade(C,A));};
+ for(const auto& M:V.Marks){const FVector2D At=M.At*S;const int32 K=int32(M.Kind);const FLinearColor C=K==0?Ember():K==1?Teal():K==2?Dim():K==3?Red():Teal();Box(O,L+2,G,B.Dot,At-FVector2D(12,12),FVector2D(24,24),Fade(C,A));Tag(M.Name,At+FVector2D(0,22),17,C,true);}
+ const FVector2D Me_=V.Here*S;Taken.Add(FBox2D(Me_-FVector2D(18,18),Me_+FVector2D(18,18)));
+ for(const auto& N:V.Names)Tag(N.Name,N.At*S,17,Cream(),false);
+ const float Beat=Calm()?.4f:float(FMath::Fmod(Now()*.7,1.));Box(O,L+4,G,B.Hair,Me_-FVector2D(46,46)*(.4+Beat),FVector2D(92,92)*(.4+Beat),Fade(FLinearColor::White,.8f*(1-Beat)*A));
+ FSlateDrawElement::MakeRotatedBox(O,L+5,G.ToPaintGeometry(FVector2f(34,34),FSlateLayoutTransform(FVector2f(Me_-FVector2D(17,17)))),B.Arrow,ESlateDrawEffect::None,FMath::DegreesToRadians(V.Yaw),TOptional<FVector2f>(),FSlateDrawElement::RelativeToElement,Fade(FLinearColor::White,A));
+ Box(O,L+5,G,B.Frame,FVector2D::ZeroVector,S,Fade(Teal(),.5f*A));const auto F=Font(EFace::Head,26);Box(O,L+5,G,B.Arrow,FVector2D(S.X-42,16),FVector2D(20,20),Fade(Ember(),A));Write(O,L+5,G,TEXT("N"),F,FVector2D(S.X-38,34),Fade(Ember(),A));
+}
+static float Rise(float Start,float Length=.8f){if(Calm())return 1;const float K=FMath::Clamp((Since()-Start)/Length,0.f,1.f);return 1-FMath::Pow(1-K,3.f);}
+#include "FeatScreens.inl"
 static TSharedRef<SWidget> PausePage(){
- const auto Item=[](int32 Id,FText_ L,ELook K=ELook::Plain){return SNew(SBox).WidthOverride(400)[Button(Id,L,K,32,FMargin(24,14))];};
- return SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(72,0)[Reveal(VB
-  +VS[Head(TEXT("STILL OUT THERE"),70)]
-  +VS.Padding(0,2,0,6)[HB+HS.VAlign(VAlign_Center).Padding(0,2,12,0)[SNew(SLitDraw).Size(FVector2D(14,14)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const float K=Calm()?1.f:.55f+.45f*FMath::Sin(float(FMath::Fmod(Now(),600.))*4.4f);Box(O,L,G,Brush().Round,FVector2D(-10,-10),FVector2D(34,34),Fade(Red(),.6f*K*A));Box(O,L+1,G,Brush().Round,FVector2D(-1,-1),FVector2D(16,16),Fade(Red(),A));})]
-   +HS[Text(T(TEXT("THE MATCH KEEPS RUNNING")),EFace::Bold,21,FSlateColor(Cream()),50)]]
-  +VS.Padding(0,0,0,30)[Text(Live([]{const auto S=Field();const auto P=Me();const FString W=S->Phase==1?FString::Printf(TEXT("Wave %d, %d left"),S->Wave,S->HordeRemaining):S->Phase==2?FString::Printf(TEXT("Escape in %d s"),FMath::CeilToInt(S->Clock)):FString::Printf(TEXT("Wave %d in %d s"),S->Wave+1,FMath::CeilToInt(S->Clock));return FString::Printf(TEXT("%s   /   %d health   /   $%s"),*W,FMath::Max(0,P->Life),*Number(P->Cash));}),EFace::Body,22,Hue([]{const auto P=Me();return P&&P->Life<35?Red():Soft();}))]
-  +VS[SNew(SBox).WidthOverride(400)[Button(9,T(TEXT("RESUME")),ELook::Primary,44,FMargin(24,12))]]
-  +VS.Padding(0,10,0,0)[Item(75,T(TEXT("HOW TO PLAY")))]+VS.Padding(0,8,0,0)[Item(8,T(TEXT("SETTINGS")))]
-  +VS.Padding(0,8,0,0)[Item(10,Live([]{return FString(Me()->Invite.IsEmpty()?TEXT("CONTROLS"):TEXT("COPY INVITE"));}))]
-  +VS.Padding(0,8,0,0)[Item(20,T(TEXT("LEAVE MATCH")),ELook::Danger)],0,FVector2D(-46,0))]
+ const auto Half=[](TSharedRef<SWidget> B){return SNew(SBox).WidthOverride(255)[B];};
+ const auto Item=[](int32 Id,FText_ L,ELook K=ELook::Plain){return SNew(SBox).WidthOverride(520)[Button(Id,L,K,36,FMargin(26,14))];};
+ const auto Stat=[](const TCHAR* Name,TFunction<FString()> V,TFunction<FLinearColor()> C){return SNew(SBox).WidthOverride(168)[VB+VS[Label(Name)]+VS[Text(Live(V),EFace::Head,40,Hue(C))]];};const auto Plain=[]{return Cream();};
+ return SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(84,46,0,0)[VB
+  +VS[Text(Live([]{return FString(Solo(Me())?TEXT("PAUSED"):TEXT("STILL OUT THERE"));}),EFace::Head,86,FSlateColor(Cream()),20)]
+  +VS.Padding(0,0,0,22)[Text(Live([]{return FString(Solo(Me())?TEXT("Everything has stopped. Take your time."):TEXT("The match keeps running. Stay close to cover."));}),EFace::Bold,22,Hue([]{return Solo(Me())?Teal():Ember();}))]
+  +VS.Padding(0,0,0,26)[HB
+   +HS[Stat(TEXT("WAVE"),[]{const auto S=Field();return S->Phase==2?FString(TEXT("OUT")):FString::FromInt(FMath::Max(1,S->Phase==0?S->Wave+1:S->Wave));},Plain)]
+   +HS[Stat(TEXT("HEALTH"),[]{return FString::FromInt(FMath::Max(0,Me()->Life));},[]{const auto P=Me();return P&&P->Life<35?Red():Cream();})]
+   +HS[Stat(TEXT("CASH"),[]{return TEXT("$")+Number(Me()->Cash);},[]{return Teal();})]]
+  +VS.Padding(0,0,0,24)[Text(Live([]{const auto S=Field();return S->Phase==1?FString::Printf(TEXT("%d infected left"),S->HordeRemaining):FString::Printf(TEXT("%s in %d s"),S->Phase==2?TEXT("Last chance to leave"):TEXT("Next wave"),FMath::CeilToInt(S->Clock));}),EFace::Body,24,FSlateColor(Soft()))]
+  +VS[SNew(SBox).WidthOverride(520)[Button(9,T(TEXT("RESUME")),ELook::Primary,48,FMargin(26,13))]]
+  +VS.Padding(0,12,0,0)[HB+HS[Half(Button(8,T(TEXT("SETTINGS")),ELook::Plain,30,FMargin(22,14)))]+HS.Padding(10,0,0,0)[Half(Button(0,T(TEXT("ACHIEVEMENTS")),ELook::Plain,30,FMargin(22,14),[]{Turn(11);}))]]
+  +VS.Padding(0,9,0,0)[HB+HS[Half(Button(75,T(TEXT("HOW TO PLAY")),ELook::Plain,30,FMargin(22,14)))]+HS.Padding(10,0,0,0)[Half(Button(10,Live([]{return FString(Me()->Invite.IsEmpty()?TEXT("CONTROLS"):TEXT("COPY INVITE"));}),ELook::Plain,30,FMargin(22,14)))]]
+  +VS.Padding(0,9,0,0)[Item(20,T(TEXT("LEAVE MATCH")),ELook::Danger)]
+  +VS.Padding(0,24,0,0)[SNew(SLitDraw).Size(FVector2D(520,216)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawRuns(G,O,L,A);})]]
+ +OS.HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,46,84,0)[SNew(SBox).WidthOverride(940).HeightOverride(940)[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawChart(G,O,L,A);})]]
  +OS[Notice()];
 }
 static TSharedRef<SWidget> DealCard(int32 i){
@@ -440,7 +526,6 @@ static TSharedRef<SWidget> CratePage(){
   +VS.HAlign(HAlign_Center)[Guns]+VS.HAlign(HAlign_Center).Padding(0,12,0,0)[Rest]
   +VS.Padding(4,16,4,0)[HB+HS[Button(9,T(TEXT("BACK TO THE FIGHT")),ELook::Plain,28,FMargin(26,12))]+HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Prompt(TEXT("1 - 7"),TEXT("Buy at once"),19)]+HS.VAlign(VAlign_Center).Padding(22,0,0,0)[Prompt(KeyName(Crate),TEXT("Close"),19)]],0,FVector2D(0,50))];
 }
-static float Rise(float Start,float Length=.8f){if(Calm())return 1;const float K=FMath::Clamp((Since()-Start)/Length,0.f,1.f);return 1-FMath::Pow(1-K,3.f);}
 static TArray<ARunner*> Ranked(){TArray<ARunner*> A;if(auto S=Field())for(TActorIterator<ARunner> R(S->GetWorld());R;++R)A.Add(*R);A.Sort([](const ARunner& X,const ARunner& Y){return X.Rating()>Y.Rating();});return A;}
 static TSharedRef<SWidget> ResultsPage(){
  const bool Won=Field()->Phase==3;auto Stats=HB;
@@ -459,7 +544,8 @@ static TSharedRef<SWidget> ResultsPage(){
   Table->AddSlot().AutoHeight()[SNew(SBox).Visibility(Seen([Who,i]{return Who(i)!=nullptr;}))[Reveal(SNew(SOverlay)+OS[SNew(SImage).Image(Brush().FadeLeft).ColorAndOpacity(Hue([Who,i]{return Who(i)==Me()?Fade(Ember(),.20f):Fade(Cream(),.05f);}))]+OS.Padding(0,7)[R],1.3f+.09f*i,FVector2D(-40,0))]];
  }
  const bool Host=Me()->GetNetMode()!=NM_Client;auto Do=HB;if(Host)Do->AddSlot().AutoWidth().Padding(0,0,14,0)[Button(21,T(TEXT("PLAY AGAIN")),ELook::Primary,46,FMargin(46,12))];Do->AddSlot().AutoWidth()[Button(20,T(TEXT("LEAVE")),ELook::Plain,34,FMargin(34,20))];
- return SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(110,0,0,0)[VB
+ return SNew(SOverlay)+OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0,76,84,0)[SNew(SLitDraw).Size(FVector2D(540,360)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawEarned(G,O,L,A);})]
+ +OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(110,0,0,0)[VB
   +VS[Reveal(Text(T(Won?TEXT("EXTRACTED"):TEXT("SIGNAL LOST")),EFace::Head,150,FSlateColor(Won?Teal():Cream()),20),.05f,FVector2D(-70,0))]
   +VS.Padding(6,0,0,26)[Reveal(Text(Live([Won]{const auto S=Field();return FString::Printf(TEXT("%s   %s, %s, %s.   Team score %s."),Won?TEXT("You made it out."):TEXT("Everyone went down."),*MapName(S->District),*ModeName(S->Marathon),*DifficultyName(S->Difficulty),*Number(S->Points));}),EFace::Body,24,FSlateColor(Soft())),.25f)]
   +VS[Stats]+VS.Padding(0,30,0,0)[Table]
@@ -510,7 +596,7 @@ void AskInvite(){
 TSharedRef<SWidget> Build(ULitUI::EScreen S){
  switch(S){
  case ULitUI::Main:return MainPage();case ULitUI::MapSelect:return MapPage();case ULitUI::Loadout:return LoadoutPage();case ULitUI::Guide:return GuidePage();case ULitUI::Settings:return SettingsPage();
- case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();default:return SNew(SBox);
+ case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();default:return SNew(SBox);
  }
 }
 }

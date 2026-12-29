@@ -30,7 +30,7 @@ public:
  virtual bool Adjust(int32 Way){return false;} // left and right on a slider or list
  bool Usable() const {return On.Get();}
  FLinearColor TextColor() const;
- float Heat=0,Glow=0;int32 Id=0;FString Note;
+ float Heat=0,Glow=0;int32 Id=0;FString Note;bool Listed=false; // Listed ones scroll, so only the page's own Route finds them
  virtual int32 OnPaint(const FPaintArgs&,const FGeometry&,const FSlateRect&,FSlateWindowElementList&,int32,const FWidgetStyle&,bool) const override;
  virtual void Tick(const FGeometry&,const double,const float) override;
  virtual void OnMouseEnter(const FGeometry&,const FPointerEvent&) override;
