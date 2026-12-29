@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.23.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.24.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -113,6 +113,7 @@ The round map at the top left turns with you. It shows the crate, the depot, you
 and your teammates, with the name of the area you are in under it. It draws only the
 floor you are on. Turn it off in Settings, Gameplay.
 Esc pulls out your tablet, with the menu and the whole district with its areas named.
+You hold it in both hands. When you are done with it you punch the screen and toss it.
 Playing alone, that stops the game, infected included. With others the match keeps
 running, so find cover first.
 

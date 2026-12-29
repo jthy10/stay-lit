@@ -92,6 +92,9 @@ private:
  void Think(float D,AField* S);
  void Act(float D,AField* S);
  void Scale(float D);
+ // Notices when this one is getting nowhere and frees it. Closest is the shortest route to the prey so far.
+ void Watch(float D,AField* S);bool Hop(AField* S);void Settle();
+ FVector Anchor=FVector::ZeroVector,PreyAt=FVector::ZeroVector,Caught=FVector::ZeroVector;float Idle=0,Laps=0,Watched=0,Retry=0;uint16 Closest=MAX_uint16;uint8 Rung=0;bool Noted=false;
  bool Hanging() const;bool Clear(const FVector& To) const;
  FVector Feet() const;
  void Walk(const FVector& Way,float Speed,float D,AField* S);

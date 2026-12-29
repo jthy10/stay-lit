@@ -1486,8 +1486,14 @@ void ARunner::Tick(float Dt){
  FrameSeconds=FMath::FInterpTo(FrameSeconds,Dt,Dt,3);
  // Alone, the whole match stops while the tablet is out: infected, waves, timers and weather.
  if(GetNetMode()==NM_Standalone&&S->District>=0){
-  const bool Stop=S->Phase<3&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11);
+  const bool Stop=S->Phase<3&&((UI&&UI->Toss>=0&&UI->Toss<ULitUI::Smash)||Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11);
   if(Stop!=Frozen){SetTickableWhenPaused(true);UGameplayStatics::SetGamePaused(this,Stop);UE_LOG(LogTemp,Display,TEXT("PAUSE %s at %.2f"),GetWorld()->IsPaused()?TEXT("on"):TEXT("off"),GetWorld()->GetTimeSeconds());}
+ }
+ // The fist goes through the screen as the match starts again; a moment later the wreck lands somewhere.
+ if(UI&&UI->Toss>=0)if(auto F=AGunFX::Get(this)){
+  const float Now_=UI->Toss,Was=Now_-FMath::Min(Dt,.05f);
+  if(Now_>=ULitUI::Smash&&Was<ULitUI::Smash){F->Cue(TEXT("HitGlass0"),1.3f,.92f);F->Cue(TEXT("HitMetal0"),.7f,.7f);Trauma=FMath::Min(1.f,Trauma+.3f);}
+  if(Now_>=1.2f&&Was<1.2f){F->Cue(TEXT("HitMetal1"),.4f,.6f);F->Cue(TEXT("CaseWood0"),.4f,.6f);}
  }
  // Both hands are on the tablet.
  if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11)&&View->GetVisibleFlag())View->SetVisibility(false,true);
@@ -1654,7 +1660,10 @@ void ARunner::Tick(float Dt){
   EyeHeight=FMath::FInterpTo(EyeHeight,26,Dt,5);Eye->SetRelativeLocation(FVector(0,0,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
   Eye->SetWorldRotation(FMath::RInterpTo(Eye->GetComponentRotation(),FRotator(6,PC->GetControlRotation().Yaw,58),Dt,4));
   return;
- }if(!View->GetVisibleFlag())View->SetVisibility(true,true); // passing it on rebuilds every piece of the weapon, changed or not
+ }
+ const bool Handful=UI&&UI->Handful();
+ if(Handful){if(View->GetVisibleFlag())View->SetVisibility(false,true);Back.At=-7;Rise.At=-24;}
+ else if(!View->GetVisibleFlag())View->SetVisibility(true,true); // passing it on rebuilds every piece of the weapon, changed or not
  LootFor=FMath::Max(0.f,LootFor-Dt);
  if(Press(Lit::Key(Lit::Crate))){
   if(Menu==3){Menu=0;return;}
@@ -1710,7 +1719,7 @@ void ARunner::Tick(float Dt){
  float Rate[]={.44f,.39f,.18f,.87f,.137f,.112f};
  LocalDelay-=Dt;SinceShot+=Dt;HitFlash=FMath::Max(0.f,HitFlash-Dt);
  if(HasAuthority()||ReloadTime>0||SinceShot>.45f)Predicted=Clip;
- const bool Trigger=Held(Lit::Key(Lit::Fire))||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11);
+ const bool Trigger=!Handful&&(Held(Lit::Key(Lit::Fire))||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11));
  if(LocalDelay<=0&&(ReloadTime<=0||(Tool==3&&Clip>0))&&(Tool!=4||(Burnt<=0&&HotSeen<.999f))&&Trigger){
   const bool Armed=Tool>=2&&Tool<6,Live=Armed&&Predicted>0;auto F=AGunFX::Get(this);
   Use(1,Aim);LocalDelay=Rate[Tool];
@@ -1722,7 +1731,7 @@ void ARunner::Tick(float Dt){
   else Kick=1;
  }
  const bool Gun=Tool>=2&&Tool<6;
- Zoom=FMath::FInterpTo(Zoom,Gun&&(Held(Lit::Key(Lit::Aiming))||FParse::Param(FCommandLine::Get(),TEXT("TestOptic")))&&ReloadTime<=0?1.f:0.f,Dt,16);
+ Zoom=FMath::FInterpTo(Zoom,Gun&&!Handful&&(Held(Lit::Key(Lit::Aiming))||FParse::Param(FCommandLine::Get(),TEXT("TestOptic")))&&ReloadTime<=0?1.f:0.f,Dt,16);
  const float Rapid=GetVelocity().Size2D();const bool OnGround=GetCharacterMovement()->IsMovingOnGround();
  if(OnGround&&Rapid>60)Gait+=Dt*PI/FMath::Clamp(175.f/Rapid,.28f,.56f);
  const bool Footfall=FMath::FloorToInt(Gait/PI)!=LastFootfall;LastFootfall=FMath::FloorToInt(Gait/PI);

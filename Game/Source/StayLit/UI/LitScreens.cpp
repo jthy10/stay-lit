@@ -431,9 +431,84 @@ private:
  void Place(float K){const float E=1-FMath::Pow(1-K,3.4f),Over=FMath::Sin(K*PI)*K*.05f,Off=1-E-Over;SetRenderTransform(FSlateRenderTransform(FQuat2f(FMath::DegreesToRadians(17*Off)),FVector2f(260*Off,1240*Off)));}
  EActiveTimerReturnType Step(double,float D){Age+=FMath::Min(D,.05f);const float K=FMath::Clamp(Age/.46f,0.f,1.f);Place(K);return K<1?EActiveTimerReturnType::Continue:EActiveTimerReturnType::Stop;}
 };
+// Follows a function of time, for the things held in front of the camera.
+class SLitCarry : public SCompoundWidget {
+public:
+ using FPlace=TFunction<FSlateRenderTransform()>;
+ SLATE_BEGIN_ARGS(SLitCarry){} SLATE_ARGUMENT(FPlace,Place) SLATE_DEFAULT_SLOT(FArguments,Content) SLATE_END_ARGS()
+ void Construct(const FArguments& A){Place=A._Place;ChildSlot[A._Content.Widget];SetVisibility(EVisibility::SelfHitTestInvisible);SetRenderTransformPivot(FVector2D(.5,.56));SetRenderTransform(Place());RegisterActiveTimer(0,FWidgetActiveTimerDelegate::CreateSP(this,&SLitCarry::Step));}
+private:
+ EActiveTimerReturnType Step(double,float){SetRenderTransform(Place());return EActiveTimerReturnType::Continue;}
+ FPlace Place;
+};
+static float Tossed(){auto U=UI();return U?U->Toss:-1;}
+static float Part01(float X,float A,float B){X=FMath::Clamp((X-A)/(B-A),0.f,1.f);return X*X*(3-2*X);}
+static FSlateRenderTransform Pose(float Size,float Degrees,FVector2f At){return FSlateRenderTransform(FScale2f(Size)).Concatenate(FSlateRenderTransform(FQuat2f(FMath::DegreesToRadians(Degrees)))).Concatenate(FSlateRenderTransform(At));}
+constexpr float LetGo=.74f;
+// Breathing while it is held, a knock when the fist lands, then a swing back and away over the left shoulder.
+static FSlateRenderTransform HoldCase(float X){
+ if(Calm())return FSlateRenderTransform();
+ const float C=float(FMath::Fmod(Now(),3600.));FVector2f At(FMath::Sin(C*.9f)*2.6f,FMath::Sin(C*1.7f)*3.4f);float Size=1.007f,Turn=0; // a touch large, so the gloves always reach past the edges of the screen
+
+ if(X>=0){
+  Turn-=1.6f*Part01(X,0,.2f)*(1-Part01(X,.45f,.6f));At+=FVector2f(-14,-10)*Part01(X,0,.2f)*(1-Part01(X,.45f,.6f));
+  const float U=X-ULitUI::Smash;if(U>=0){const float K=FMath::Exp(-9*U)*FMath::Cos(U*38);At+=FVector2f(-26,38)*K;Turn-=2.6f*K;Size-=.055f*K;}
+  const float Back=Part01(X,.5f,.62f);At+=FVector2f(26,80)*Back;Turn+=2.5f*Back;Size+=.06f*Back;
+  const float Go=FMath::Max(0.f,X-.62f);At+=FVector2f(-3900*Go,-1500*Go+4300*Go*Go);Turn-=430*Go;Size*=FMath::Max(.12f,1-1.5f*Go);
+ }
+ return Pose(Size,Turn,At);
+}
+// Where the fist lands, on the screen of the tablet.
+static const FVector2D PunchAt(768,408);
+struct FCracks {TArray<TArray<FVector2f>> Lines;TArray<float> Weight;};
+static const FCracks& Cracks(){
+ static const FCracks Made=[]{
+  FCracks C;FRandomStream R(7031);constexpr int32 Rays=19,Knots=7;const FVector2f Mid(PunchAt);TArray<FVector2f> Ray[Rays];
+  for(int32 i=0;i<Rays;i++){
+   float A=(i+R.FRandRange(-.32f,.32f))*2*PI/Rays,Out=0;FVector2f P=Mid;Ray[i].Add(P);
+   for(int32 k=0;k<Knots;k++){Out=18*FMath::Pow(1.95f,k)*R.FRandRange(.85f,1.15f);A+=R.FRandRange(-.07f,.07f);P=Mid+FVector2f(FMath::Cos(A),FMath::Sin(A))*Out;Ray[i].Add(P);}
+   C.Lines.Add(Ray[i]);C.Weight.Add(R.FRandRange(1.4f,3.2f));
+   if(R.FRand()<.6f){const FVector2f From=Ray[i][5];const float B=A+R.FRandRange(-.7f,.7f);C.Lines.Add({From,From+FVector2f(FMath::Cos(B),FMath::Sin(B))*R.FRandRange(120.f,420.f)});C.Weight.Add(1.2f);}
+  }
+  for(int32 k=1;k<Knots-1;k++)for(int32 i=0;i<Rays;i++)if(R.FRand()<(k<4?.86f:.5f)){C.Lines.Add({Ray[i][k],(Ray[i][k]+Ray[(i+1)%Rays][k])*.5f+(Mid-Ray[i][k])*R.FRandRange(0.f,.1f),Ray[(i+1)%Rays][k]});C.Weight.Add(k<3?2.2f:1.3f);}
+  return C;
+ }();
+ return Made;
+}
+static void DrawBroken(const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
+ const float U=Tossed()-ULitUI::Smash;if(Tossed()<0||U<0)return;const FVector2D S(G.GetLocalSize());const auto& B=Brush();
+ // The picture jumps, comes back torn, and dies.
+ const float Dead=U<.05f?.25f:U<.09f?.95f:U<.13f?.35f:U<.18f?.97f:U<.21f?.6f:.985f;
+ Box(O,L,G,B.White,FVector2D::ZeroVector,S,Fade(FLinearColor(.0012f,.0016f,.002f),Dead*A));
+ if(U<.24f){FRandomStream R(int32(U*45)+3);for(int32 i=0;i<9;i++){const float H=R.FRandRange(3.f,34.f);Box(O,L+1,G,B.White,FVector2D(R.FRandRange(-200.f,500.f),R.FRand()*S.Y),FVector2D(R.FRandRange(400.f,1500.f),H),Fade(i%3?Teal():FLinearColor::White,R.FRandRange(.05f,.4f)*A));}}
+ const auto& C=Cracks();const float Reach=FMath::Clamp(U/.05f,0.f,1.f);const FVector2f Mid(PunchAt);
+ for(int32 i=0;i<C.Lines.Num();i++){
+  TArray<FVector2f> P=C.Lines[i];if(Reach<1)for(auto& Q:P)Q=Mid+(Q-Mid)*Reach;TArray<FVector2f> Low=P;for(auto& Q:Low)Q+=FVector2f(1.6f,2.2f);
+  FSlateDrawElement::MakeLines(O,L+2,G.ToPaintGeometry(),MoveTemp(Low),ESlateDrawEffect::None,FLinearColor(0,0,0,.8f*A),true,C.Weight[i]+1.4f);
+  FSlateDrawElement::MakeLines(O,L+3,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,FLinearColor(.62f,.74f,.78f,.72f*A),true,C.Weight[i]);
+ }
+ Box(O,L+4,G,B.Round,PunchAt-FVector2D(95,95),FVector2D(190,190),FLinearColor(.75f,.85f,.88f,.34f*A));
+ if(U<.12f)Box(O,L+4,G,B.Round,PunchAt-FVector2D(620,620),FVector2D(1240,1240),FLinearColor(.7f,.95f,1.f,.8f*(1-U/.12f)*A));
+}
+// The fist, and the glass it knocks loose. Not part of the tablet, so neither follows its swing.
+static void DrawPunch(const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
+ const float X=Tossed();if(X<0)return;const FVector2D Hit=PunchAt+GlassAt;const float U=X-ULitUI::Smash;
+ if(const auto Fist=Picture(TEXT("UI/tablet_fist.png")))if(X>.05f&&X<.62f){
+  const FVector2D Low(1950,1750),Cocked(1560,960);const float Wind=Part01(X,.05f,.2f),Drive=FMath::Pow(FMath::Clamp((X-.2f)/(ULitUI::Smash-.2f),0.f,1.f),1.8f),Home=Part01(X,.38f,.6f);
+  FVector2D At=FMath::Lerp(FMath::Lerp(Low,Cocked,double(Wind)),Hit,double(Drive));float Size=FMath::Lerp(1.95f,1.15f,Drive);
+  if(U>0)At+=FVector2D(-10,16)*FMath::Exp(-16*U)*FMath::Cos(U*46);At=FMath::Lerp(At,Low,double(Home));Size=FMath::Lerp(Size,1.7f,Home);
+  Box(O,L+1,G,Fist,At-FVector2D(420,380)*Size,FVector2D(1000,1000)*Size,Fade(FLinearColor::White,A));
+ }
+ if(U<0)return;FRandomStream R(911);
+ for(int32 i=0;i<46;i++){
+  const float Way=R.FRandRange(0.f,2*PI),Speed=R.FRandRange(260.f,1500.f),Long=R.FRandRange(9.f,46.f),Thin=Long*R.FRandRange(.25f,.7f),Spin=R.FRandRange(-14.f,14.f),Life=R.FRandRange(.4f,.9f),Tone=R.FRandRange(.25f,.9f);if(U>Life)continue;
+  const FVector2f At=FVector2f(Hit)+FVector2f(FMath::Cos(Way)*Speed*U,FMath::Sin(Way)*Speed*U-260*U+1500*U*U);const float Grow=1+1.1f*U,Glint=.55f+.45f*FMath::Sin(U*Spin*2+i);
+  FSlateDrawElement::MakeRotatedBox(O,L+2,G.ToPaintGeometry(FVector2f(Long,Thin)*Grow,FSlateLayoutTransform(At-FVector2f(Long,Thin)*.5f*Grow)),Brush().White,ESlateDrawEffect::None,Way+Spin*U,TOptional<FVector2f>(),FSlateDrawElement::RelativeToElement,FLinearColor(.45f*Tone,.6f*Tone,.66f*Tone,(.35f+.6f*Glint)*(1-FMath::Square(U/Life))*A));
+ }
+}
 TSharedRef<SWidget> Tablet(TSharedRef<SWidget> Page_,bool Fresh){
  if(Fresh)if(auto U=UI())U->Sound(TEXT("MenuSelect"),1.2f,.7f);
- const auto Awake=[Fresh]{return !Fresh||Calm()?1.f:FMath::Clamp((Since()-.34f)/.22f,0.f,1.f);};
+ const auto Awake=[Fresh]{return !Fresh||Calm()||Tossed()>=0?1.f:FMath::Clamp((Since()-.34f)/.22f,0.f,1.f);};
  auto Glass=SNew(SOverlay)
   +OS[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
    const FVector2D S(G.GetLocalSize());const auto& B=Brush();Box(O,L,G,B.White,FVector2D::ZeroVector,S,Fade(FLinearColor(.0026f,.0042f,.0048f),A));
@@ -454,16 +529,29 @@ TSharedRef<SWidget> Tablet(TSharedRef<SWidget> Page_,bool Fresh){
  auto Unit=SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
   +OS.Padding(FMargin(GlassAt.X,GlassAt.Y,1920-GlassAt.X-GlassSize.X,1080-GlassAt.Y-GlassSize.Y))[SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)[SNew(SOverlay)
    +OS[SNew(SImage).Image(Brush().White).ColorAndOpacity(FLinearColor(.002f,.002f,.002f))]
-   +OS[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).Padding(0).ColorAndOpacity_Lambda([Awake]{return FLinearColor(1,1,1,Awake());})[SNew(SDPIScaler).DPIScale(float(GlassSize.X/1920))[Glass]]]]]
+   +OS[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).Padding(0).ColorAndOpacity_Lambda([Awake]{return FLinearColor(1,1,1,Awake());})[SNew(SDPIScaler).DPIScale(float(GlassSize.X/1920))[Glass]]]
+   +OS[SNew(SLitDraw).Paint(&DrawBroken)]]]
   +OS.Padding(0,0,0,-180)[SNew(SLitPicture).Image(Frame).Cover(false)];
  // Two small lights on the case.
- Unit->AddSlot()[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const float K=Calm()?1.f:.6f+.4f*FMath::Sin(float(FMath::Fmod(Now(),600.))*2.2f);const FLinearColor C=Solo(Me())?Teal():Ember();Box(O,L,G,Brush().Round,FVector2D(1690,146),FVector2D(26,26),Fade(C,.55f*K*A));Box(O,L+1,G,Brush().Round,FVector2D(1698,154),FVector2D(10,10),Fade(Mix(C,FLinearColor::White,.4f),A));})];
- TSharedRef<SWidget> Up=Fresh?StaticCastSharedRef<SWidget>(SNew(SLitRise)[Unit]):StaticCastSharedRef<SWidget>(Unit);
- const auto Dark=[Fresh]{return !Fresh||Calm()?1.f:FMath::Clamp(Since()/.3f,0.f,1.f);};
+ Unit->AddSlot()[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const float K=Calm()?1.f:.6f+.4f*FMath::Sin(float(FMath::Fmod(Now(),600.))*2.2f);if(Tossed()>ULitUI::Smash+.1f)return;const FLinearColor C=Solo(Me())?Teal():Ember();Box(O,L,G,Brush().Round,FVector2D(1690,146),FVector2D(26,26),Fade(C,.55f*K*A));Box(O,L+1,G,Brush().Round,FVector2D(1698,154),FVector2D(10,10),Fade(Mix(C,FLinearColor::White,.4f),A));})];
+ // Both gloves are on it. The right one drew it from the pocket, so it rides along; the left one comes
+ // up to meet it, and is the one that throws it away.
+ const auto Glove=[](const TCHAR* File)->TSharedRef<SWidget>{return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)+OS.Padding(0,0,0,-180)[SNew(SLitPicture).Image(Picture(File)).Cover(false)];};
+ auto Carried=SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+  +OS[SNew(SLitCarry).Place([]{return HoldCase(Tossed());})[Unit]]
+  +OS[SNew(SLitCarry).Place([]{const float X=Tossed();const auto At=HoldCase(FMath::Min(X,.3f));return X<0?At:At.Concatenate(FSlateRenderTransform(FVector2f(420,900)*Part01(X,.02f,.17f)));})[Glove(TEXT("UI/tablet_right.png"))]];
+ TSharedRef<SWidget> Raised=Fresh?StaticCastSharedRef<SWidget>(SNew(SLitRise)[Carried]):StaticCastSharedRef<SWidget>(Carried);
+ auto Up=SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+  +OS[Raised]
+  +OS[SNew(SLitCarry).Place([Fresh]{
+   const float X=Tossed();if(X>LetGo)return HoldCase(LetGo).Concatenate(FSlateRenderTransform(FVector2f(-900,1500)*Part01(X,LetGo,LetGo+.28f)));
+   const float Come=!Fresh||Calm()||X>=0?0.f:1-Part01(Since(),.24f,.5f);return HoldCase(X).Concatenate(FSlateRenderTransform(FVector2f(-420,820)*Come));})[Glove(TEXT("UI/tablet_left.png"))]]
+  +OS[SNew(SLitDraw).Paint(&DrawPunch)];
+ const auto Dark=[Fresh]{if(Tossed()>=0)return 1-Part01(Tossed(),ULitUI::Smash,.7f);return !Fresh||Calm()?1.f:FMath::Clamp(Since()/.3f,0.f,1.f);};
  return SNew(SOverlay)
   +OS[SNew(SBorder).BorderImage(Brush().White).BorderBackgroundColor(TAttribute<FSlateColor>::CreateLambda([Dark]{return FSlateColor(Fade(Ink(),.46f*Dark()));})).OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})]
   +OS[SNew(SBackgroundBlur).Visibility(EVisibility::HitTestInvisible).BlurStrength_Lambda([Dark]{return 7*Dark();})]
-  +OS[SNew(SImage).Image(Brush().Vignette).ColorAndOpacity(FLinearColor(0,0,0,.7f)).Visibility(EVisibility::HitTestInvisible)]
+  +OS[SNew(SImage).Image(Brush().Vignette).ColorAndOpacity_Lambda([Dark]{return FLinearColor(0,0,0,.7f*(Tossed()>=0?Dark():1.f));}).Visibility(EVisibility::HitTestInvisible)]
   +OS[Up];
 }
 // The whole district with its areas named, north at the top.

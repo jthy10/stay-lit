@@ -205,6 +205,12 @@ MiniMap.inl draws one sheet for each floor from the walkable boxes on a worker t
 
 Esc opens the tablet, drawn by Tablet() in LitScreens.cpp around UI/tablet.png. Pipeline/Menus/tablet.py renders that picture in Blender (scale 1.5); its Glass numbers must match GlassAt and GlassSize. With nobody else in the match (Lit::Solo) the world is really paused, and only the player still ticks, for the menu.
 
+## Stuck infected v0.24.0
+
+AHollow::Watch() in Infected.cpp checks each hunting infected twice a second on the server. No ground covered, or ten seconds without getting nearer along the route, starts a timer: at 2.5 s a nudge, 5 s a hop to clear floor nearby, 9 s a move out of sight, 16 s a move even while seen. If none of that works it is withdrawn and the wave sends the same kind again with the same health. Time runs at a quarter speed while it queues behind others.
+
+Every step is logged as STUCK or UNSTUCK and added to Saved/Stuck/<district>.csv (time, wave, map, position, kind, mood, event, stage; up to 1 MB per district). STUCK SUMMARY lists the worst spots when the match closes or restarts.
+
 ## Achievements v0.23.0
 
 Feats.inl holds the list and the rules, UI/LitFeats.h what the screens may read, and UI/FeatScreens.inl and UI/FeatHud.inl the page, the pop-up and the callouts. The server tells each player what happened; the player's own game counts it and saves to Saved/Achievements.txt. Never rename an Id: it is the key in that file.
