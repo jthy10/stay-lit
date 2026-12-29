@@ -85,6 +85,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Misc/FileHelper.h"
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl,StayLit,"StayLit");
+static void Pickaxe(AField* Set,USceneComponent* Root,const FTransform& At); // UI/MenuStage.inl
 namespace Night {
 static FVector Gen(0,0,100), Bench(-200,400,100);
 // Weapon slots in the order of the number keys: pickaxe, pistol, shotgun, rifle, Arc Reel.
@@ -381,6 +382,12 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
  auto Vec=[&](){float x=Real(),y=Real(),z=Real();return FVector(x,y,z);};
  auto Color=[&](){uint8 c[4];R.Serialize(c,4);return FColor(c[0],c[1],c[2],255);};
  const auto Field=Root->GetWorld()->GetGameState<AField>();
+ // The pickaxe is held point first, ready to swing. Your own leans into it and is smaller so it does not fill the view.
+ if(Field&&(Name==TEXT("Hand0")||Name==TEXT("Carry0"))){
+  const bool Own=Name==TEXT("Hand0");const float Size=Own?Tune(TEXT("PickSize="),.68f):.87f;
+  const FQuat Turn=FQuat(FRotator(Own?-Tune(TEXT("PickLean="),22):0,0,0))*FQuat(FRotator(0,Own?Tune(TEXT("PickYaw="),163):180,0));
+  ::Pickaxe(Field,Root,FTransform(Turn,FVector(0,0,9),FVector(Size)));return;
+ }
  const bool Blackwood=Name==TEXT("Map6")||(Name.StartsWith(TEXT("Dead"))&&Field&&Field->District==6);
  // The outlying districts are built from the kit; only the supply crate is read.
  const bool Machines=Name.StartsWith(TEXT("Map"))&&Name!=TEXT("Map6");
@@ -1366,7 +1373,7 @@ void ARunner::Tick(float Dt){
    if(Carry&&Life>0){
     auto Upper=Bones[5+n*4];auto Lower=Bones[6+n*4];
     FVector Start=Upper->GetComponentLocation();
-    FVector Grip=Carry->GetComponentTransform().TransformPosition(FVector(n?0:Tool==2?3:12,n?2:-3,-4));
+    FVector Grip=Carry->GetComponentTransform().TransformPosition(FVector(n||Tool==0?0:Tool==2?3:12,n?2:-3,Tool==0&&!n?-13:-4));
     FVector Axis=(Grip-Start).GetSafeNormal();
     FVector Out=Body->GetComponentTransform().TransformVectorNoScale(FVector(-.2,n?.55:-.55,-1));
     FVector Side=(Out-Axis*FVector::DotProduct(Out,Axis)).GetSafeNormal();
