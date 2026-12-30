@@ -13,6 +13,14 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Harrow Street fixes · v0.26.1
+
+- **Clear tracks.** The fallen ceiling, the stairs and the mine cart no longer stand on the rails. Climb back to the platform by a ladder or by jumping at the edge.
+- **The train sits at the platform** with only a narrow dark gap between them.
+- **The flatbed wagon can be climbed.** Jump on and stand on the boards or the timber.
+- **Signs and walls.** The lettering on a crooked sign tilts with it, and no post runs through a station name, poster or map.
+- **Covered bodies lie still.** Their sheets no longer move as if there were wind.
+
 ## Harrow Street · v0.26.0
 
 A fourth map: an abandoned subway terminal, with a train standing at the platform and no way back up to the street.

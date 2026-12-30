@@ -109,7 +109,7 @@ struct FMetroVault:FMetroTunnels {
   for(int i=0;i<13;i++){const float U=R.FRand();Box(i%3?TConcrete:TAsphalt,FVector(VaultW+150-200*U,VaultS+80+R.FRandRange(0,560),Bed+330*U+10),FVector(R.FRandRange(70,190),R.FRandRange(60,140),R.FRandRange(16,34)),Shade(Dry,.6f),200,FRotator(R.FRandRange(10,46),R.FRandRange(-40,40),R.FRandRange(-20,20)));}
   for(int i=0;i<6;i++){const FVector P(VaultW+60,VaultS+100+i*96,Bed+R.FRandRange(120,250));Tube(TRust,P,P+FVector(R.FRandRange(60,150),R.FRandRange(-30,30),R.FRandRange(-40,40)),2,1.6f,5,Rusty,false);}
   Entry(FVector(-2480,-2925,Bed));Entry(FVector(640,-2925,Bed));Check(FVector(-1900,-2925,Bed));Check(FVector(500,-2925,Bed));
-  {FTurn W(*this,FVector(-300,VaultS,Bed),180);Words(FVector(0,-4,64),TEXT("DO NOT CROSS THE LIVE RAIL"),24,FColor(150,40,30));Grime(GArt+ARun,420,150,150,150,Gore,3);Grime(GArt+AHands,-900,170,170,150,FColor(18,17,15),3);}
+  {FTurn W(*this,FVector(-300,VaultS,Bed),180);Words(FVector(25,-4,64),TEXT("DO NOT CROSS THE LIVE RAIL"),24,FColor(150,40,30));Grime(GArt+ARun,420,150,150,150,Gore,3);Grime(GArt+AHands,-900,170,170,150,FColor(18,17,15),3);}
   for(float X:{-2125.f,-325.f}){FTurn W(*this,FVector(X,VaultS,60),180);LoopTablet(FVector(0,-4,20),1.1f);} // mid-bay, clear of the ribs
  }
  // The heap under the broken skylight. What is drawn and what is walked on come from the same slopes.
@@ -166,7 +166,7 @@ struct FMetroVault:FMetroTunnels {
   for(int k:{1,6}){const float X=VaultW+k*LoopBay+1;FTurn T(*this,FVector(X,LoopY,0),k==1?90:-90);Drape(TCloth,14,6,[&](int i,int j){const double U=double(i)/14-.5,V=double(j)/6;return FVector(U*520,-26+7*FMath::Sin(U*17+V*2),Spring+LoopRise-150-46*(1-4*U*U)+V*84);},FColor(96,30,26),200);Drape(TCloth,14,6,[&](int i,int j){const double U=.5-double(i)/14,V=double(j)/6;return FVector(U*520,-25+7*FMath::Sin(U*17+V*2),Spring+LoopRise-150-46*(1-4*U*U)+V*84);},FColor(70,22,20),200);
    Words(FVector(0,-36,Spring+LoopRise-150),TEXT("CITY LOOP  1904"),40,FColor(206,180,120));for(int e:{-1,1})Tube(TDark,FVector(e*258,-26,Spring+LoopRise-68),FVector(e*250,-10,Spring+LoopRise-34),1,1,4,FColor(40,34,26),false);}
   // The dead, laid out in a row by people who still had time for it.
-  for(int i=0;i<6;i++)if(i!=3)Shroud(FVector(-1990+i*88,-2085,0),R.FRandRange(-6,6));LoopLantern(FVector(-1726,-1985,0),2100,2);{FTurn W(*this,FVector(-1850,VaultN,0),0);Words(FVector(0,-5,178),TEXT("SIX FROM THE LAST TRAIN"),17,FColor(38,30,24),0,SFresh);}
+  for(int i=0;i<6;i++)if(i!=3)Shroud(FVector(-1990+i*88,-2085,0),R.FRandRange(-6,6));LoopLantern(FVector(-1726,-1985,0),2100,2);{FTurn W(*this,FVector(-1675,VaultN,0),0);Words(FVector(0,-5,178),TEXT("SIX FROM THE LAST TRAIN"),17,FColor(38,30,24),0,SFresh);}
   Prop(TEXT("trolley"),FVector(-150,-2420,0),14,1,Worn());Model(TEXT("suitcase"),FVector(-160,-2424,48),30,1,Worn());Model(TEXT("suitcase_b"),FVector(-60,-2330,0),80,1,Worn(),FRotator(0,0,90));
   // The camp at the dead end of the platform: the lamps here were kept lit longest.
   {FTurn T(*this,FVector(690,-2100,0),90);Tent();}{FTurn T(*this,FVector(690,-2350,0),0);Prop(TEXT("crate_a"),FVector(40,50,0),4,1.1f,Worn(),TEXT("Wood"));LoopLantern(FVector(40,50,39),3400,1);Model(TEXT("chair"),FVector(-40,-30,0),150,1,Worn());Model(TEXT("boombox"),FVector(66,50,39),200,.5f,Worn());}

@@ -827,6 +827,7 @@ struct FMapBuilder {
    auto Solid=Bakery(Field->District).Find(Name,Pair.Value,Pair.Key);auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Solid?Solid:Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);if(Cull>0)H->SetCullDistances(Cull*.8f,Cull);H->SetCastShadow(Shadow);H->RegisterComponent();H->AddInstances(Where,false);}
  }
  // A draped surface: Nu by Nv cells of P(u,v), smoothly lit. Flat parts take the second look.
+ // Cloth blows about where its V coordinate is above zero, so draped cloth is moved well below that and lies still; loose ends are Sheets.
  void Drape(int M,int Nu,int Nv,TFunctionRef<FVector(int,int)> P,FColor C,float Tile,int Top=-1,FColor Ct=FColor::White,float Flat=.70f){
   if(Blind)return;
   TArray<FVector> G;TArray<float> Sh;G.Reserve((Nu+1)*(Nv+1));for(int j=0;j<=Nv;j++)for(int i=0;i<=Nu;i++)G.Add(F.TransformPosition(P(i,j)));
@@ -837,7 +838,7 @@ struct FMapBuilder {
    const bool Cap=Top>=0&&N.Z>Flat;const FVector U=FMath::Abs(N.Z)>.72?FVector::ForwardVector:FMath::Abs(N.X)>FMath::Abs(N.Y)?FVector::RightVector:FVector::ForwardVector,W=FMath::Abs(N.Z)>.72?FVector::RightVector:FVector::UpVector;
    if(Spared(Cap?Top:M,(V[0]+V[2])*.5))continue;
    FBatch& O=Bin(Cap?Top:M,(V[0]+V[2])*.5);const int S=O.P.Num();const FVector Ns[4]={Nor(i,j),Nor(i+1,j),Nor(i+1,j+1),Nor(i,j+1)};
-   for(int q=0;q<4;q++){O.P.Add(V[q]);O.N.Add((M==TSnow||M==TAsh?Ns[q]:Ns[q]*.8+N*.2).GetSafeNormal());O.C.Add(Mix(Cap?Ct:C,float(.94+.22*Rough(V[q].X+V[q].Z,V[q].Y-V[q].Z,520))));O.UV.Add(FVector2D((V[q]|U)/Tile,-(V[q]|W)/Tile));}if(FVector::DistSquared(V[0],V[2])>FVector::DistSquared(V[1],V[3]))O.I.Append({S,S+3,S+1,S+1,S+3,S+2});else O.I.Append({S,S+2,S+1,S,S+3,S+2});Vertices+=4;
+   for(int q=0;q<4;q++){O.P.Add(V[q]);O.N.Add((M==TSnow||M==TAsh?Ns[q]:Ns[q]*.8+N*.2).GetSafeNormal());O.C.Add(Mix(Cap?Ct:C,float(.94+.22*Rough(V[q].X+V[q].Z,V[q].Y-V[q].Z,520))));O.UV.Add(FVector2D((V[q]|U)/Tile,-(V[q]|W)/Tile-(M==TCloth&&!Cap?200:0)));}if(FVector::DistSquared(V[0],V[2])>FVector::DistSquared(V[1],V[3]))O.I.Append({S,S+3,S+1,S+1,S+3,S+2});else O.I.Append({S,S+2,S+1,S,S+3,S+2});Vertices+=4;
   }
  }
  static float Rough(double X,double Y,double Scale){return FMath::PerlinNoise2D(FVector2D(X/Scale+31.7,Y/Scale+7.3));}

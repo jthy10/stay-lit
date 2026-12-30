@@ -8,7 +8,7 @@ struct FMetroBase:FMapBuilder {
  // ceiling, and the ceiling and roof of a train car.
  static constexpr float Bed=-120,RailTop=-106,Lid=460,Mezz=500,MezzLid=820,HallLid=700,CarIn=225,CarTop=255;
  // The station box, and the platform edges in it from south to north.
- static constexpr float West=-3300,East=3300,South=-1276,SouthEdge=-676,IsleS=-350,IsleN=750,NorthEdge=1600,North=2150;
+ static constexpr float West=-3300,East=3300,South=-1276,SouthEdge=-686,IsleS=-340,IsleN=750,NorthEdge=1600,North=2150;
  static constexpr float TrackA=-513,TrackB=950,TrackC=1400,MidWall=1175;
  // The mezzanine over the platforms, the concourse behind the buffers, how far the tunnels go.
  static constexpr float MezzW=-2700,MezzE=2600,HallW=-4700,TailW=-5600,TunnelE=5600,JunctionW=4600;

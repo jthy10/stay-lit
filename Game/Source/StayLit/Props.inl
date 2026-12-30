@@ -37,7 +37,7 @@
  enum ELetters{SPaint,SFresh,SLit};
  void Words(FVector P,const FString& Text,float Size,FColor C,float Yaw=0,int Look=SPaint){
   if(Blind||Baking()||Far(F.TransformPosition(P)))return;
-  auto L=Part<UTextRenderComponent>(Root,F.TransformPosition(P));L->SetRelativeRotation(FRotator(0,F.Rotator().Yaw-90+Yaw,0));
+  auto L=Part<UTextRenderComponent>(Root,F.TransformPosition(P));L->SetRelativeRotation(F.GetRotation()*FRotator(0,Yaw-90,0).Quaternion());
   if(auto M=LoadObject<UMaterialInterface>(nullptr,Look==SLit?TEXT("/Game/Night/Props/M_LetteringLit.M_LetteringLit"):TEXT("/Game/Night/Props/M_Lettering.M_Lettering"),nullptr,LOAD_NoWarn)){
    if(Look==SFresh){auto D=UMaterialInstanceDynamic::Create(M,Field);D->SetScalarParameterValue(TEXT("Age"),.18f);M=D;}L->SetTextMaterial(M);}
   L->SetHorizontalAlignment(EHTA_Center);L->SetVerticalAlignment(EVRTA_TextCenter);L->SetWorldSize(Size);L->SetTextRenderColor(C);L->SetText(FText::FromString(Text));L->SetCullDistance(5200);L->SetCastShadow(false);
@@ -129,7 +129,7 @@
   FTurn T(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);const FColor C=Shade(FColor(128,122,108),.6f);const float Seed=R.FRandRange(0,500);
   Drape(TCloth,10,26,[&](int i,int j){const double V=-96+j*7.6,U=(i/10.-.5)*2;auto Bump=[&](double At,double Wide,double Hi){return Hi*FMath::Exp(-FMath::Square((V-At)/Wide));};
    const double H=Bump(-76,17,20)+Bump(-38,26,24)+Bump(-2,22,19)+Bump(40,30,16)+Bump(80,14,18)+3,W=20+Bump(-42,20,13)+Bump(0,26,10)+Bump(60,30,2)+4*Rough(j*22+Seed,U*40,50);const double S=FMath::Max(0.,1-U*U);
-   return FVector(-U*(W+10),V,FMath::Max(.6,H*FMath::Pow(S,.62)+2.2*Rough(U*60+Seed,V*1.6,26)*S));},C,110);
+   return FVector(-U*(W+10),V,FMath::Max(2.2,H*FMath::Pow(S,.62)+2.2*Rough(U*60+Seed,V*1.6,26)*S));},C,110);
   Stain(GBlood,FVector(R.FRandRange(-12,12),-20,1),150,170,R.FRandRange(0,360),Gore);
  }
  // ---- vehicles you can climb into ----------------------------------------------------------
