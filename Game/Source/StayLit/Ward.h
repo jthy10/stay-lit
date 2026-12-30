@@ -299,8 +299,12 @@ public:
  bool Joining=false,Travelled=false,Host=false;
  int32 Menu=0,Shown=-1,Choice=0,Sensitivity=325,AimPercent=75;
  bool MouseReady=false,WaitRelease=false,OptionsReady=false,Invert=false;
- UPROPERTY() TArray<TObjectPtr<USceneComponent>> Bones;
- float Pace=0;
+ // The body everyone else sees, see Survivor.inl. Figure is one of Night::LookCount, or 255 until its player has said.
+ UPROPERTY(Replicated) uint8 Figure=255;
+ UFUNCTION(Server,Reliable) void SetFigure(uint8 Which);
+ UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Suit;
+ struct FGuise {int32 Shown=-1,Shots=-1;float Ask=0,Hip=0,Low=0,Drop=0,Load=0,Kick=0,Fired=9,Life=0;bool Back=false,Turning=false,Set=false,Moved=false;};FGuise Guise;
+ void Embody(float D);void SurvivorStudy(float Time);
  float SmoothReload=0,Step=0,Zoom=0,Kick=0,Cool=0,LocalDelay=0,DamageTime=0,SwayX=0,SwayY=0;
  int32 LastHealth=100;
  bool bRangeSpawned=false,bObserved=false;

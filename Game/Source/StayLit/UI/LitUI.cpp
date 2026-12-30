@@ -5,6 +5,7 @@
 #include "MenuStage.h"
 #include "../Ward.h"
 #include "../LobbyLink.h"
+#include "EngineUtils.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -48,7 +49,7 @@ ULitUI::EScreen ULitUI::Pick(ARunner* P,AField* S) const{
  if(S->District<0){
   if(Link&&Link->Travelled)return Loading;
   if(P->GetNetMode()==NM_Client||P->Menu==6)return Room;
-  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;}
+  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;case 13:return Survivor;}
   return Main;
  }
  if(S->Phase>=3)return Results;
@@ -121,11 +122,12 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(auto Now=Stage.Get()){
   if(PC->GetViewTarget()!=Now)PC->SetViewTarget(Now);
-  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career?AMenuStage::Clear:AMenuStage::Camp);
+  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Survivor?AMenuStage::Mirror:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career?AMenuStage::Clear:AMenuStage::Camp);
   if(Screen==Loadout)Now->Exhibit(Item);
   TArray<AMenuStage::FMate> Who;
-  if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready});
-  else if(Screen==Room){const int32 N=S->PlayerArray.Num();for(int32 i=0;i<2;i++)Who.Add({i<N,i<N});}
+  if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready,Link->Seats.IsValidIndex(i)&&Link->Seats[i].You?Prefs().Look:-1});
+  else if(Screen==Room){const int32 N=S->PlayerArray.Num();TArray<ARunner*> All;for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(R->GetPlayerState()||*R==P)All.Add(*R);All.Sort([P](const ARunner& A,const ARunner& B){return &A==P&&&B!=P;}); // the order the name plates use
+   for(int32 i=0;i<2;i++)Who.Add({i<N,i<N,!All.IsValidIndex(i)?-1:All[i]==P?Prefs().Look:All[i]->Figure<Night::LookCount?int32(All[i]->Figure):-1});}
   if(Who.Num())Now->Muster(Who);
  }
 }
