@@ -19,7 +19,7 @@ public:
  virtual void Tick(float D) override;
  void Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,bool Indoor);
  void Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVector& Carried);
- void Wisp(const FVector& Muzzle,float Strength);
+ void Wisp(const FVector& Muzzle,float Strength); void Blaze(const FVector& Body);void Jolt(const FVector& From,const FVector& To); // someone on fire; an arc between two bodies
  void Steam(const FVector& Vent,const FVector& Way,float Strength);
  void Trace(const FVector& From,const FVector& To,int32 Tool);
  void Strike(const FVector& Point,const FVector& Normal,const FVector& Way,ESurface Surface,bool Quiet=false);

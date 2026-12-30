@@ -16,7 +16,7 @@ FString ModeNote(bool Endless);
 FString DifficultyName(int32 D);
 FString DifficultyNote(int32 D);
 struct FDeal {FString Name,Note,Tag;int32 Price=0;bool Open=false,Owned=false;};
-constexpr int32 Deals=7;
+constexpr int32 Deals=16; // 0-6 guns and health, 7-11 perks, 12-15 gun upgrades
 FDeal Deal(const ARunner* P,int32 Which);
 bool AtDepot(const ARunner* P);        // shopping at the cheaper crate
 int32 ListPrice(int32 Which);           // what a fresh survivor pays; 0 if it starts with them

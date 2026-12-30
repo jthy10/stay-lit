@@ -135,6 +135,16 @@ void AGunFX::Steam(const FVector& Vent,const FVector& Way,float Strength){
  FMote M;M.P=Vent;M.V=Way*Any(38,85)*(.4f+.6f*Strength)+FVector(0,0,Any(10,26));M.Life=Any(.45f,.95f);M.Size=Any(.8f,1.6f);M.Grow=Any(9,17);M.Drag=2.6f;M.Turn=Any(0,360);M.Spin=Any(-70,70);M.Seed=Any(0,1);M.C=FColor(196,202,208,uint8(40+70*FMath::Clamp(Strength,0.f,1.f)));Emit(Smoke,M);
  if(FMath::FRand()<.35f*Strength){FMote S;S.P=Vent;S.V=(Way+FMath::VRand()*.6f)*Any(60,260);S.Life=Any(.15f,.4f);S.Size=Any(.12f,.25f);S.Fall=500;S.Drag=1.5f;S.Streak=true;S.C=FColor(255,130,40,230);Emit(Spark,S);}
 }
+void AGunFX::Blaze(const FVector& Body){
+ for(int32 i=0;i<4;i++){FMote M;M.P=Body+FVector(Any(-17,17),Any(-17,17),Any(-52,32));M.V=FVector(Any(-14,14),Any(-14,14),Any(70,150));M.Life=Any(.22f,.42f);M.Size=Any(8,16);M.Grow=Any(-14,6);M.Drag=1.2f;M.Turn=Any(0,360);M.Spin=Any(-120,120);M.Seed=Any(0,1);M.C=FColor(255,uint8(Any(96,150)),34,235);Emit(Flame,M);}
+ for(int32 i=0;i<2;i++){FMote M;M.P=Body+FVector(Any(-15,15),Any(-15,15),Any(-20,40));M.V=FVector(Any(-60,60),Any(-60,60),Any(90,260));M.Life=Any(.3f,.8f);M.Size=Any(.2f,.42f);M.Drag=1.4f;M.Fall=-60;M.Streak=true;M.C=FColor(255,150,50,235);Emit(Spark,M);}
+ if(FMath::FRand()<.4f){FMote M;M.P=Body+FVector(0,0,45);M.V=FVector(Any(-10,10),Any(-10,10),Any(45,80));M.Life=Any(.8f,1.4f);M.Size=6;M.Grow=Any(16,28);M.Drag=1;M.Turn=Any(0,360);M.Spin=Any(-30,30);M.Seed=Any(0,1);M.C=FColor(38,34,32,70);Emit(Smoke,M);}
+}
+void AGunFX::Jolt(const FVector& From,const FVector& To){
+ const FVector Path=To-From;const int32 Steps=FMath::Clamp(int32(Path.Size()/45),3,12);if(Path.SizeSquared()<100)return;
+ for(int32 Pass=0;Pass<2;Pass++){FVector A=From;for(int32 i=1;i<=Steps;i++){const FVector B=From+Path*(double(i)/Steps)+(i<Steps?FMath::VRand()*Any(4,16):FVector::ZeroVector);FMote M;M.P=(A+B)*.5;M.V=(B-A).GetSafeNormal()*.01;M.Life=Any(.07f,.13f);M.Size=Pass?.5f:1.3f;M.Grow=float((B-A).Size())*.5f;M.Streak=true;M.C=Pass?FColor(215,250,255,255):FColor(70,190,255,220);Emit(Spark,M);A=B;}}
+ for(int32 i=0;i<4;i++){FMote M;M.P=To;M.V=FMath::VRand()*Any(100,420);M.Life=Any(.1f,.26f);M.Size=Any(.22f,.42f);M.Drag=2;M.Fall=300;M.Streak=true;M.C=FColor(90,215,255,235);Emit(Spark,M);}
+}
 void AGunFX::Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVector& Carried){
  const int32 i=NextCase++%CaseCount;FCase& C=Cases[i];C=FCase();C.P=Port;C.Age=0;C.Rest=false;C.Shell=Tool==3;
  C.V=Carried+Right*Any(150,235)+FVector(0,0,Any(95,165))+FMath::VRand()*22;C.R=Right.Rotation();C.Spin=FVector(Any(-900,900),Any(500,1300),Any(-700,700));

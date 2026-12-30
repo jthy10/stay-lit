@@ -296,7 +296,7 @@ static TSharedRef<SWidget> RoomPage(){
 }
 
 // ---- loadout
-static const TCHAR* UpgradeIcon(int32 i){static const TCHAR* N[]={TEXT("damage"),TEXT("hands"),TEXT("armor"),TEXT("heal")};return N[FMath::Clamp(i,0,3)];}
+static const TCHAR* UpgradeIcon(int32 i){static const TCHAR* N[]={TEXT("damage"),TEXT("hands"),TEXT("armor"),TEXT("heal"),TEXT("feet"),TEXT("wind"),TEXT("medic"),TEXT("scavenger"),TEXT("pockets"),TEXT("sear"),TEXT("fire"),TEXT("core"),TEXT("arc")};return N[FMath::Clamp(i,0,12)];}
 class SLitTurntable : public SLeafWidget { // drag anywhere in the middle to turn the piece
 public:
  SLATE_BEGIN_ARGS(SLitTurntable){} SLATE_END_ARGS() void Construct(const FArguments&){}
@@ -315,11 +315,13 @@ static TSharedRef<SWidget> LoadoutPage(){
  const auto Pick=[](int32 i){return When([i]{return UI()->Item==i;});};const auto Choose=[](int32 i){return [i]{UI()->Item=i;UI()->Entered=Now();};};
  auto List=VB+VS.Padding(0,0,0,10)[Label(TEXT("WEAPONS"))];
  const auto Row=[&](int32 i,const FString& Name,const FString& Price,const TCHAR* Icon_){
-  return SNew(SBox).WidthOverride(440)[SNew(SOverlay)+OS[Button(0,T(Name.ToUpper()),ELook::Plain,29,FMargin(20,10),Choose(i),true,FText_(),Pick(i),Icon_)]+OS.HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,0,20,0)[Text(T(Price),EFace::Bold,20,FSlateColor(Soft()))]];};
+  return SNew(SBox).WidthOverride(480)[SNew(SOverlay)+OS[Button(0,T(Name.ToUpper()),ELook::Plain,29,FMargin(20,10),Choose(i),true,FText_(),Pick(i),Icon_)]+OS.HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,0,20,0)[Text(T(Price),EFace::Bold,20,FSlateColor(Soft()))]];};
  for(int32 i=0;i<5;i++){const FGun G=Gun(i);List->AddSlot().AutoHeight().Padding(0,0,0,7)[Row(i,G.Name,G.Price?TEXT("$")+Number(G.Price):FString(TEXT("START WITH IT")),nullptr)];}
  List->AddSlot().AutoHeight().Padding(0,16,0,10)[Label(TEXT("CRATE UPGRADES"))];
- static const int32 Order[]={4,5,6,0};for(int32 i=0;i<4;i++){const FDeal D=Deal(nullptr,Order[i]);List->AddSlot().AutoHeight().Padding(0,0,0,7)[Row(5+i,D.Name,TEXT("$")+Number(ListPrice(Order[i])),UpgradeIcon(i))];}
- const auto IsGun=[]{return UI()->Item<5;};const auto G=[]{return Gun(FMath::Clamp(UI()->Item,0,4));};const auto D=[]{return Deal(nullptr,Order[FMath::Clamp(UI()->Item-5,0,3)]);};
+ static const int32 Order[]={4,5,6,0,7,8,9,10,11,12,13,14,15};
+ {auto Left=VB,Right=VB;for(int32 i=0;i<13;i++)(i%2?Right:Left)->AddSlot().AutoHeight().Padding(0,0,0,6)[SNew(SBox).WidthOverride(236)[Button(0,T(Deal(nullptr,Order[i]).Name.ToUpper()),ELook::Plain,20,FMargin(14,8),Choose(5+i),true,FText_(),Pick(5+i),UpgradeIcon(i))]];
+  List->AddSlot().AutoHeight()[HB+HS[Left]+HS.Padding(8,0,0,0)[Right]];}
+ const auto IsGun=[]{return UI()->Item<5;};const auto IsPerk=[]{return UI()->Item>8&&UI()->Item<14;};const auto G=[]{return Gun(FMath::Clamp(UI()->Item,0,4));};const auto D=[]{return Deal(nullptr,Order[FMath::Clamp(UI()->Item-5,0,12)]);};
  auto Stats=VB
   +VS[Bar(TEXT("DAMAGE"),Live([G]{const FGun X=G();return X.Pellets>1?FString::Printf(TEXT("%d x %d"),X.Damage,X.Pellets):FString::FromInt(X.Damage);}),[G]{const FGun X=G();return X.Damage*X.Pellets/168.f;})]
   +VS.Padding(0,16)[Bar(TEXT("RATE OF FIRE"),Live([G]{return FString::Printf(TEXT("%.0f / min"),60/FMath::Max(.01f,G().Rate));}),[G]{return .105f/FMath::Max(.01f,G().Rate);})]
@@ -329,12 +331,12 @@ static TSharedRef<SWidget> LoadoutPage(){
   +VS[Text(Live([=]{return (IsGun()?G().Name:D().Name).ToUpper();}),EFace::Head,58,FSlateColor(Cream()),15,400)]
   +VS.Padding(0,6,0,24)[Text(Live([=]{return IsGun()?G().Note:D().Note;}),EFace::Body,21,FSlateColor(Soft()),0,400)]
   +VS[SNew(SBox).Visibility(Seen(IsGun))[Stats]]
-  +VS.Padding(0,26,0,0)[Text(Live([=]{if(!IsGun())return TEXT("$")+Number(ListPrice(Order[FMath::Clamp(UI()->Item-5,0,3)]));const FGun X=G();return X.Price?TEXT("$")+Number(X.Price):FString(TEXT("YOURS FROM THE START"));}),EFace::Head,46,FSlateColor(Cream()))]
+  +VS.Padding(0,26,0,0)[Text(Live([=]{if(!IsGun())return TEXT("$")+Number(ListPrice(Order[FMath::Clamp(UI()->Item-5,0,12)]));const FGun X=G();return X.Price?TEXT("$")+Number(X.Price):FString(TEXT("YOURS FROM THE START"));}),EFace::Head,46,FSlateColor(Cream()))]
   +VS[Text(Live([=]{if(!IsGun())return FString(TEXT("Buy it at the supply crate during a match."));const FGun X=G();return X.RefillPrice?FString::Printf(TEXT("Refill: %d rounds for $%s."),X.Refill,*Number(X.RefillPrice)):X.Magazine?FString(TEXT("Never runs out of spare ammo.")):FString(TEXT("Needs no ammo."));}),EFace::Body,20,FSlateColor(Soft()),0,400)]];
- return SNew(SOverlay)+OS.Padding(540,150,500,60)[SNew(SLitTurntable)]+OS[TopBar()]
+ return SNew(SOverlay)+OS.Padding(580,150,500,60)[SNew(SLitTurntable)]+OS.HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(80,0,0,0)[SNew(SBox).Visibility(Seen(IsPerk))[SNew(SBox).WidthOverride(300).HeightOverride(300)[SNew(SImage).Visibility(EVisibility::HitTestInvisible).ColorAndOpacity(FSlateColor(Cream())).Image_Lambda([]{return Icon(UpgradeIcon(FMath::Clamp(UI()->Item-5,0,12)));})]]]+OS[TopBar()]
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(72,70,0,0)[Reveal(List,0)]
  +OS.HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,70,72,0)[Reveal(Info,.08f,FVector2D(28,0))]
- +OS.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,52)[Words(T(TEXT("Drag to turn it around")),19)];
+ +OS.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,52)[SNew(SBox).Visibility(Seen([IsPerk]{return !IsPerk();}))[Words(T(TEXT("Drag to turn it around")),19)]];
 }
 
 // ---- how to play
@@ -346,9 +348,9 @@ static TSharedRef<SWidget> GuidePage(){
   +VS.Padding(0,0,0,26)[Head(TEXT("HOW TO PLAY"),64)]
   +VS[HB
    +HS[Reveal(VB+VS[Part(TEXT("CLEAR THE WAVE"),TEXT("Kill every infected, take the cash, buy something better and go again. Endless waves keep growing. In Extraction you clear five, then have 60 seconds to throw the lever and reach the exit."))]
-     +VS.Padding(0,28,0,0)[Part(TEXT("GET PAID"),TEXT("A hit pays $10, a kill $60, a head shot kill $80 and a heavy $300. Clearing a wave pays everyone a bonus. Stashes marked by small lights hold cash, ammo and first aid. Hits also earn XP: 10 each, 30 for a head shot, and 50 more for killing two or more with one bullet."))],.04f)]
-   +HS.Padding(48,0)[Reveal(VB+VS[Part(TEXT("SPEND IT AT THE CRATE"),TEXT("You start with a pistol. The supply crate sells guns, ammo, damage, faster reloads, armor and healing, even mid-wave. Save up for the ray gun, but let it cool before it burns your hand. The depot deep in the map opens every other wave and charges a quarter less."))]
-     +VS.Padding(0,28,0,0)[Part(TEXT("STAY UP"),TEXT("Health comes back after six seconds without a hit. Head shots kill, leg shots cripple. Only the pistol has endless ammo. Your tablet has a map of the whole district, and playing alone it pauses the game. The run ends when everyone is down."))],.1f)]
+     +VS.Padding(0,28,0,0)[Part(TEXT("GET PAID"),TEXT("A hit pays $10, a kill $60, a head shot kill $80 and a heavy $300. Clearing a wave pays everyone a bonus. Stashes marked by small lights hold cash, ammo and first aid. Some kills leave a glowing drop for the whole team: full ammo, double damage, double cash or a nuke. It is gone in 25 seconds. Hits also earn XP: 10 each, 30 for a head shot, and 50 more for killing two or more with one bullet."))],.04f)]
+   +HS.Padding(48,0)[Reveal(VB+VS[Part(TEXT("SPEND IT AT THE CRATE"),TEXT("You start with a pistol. The supply crate sells guns, ammo, armor and healing, even mid-wave. Its second page has perks, and an upgrade for each gun that changes how it fires. Save up for the ray gun, but let it cool before it burns your hand. The depot deep in the map opens every other wave and charges a quarter less."))]
+     +VS.Padding(0,28,0,0)[Part(TEXT("STAY UP"),TEXT("Health comes back after six seconds without a hit, sooner with Field medic. Second wind picks you up once when you would go down. Head shots kill, leg shots cripple. Only the pistol has endless ammo. Your tablet has a map of the whole district, and playing alone it pauses the game. The run ends when everyone is down."))],.1f)]
    +HS[Reveal(VB+VS[HB+HS[Text(T(TEXT("CONTROLS")),EFace::Head,36,FSlateColor(Cream()),20)]]+VS.Padding(0,14,0,0)[HB
      +HS[Keys({{Move,TEXT("Move")},{K(Sprint),TEXT("Sprint")},{K(Crouching),TEXT("Crouch")},{K(Jumping),TEXT("Jump")},{K(Fire),TEXT("Fire")},{K(Aiming),TEXT("Aim")},{K(Reload),TEXT("Reload")}})]
      +HS.Padding(34,0,0,0)[Keys({{K(Crate),TEXT("Crate or stash")},{K(Revive),TEXT("Hold to revive")},{K(CallWave),TEXT("Start the wave")},{K(Torch),TEXT("Flashlight")},{K(Slot1)+TEXT(" - ")+K(Slot5),TEXT("Weapons")},{TEXT("ESC"),TEXT("Tablet")}})]],.16f)]]
@@ -592,12 +594,12 @@ static TSharedRef<SWidget> PausePage(){
 }
 static TSharedRef<SWidget> DealCard(int32 i){
  const bool Big=i>=1&&i<=3;const FVector2D Size(Big?430:316,Big?228:190);const auto D=[i]{const auto P=Me();return P?Deal(P,i):FDeal();};const auto Can=[D]{const FDeal X=D();return X.Open&&Me()->Cash>=X.Price;};
- auto Hot=SNew(SLitHot).Look(ELook::Plain).Id(i+1).On(When(Can));const TWeakPtr<SLitHot> Weak=Hot;
- static const int32 Slots[]={0,3,5,4};static const TCHAR* Icons[]={TEXT("heal"),TEXT(""),TEXT(""),TEXT(""),TEXT("damage"),TEXT("hands"),TEXT("armor")};
+ auto Hot=SNew(SLitHot).Look(ELook::Plain).Id(i<7?i+1:200+i).On(When(Can));const TWeakPtr<SLitHot> Weak=Hot;
+ static const int32 Slots[]={0,3,5,4};static const TCHAR* Icons[]={TEXT("heal"),TEXT(""),TEXT(""),TEXT(""),TEXT("damage"),TEXT("hands"),TEXT("armor"),TEXT("feet"),TEXT("wind"),TEXT("medic"),TEXT("scavenger"),TEXT("pockets"),TEXT("sear"),TEXT("fire"),TEXT("core"),TEXT("arc")};
  TSharedRef<SWidget> Art=Big?StaticCastSharedRef<SWidget>(SNew(SBox).WidthOverride(300).HeightOverride(118)[SNew(SLitPicture).Cover(false).Image(Picture(FString::Printf(TEXT("UI/Icons/gun%d.png"),Slots[i]))).Tint(TAttribute<FLinearColor>::CreateLambda([D,Can]{return Me()&&Can()?FLinearColor(1,.95f,.86f,1):FLinearColor(.5f,.48f,.44f,.75f);}))])
   :Image(Icon(Icons[i]),FVector2D(60,60),Hue([Can]{return Me()&&Can()?Cream():Dim();}));
  Hot->SetContentHere(SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
-  +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(14,14)[Prompt(FString::FromInt(i+1),FString(),21)]
+  +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(14,14)[Prompt(FString::FromInt(i<7?i+1:i-6),FString(),21)]
   +OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(18,16)[HB.Visibility(Seen([D]{return D().Owned;}))+HS.VAlign(VAlign_Center).Padding(0,0,7,0)[Image(Icon(TEXT("check")),FVector2D(16,16),FSlateColor(Teal()))]+HS[Text(Live([D]{return D().Tag;}),EFace::Bold,17,FSlateColor(Teal()),40)]]
   +OS.HAlign(Big?HAlign_Center:HAlign_Right).VAlign(VAlign_Top).Padding(Big?FMargin(50,30,10,0):FMargin(0,46,24,0))[Art]
   +OS.VAlign(VAlign_Bottom).Padding(20,0,20,14)[VB
@@ -607,12 +609,15 @@ static TSharedRef<SWidget> DealCard(int32 i){
  return SNew(SBox).WidthOverride(Size.X).HeightOverride(Size.Y)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().White).ColorAndOpacity(Fade(Ink(),.62f))]+OS[Hot]];
 }
 static TSharedRef<SWidget> CratePage(){
- auto Guns=HB,Rest=HB;for(int32 i:{1,2,3})Guns->AddSlot().AutoWidth().Padding(i>1?12:0,0,0,0)[DealCard(i)];for(int32 i:{0,4,5,6})Rest->AddSlot().AutoWidth().Padding(i?12:0,0,0,0)[DealCard(i)];
+ const bool More=UI()->Tab==1;auto Guns=HB,Rest=HB;const auto Fill=[](TSharedRef<SHorizontalBox> Row,std::initializer_list<int32> Ids){int32 n=0;for(int32 i:Ids)Row->AddSlot().AutoWidth().Padding(n++?12:0,0,0,0)[DealCard(i)];};
+ if(More){Fill(Guns,{7,8,9,10,11});Fill(Rest,{12,13,14,15});}else{Fill(Guns,{1,2,3});Fill(Rest,{0,4,5,6});}
+ const auto Leaf=[](int32 i,const TCHAR* Name){return Button(0,T(Name),ELook::Tab,26,FMargin(22,10),[i]{if(UI()->Tab!=i){UI()->Tab=i;UI()->Rebuild();}},true,FText_(),When([i]{return (UI()->Tab==1)==(i==1);}));};
  return SNew(SOverlay)+OS.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,40)[Reveal(VB
   +VS.Padding(4,0,4,12)[HB+HS.VAlign(VAlign_Bottom)[VB+VS[Text(Live([]{return FString(AtDepot(Me())?TEXT("SUPPLY DEPOT"):TEXT("SUPPLY CRATE"));}),EFace::Head,50,FSlateColor(Cream()),20)]+VS[Text(Live([]{const auto S=Field();return FString(AtDepot(Me())?TEXT("25% off everything.  "):TEXT(""))+(S->Phase==1?FString::Printf(TEXT("Wave %d is still coming: %d left"),S->Wave,S->HordeRemaining):FString::Printf(TEXT("Next wave in %d s"),FMath::CeilToInt(S->Clock)));}),EFace::Bold,20,Hue([]{const auto S=Field();return S&&S->Phase==1?Ember():Soft();}))]]
    +SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]+HS.VAlign(VAlign_Bottom)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().Plate).ColorAndOpacity(Fade(Ink(),.72f))]+OS.Padding(26,8,22,2)[VB+VS.HAlign(HAlign_Right)[Label(TEXT("YOUR CASH"))]+VS.HAlign(HAlign_Right)[Text(Live([]{return TEXT("$")+Number(Me()->Cash);}),EFace::Head,62,FSlateColor(Cream()))]]]]
+  +VS.Padding(0,0,0,12)[HB+HS[Leaf(0,TEXT("GUNS AND HEALTH"))]+HS.Padding(10,0,0,0)[Leaf(1,TEXT("PERKS AND UPGRADES"))]+HS.VAlign(VAlign_Center).Padding(20,0,0,0)[Prompt(TEXT("TAB"),TEXT("Other page"),19)]]
   +VS.HAlign(HAlign_Center)[Guns]+VS.HAlign(HAlign_Center).Padding(0,12,0,0)[Rest]
-  +VS.Padding(4,16,4,0)[HB+HS[Button(9,T(TEXT("BACK TO THE FIGHT")),ELook::Plain,28,FMargin(26,12))]+HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Prompt(TEXT("1 - 7"),TEXT("Buy at once"),19)]+HS.VAlign(VAlign_Center).Padding(22,0,0,0)[Prompt(KeyName(Crate),TEXT("Close"),19)]],0,FVector2D(0,50))];
+  +VS.Padding(4,16,4,0)[HB+HS[Button(9,T(TEXT("BACK TO THE FIGHT")),ELook::Plain,28,FMargin(26,12))]+HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Prompt(More?TEXT("1 - 9"):TEXT("1 - 7"),TEXT("Buy at once"),19)]+HS.VAlign(VAlign_Center).Padding(22,0,0,0)[Prompt(KeyName(Crate),TEXT("Close"),19)]],0,FVector2D(0,50))];
 }
 static TArray<ARunner*> Ranked(){TArray<ARunner*> A;if(auto S=Field())for(TActorIterator<ARunner> R(S->GetWorld());R;++R)A.Add(*R);A.Sort([](const ARunner& X,const ARunner& Y){return X.Rating()>Y.Rating();});return A;}
 static TSharedRef<SWidget> ResultsPage(){

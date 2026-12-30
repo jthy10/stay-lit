@@ -45,8 +45,8 @@ public:
  float Part=0,ShownPart=0;FString Doing;int32 LoadMap=6,LoadDifficulty=1,TipIndex=0;bool LoadEndless=true;
 
  EScreen Screen=None;
- int32 Tab=0;              // settings page, or group of achievements
- int32 Item=2;             // loadout: 0-4 guns, 5-8 upgrades
+ int32 Tab=0;              // settings page, group of achievements, or page of the crate
+ int32 Item=2;             // loadout: 0-4 guns, 5-8 upgrades, 9-13 perks, 14-17 gun upgrades
  float Age=0;              // seconds on this screen
  // Done with the tablet: seconds since it was put away, or -1. It is punched, breaks, and is thrown.
  float Toss=-1;
