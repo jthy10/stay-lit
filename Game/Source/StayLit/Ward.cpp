@@ -858,7 +858,7 @@ void ARunner::BeginPlay(){
 }
 #include "Arsenal.inl"
 void ARunner::BuildWeapon(){
- Shown=Tool;TArray<USceneComponent*> C;View->GetChildrenComponents(true,C);
+ Shown=GunLook();TArray<USceneComponent*> C;View->GetChildrenComponents(true,C);
  for(auto M:C)M->DestroyComponent();
  Haft=nullptr;if(!BuildArms()||Tool==0){if(Tool==0)Haft=Part<USceneComponent>(View);Read(FString::Printf(TEXT("Hand%d"),Tool),Tool==0?Haft.Get():View.Get());}
  C.Reset();View->GetChildrenComponents(true,C);
@@ -1048,7 +1048,7 @@ bool ARunner::Indoors() const{
  FHitResult Roof;const FVector Ear=GetActorLocation()+FVector(0,0,70);return GetWorld()->LineTraceSingleByObjectType(Roof,Ear,Ear+FVector(0,0,460),FCollisionObjectQueryParams(ECC_WorldStatic));
 }
 FVector ARunner::Muzzle() const{
- const FVector End=ArmSet(Tool).End;
+ const FVector End=ArmSet(GunLook()).End;
  if(IsLocallyControlled())return View->GetComponentTransform().TransformPosition(End);
  return Carry?Carry->GetComponentTransform().TransformPosition(End):GetActorLocation()+FVector(0,0,48)+GetBaseAimRotation().Vector()*60;
 }
@@ -1400,11 +1400,11 @@ void ARunner::Tick(float Dt){
   float Tilt=FMath::Clamp(float(FRotator::NormalizeAxis(GetBaseAimRotation().Pitch)),-48.f,52.f);
   float Load=ReloadTime>0?(Tool==3?.7f:FMath::Sin(PI*FMath::Clamp(ReloadTime/ReloadLength,0.f,1.f))):0;
   if(!IsLocallyControlled())ReloadCues(ReloadTime>0?FMath::Clamp(1-ReloadTime/ReloadLength,.001f,1.f):0,false);
-  if(!IsLocallyControlled()&&RemoteTool!=Tool){
+  if(!IsLocallyControlled()&&RemoteTool!=GunLook()){
    if(Carry){TArray<USceneComponent*> Old;Carry->GetChildrenComponents(true,Old);for(auto PartMesh:Old)PartMesh->DestroyComponent();Carry->DestroyComponent();}
    if(RemoteTool<0){auto Soft=Bulb(Bones[1],FVector(66,-24,85),FColor(200,220,239),155,9);Soft->SetVolumetricScatteringIntensity(0);}
-   RemoteTool=Tool;Carry=Part<USceneComponent>(Bones[1]);
-   Read(FString::Printf(TEXT("Carry%d"),Tool),Carry);
+   RemoteTool=GunLook();Carry=Part<USceneComponent>(Bones[1]);
+   Read(FString::Printf(TEXT("Carry%d"),GunLook()),Carry);
    TArray<USceneComponent*> Pieces;Carry->GetChildrenComponents(true,Pieces);CarryTubes=nullptr;
    if(Tool==4&&!Hosting())for(auto Child:Pieces)if(auto Solid=Cast<UStaticMeshComponent>(Child))CarryTubes=Solid->CreateDynamicMaterialInstance(0);
    for(auto Child:Pieces)if(auto Prim=Cast<UPrimitiveComponent>(Child))Prim->SetOwnerNoSee(true);
@@ -1762,7 +1762,7 @@ void ARunner::Tick(float Dt){
  if(Press(EKeys::MouseScrollUp)||Press(EKeys::MouseScrollDown)){
   int32 At=0;for(int32 j=0;j<5;j++)if(Slots5[j]==Tool)At=j;do{At=(At+(Press(EKeys::MouseScrollUp)?1:4))%5;}while(!(Owned&(1<<Slots5[At])));Use(30+Slots5[At],Aim);
  }
- if(Shown!=Tool){const bool First=Shown<0;BuildWeapon();PumpClock=9;Pumped=Ejected=true;LoadHand=0;Predicted=Clip;Back.At=-7;Rise.At=-24;if(!First)if(auto F=AGunFX::Get(this))F->Cue(TEXT("Draw"),.7f);}
+ if(Shown!=GunLook()){const bool First=Shown<0;BuildWeapon();PumpClock=9;Pumped=Ejected=true;LoadHand=0;Predicted=Clip;Back.At=-7;Rise.At=-24;if(!First)if(auto F=AGunFX::Get(this))F->Cue(TEXT("Draw"),.7f);}
  if(FParse::Param(FCommandLine::Get(),TEXT("PartnerStudy"))&&FParse::Param(FCommandLine::Get(),TEXT("LitLocalHost"))&&GetNetMode()==NM_ListenServer){for(TActorIterator<ARunner> It(GetWorld());It;++It)if(*It!=this){It->SetActorLocation(GetActorLocation()+FVector(268,-75,0));It->SetActorRotation(FRotator(0,113,0));}}
  float Rate[]={.44f,.39f,.18f,.87f,.137f,.112f};
  LocalDelay-=Dt;SinceShot+=Dt;HitFlash=FMath::Max(0.f,HitFlash-Dt);
@@ -1773,7 +1773,7 @@ void ARunner::Tick(float Dt){
   Use(1,Aim);LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool]*SidearmPace(this);
   if(Live){
    if(!HasAuthority())Predicted--;if(Tool==4)HotSeen=FMath::Max(HotSeen+(HasAuthority()?0.f:HeatShot),Heat);
-   if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors());if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(ArmSet(2).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(ArmSet(5).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());}
+   if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors(),GunLook()==23);if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(ArmSet(GunLook()).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(ArmSet(5).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());}
    Recoil();LeadYaw+=FMath::FRandRange(-.35f,.35f);
   }else if(Armed){if(F)F->Cue(F->Vary(TEXT("Dry"),3),.8f);LocalDelay=.4f;Rise.Speed-=22;}
   else Kick=1;
@@ -1837,7 +1837,7 @@ void ARunner::Tick(float Dt){
  if(Tool==2)P=FMath::Lerp(FVector(43,13,-16),FVector(41,0,-6.3),Zoom);
  if(Tool==5)P=FMath::Lerp(FVector(44,15,-19),FVector(35,0,-13.5),Zoom);
  // The gun is drawn through its own, longer lens, so it keeps its proportions whatever the field of view.
- float Wide=1,Own=1;if(Arms){const auto& Set=ArmSet(Tool);const float Seen=92-28*Zoom+(Lit::Prefs().Fov-104)*(1-Zoom);Wide=FMath::Tan(FMath::DegreesToRadians(Seen*.5f))/FMath::Tan(FMath::DegreesToRadians(Tool<2?Set.Wide:FMath::Lerp(Set.Wide,55.f,Zoom))*.5f);P=FMath::Lerp(Set.Hip,Set.Aim,Zoom)*FVector(1,Wide,Wide);Own=Tool<2?1:.5f;}
+ float Wide=1,Own=1;if(Arms){const auto& Set=ArmSet(GunLook());const float Seen=92-28*Zoom+(Lit::Prefs().Fov-104)*(1-Zoom);Wide=FMath::Tan(FMath::DegreesToRadians(Seen*.5f))/FMath::Tan(FMath::DegreesToRadians(Tool<2?Set.Wide:FMath::Lerp(Set.Wide,55.f,Zoom))*.5f);P=FMath::Lerp(Set.Hip,Set.Aim,Zoom)*FVector(1,Wide,Wide);Own=Tool<2?1:.5f;}
  PoseArms(T,Dt);
  // The pickaxe goes up a little, comes down hard and is drawn back.
  float Wind=0,Chop=0;if(Tool==0&&LocalDelay>0){const float Q=1-LocalDelay/Rate[0];const auto Glide=[Q](float A,float B){const float V=FMath::Clamp((Q-A)/(B-A),0.f,1.f);return V*V*(3-2*V);};Wind=Glide(0,.13f)-Glide(.13f,.3f);Chop=Glide(.13f,.32f)-Glide(.42f,1);P+=FVector(10*Chop-5*Wind,-9*Chop,5*Wind-Chop);}

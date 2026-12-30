@@ -4,7 +4,7 @@
 #include "UI/LitCareer.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Kismet/KismetRenderingLibrary.h"
-// ---- starting pistols, picked on the career page. One model and one set of sounds; each trades one thing for another.
+// ---- starting pistols, picked on the career page. Each has its own model (ARunner::GunLook) and trades one thing for another.
 struct FSidearm {const TCHAR* Name;const TCHAR* Note;int32 Level;float Power,Pace;int32 Rounds;float Loud;}; // times the standard damage, time between shots, magazine, times the noise
 static const FSidearm SidearmList[]={
  {TEXT("CZ P-07"),TEXT("12 rounds. The one everybody starts with."),1,1,1,12,1},

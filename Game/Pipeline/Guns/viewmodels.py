@@ -7,6 +7,7 @@ into one space: X along the barrel, Y left, Z up, centimetres, with the trigger 
 sampled at 60 frames a second. arsenal.py imports the result into Unreal.
 """
 import bpy, sys, os, math, json
+sys.path.insert(0, os.path.join(os.environ.get('STAYLIT_GUNS') or os.path.dirname(os.path.abspath(__file__))))
 from mathutils import Matrix, Vector, Quaternion
 argv = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT = argv[:2]
 ONLY = argv[2].split(',') if len(argv) > 2 else None; PROBE = 'probe' in argv
@@ -16,6 +17,9 @@ SETS = {
     '3': dict(rig='226237e0f49c4f69a9fc5a78df6a236c', trigger='trigger', gun='7c8a8f89d3464573bea6bf06082677a1'),
     '2': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '4': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger', gun='66918bdb17634334a024eed11f3bd5fd'),
+    '21': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),  # the other starting pistols, see sidearms.py
+    '22': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
+    '23': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '0': dict(rig='f3140db917cc43389c14b5b2536c1dc8', trigger='knife'),
 }
 TURN = Matrix.Rotation(math.radians(90), 4, 'Z')  # the sources point along -Y
@@ -90,6 +94,7 @@ def place(slot, new, T):
             G = Matrix(((-90, 0, 0, 5.6 + CZ[0]), (0, -90, 0, .09), (0, 0, 90, .65 + CZ[1]), (0, 0, 0, 1)))
             out.append((o, G @ o.matrix_world, 'slide' if 'material1' in o.name else 'base'))
         return out, {'base', 'slide', 'slidecatch', 'trigger', 'hammer', 'bullet', 'bullet2'}
+    if slot in ('21', '22', '23'): import sidearms; return sidearms.fit(slot, load)
     if slot == '0':  # the game builds the pickaxe itself and hangs it on the knife bone; this stand-in is for stills only
         kn = next(o for o in new if o.name.startswith('knife_')); P = [T @ kn.matrix_world @ v.co for v in kn.data.vertices]; hand = arm_at('R_middle1') * .5 + arm_at('R_middle3') * .5
         a = max(P, key=lambda p: (p - hand).length); b = max(P, key=lambda p: (p - a).length); up = (a - b).normalized()
@@ -117,6 +122,7 @@ def pick_at(hand, up):
 LEFT = {'0': Vector((-40, 0, -70))}  # moves the left arm out of sight for the pickaxe
 # A magazine change on a loaded gun leaves the slide and the bolt alone: (parts, first frame, last frame).
 STILL = {'2': (('slide', 'slidecatch', 'hammer'), 11, 62), '5': (('bolt', 'boltcatch'), 7, 54)}
+STILL.update({k: STILL['2'] for k in ('21', '22', '23')})
 
 def build(slot):
     S = SETS[slot]; bpy.ops.wm.read_factory_settings(use_empty=True); new, act = load(S['rig']); sc = bpy.context.scene; sc.frame_set(0)

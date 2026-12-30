@@ -278,7 +278,7 @@ public:
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Tubes;
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CarryTubes;
  float DrawClock=9,LoadTail=9,LastLoad=0;bool FirstShell=true,WasLoading=false,StockAway=false,ShellShown=false;
- bool BuildArms();
+ bool BuildArms();int32 GunLook() const {return Tool==2&&Sidearm>0&&Sidearm<4?20+Sidearm:Tool;} // which model is in hand: each starting pistol has its own
  void PoseArms(float T,float D);
  // Ray gun heat, 0 to 1. Burnt counts down while it is too hot to fire.
  UPROPERTY(Replicated) float Heat=0;

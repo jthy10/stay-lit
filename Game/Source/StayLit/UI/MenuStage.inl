@@ -108,7 +108,7 @@ void AMenuStage::Exhibit(int32 Which){
  Piece=Part<USceneComponent>(Set->GetRootComponent(),Out(190,0,140));Angle=FVector2D(Which<5?-28:155,6);Push=FVector2D::ZeroVector;auto Inner=Part<USceneComponent>(Piece);
  if(Which>8)return; // perks have an icon on the page instead
  if(Which==0)Pickaxe(Set,Inner,FTransform::Identity);
- else if(Which<5)Read(FString::Printf(TEXT("Carry%d"),Slots5[FMath::Clamp(Which,0,4)]),Inner);
+ else if(Which<5){int32 Gun=Slots5[FMath::Clamp(Which,0,4)];if(const int32 Mine=CareerChosen(Pistols);Gun==2&&Mine>0)Gun=20+Mine;Read(FString::Printf(TEXT("Carry%d"),Gun),Inner);} // your own pistol
  else{
   FKeepsake K(Set,Inner);auto& B=K.B;const FColor Brass(214,158,74),Dull(150,104,48),Copper(190,102,58),Dark(46,47,46),Canvas(92,94,70),Strap(62,64,48);
   if(Which==5)for(int32 i=0;i<5;i++){ // rifle rounds, larger than life
