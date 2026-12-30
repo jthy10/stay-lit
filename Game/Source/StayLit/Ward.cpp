@@ -691,7 +691,7 @@ void AField::Tick(float D){
  if(District<0||Phase>=3){
   ScorePhase=-1;
   if(IsValid(ScoreMusic))ScoreMusic->Stop();
-  if(Air.IsValid())Air->Hush();
+  if(Air.IsValid())Air->Hush();if(Phase>=3)if(auto F=AGunFX::Get(this))F->Hush();
   if(IsValid(BackgroundAmbience))BackgroundAmbience->Stop();
   if(!Hosting()&&District<0){
    if(!IsValid(MenuMusic)||!MenuMusic->IsPlaying()){
@@ -1202,14 +1202,14 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
    const float Far=Tool==3?FMath::GetMappedRangeValueClamped(FVector2f(800,2400),FVector2f(1,.3f),H.Distance):Tool==2?FMath::GetMappedRangeValueClamped(FVector2f(2500,5000),FVector2f(1,.65f),H.Distance):1;
    if(Z->Health>0){
     bool Head=false;if(Ranged&&!ConnectedShot){Hits++;ConnectedShot=true;}
-    Z->Shot(H,Direction,Tool,Damage[Tool]*Far*Force*(4+Rank)/4,Head,H.Distance);if(!Ranged)Head=false;Touch(Z,Head);Felled+=Z->Health<=0;
+    Z->Bane=this;Z->Shot(H,Direction,Tool,Damage[Tool]*Far*Force*(4+Rank)/4,Head,H.Distance);if(!Ranged)Head=false;Touch(Z,Head);Felled+=Z->Health<=0;
     if(Head&&!HeadshotShot){Headshots++;HeadshotShot=true;}Seen.Surface=uint8(Head?ESurface::Head:ESurface::Flesh);
     int Earn=(Head?40:10)*(S->Bonus>0?2:1);Personal+=Earn;S->Points+=Earn;
     // Shotgun pellets land together, so only the first one pays for the hit.
     if(Marks.Num()==1||Z->Health<=0)this->Earn(10,true);
     if(Z->Health<=0){Tale.Fell(Z,Head,H.Distance);Credit(Z,Head);}
    }else Seen.Surface=uint8(ESurface::Flesh);
-   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<260){It->Hit(26*(4+Rank)/4,Direction);Touch(*It,false);if(It->Health<=0){Tale.Fell(*It,false,0);Credit(*It,false);}}
+   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<260){It->Bane=this;It->Hit(26*(4+Rank)/4,Direction);Touch(*It,false);if(It->Health<=0){Tale.Fell(*It,false,0);Credit(*It,false);}}
   }
   if(Z->Heavy())break;Through.AddIgnoredActor(Z);Force*=Passing[Tool];
   }
@@ -1503,6 +1503,7 @@ void ARunner::Tick(float Dt){
  // Both hands are on the tablet.
  if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11)&&View->GetVisibleFlag())View->SetVisibility(false,true);
  FeatStep(Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);
+ if(FParse::Param(FCommandLine::Get(),TEXT("SpecialTest"))&&HasAuthority()&&IsLocallyControlled()&&S->District>=0&&S->TownNav.IsValid()&&GetWorld()->GetTimeSeconds()>3)S->SpecialTest(this,Dt);
  if(S->District>=0&&UI)Sheet().Step(S,FeetOf(this),Frozen||GetCharacterMovement()->IsMovingOnGround(),Dt);
  bool Visible=S->District<0||Menu!=0||S->Phase>=3;
  if(!MouseReady||PC->bShowMouseCursor!=Visible){

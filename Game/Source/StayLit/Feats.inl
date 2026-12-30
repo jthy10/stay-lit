@@ -273,6 +273,10 @@ static void FeatShot(ARunner* P,const FFeatShot& T,int32 Tool,bool Last){
  const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60?4:0);
  P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Specials)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);
 }
+// Kills made by a blast that a survivor set off. No gun gets the credit, and it spoils no rule about guns or head shots.
+static void FeatBlast(ARunner* P,int32 Kills,int32 Heavies,double Far){
+ if(!Kills||!P->GetController())return;P->FeatKills+=Kills;P->Feat(Lit::NKill,FMath::Min(Kills,255)|FMath::Min(Heavies,15)<<16|1<<23,FMath::FloorToInt(Far*.01));
+}
 static void FeatWave(AField* S,bool Start){
  int32 Up=0,Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()){Crew++;Up+=R->Life>0;}
  for(TActorIterator<ARunner> R(S->GetWorld());R;++R){if(!R->GetController())continue;

@@ -56,7 +56,7 @@ bool AHollow::TitanStep(float D,AField* S){
    Struck=true;R->Hurt(FMath::RoundToInt(Harm*Skill),Pos);if(R->Life>0){const FVector Side(-Along.Y,Along.X,0);R->LaunchCharacter(Along*360+Side*((To|Side)>0?320:-320)+FVector(0,0,190),true,true);}
   }
  };
- const auto Flame=[&](const FVector& At,float Left,float Radius){AField::FAcid A;A.P=At;A.Left=Left;A.Radius=Radius;A.Harm=FMath::Max(1,FMath::RoundToInt(5*Skill));S->Acids.Add(A);S->Effect(FxFire,At,At,Radius);};
+ const auto Flame=[&](const FVector& At,float Left,float Radius){AField::FAcid A;A.P=At;A.Left=Left;A.Radius=Radius;A.Harm=FMath::Max(1,FMath::RoundToInt(5*Skill));S->Acids.Add(A);S->Effect(FxFire,At,At+FVector(0,0,Left),Radius);};
  const auto Lead=[&](float Flight,float Loose){ // where they will be, give or take
   FVector At=Hunted?Sole(Hunted)+Hunted->GetVelocity()*FVector(1,1,0)*Flight*.55:TrickAt-FVector(0,0,90);const float A=FMath::FRandRange(0.f,2*PI);At+=FVector(FMath::Cos(A),FMath::Sin(A),0)*Loose*FMath::Sqrt(FMath::FRand());
   FHitResult Floor;if(GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,70),At-FVector(0,0,400),FCollisionObjectQueryParams(ECC_WorldStatic)))At=Floor.ImpactPoint;return At;};

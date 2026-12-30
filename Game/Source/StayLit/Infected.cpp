@@ -123,7 +123,7 @@ int32 AHollow::PickClip(float Speed) const{
  return Mood==Roaming||(Mood==Searching&&!Loud)?Gait[0]:Gait[1];
 }
 float AHollow::Swift(bool Stroll) const{
- auto S=GetWorld()->GetGameState<AField>();const float Skill=.98f+.05f*(S?S->Difficulty:1)+(S?FMath::Min(.22f,.02f*S->Wave):0);
+ auto S=GetWorld()->GetGameState<AField>();const float Skill=(.98f+.05f*(S?S->Difficulty:1)+(S?FMath::Min(.22f,.02f*S->Wave):0))*(GetWorld()->GetTimeSeconds()<Haste?1.35f:1.f); // Haste: a scream drives them on
  if(Kind==Crawler||Limbs&Legless)return Natural(CrawlClip)*1.65f*Skill;
  if(Limbs&(LeftLeg|RightLeg)){const int32 C=(Limbs&LeftLeg?4:5)+(Variation&1?2:0);return FMath::Min(Natural(C)*1.6f,Natural(Gait[1])*Pace)*Skill;}
  return Stroll?Natural(Gait[0])*1.05f:Natural(Gait[1])*Pace*Skill;
@@ -421,7 +421,7 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
   if(S)S->Killed(this);if(Special()&&S)SpecialDeath(S);
   SetReplicateMovement(false);SetLifeSpan(26);ForceNetUpdate();Collapse();return;
  }
- const float Limit=Kind==Titan?(Trick?1e9f:1100.f):Heavy()?170:Kind==Sprinter?38:46;
+ const float Limit=Kind==Titan?(Trick?1e9f:1100.f):Heavy()?170:Kind==Bloater?95:Kind==Sprinter?38:46;
  if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
   Push+=Way.GetSafeNormal2D()*FMath::Min(330.f,90+Shock*1.6f);Shock*=.3f;Become(Staggered,FMath::FRandRange(.5f,.85f));
  }else if(Mood<Alert)Rouse(GetActorLocation()-Way*900,true);
@@ -466,7 +466,7 @@ void AHollow::Flinch_Implementation(uint8 Part,FVector_NetQuantizeNormal Way,uin
 void AHollow::Speak(float D){
  auto F=AGunFX::Get(this);auto PC=GetWorld()->GetFirstPlayerController();if(!F||!PC||!PC->PlayerCameraManager)return;
  Voice-=D;if(Voice>0||FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation())>FMath::Square(3600.))return;
- const float Pitch=(Heavy()?.72f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
+ const float Pitch=(Heavy()?.72f:Kind==Bloater?.64f:Kind==Screamer?1.42f:Kind==Spitter?.86f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
  if(Mood==Lying){Voice=8;return;}
  if(Mood==Feeding){Voice=FMath::FRandRange(2.2f,3.6f);F->At(F->Vary(TEXT("Feed"),3),Mouth-FVector(0,0,60),.6f,Pitch);return;}
  if(Mood>=Hunting&&FMath::FRand()<.6f){Voice=FMath::FRandRange(3.5f,9.f);F->At(F->Vary(TEXT("ZombieGroan"),4),Mouth,.5f,Pitch);}
@@ -495,7 +495,7 @@ void AHollow::Animate(float D){
  else Clip=PickClip(LastTravel);
  if(Low&&Mood!=Lying)Clip=CrawlClip;
  if(Shown!=Mood){
-  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Heavy()?.74f:1.f)*(1-.08f*Bias);
+  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Heavy()?.74f:Kind==Bloater?.64f:Kind==Screamer?1.42f:Kind==Spitter?.86f:1.f)*(1-.08f*Bias);
   if(Shown!=255&&F){
    if(Mood==Alert||(Mood==Rising)){F->At(F->Vary(TEXT("Alert"),4),Mouth,.85f,Pitch);Voice=4;}
    else if(Mood==Striking){F->At(F->Vary(TEXT("ZombieAttack"),4),Mouth,.8f,Pitch);Voice=3;}
@@ -552,7 +552,7 @@ void AHollow::Collapse(){
 void AHollow::Tick(float D){
  Super::Tick(D);auto S=GetWorld()->GetGameState<AField>();if(!S||Kind<0||!Mesh->GetSkeletalMeshAsset())return;
  if(Health<=0){
-  if(Down<=0)Collapse();const float Before=Down;Down+=D;
+  if(Down<=0)Collapse();const float Before=Down;Down+=D;if(Kind==Bloater&&Before<.14f&&Down>=.14f)Mesh->SetVisibility(false); // nothing much is left of it
   if(Before<1.6f&&Down>=1.6f)if(auto F=AGunFX::Get(this))F->Pool(Mesh->GetBoneLocation(Mesh->GetBoneName(FRig::For(Mesh->GetSkeletalMeshAsset())->Bone[SSpine2])));
   return;
  }
