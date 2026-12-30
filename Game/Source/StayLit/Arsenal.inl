@@ -5,7 +5,7 @@ struct FArmSet {FVector Hip,Aim;float Wide;FVector End,Port;int32 Lower,Drop;};
 static const FArmSet& ArmSet(int32 Tool){ // hip and aimed place, lens the gun is drawn with, muzzle, ejection port, first frame and length of the lowering move
  static const FArmSet Sets[]={
   {{53,14.7,-21.2},{53,14.7,-21.2},95,{},{},100,6},{{53,17.2,-24.9},{53,17.2,-24.9},95,{},{},0,0},
-  {{36,4.6,-6.6},{34,0,-5.95},80,{9.5,0,4.6},{2,1.6,5},120,9},
+  {{36,4.6,-6.6},{34,0,-5.8},80,{9.8,0,3.9},{.9,1.4,4.6},120,9},
   {{32,5.6,-8.9},{19,0,-7.85},80,{67,0,3.9},{10,1.8,4.4},71,8},
   {{33,5.2,-7.9},{31,0,-10.1},80,{23,0,4.75},{},120,9},
   {{33,5.6,-10.2},{21,0,-10.42},80,{49,0,5.7},{7,2,5.9},108,6}};

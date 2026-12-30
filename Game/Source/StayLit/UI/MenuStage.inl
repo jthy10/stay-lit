@@ -101,11 +101,12 @@ void AMenuStage::Muster(const TArray<FMate>& Who){
 FVector AMenuStage::Crown(int32 i) const{return Crew.IsValidIndex(i)?Crew[i].At+FVector(0,0,196):Mark;}
 void AMenuStage::Exhibit(int32 Which){
  if(Which>13)Which-=13; // a gun upgrade is shown on its gun
- if(Item==Which)return;Item=Which;if(Piece){TArray<USceneComponent*> Old;Piece->GetChildrenComponents(true,Old);for(auto C:Old)C->DestroyComponent();Piece->DestroyComponent();}
+ const int32 Pick=Lit::CareerChosen(Lit::Pistols)*100+Lit::CareerChosen(Lit::Finishes);if(Item==Which&&Own==Pick)return;Item=Which;Own=Pick;if(Piece){TArray<USceneComponent*> Old;Piece->GetChildrenComponents(true,Old);for(auto C:Old)C->DestroyComponent();Piece->DestroyComponent();}
  Piece=Part<USceneComponent>(Set->GetRootComponent(),Out(190,0,140));Angle=FVector2D(Which<5?-28:155,6);Push=FVector2D::ZeroVector;auto Inner=Part<USceneComponent>(Piece);
  if(Which>8)return; // perks have an icon on the page instead
  if(Which==0)Pickaxe(Set,Inner,FTransform::Identity);
- else if(Which<5){int32 Gun=Slots5[FMath::Clamp(Which,0,4)];if(const int32 Own=Lit::CareerChosen(Lit::Pistols);Gun==2&&Own>0)Gun=20+Own;Read(FString::Printf(TEXT("Carry%d"),Gun),Inner);} // your own pistol
+ else if(Which<5){int32 Gun=Slots5[FMath::Clamp(Which,0,4)];if(const int32 Side=Lit::CareerChosen(Lit::Pistols);Gun==2&&Side>0)Gun=20+Side;Read(FString::Printf(TEXT("Carry%d"),Gun),Inner); // your own pistol, in your own finish
+  TArray<USceneComponent*> Pieces;Inner->GetChildrenComponents(true,Pieces);for(auto C:Pieces)if(auto Solid=Cast<UMeshComponent>(C))Lit::Wear(this,Solid,Lit::CareerChosen(Lit::Finishes));}
  else{
   FKeepsake K(Set,Inner);auto& B=K.B;const FColor Brass(214,158,74),Dull(150,104,48),Copper(190,102,58),Dark(46,47,46),Canvas(92,94,70),Strap(62,64,48);
   if(Which==5)for(int32 i=0;i<5;i++){ // rifle rounds, larger than life

@@ -25,8 +25,8 @@ if os.environ.get("STAYLIT_SOUNDS_ONLY"): ue.log("ARSENAL sounds done"); raise S
 ONLY = os.environ.get("STAYLIT_MESHES_ONLY")  # just the meshes found in SRC, with the materials as they are
 # --- textures: _C colour, _N normal (OpenGL green, flipped here), _R occlusion/roughness/metal, _E glow
 pics = [] if ONLY else sorted(glob.glob(SRC + "/tex/*.png")); bring(pics)
-SIDE = glob.glob(SRC + "/SK_View21.fbx")  # the other starting pistols (sidearms.py); import them alone with STAYLIT_MESHES_ONLY
-if ONLY and SIDE: pics = [f for f in sorted(glob.glob(SRC + "/tex/*.png")) if os.path.basename(f)[:4] in ("T_21", "T_22", "T_23")]; bring(pics)
+SIDE, DUTY = glob.glob(SRC + "/SK_View21.fbx"), glob.glob(SRC + "/SK_View2.fbx")  # the starting pistols (sidearms.py); import them alone with STAYLIT_MESHES_ONLY
+if ONLY and (SIDE or DUTY): pics = [f for f in sorted(glob.glob(SRC + "/tex/*.png")) if os.path.basename(f).startswith(("T_2_duty", "T_21", "T_22", "T_23"))]; bring(pics)
 for f in pics:
     n = os.path.splitext(os.path.basename(f))[0]; t = must(LIB.load_asset(BASE + "/" + n), n)
     if n.endswith("_N"): t.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_NORMALMAP); t.set_editor_property("srgb", False); t.set_editor_property("flip_green_channel", True)
@@ -65,15 +65,12 @@ def surface(name, stem, glow=False):
 float coil=smoothstep(9,15.5,P.x)*h*h*(.55+.45*sin(T*17+P.x*2));return lerp(cool,hot,smoothstep(.15,.7,h))+coil*float3(5.5,.85,.09);""",
                {"E": (e, "RGB"), "H": (scalar(m, "Heat", 0), ""), "K": (scalar(m, "Charge", 0), ""), "P": (via, ""), "T": (node(m, ue.MaterialExpressionTime), "")}, MP.MP_EMISSIVE_COLOR)
     finish(m); return m
-def plain(name, stem):  # the pistol scan has colour only
-    m = material(name); c = tex(m, "Color", stem + "_C", ST.SAMPLERTYPE_COLOR); must(EDIT.connect_material_property(c, "RGB", MP.MP_BASE_COLOR), "colour")
-    custom(m, "return .40+.22*saturate(1-dot(C,float3(.4,.4,.4))*3);", {"C": (c, "RGB")}, MP.MP_ROUGHNESS, 1);
-    k = node(m, ue.MaterialExpressionConstant, r=.7 if stem.endswith("1") else .1); must(EDIT.connect_material_property(k, "", MP.MP_METALLIC), "metal"); finish(m); return m
 def lens(name, stem):
     m = material(name, blend_mode=ue.BlendMode.BLEND_ADDITIVE, shading_model=ue.MaterialShadingModel.MSM_UNLIT, two_sided=True); c = tex(m, "Color", stem + "_C", ST.SAMPLERTYPE_COLOR)
     custom(m, "return C*A*9;", {"C": (c, "RGB"), "A": (c, "A")}, MP.MP_EMISSIVE_COLOR); finish(m); return m
 LOOK = {"gloves": LIB.load_asset(BASE + "/M_Gloves"), "carbine": LIB.load_asset(BASE + "/M_Rifle"), "lens": LIB.load_asset(BASE + "/M_Lens")} if ONLY else {"gloves": surface("M_Gloves", "T_5_gloves"), "carbine": surface("M_Rifle", "T_5_carbine"), "lens": lens("M_Lens", "T_5_lens"), "shotgun": surface("M_Shell", "T_3_shotgun"), "lambert4": surface("M_Shotgun", "T_3_lambert4"),
-        "talon": surface("M_PistolMag", "T_2_talon"), "material0": plain("M_PistolFrame", "T_2_material0"), "material1": plain("M_PistolSlide", "T_2_material1"), "checker": surface("M_RayGun", "T_4_checker", True)}
+        "checker": surface("M_RayGun", "T_4_checker", True)}
+if DUTY: LOOK.update({"duty_" + k.lower(): surface("M_Pistol" + k, "T_2_duty" + k.lower()) for k in ("Slide", "Frame", "Mag")})
 if SIDE:  # M_Pistol... names take a gun finish
     LOOK.update({k: surface(m, t) for k, m, t in (("marks_slide", "M_PistolMarksSlide", "T_21_marksslide"), ("marks_body", "M_PistolMarksBody", "T_21_marksbody"), ("marks_mag", "M_PistolMarksMag", "T_21_marksmag"), ("snap_slide", "M_PistolSnapSlide", "T_22_snapslide"), ("snap_frame", "M_PistolSnapFrame", "T_22_snapframe"), ("watch_gun", "M_PistolWatch", "T_23_watchgun"), ("watch_can", "M_Silencer", "T_23_watchcan"))})
 # --- meshes
@@ -89,7 +86,7 @@ bring(sorted(glob.glob(SRC + "/SM_*.fbx")), options(False))
 def key(slot):
     s = str(slot).split(".")[0]; return next((v for k, v in LOOK.items() if s.lower().startswith(k)), None)
 for path in LIB.list_assets(BASE, False):
-    if ONLY and not any(path.split(".")[0].split("/")[-1].startswith(os.path.splitext(os.path.basename(f))[0]) for f in glob.glob(SRC + "/*.fbx")): continue
+    if ONLY and not any(path.split(".")[0].split("/")[-1] in (os.path.splitext(os.path.basename(f))[0], os.path.splitext(os.path.basename(f))[0] + "_Anim") for f in glob.glob(SRC + "/*.fbx")): continue
     a = LIB.load_asset(path.split(".")[0]); n = a.get_name()
     if isinstance(a, ue.SkeletalMesh):
         slots = list(a.get_editor_property("materials"))

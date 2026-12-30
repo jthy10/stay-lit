@@ -262,3 +262,7 @@ Tablet: ARunner::FetchTablet() lowers the gun and moves the left arm with a pose
 ## Starting pistols v0.27.0
 
 Pipeline/Guns/sidearms.py fits the models of Marksman, Snap and Night watch (slots 21 to 23) to the hands and motions of slot 2, and paints out the marks. ARunner::GunLook() says which model is in hand. quiet-shot.py makes the silenced shot.
+
+## Pistols v0.27.1
+
+Pipeline/Guns/pistol-audio.py makes the Marksman and Snap sounds; AGunFX::Fire() takes the starting pistol and picks them. Slot 2 is built by sidearms.py too. Read() in Ward.cpp tries the SM_Carry model before the old .bin, because the starting pistols have no .bin. The loadout reads name and numbers from SidearmList in Career.inl.

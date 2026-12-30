@@ -78,7 +78,7 @@ USoundBase* AGunFX::Sound(const FString& Name){
  Library.Add(Name,S);return S;
 }
 void AGunFX::Warm(){
- static const struct{const TCHAR* Name;int32 Takes;} All[]={{TEXT("Alert"),4},{TEXT("Case"),4},{TEXT("CaseWood"),2},{TEXT("Death"),3},{TEXT("Dry"),3},{TEXT("FarPistol"),3},{TEXT("FarRifle"),3},{TEXT("FarShotgun"),2},{TEXT("Feed"),3},{TEXT("HitDirt"),2},{TEXT("HitFlesh"),3},{TEXT("HitGlass"),1},{TEXT("HitHead"),2},{TEXT("HitMetal"),2},{TEXT("HitStone"),2},{TEXT("HitWood"),2},{TEXT("Idle"),4},{TEXT("Pain"),3},{TEXT("Pump"),3},{TEXT("Shell"),2},{TEXT("ShellIn"),4},{TEXT("RayShot"),4},{TEXT("ShotPistol"),5},{TEXT("ShotQuiet"),4},{TEXT("ShotRifle"),6},{TEXT("ShotShotgun"),4},{TEXT("TailInPistol"),2},{TEXT("TailInRifle"),2},{TEXT("TailInShotgun"),2},{TEXT("TailOutPistol"),2},{TEXT("TailOutRifle"),2},{TEXT("TailOutShotgun"),2},{TEXT("ZombieAttack"),4},{TEXT("ZombieGroan"),4}};
+ static const struct{const TCHAR* Name;int32 Takes;} All[]={{TEXT("Alert"),4},{TEXT("Case"),4},{TEXT("CaseWood"),2},{TEXT("Death"),3},{TEXT("Dry"),3},{TEXT("FarPistol"),3},{TEXT("FarRifle"),3},{TEXT("FarShotgun"),2},{TEXT("Feed"),3},{TEXT("HitDirt"),2},{TEXT("HitFlesh"),3},{TEXT("HitGlass"),1},{TEXT("HitHead"),2},{TEXT("HitMetal"),2},{TEXT("HitStone"),2},{TEXT("HitWood"),2},{TEXT("Idle"),4},{TEXT("Pain"),3},{TEXT("Pump"),3},{TEXT("Shell"),2},{TEXT("ShellIn"),4},{TEXT("RayShot"),4},{TEXT("ShotPistol"),5},{TEXT("ShotQuiet"),4},{TEXT("ShotMarksman"),5},{TEXT("ShotSnap"),5},{TEXT("FarMarksman"),3},{TEXT("FarSnap"),3},{TEXT("TailInMarksman"),2},{TEXT("TailInSnap"),2},{TEXT("TailOutMarksman"),2},{TEXT("TailOutSnap"),2},{TEXT("ShotRifle"),6},{TEXT("ShotShotgun"),4},{TEXT("TailInPistol"),2},{TEXT("TailInRifle"),2},{TEXT("TailInShotgun"),2},{TEXT("TailOutPistol"),2},{TEXT("TailOutRifle"),2},{TEXT("TailOutShotgun"),2},{TEXT("ZombieAttack"),4},{TEXT("ZombieGroan"),4}};
  for(const auto& E:All)for(int32 i=0;i<E.Takes;i++)Sound(FString::Printf(TEXT("%s%d"),E.Name,i));
  for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall"),TEXT("RayBurn"),TEXT("RayCell"),TEXT("Feat0"),TEXT("Feat1"),TEXT("Feat2"),TEXT("Feat3"),TEXT("Streak1"),TEXT("Streak2"),TEXT("Streak3"),TEXT("Streak4"),TEXT("Streak5"),TEXT("Pocket"),TEXT("Wreck"),TEXT("Hinge")})Sound(Name);
 }
@@ -97,15 +97,15 @@ void AGunFX::Emit(int32 Kind,const FMote& M){
  int32 Old=0;for(int32 i=1;i<Motes[Kind].Num();i++)if(Motes[Kind][i].Age/Motes[Kind][i].Life>Motes[Kind][Old].Age/Motes[Kind][Old].Life)Old=i;
  Motes[Kind][Old]=M;
 }
-void AGunFX::Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,bool Indoor,bool Quiet){
- const bool Arc=Tool==4;const TCHAR* Name=Tool==3?TEXT("Shotgun"):Tool==5?TEXT("Rifle"):TEXT("Pistol");
+void AGunFX::Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,bool Indoor,int32 Side){
+ const bool Arc=Tool==4,Quiet=Tool==2&&Side==3,Heavy=Tool==2&&Side==1,Small=Tool==2&&Side==2;const TCHAR* Name=Tool==3?TEXT("Shotgun"):Tool==5?TEXT("Rifle"):Heavy?TEXT("Marksman"):Small?TEXT("Snap"):TEXT("Pistol");
  const int32 Takes=Tool==3?4:Tool==5?6:5,Slot=Mine?0:1;const float Pitch=Any(.97f,1.03f);
  const FVector Ear=[&]{auto PC=GetWorld()->GetFirstPlayerController();return PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():Muzzle;}();
  const float Gap=FVector::Dist(Ear,Muzzle);
  if(Arc){
   const FString Zap=Vary(TEXT("RayShot"),4);if(Mine)Cue(Zap,.72f,Pitch);else At(Zap,Muzzle,.85f,Pitch,2);
  }else{
-  const float Level=Tool==3?1.15f:Tool==5?.92f:Quiet?.62f:.95f,Away=FMath::Clamp((Gap-1800)/3200.f,0.f,1.f);
+  const float Level=Tool==3?1.15f:Tool==5?.92f:Quiet?.62f:Heavy?1.1f:.95f,Away=FMath::Clamp((Gap-1800)/3200.f,0.f,1.f);
   const FString Body=Quiet?Vary(TEXT("ShotQuiet"),4):Vary(*(FString(TEXT("Shot"))+Name),Takes);
   if(Mine)Cue(Body,Level,Pitch);
   else{
@@ -115,7 +115,7 @@ void AGunFX::Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,
   // One tail per shooter: a new shot takes over the last echo instead of stacking on it.
   if(auto S=Sound(Vary(*(FString(Indoor?TEXT("TailIn"):TEXT("TailOut"))+Name),2))){
    auto T=Tails[Slot].Get();T->Stop();T->SetSound(S);T->SetPitchMultiplier(Any(.98f,1.02f));T->bAllowSpatialization=!Mine;T->AttenuationSettings=Mine?nullptr:Reaches[2];
-   T->SetWorldLocation(Muzzle);T->SetVolumeMultiplier((Indoor?.72f:.62f)*(Tool==3?1.2f:Quiet?.16f:1.f));T->Play();
+   T->SetWorldLocation(Muzzle);T->SetVolumeMultiplier((Indoor?.72f:.62f)*(Tool==3?1.2f:Quiet?.16f:Heavy?1.15f:1.f));T->Play();
   }
  }
  static const float Watts[]={0,0,34000,78000,21000,38000};static const float Fires[]={0,0,13,27,9,19};

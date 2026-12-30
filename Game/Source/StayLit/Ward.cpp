@@ -97,7 +97,7 @@ static const TCHAR* Maps[]={TEXT(""),TEXT(""),TEXT(""),TEXT("SKYBREAK RELAY"),TE
 static constexpr int32 MapChoices[]={3,5,6,4};
 static bool IsPlayableDistrict(int32 District){return District>=3&&District<=6;}
 static const TCHAR* DifficultyNames[]={TEXT("RECRUIT"),TEXT("NORMAL"),TEXT("HARDENED"),TEXT("NIGHTMARE")};
-static const TCHAR* Weapons[]={TEXT("PICKAXE"),TEXT("WRENCH"),TEXT("CZ P-07"),TEXT("SHOTGUN"),TEXT("RAY GUN"),TEXT("ASSAULT RIFLE")};
+static const TCHAR* Weapons[]={TEXT("PICKAXE"),TEXT("WRENCH"),TEXT("SIG P320"),TEXT("SHOTGUN"),TEXT("RAY GUN"),TEXT("ASSAULT RIFLE")};
 template<class T> T* Part(USceneComponent* Parent,FVector Pos=FVector::ZeroVector,FName Name=NAME_None){
  T* C=NewObject<T>(Parent->GetOwner(),Name); C->SetupAttachment(Parent);C->SetRelativeLocation(Pos);C->SetMobility(EComponentMobility::Movable);C->RegisterComponent();return C;
 }
@@ -388,6 +388,10 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  Fill->SetIntensity(FillLevel);Fill->SetCubemap(Night);Fill->RecaptureSky();
 }
 static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USceneComponent>>* Joints=nullptr){
+ // Guns in other people's hands and on the bench are the same models as your own. They come first: the starting pistols have no .bin at all.
+ if(Name.StartsWith(TEXT("Carry"))&&Name!=TEXT("Carry0"))if(auto Whole=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/View/SM_%s.SM_%s"),*Name,*Name),nullptr,LOAD_NoWarn)){
+  auto C=Part<UStaticMeshComponent>(Root);C->SetStaticMesh(Whole);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);return;
+ }
  TArray<uint8> Bytes;
  if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Ward")/(Name+TEXT(".bin"))))){UE_LOG(LogTemp,Error,TEXT("Missing district geometry %s"),*Name);return;}
  FMemoryReader R(Bytes);
@@ -396,10 +400,6 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
  auto Vec=[&](){float x=Real(),y=Real(),z=Real();return FVector(x,y,z);};
  auto Color=[&](){uint8 c[4];R.Serialize(c,4);return FColor(c[0],c[1],c[2],255);};
  const auto Field=Root->GetWorld()->GetGameState<AField>();
- // Guns in other people's hands and on the bench are the same models as your own.
- if(Name.StartsWith(TEXT("Carry"))&&Name!=TEXT("Carry0"))if(auto Whole=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/View/SM_%s.SM_%s"),*Name,*Name),nullptr,LOAD_NoWarn)){
-  auto C=Part<UStaticMeshComponent>(Root);C->SetStaticMesh(Whole);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);return;
- }
  // The pickaxe is held point first, ready to swing. Your own leans into it and is smaller so it does not fill the view.
  if(Field&&(Name==TEXT("Hand0")||Name==TEXT("Carry0"))){
   const bool Own=Name==TEXT("Hand0");const float Size=Own?Tune(TEXT("PickSize="),.68f):.87f;
@@ -1822,7 +1822,7 @@ void ARunner::Tick(float Dt){
   Use(1,Aim);LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool]*SidearmPace(this);
   if(Live){
    if(!HasAuthority())Predicted--;if(Tool==4)HotSeen=FMath::Max(HotSeen+(HasAuthority()?0.f:HeatShot),Heat);
-   if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors(),GunLook()==23);if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(ArmSet(GunLook()).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(ArmSet(5).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());}
+   if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors(),Tool==2?int32(Sidearm):0);if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(ArmSet(GunLook()).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(ArmSet(5).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());}
    Recoil();LeadYaw+=FMath::FRandRange(-.35f,.35f);
   }else if(Armed){if(F)F->Cue(F->Vary(TEXT("Dry"),3),.8f);LocalDelay=.4f;Rise.Speed-=22;}
   else Kick=1;
@@ -1934,8 +1934,11 @@ void ARunner::Tick(float Dt){
  const FQuat ToAim=Eye->GetComponentQuat().Inverse()*FRotator(Aim.Pitch,Aim.Yaw,0).Quaternion();
  View->SetRelativeLocation(ToAim.RotateVector(P*Scale));View->SetRelativeScale3D(FVector(1,Wide,Wide)*Scale);
  View->SetRelativeRotation(ToAim*Hold.Quaternion());
- Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50,9*Loose,-11)));
- Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting,0).Quaternion());
+ // The light is bolted to the gun: it kicks back and up with each shot, drags with the sway and dips in a reload.
+ // It follows most of the way, not all of it, so the beam still shows what is in front of you.
+ const float Flick=Gun?1.f:.4f,Swap=ReloadTime>0?FMath::Sin(FMath::Clamp(T,0.f,1.f)*PI):0;
+ Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50-FMath::Clamp(Back.At,-4.f,14.f)*Own*Flick,9*Loose-SwayX*Loose,-11-SwayY*Loose+Rise.At*.12f*Flick)));
+ Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting+Rise.At*.6f*Flick-SwayY*.9f*Loose-9*Swap+7*Blocked,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting+Twist.At*.9f*Flick-SwayX*1.1f*Loose+6*Swap,Roll.At*Flick).Quaternion());
  Eye->SetFieldOfView(ViewFov(Zoom)-Zap.At);Eye->PostProcessSettings.MotionBlurAmount=PostEffects&4?.6f*(1-Zoom):0; // nothing smears down the sights
  // Hot barrels keep smoking for a moment.
  Smoulder=FMath::Max(0.f,Smoulder-Dt*.75f);if(Gun&&Tool!=4&&SinceShot>.1f&&Smoulder>.08f&&(Wisp-=Dt)<=0){Wisp=.055f;if(auto F=AGunFX::Get(this))F->Wisp(Muzzle(),Smoulder);}

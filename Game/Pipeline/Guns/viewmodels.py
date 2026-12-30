@@ -17,7 +17,7 @@ SETS = {
     '3': dict(rig='226237e0f49c4f69a9fc5a78df6a236c', trigger='trigger', gun='7c8a8f89d3464573bea6bf06082677a1'),
     '2': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '4': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger', gun='66918bdb17634334a024eed11f3bd5fd'),
-    '21': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),  # the other starting pistols, see sidearms.py
+    '21': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),  # the starting pistols, see sidearms.py
     '22': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '23': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '0': dict(rig='f3140db917cc43389c14b5b2536c1dc8', trigger='knife'),
@@ -86,15 +86,7 @@ def place(slot, new, T):
             if 'fin' in o: m = Matrix.Translation((0, 0, .40)) @ Matrix.Diagonal((1, 1, .5, 1)) @ Matrix.Translation((0, 0, -.40)) @ m
             out.append((o, G @ m, 'base'))
         return out, {'base', 'slide', 'slidecatch', 'clip', 'bullet', 'bullet2', 'trigger', 'hammer'}
-    if slot == '2':
-        gun, _ = load('cz'); out = []
-        for o in gun:
-            if o.type != 'MESH': continue
-            # the scan lies on its side in its own units; the same mapping weapon.py uses
-            G = Matrix(((-90, 0, 0, 5.6 + CZ[0]), (0, -90, 0, .09), (0, 0, 90, .65 + CZ[1]), (0, 0, 0, 1)))
-            out.append((o, G @ o.matrix_world, 'slide' if 'material1' in o.name else 'base'))
-        return out, {'base', 'slide', 'slidecatch', 'trigger', 'hammer', 'bullet', 'bullet2'}
-    if slot in ('21', '22', '23'): import sidearms; return sidearms.fit(slot, load)
+    if slot in ('2', '21', '22', '23'): import sidearms; return sidearms.fit(slot, load)
     if slot == '0':  # the game builds the pickaxe itself and hangs it on the knife bone; this stand-in is for stills only
         kn = next(o for o in new if o.name.startswith('knife_')); P = [T @ kn.matrix_world @ v.co for v in kn.data.vertices]; hand = arm_at('R_middle1') * .5 + arm_at('R_middle3') * .5
         a = max(P, key=lambda p: (p - hand).length); b = max(P, key=lambda p: (p - a).length); up = (a - b).normalized()
@@ -109,9 +101,9 @@ def place(slot, new, T):
         d = bpy.data.meshes.new('head'); d.from_pydata(vs, [], fs); e = bpy.data.objects.new('head', d); bpy.context.collection.objects.link(e); d.uv_layers.new(); d.materials.append(bpy.data.materials.new('steel'))
         return [(o, pick(hand, up), 'knife') for o in (h, e)], {'knife'}
     return [], {'bullet'} if slot == '5' else set()
-SHOT = (105., 9.); RAY = (.015, .08, 0.); CZ = (-7.1, 0.)
+SHOT = (105., 9.); RAY = (.015, .08, 0.)
 STAND = False
-FIT = {'2clip': Matrix.Translation((-6.9, 0, -2.1)) @ Matrix.Rotation(math.radians(9), 4, 'Y') @ Matrix.Translation((4.7, 0, 3.2))}  # the borrowed magazine, turned to the angle of this grip
+FIT = {}
 PICK = (.68, 180., -17.)  # size, turn about the handle, where on the handle the hand closes
 def pick(hand, up):
     global HELD

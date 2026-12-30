@@ -30,8 +30,10 @@ int32 ListPrice(int32 i){const int32 Price=::ListPrice(GetDefault<ARunner>(),i).
 bool AtDepot(const ARunner* P){return P&&P->AtCrate()==2;}
 FGun Gun(int32 i){
  static const TCHAR* Notes[]={TEXT("Silent and always sharp. For when the ammo is gone."),TEXT("Your sidearm. Its spare ammo never runs out."),TEXT("Eight pellets a shell, loaded one at a time. Stops a rush in a doorway."),TEXT("Automatic and accurate. Climbs hard at first, then settles."),TEXT("Hold to fire. Every hit burns a small area. Too much and it overheats in your hand.")};
- static const float Damage[]={58,18,34,21,52,31},Rate[]={.42f,.38f,.17f,.86f,.13f,.105f},Reload[]={0,0,1.85f,3.44f,1.7f,2.35f};static const TCHAR* Names[]={TEXT("Pickaxe"),TEXT("Wrench"),TEXT("CZ P-07"),TEXT("Shotgun"),TEXT("Ray gun"),TEXT("Assault rifle")};
+ static const float Damage[]={58,18,34,21,52,31},Rate[]={.42f,.38f,.17f,.86f,.13f,.105f},Reload[]={0,0,1.85f,3.44f,1.7f,2.35f};static const TCHAR* Names[]={TEXT("Pickaxe"),TEXT("Wrench"),TEXT("SIG P320"),TEXT("Shotgun"),TEXT("Ray gun"),TEXT("Assault rifle")};
  i=FMath::Clamp(i,0,4);const int32 S=Slots5[i];FGun G;G.Slot=S;G.Name=Names[S];G.Note=Notes[i];G.Damage=FMath::RoundToInt(Damage[S]);G.Pellets=S==3?8:1;G.Rate=Rate[S];G.Reload=Reload[S];G.Magazine=ARunner::Capacity(S);
+ // The pistol is the one picked on the career page, with its own name and numbers.
+ if(S==2){const auto& Own=SidearmOf(CareerChosen(Pistols));G.Name=Own.Name;G.Note=FString(Own.Note)+TEXT(" Its spare ammo never runs out.");G.Damage=FMath::RoundToInt(Damage[2]*Own.Power);G.Rate*=Own.Pace;G.Magazine=Own.Rounds;}
  if(S>2){G.Price=ListPrice(S==3?1:S==5?2:3);G.Refill=S==3?16:S==5?90:80;auto P=GetMutableDefault<ARunner>();const int32 Was=P->Owned;P->Owned|=1<<S;G.RefillPrice=ListPrice(S==3?1:S==5?2:3);P->Owned=Was;}
  return G;
 }

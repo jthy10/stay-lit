@@ -195,6 +195,12 @@ struct FMetroShell:FMetroBase {
       const FVector Q=M+FVector(R.FRandRange(-60,60),R.FRandRange(-120,120),6);Over(GSoot,Q+FVector(0,0,-5),240,220,FColor(40,34,28));for(int b=0;b<6;b++){Tube(TRust,Q+FVector(-70,b*20-50,R.FRandRange(-12,-6)),Q+FVector(70+R.FRandRange(-30,20),b*20-50+R.FRandRange(-6,6),R.FRandRange(-26,-6)),1.1f,1.1f,5,Rusty,false);if(b<4)Tube(TRust,Q+FVector(b*36-56,-60,-8),Q+FVector(b*36-56,60,-9),.9f,.9f,5,Rusty,false);}
       const bool Pit_=Within(Q.Y,SouthEdge,IsleS)||Within(Q.Y,IsleN,NorthEdge);Strew(Span(Q.X-90,Q.Y-90,Q.X+90,Q.Y+90),Pit_?Bed+3:.5f,7,{LRubble});}}
     Y=K;}}
+  // A steel lip closes the slot between the arches and the higher ceiling over the train, and round every hole. Floors are only drawn
+  // from above, so from the train roofs that slot looked straight up through the mezzanine. A batch of its own keeps the baked pieces valid.
+  {TGuardValue<int> G(Band,3);const FColor C(56,50,44);const auto Lip=[&](FVector2D A,FVector2D B,float Z0,float Z1){const FVector2D D=B-A;const double L=FMath::Max(FMath::Abs(D.X),FMath::Abs(D.Y));const int N=FMath::Max(1,FMath::CeilToInt(L/1000));
+    for(int i=0;i<N;i++){const FVector2D P=A+D*((i+.5)/N);Box(TMetal,FVector(P.X,P.Y,(Z0+Z1)*.5f),D.X!=0?FVector(L/N,4,Z1-Z0):FVector(4,L/N,Z1-Z0),C,200);}};
+   Lip({West,WellA.Y0-3},{East,WellA.Y0-3},424,463);Lip({West,WellA.Y1+3},{East,WellA.Y1+3},424,463);
+   for(const auto& V:Voids){if(V.X0==WellA.X0&&V.Y0==WellA.Y0)continue;Lip({V.X0-3,V.Y0-3},{V.X1+3,V.Y0-3},430,452);Lip({V.X0-3,V.Y1+3},{V.X1+3,V.Y1+3},430,452);Lip({V.X0-3,V.Y0-3},{V.X0-3,V.Y1+3},430,452);Lip({V.X1+3,V.Y0-3},{V.X1+3,V.Y1+3},430,452);}}
   // Lime grows where water finds a joint, and paints the floor below.
   for(int i=0;i<34;i++){const float X=100+500*R.RandRange(-6,6)+R.FRandRange(-9,9),Y=R.FRandRange(South+60,North-60);bool Bad=Within(Y,-720,-310);for(const auto& V:Voids)Bad|=V.Has(X,Y,40);for(const auto& V:Flights)Bad|=V.Has(X,Y,60);if(Bad)continue;
    const float Floor_=Within(Y,IsleN,NorthEdge)?Bed+4:.6f;for(int s=0;s<9;s++){const FVector P(X+R.FRandRange(-10,10),Y+R.FRandRange(-46,46),424);Tube(TPlaster,P,P-FVector(0,0,R.FRandRange(6,38)),R.FRandRange(1.2f,2.6f),.3f,5,Shade(Lime,.8f),false);}
