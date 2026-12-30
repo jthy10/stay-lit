@@ -156,6 +156,16 @@ struct FMetroDress:FMetroHalls {
   for(int s:{-1,1})for(int i=0;i<3;i++){const float W=FMath::Min(L*.9f,R.FRandRange(190,280));Box(TWood,FVector(R.FRandRange(-.5f,.5f)*(L-W),s*46,40+i*42+R.FRandRange(-8,8)),FVector(W,4,R.FRandRange(14,20)),Shade(FColor(140,116,84),.6f),140,FRotator(R.FRandRange(-10,10),0,s*R.FRandRange(-4,4)));}
   Drop(LSplinter,FVector(0,-90,.6f));Drop(LSplinter,FVector(-60,90,.6f));Stain(GBlood,FVector(40,-110,0),170,130,R.FRandRange(0,90),Gore);Stain(GDrag,FVector(-50,120,0),100,220,10,Gore);
  }
+ // Two desks and what was stacked on them: up onto the desk, up onto the boxes, and over. There is a gap between them for whoever would rather walk.
+ void Stand(float X,float Y0,float Y1){
+  TGuardValue<int> G(Band,1);const float A=Y0+100,B=Y1-100;
+  for(float Y:{A,B}){Model(TEXT("desk_steel"),FVector(X,Y,0),90,1,FColor(206,204,196));Deck(FVector(X,Y,39.4f),FVector(94,198,78.8f),TEXT("Metal"));
+   for(int s:{-1,1})Field->Hops.Add({At(FVector(X+s*100,Y+(Y==A?45:-45),0)),At(FVector(X,Y+(Y==A?45:-45),79)),0,false});}
+  Model(TEXT("crate_b"),FVector(X+4,A-36,78.8f),0,1,FColor(214,206,192));Deck(FVector(X+4,A-36,102),FVector(53,116,46.4f),TEXT("Wood"));
+  Model(TEXT("crate_army"),FVector(X-2,B+54,78.8f),86,1,FColor(210,206,196));Deck(FVector(X-2,B+54,93.8f),FVector(54,82,30),TEXT("Wood"),0);
+  FOwn Own(*this,FVector(X,A,0));Model(TEXT("cans"),FVector(X+20,A+62,78.8f),40,.9f,Worn());Model(TEXT("medkit"),FVector(X-18,B-60,78.8f),70,1,Worn());for(int k=0;k<4;k++)Box(TPlaster,FVector(X+R.FRandRange(-30,30),(k%2?A+40:B-30)+R.FRandRange(-30,30),79.4f),FVector(21,29,.5f),Shade(FColor(190,184,164),.75f),60,FRotator(0,R.FRandRange(0,180),0));
+  Model(TEXT("chair"),FVector(X-92,A-50,18),R.FRandRange(0,180),1,Worn(),FRotator(0,0,88));Drop(LPaper,FVector(X-70,B,.6f));Drop(LPaper,FVector(X+80,A,.6f));Drop(LSplinter,FVector(X+70,B+30,.6f));Stain(GBlood,FVector(X+110,A+10,0),170,130,R.FRandRange(0,90),Gore);Stain(GDrag,FVector(X-120,B-60,0),100,220,80,Gore);
+ }
 
  // ---- places people made -------------------------------------------------------------------------------
  void Bed_(FVector P,float Yaw,int Kind){FTurn T(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);static const FColor Rugs[]={FColor(92,60,52),FColor(62,78,92),FColor(98,92,60),FColor(76,64,88)};
@@ -193,7 +203,7 @@ struct FMetroDress:FMetroHalls {
   for(const FVector& P:{FVector(-1240,-96,0),FVector(-1240,496,0)}){Seat(P,P.Y>200?180:0,P.Y>200);}Seat(FVector(450,-96,0),0);Seat(FVector(1960,496,0),180,true);Seat(FVector(-2150,-96,0),0);
   Litterbin(FVector(-1450,-60,0));Litterbin(FVector(650,520,0),true);Litterbin(FVector(2060,-50,0));Litterbin(FVector(-2860,-60,0),true);
   // The last stand on this platform: a line across the middle, a fire behind it, and a way left open on each side.
-  Wreckline(850,-50,440,3);BurnBarrel(FVector(700,110,0),true);{TGuardValue<int> G(Band,1);Bed_(FVector(690,330,0),84,0);Model(TEXT("crate_army_open"),FVector(760,240,0),20,1,Worn());Model(TEXT("radio"),FVector(760,20,0),60,.8f,Worn());Model(TEXT("cans"),FVector(640,200,0),30,1,Worn());}Noise(FAtmosphere::Radio,FVector(760,20,60));Stain(GSoot,FVector(700,110,0),260,240,30,FColor(14,12,11));
+  Stand(850,-60,460);BurnBarrel(FVector(610,110,0),true);{TGuardValue<int> G(Band,1);Bed_(FVector(690,330,0),84,0);Model(TEXT("crate_army_open"),FVector(600,410,0),20,1,Worn());Model(TEXT("radio"),FVector(760,20,0),60,.8f,Worn());Model(TEXT("cans"),FVector(640,200,0),30,1,Worn());}Noise(FAtmosphere::Radio,FVector(760,20,60));Stain(GSoot,FVector(610,110,0),260,240,30,FColor(14,12,11));
   // Someone counted the days on the stair wall, then stopped.
   Festoon(FVector(600,-130,392),FVector(1100,-130,380),FColor(255,190,110),11);
   // Queue for a train that never opened its doors: luggage in a line to the edge.

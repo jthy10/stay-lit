@@ -163,6 +163,29 @@ struct FMapBuilder {
    if(Caps&&R1>1)Quad(M,B,B+U*R1,B+V*R1,B,T,Tile);
   }
  }
+ // Both ends of a pipe closed with a flange.
+ void Flange(int M,FVector P,FVector Way,float Rd,FColor C,float Out=5){Way=Way.GetSafeNormal()*3.5;Tube(M,P,P+Way,Rd+Out,Rd+Out,14,C);Tube(M,P,P-Way,Rd+Out,Rd+Out,14,C);}
+ // A pipe along a line of points, with round elbows, a coupling every few metres, rods up to the ceiling at Hang and a flange at each end.
+ void Pipe(const TArray<FVector>& P,float Rd,int M,FColor C,float Hang=0){
+  if(Blind)return;const FColor Dim=Mix(C,.72f);FVector From=P[0];
+  for(int i=1;i<P.Num();i++){
+   const FVector A=(P[i]-P[i-1]).GetSafeNormal();const bool Last=i==P.Num()-1;FVector To=P[i],Next=P[i];
+   if(!Last){const FVector B=(P[i+1]-P[i]).GetSafeNormal();const double Cut=FMath::Min3(Rd*2.2,(P[i]-P[i-1]).Size()*.5,(P[i+1]-P[i]).Size()*.5);To=P[i]-A*Cut;Next=P[i]+B*Cut;}
+   const double L=(To-From).Size();if(L>.5){const int N=FMath::Max(1,int(L/900));for(int k=0;k<N;k++)Tube(M,FMath::Lerp(From,To,double(k)/N),FMath::Lerp(From,To,double(k+1)/N),Rd,Rd,14,C,false);
+    if(L>120)for(double X=60;X<L-20;X+=290){const FVector Q=From+A*X;Flange(M,Q,A,Rd,Dim,3);if(Hang>0&&FMath::Abs(A.Z)<.1)Tube(TMetal,Q+FVector(0,0,Rd),FVector(Q.X,Q.Y,Hang),1.3f,1.3f,5,Dim,false);}}
+   if(Last)break;
+   FVector Was=To;for(int k=1;k<=6;k++){const double U=k/6.;const FVector Q=FMath::Lerp(FMath::Lerp(To,P[i],U),FMath::Lerp(P[i],Next,U),U),W=(Q-Was).GetSafeNormal()*Rd*.14;Tube(M,Was-W,Q+W,Rd,Rd,14,C,false);Was=Q;}
+   Flange(M,To,A,Rd,Dim,3);Flange(M,Next,P[i+1]-P[i],Rd,Dim,3);From=Next;
+  }
+  Flange(M,P[0],P[1]-P[0],Rd,Dim);Flange(M,P.Last(),P.Last()-P[P.Num()-2],Rd,Dim);
+ }
+ bool Ducking=false; // on while something to crouch under is being built: it stops players and bullets, and the infected bend beneath it
+ // Where a pipe at head height crosses an opening: striped, signed and solid.
+ void DuckUnder(FVector A,FVector B,float Rd){
+  {TGuardValue<bool> G(Ducking,true);const FVector D=B-A;Solid((A+B)*.5,FVector(D.Size2D(),Rd*2,Rd*2),D.Rotation().Yaw,TEXT("Metal"));}
+  const double L=(B-A).Size();for(double X=0;X<L-1;X+=140)Field->Ducks.Add(At(FMath::Lerp(A,B,FMath::Min(1.,(X+50)/L))));
+  const FVector W=(B-A)/L,Mid=(A+B)*.5;for(int k=-4;k<4;k++)Tube(TPlaster,Mid+W*(k*17+1),Mid+W*(k*17+18),Rd+.7f,Rd+.7f,14,k%2?FColor(28,28,26):FColor(206,156,44),false);
+ }
  bool Seethrough=false; // on while something bullets pass through is being built: railings, fences, bars, wire
  // Surface is what boots and bullets hear: Wood, Metal, Stone, Dirt, Snow or Water.
  void Hull(FVector C,FVector S,FRotator Turn,const TCHAR* Surface,bool Walk){
@@ -172,7 +195,7 @@ struct FMapBuilder {
   B->SetRelativeLocationAndRotation(F.TransformPosition(C),(F.GetRotation()*Turn.Quaternion()).Rotator());
   B->SetCollisionProfileName(TEXT("BlockAll"));B->SetGenerateOverlapEvents(false);B->SetCanEverAffectNavigation(false);B->SetMobility(EComponentMobility::Movable);
   {const FVector L=B->GetRelativeLocation(),A=B->GetRelativeRotation().Vector();for(double V:{L.X,L.Y,L.Z,S.X,S.Y,S.Z,A.X*400,A.Y*400,A.Z*400,double(Walk)})Sum=HashCombineFast(Sum,GetTypeHash(FMath::RoundToInt32(V)));}
-  B->ComponentTags.Add(TEXT("DistrictBuilding"));if(Walk)B->ComponentTags.Add(TEXT("Floor"));if(Seethrough)B->ComponentTags.Add(TEXT("Thin"));if(Surface)B->ComponentTags.Add(Surface);
+  B->ComponentTags.Add(TEXT("DistrictBuilding"));if(Walk)B->ComponentTags.Add(TEXT("Floor"));if(Seethrough)B->ComponentTags.Add(TEXT("Thin"));if(Ducking){B->SetCollisionObjectType(ECC_WorldDynamic);B->ComponentTags.Add(TEXT("Low"));}if(Surface)B->ComponentTags.Add(Surface);
   B->RegisterComponent();
  }
  void Solid(FVector C,FVector S,float Yaw=0,const TCHAR* Surface=nullptr){Hull(C,S,FRotator(0,Yaw,0),Surface,false);}
@@ -567,7 +590,8 @@ struct FMapBuilder {
  // Ceiling work: joists or pipes, sagging cable, sometimes a lamp that still has power.
  void Overhead(const FTownRect& A,float H,int Room,float Dark){
   TGuardValue<int> G(Band,1);const bool Works=Room==RWorks||Room==RStore||Room==RLab||Room==RMorgue||Room==RWard;const double X=(A.X0+A.X1)*.5,Y=(A.Y0+A.Y1)*.5;
-  if(Works){for(double T:{.22,.30,.74}){const double V=FMath::Lerp(A.Y0,A.Y1,T);Tube(T>.7?TRust:TMetal,FVector(A.X0,V,H-16),FVector(A.X1,V,H-16),T>.7?9:5,T>.7?9:5,7,T>.7?FColor(120,84,58):FColor(104,106,100),false);}}
+  if(Works){for(double T:{.22,.30,.74}){const double V=FMath::Lerp(A.Y0,A.Y1,T);Tube(T>.7?TRust:TMetal,FVector(A.X0,V,H-16),FVector(A.X1,V,H-16),T>.7?9:5,T>.7?9:5,7,T>.7?FColor(120,84,58):FColor(104,106,100),false);
+   for(double E:{A.X0,A.X1})if(!Blind){const int M=T>.7?TRust:TMetal;const float Rd=T>.7?9:5;const FColor Cp=T>.7?FColor(96,66,46):FColor(84,86,80);const FVector Q(E+(E>X?-Rd:Rd),V,H-16);Flange(M,FVector(E,V,H-16),FVector(1,0,0),Rd,Cp,3);Tube(M,Q,Q+FVector(0,0,16),Rd,Rd,7,Cp,false);}}}
   else for(double V=A.Y0+50;V<A.Y1-20;V+=110)Box(TWood,FVector(X,V,H-7),FVector(A.W(),11,14),FColor(96,80,62),200,FRotator::ZeroRotator,3|32);
   const FVector P(X+R.FRandRange(-.18f,.18f)*A.W(),Y-R.FRandRange(0,.18f)*A.D(),H);
   const bool On=R.FRand()>Dark;const bool Cold=Works||R.FRand()<.2f;const FColor C=Cold?FColor(188,214,226):FColor(255,176,104);const int Fl=On?(R.FRand()<.55f?1+R.RandRange(0,2):0):0;
@@ -617,6 +641,12 @@ struct FMapBuilder {
    TArray<FRoomRect> Rooms;Rooms.Add({Inner.X0,Inner.Y0,Inner.X1,Inner.Y1,false});Rooms.Append(B.Dig);
    FSkin S;S.Out=TConcrete;S.To=FColor(112,108,98);if(B.S.Out==TBrick&&!B.Hall){S.Out=TBrick;S.To=FColor(140,126,116);}if(B.Cellar==RMorgue){S.Out=TTile;S.To=FColor(126,138,130);}
    Burrow(Rooms,-B.Deep,B.Deep-20,S,B.Cellar==RMorgue?TTile:TConcrete,B.Cellar==RMorgue?FColor(104,110,102):FColor(96,92,84));Pit(Inner);
+   // A passage outside is lower than the cellar it opens into: a lintel closes the step in the roof, a plate the one in the floor.
+   for(const auto& M:Mouths)for(const auto& G:B.Dig)if(M.Hits(G,2)){
+    const bool Along=FMath::Min(M.X1,G.X1)-FMath::Max(M.X0,G.X0)>40;const double Low_=B.Deep-Crust-Lift-1,High=B.Deep-20;FTurn At_(*this,FVector(0,0,-B.Deep),0);
+    if(Along){const double E=M.Y0<G.Y0?G.Y0:G.Y1,In=M.Y0<G.Y0?1:-1,X0=FMath::Max(M.X0,G.X0),X1=FMath::Min(M.X1,G.X1);Box(S.Out,FVector((X0+X1)*.5,E+In*7,(Low_+High)*.5),FVector(X1-X0,16,High-Low_),Mix(S.To,.8f),200);Box(TMetal,FVector((X0+X1)*.5,E,-2),FVector(X1-X0,34,5.6f),FColor(70,70,66),160);}
+    else {const double E=M.X0<G.X0?G.X0:G.X1,In=M.X0<G.X0?1:-1,Y0=FMath::Max(M.Y0,G.Y0),Y1=FMath::Min(M.Y1,G.Y1);Box(S.Out,FVector(E+In*7,(Y0+Y1)*.5,(Low_+High)*.5),FVector(16,Y1-Y0,High-Low_),Mix(S.To,.8f),200);Box(TMetal,FVector(E,(Y0+Y1)*.5,-2),FVector(34,Y1-Y0,5.6f),FColor(70,70,66),160);}
+   }
    FTurn Down(*this,FVector(0,0,-B.Deep),0);TArray<FTownRect> Keep;Blocked.Reset();for(int H:Sides)StairKeep(B,-1,H,Keep);
    for(const auto& D:B.Dig)if(D.Hits(Inner,3)){FTownRect K=D;K.X0-=130;K.X1+=130;K.Y0-=130;K.Y1+=130;Keep.Add(K);}
    {TGuardValue<int> G(Band,1);Climb(-1,B.Deep,TConcrete,FColor(104,100,92),true);}
@@ -914,8 +944,9 @@ struct FMapBuilder {
  void Decline(FVector P,float Yaw,float Wide,float Deep,int M,FColor C){
   FTurn T(*this,P,Yaw);const float Run=Deep*1.75f;Pit({0,-Wide*.5,Run,Wide*.5});Ramp(FVector(-8,0,0),FVector(Run,0,-Deep),Wide,Ring(M));
   const float N=8;for(int i=0;i<N;i++)Quad(M,FVector(Run*i/N,-Wide*.5,-Deep*i/N+1),FVector(Run*(i+1)/N,-Wide*.5,-Deep*(i+1)/N+1),FVector(Run*(i+1)/N,Wide*.5,-Deep*(i+1)/N+1),FVector(Run*i/N,Wide*.5,-Deep*i/N+1),Shade(C,.9f),240);
-  for(int s:{-1,1}){Solid(FVector(Run*.5,s*(Wide*.5+12),-Deep*.5),FVector(Run,24,Deep+60));for(int i=0;i<7;i++)Box(TRock,FVector(Run*(i+.5)/7,s*(Wide*.5+14),-Deep*.5+R.FRandRange(-10,24)),FVector(Run/6,R.FRandRange(44,70),Deep+R.FRandRange(60,120)-78),Shade(FColor(120,114,106),.5f),300,FRotator(R.FRandRange(-3,3),R.FRandRange(-5,5),0));FTurn Q(*this,FVector(Run*.5f,s*(Wide*.5f+48),0),0);Mound(Run+90,120,58,M,C,s*70.f);}
+  for(int s:{-1,1}){Solid(FVector(Run*.5,s*(Wide*.5+12),-Deep*.5),FVector(Run,24,Deep+60));for(int i=0;i<7;i++)Box(TRock,FVector(Run*(i+.5)/7,s*(Wide*.5+14),-Deep*.5+R.FRandRange(-10,24)),FVector(Run/6,R.FRandRange(44,70),Deep+R.FRandRange(60,120)-78),Shade(FColor(120,114,106),.5f),300,FRotator(R.FRandRange(-3,3),R.FRandRange(-5,5),0));Box(TRock,FVector(Run*.5f,s*(Wide*.5f+24),-Deep*.5f+5),FVector(Run+8,26,Deep+12),FColor(96,92,86),300);FTurn Q(*this,FVector(Run*.5f,s*(Wide*.5f+78),0),0);Mound(Run+90,120,46,M,C,s*70.f);}
   for(int i=1;i<4;i++){const float X=Run*(.30f+i*.22f);const float Fl=-Deep*X/Run;for(int s:{-1,1})Box(TWood,FVector(X,s*(Wide*.5-10),Fl+118),FVector(20,20,236),FColor(98,78,58));Box(TWood,FVector(X,0,Fl+240),FVector(22,Wide,24),FColor(98,78,58));}
+  Box(TRock,FVector(Run+9,0,-Crust*.5f-12),FVector(20,Wide+30,Crust+24),Shade(FColor(120,114,106),.7f),300);for(int s:{-1,1})Box(TWood,FVector(Run-4,s*(Wide*.5f-10),-Deep+126),FVector(22,24,252),FColor(98,78,58)); // the cut end of the ground over the passage
  }
  // Pit props, rails and a roof lamp now and then along a drift of length L from P.
  void Drift(FVector P,float Yaw,float L,float Wide,bool Rails,FColor Lamp){

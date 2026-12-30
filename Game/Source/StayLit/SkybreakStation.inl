@@ -134,9 +134,11 @@ struct FSkybreakBuilder:FMapBuilder {
   FTurn T(*this,P,90);R.Initialize(Seed);FBuild B;B.W=960;B.D=600;B.Levels=2;B.Hand=Seed%2?1:-1;Snowed(B);B.S.Out=TRust;B.S.To=Seed%2?FColor(104,128,136):FColor(140,106,84);B.Rooms[0]=RBunk;B.Rooms[1]=Seed%2?RMess:RCamp;B.Ways[0][0].Add({float(-B.Hand*80),178,0,226,WayDoor});B.Ways[2][0].Add({float(-B.Hand*354),174,0,226,WayBreach});B.Ways[B.Hand>0?1:3][0].Add({float(-B.Hand*110),174,0,226,WayDoor});B.Ways[0][1].Add({float(B.Hand*250),150,45,238,WayBroken});Structure(B);Drifts(B);
   FTurn Front(*this,FVector(0,-B.D*.5,0),0);Slab({B.Hand*250.-190,-180,B.Hand*250.+190,-1},300+Lift,{},TMetal,Steel,TMetal,Mix(Steel,.6f),10);Rail(FVector(B.Hand*250-186,-176,300+Lift),FVector(B.Hand*250+20,-176,300+Lift),Steel);Ladder(FVector(B.Hand*250+110,-184,0),0,300+Lift);for(float X:{-180.f,180.f})Tube(TRust,FVector(B.Hand*250+X,-170,0),FVector(B.Hand*250+X,-170,292),6,6,6,Steel,false);Words(FVector(-B.Hand*300,-34,286),Seed%2?TEXT("BARRACKS A"):TEXT("BARRACKS B"),30,FColor(210,216,216));
  }
- // Cut snow banks: head-high walls that squeeze the way between buildings.
- void Trench(FVector A,FVector Z,float Wide){
-  const FVector D=Z-A;const float L=D.Size2D();FTurn T(*this,A,D.Rotation().Yaw);for(int s:{-1,1}){Solid(FVector(L*.5,s*(Wide*.5+60),100),FVector(L,110,200),0,TEXT("Snow"));{FTurn Q(*this,FVector(L*.5,s*(Wide*.5+66),0),0);Mound(L+60,235,216,TSnow,FColor(204,214,224),A.X+s*300);}}
+ // What the wind piled up across the ways between buildings: heaps you can run over or crouch behind, none of them in line.
+ template<int N> void Heaps(const double (&All)[N][4]){for(const auto& H:All)Dune(FVector(H[0],H[1],0),float(37+FMath::Fmod(H[0]*.37+H[1]*.21,26.)),float(H[2]),float(H[3]),TSnow,FColor(206,216,226));}
+ // Where people kept walking between them.
+ void Path(FVector A,FVector Z){
+  const FVector D=Z-A;const float L=D.Size2D();FTurn T(*this,A,D.Rotation().Yaw);
   for(float X=90;X<L;X+=300){if(R.FRand()<.5f)Stain(R.FRand()<.5f?GDrag:GBlood,FVector(X,0,2),150,260,90,Gore);Drop(LCans,FVector(X,R.FRandRange(-60,60),1));}if(L>900)Check(FVector(L*.5,0,0));
  }
 
@@ -159,6 +161,7 @@ struct FSkybreakBuilder:FMapBuilder {
    for(float Q:{X+16,X+S-16}){Box(TConcrete,FVector(Q,0,12),FVector(26,124,24),FColor(112,118,120));Box(TRust,FVector(Q,0,27),FVector(14,112,8),Steel);}
    if(Up){for(float Q:{X+30,X+S-30}){Box(TRust,FVector(Q,0,138),FVector(12,12,276),Steel);Solid(FVector(Q,0,140),FVector(54,110,280),0,TEXT("Metal"));}Box(TRust,FVector(X+S*.5f,0,H1-34),FVector(S-60,8,14),Steel);{FTurn W(*this,FVector(X+S*.5f,-56,H1-36),0);Box(TMetal,FVector::ZeroVector,FVector(120,3,26),FColor(190,150,44),150);Words(FVector(0,-2.2f,0),TEXT("LOW PIPE"),17,FColor(24,22,20));}}
    else Solid(FVector(X+S*.5f,0,48),FVector(S,110,96),0,TEXT("Metal"));
+   for(int End:{0,1})if(i==(End?N-1:0))for(int e:{-1,1})Flange(TRust,FVector(End?L+2:-2,e*30,H0),FVector(1,0,0),e<0?24:15,Mix(e<0?Fat:Thin,.7f),7);
    if(R.FRand()<.5f){FTurn W(*this,FVector(X+S*.5f,-54,40),0);Tube(TRust,FVector(0,-4,0),FVector(0,-16,0),3,3,6,Thin);for(int k=0;k<8;k++){const float P=k*PI/4,Q=(k+1)*PI/4;Tube(TRust,FVector(FMath::Cos(P)*15,-16,FMath::Sin(P)*15),FVector(FMath::Cos(Q)*15,-16,FMath::Sin(Q)*15),2,2,5,FColor(150,34,24),false);}}}
   Strew({0,-120,double(L),120},.6f,int(L/160),{LCans,LRubble});
  }
@@ -197,9 +200,21 @@ struct FSkybreakBuilder:FMapBuilder {
   Mouths={{-1640,2570,-1579,2830},{2077,-3080,2140,-2820},{3260,-3080,3323,-2820},{660,-3080,721,-2820},{-721,-3080,-660,-2820},{-3821,2570,-3760,2830},{-2020,-2821,-1780,-2760}};
   Burrow(Rooms,-Deep,Deep-Crust,S,TConcrete,FColor(98,104,106));Shafts.Reset();Mouths.Reset();for(const auto& P:Lids){Manhole(P,0,Deep);Check(FVector(P.X,P.Y-60,-Deep));}Manhole(FVector(2500,2400,0),0,Deep);
   FTurn Down(*this,FVector(0,0,-Deep),0);
-  auto Duct=[&](FVector P,float Yaw,float L){FTurn T(*this,P,Yaw);for(float X=0;X<L-10;X+=520){const float K=FMath::Min(520.f,L-X);for(int s:{-1,1}){Tube(s>0?TMetal:TRust,FVector(X,s*104,196),FVector(X+K,s*104,196),s>0?20:13,s>0?20:13,8,s>0?FColor(150,158,160):FColor(110,80,58),false);Tube(TMetal,FVector(X,s*116,160),FVector(X+K,s*116,160),5,5,5,Steel,false);}Box(TMetal,FVector(X+20,0,226),FVector(16,250,12),Steel);if(R.FRand()<.42f){const bool Rd=R.FRand()<.4f;Box(TGlow,FVector(X+260,0,234),FVector(110,14,6),Rd?FColor(190,30,20):FColor(170,206,220));Light(FVector(X+260,0,206),Rd?FColor(255,50,36):FColor(176,214,232),800,2600,1.1f,1+R.RandRange(0,2));Noise(FAtmosphere::Buzz,FVector(X+260,0,220));}
+  auto Duct=[&](FVector P,float Yaw,float L){FTurn T(*this,P,Yaw);for(float X=0;X<L-10;X+=520){const float K=FMath::Min(520.f,L-X);if(R.FRand()<.42f){const bool Rd=R.FRand()<.4f;Box(TMetal,FVector(X+260,0,255),FVector(126,22,10),Steel);Box(TGlow,FVector(X+260,0,247),FVector(110,14,6),Rd?FColor(190,30,20):FColor(170,206,220));Light(FVector(X+260,0,206),Rd?FColor(255,50,36):FColor(176,214,232),800,2600,1.1f,1+R.RandRange(0,2));Noise(FAtmosphere::Buzz,FVector(X+260,0,220));}
     Strew({X,-110,X+K,110},.6f,5,{LPaper,LCans,LRubble,LBone});if(R.FRand()<.4f)Stain(R.FRand()<.4f?GBlood:GFrost,FVector(X+R.FRandRange(0,K),0,1),240,190,R.FRandRange(0,360),R.FRand()<.4f?Gore:FColor(190,206,216));if(R.FRand()<.3f)Noise(FAtmosphere::Drip,FVector(X+100,30,0));if(R.FRand()<.12f)Skeleton(FVector(X+200,70,.6),R.FRandRange(0,360));if(R.FRand()<.12f)Shroud(FVector(X+300,-70,0),90);}};
   Duct(FVector(-1570,2700,0),0,3840);Duct(FVector(3610,2560,0),-90,5380);Duct(FVector(730,-2950,0),0,1330);Duct(FVector(-4070,-2950,0),0,3340);Duct(FVector(-3950,-2810,0),90,5380);
+  // Steam and fuel keep to the walls, turn with the corners and leave through the roof. In the south tunnel they run low,
+  // so two ways out of it are under a pipe: the hideout, and the cutting up to the snow.
+  {const FColor Pale_(150,158,160),Rs(116,84,60);const float U=259;
+   Pipe({{-1556,2804,U},{-1556,2804,216},{-530,2804,216},{-530,2804,U}},17,TMetal,Pale_,U);Pipe({{530,2804,U},{530,2804,216},{2254,2804,216},{2254,2804,U}},17,TMetal,Pale_,U);Pipe({{-1556,2591,U},{-1556,2591,214},{2254,2591,214},{2254,2591,U}},12,TRust,Rs,U);
+   Pipe({{2990,2804,U},{2990,2804,216},{3714,2804,216},{3714,-624,216},{3714,-624,U}},17,TMetal,Pale_,U);Pipe({{3714,-1530,U},{3714,-1530,216},{3714,-3054,216},{3350,-3054,216},{3350,-3054,U}},17,TMetal,Pale_,U);
+   Pipe({{2990,2591,U},{2990,2591,214},{3501,2591,214},{3501,-2841,214},{3350,-2841,214},{3350,-2841,U}},12,TRust,Rs,U);
+   Pipe({{746,-3054,U},{746,-3054,216},{2046,-3054,216},{2046,-3054,U}},17,TMetal,Pale_,U);Pipe({{746,-2841,U},{746,-2841,214},{2046,-2841,214},{2046,-2841,U}},12,TRust,Rs,U);
+   Pipe({{-746,-3056,U},{-746,-3056,172},{-3300,-3056,172},{-3300,-3056,216},{-4055,-3056,216},{-4055,2804,216},{-4055,2804,U}},15,TMetal,Pale_,U);
+   Pipe({{-746,-2843,U},{-746,-2843,172},{-2200,-2843,172},{-2200,-2843,214},{-3843,-2843,214},{-3843,2546,214},{-3843,2546,U}},14,TRust,Rs,U);
+   DuckUnder(FVector(-2900,-3056,172),FVector(-2200,-3056,172),15);DuckUnder(FVector(-2022,-2843,172),FVector(-1778,-2843,172),14);
+   // The silo's arches are lower and narrower than the passages that end at them.
+   for(double X:{2070.,3330.}){Box(TConcrete,FVector(X,-2950,245),FVector(18,262,36),FColor(104,112,114),200);for(int s:{-1,1})Box(TConcrete,FVector(X,-2950+s*128,130),FVector(18,8,262),FColor(104,112,114),200);}}
   for(const FVector& P:{FVector(-600,2700,0),FVector(1500,2700,0),FVector(3610,900,0),FVector(3610,-2000,0),FVector(-2000,-2950,0),FVector(-3950,1200,0),FVector(-3950,-1700,0)})Check(P);
   // Listening room: the last recordings, and the people who made them.
   Dress({3750,-1490,4310,-660},RLab,{{3740,-1300,3900,-850}},9);{FTurn W(*this,FVector(4319,-1075,0),90);Quad(TPlaster,FVector(-280,-3,70),FVector(280,-3,70),FVector(280,-3,215),FVector(-280,-3,215),FColor(60,74,72));for(int i=0;i<13;i++)Tube(TGlow,FVector(-250+i*40,-5,140+FMath::Sin(i*1.3f)*50),FVector(-210+i*40,-5,140+FMath::Sin((i+1)*1.3f)*50),1.4f,1.4f,3,FColor(90,220,150),false);Grime(GArt+ABelow,0,140,150,150,Gore,7);}Light(FVector(4180,-1075,180),FColor(110,230,170),900,3000,1.2f,3);Noise(FAtmosphere::Radio,FVector(4200,-1075,100));Listening();Cache(FVector(4240,-1400,0),1,2);Check(FVector(3860,-1075,0));Entry(FVector(3860,-760,0));
@@ -207,7 +222,8 @@ struct FSkybreakBuilder:FMapBuilder {
   Entry(FVector(1000,2700,0));Entry(FVector(3610,-2900,0));Entry(FVector(-3950,-2900,0));Entry(FVector(-3950,2600,0));
  }
  void Grounds(){
-  R.Initialize(606);Trench(FVector(-1350,1250,0),FVector(1150,1420,0),260);Trench(FVector(1650,-500,0),FVector(1650,-1900,0),240);Trench(FVector(-2050,-700,0),FVector(-2050,900,0),250);
+  R.Initialize(606);Path(FVector(-1350,1250,0),FVector(1150,1420,0));Path(FVector(1650,-500,0),FVector(1650,-1900,0));Path(FVector(-2050,-700,0),FVector(-2050,900,0));
+  Heaps({{-2230,-420,560,118},{-1890,190,430,84},{-2290,830,640,138},{-1120,1500,600,124},{-130,1560,420,78},{780,1230,540,132},{1560,-690,520,120},{1700,-1290,380,72},{1500,-1880,560,136}});
   Freight(FVector(-700,-1650,0),12,FColor(168,84,58),TEXT("NORDVIK"));Freight(FVector(620,-1560,0),-24,FColor(84,128,146),TEXT("SKYBREAK"));Freight(FVector(640,-1540,260),64,FColor(188,152,76),TEXT("ARCTIC FREIGHT"),true);Ladder(FVector(518,-1372,0),156,260);Freight(FVector(1500,900,0),84,FColor(96,136,112),TEXT("HALVORSEN"));Freight(FVector(-900,3700,0),4,FColor(150,150,146),TEXT("POLAR LINE"),true);Cache(FVector(447,-1459,262));
   Chopper(FVector(700,2150,0),-28);Coach(FVector(-300,-2000,0),-16,700,FColor(150,82,40),TEXT("SNOW CREW 2"),true);Car(FVector(-1050,-2250,0),40,true);Car(FVector(2350,-1500,0),100,true);Car(FVector(-1000,1900,0),-20,true);Coach(FVector(1050,-4000,0),8,760,FColor(96,108,100),TEXT("PERSONNEL"),false);
   Mast(FVector(-1500,3850,0),2100,true);Mast(FVector(4100,900,0),1700,true);Mast(FVector(-700,-4100,0),1900,true);Small(FVector(1500,3500,0),240);Small(FVector(1050,3850,0),200);
@@ -229,7 +245,7 @@ struct FSkybreakBuilder:FMapBuilder {
   Lines(FVector(-1230,-3440,0),FVector(-1230,-2860,0),0);Lines(FVector(-1700,-1190,0),FVector(1300,-1130,0),1);Lines(FVector(-1180,760,0),FVector(1240,700,0),1);Lines(FVector(1980,-2150,0),FVector(1980,-420,0),2);Lines(FVector(2300,1480,0),FVector(3500,1700,0),1);
   Tray(FVector(-1560,2250,0),FVector(2060,480,0));Tray(FVector(2060,-60,0),FVector(620,-2520,0));Tray(FVector(-2380,-300,0),FVector(-640,-2560,0));
   Buried(TEXT("snowcat"),FVector(-560,1240,0),150,34,FColor(214,96,44));Buried(TEXT("loader"),FVector(1180,-420,0),-60,60,FColor(206,160,60),FRotator(-4,0,9));Buried(TEXT("snowcat"),FVector(3100,-900,0),20,70,FColor(190,190,180),FRotator(5,0,-10));Buried(TEXT("car_pickup"),FVector(-2500,-2550,0),70,40,FColor(120,60,44));Buried(TEXT("loader"),FVector(-300,-3720,0),200,40,FColor(206,160,60));
-  Prop(TEXT("crane"),FVector(-1750,-1720,0),32,1,Worn());for(const FVector& P:{FVector(-980,-1420,0),FVector(880,-1240,0),FVector(1740,560,0)})Clutter(P,R.FRandRange(0,360));
+  Hoist(FVector(-1750,-1720,0),32,Worn());for(const FVector& P:{FVector(-980,-1420,0),FVector(880,-1240,0),FVector(1740,560,0)})Clutter(P,R.FRandRange(0,360));
   // Where people made a stand, and how far they got.
   {FTurn T(*this,FVector(360,1080,0),18);Sandbags(FVector(0,-60,0),0,300);Sandbags(FVector(-170,60,0),80,200);Prop(TEXT("searchlight"),FVector(60,30,0),30,2.2f);Prop(TEXT("crate_army"),FVector(-60,40,0),12,1,Worn());for(int i=0;i<3;i++)Shroud(FVector(130+i*76,120,0),R.FRandRange(-8,8));Drop(LBone,FVector(-30,-190,1));Cache(FVector(40,90,0),0,1);}
   {FTurn T(*this,FVector(2520,-1980,0),-30);for(int i=0;i<4;i++)Model(TEXT("drum_red"),FVector(i*66-90,R.FRandRange(-12,12),i==2?26:0),R.FRandRange(0,360),1,Worn(),i==2?FRotator(0,0,90):FRotator::ZeroRotator);Solid(FVector(0,0,44),FVector(270,60,88),0,TEXT("Metal"));Stain(GPuddle,FVector(30,-90,0),260,190,20,FColor(14,12,9));}

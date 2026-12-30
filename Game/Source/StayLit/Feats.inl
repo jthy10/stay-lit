@@ -211,8 +211,9 @@ static void ClearNews(FFeatMatch& M,const AField* S,int32 A,int32 Packed){
   if(!M.Fits(O,Crew)||Kills<O.Kills)M.Runs[i]=0;else if(Wave>=O.From)B.Reach(O.Id,++M.Runs[i]);}
  M.Marks=0;
 }
+static void StatNews(const AField* S,uint8 Kind,int32 A,int32 N,double Now); // Stats.inl
 static void FeatNews(ARunner* P,uint8 Kind,int32 A,int32 N,double Now){
- auto& M=Match();auto& B=Book();const auto S=P->GetWorld()->GetGameState<AField>();if(!S||S->District<0||S->Stage)return;if(M.Who.Get()!=P)M.Restart(P);
+ auto& M=Match();auto& B=Book();const auto S=P->GetWorld()->GetGameState<AField>();if(!S||S->District<0||S->Stage)return;if(M.Who.Get()!=P)M.Restart(P);StatNews(S,Kind,A,N,Now);
  switch(Kind){
  case NFresh:M.Restart(P);break;
  case NStart:M.Marks&=MKeep;M.LampFor=M.RoofFor=0;M.Wave=A;M.In=N!=0;if(!M.In)FMemory::Memzero(M.Runs);break;

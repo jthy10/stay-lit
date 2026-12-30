@@ -41,7 +41,7 @@ struct FSheet {
  void Gather(AField* S){
   Of=S;Half=SheetHalf(S->District);Level=-1e9;Shown=false;auto List=MakeShared<TArray<FBlock>>();TInlineComponentArray<UBoxComponent*> Boxes(S);List->Reserve(Boxes.Num());
   for(auto B:Boxes){
-   if(B->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block)continue;const FTransform T=B->GetComponentTransform();const FVector H=B->GetScaledBoxExtent(),X=T.GetUnitAxis(EAxis::X),Y=T.GetUnitAxis(EAxis::Y),Up=T.GetUnitAxis(EAxis::Z);if(Up.Z<.3)continue;
+   if(B->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block||B->ComponentHasTag(TEXT("Low")))continue;const FTransform T=B->GetComponentTransform();const FVector H=B->GetScaledBoxExtent(),X=T.GetUnitAxis(EAxis::X),Y=T.GetUnitAxis(EAxis::Y),Up=T.GetUnitAxis(EAxis::Z);if(Up.Z<.3)continue;
    FBlock Q;Q.P=T.GetLocation();Q.Up=Up;Q.X=FVector2D(X).GetSafeNormal();Q.Y=FVector2D(Y).GetSafeNormal();Q.Hx=H.X*FVector2D(X).Size();Q.Hy=H.Y*FVector2D(Y).Size();Q.Hz=H.Z;Q.Ramp=Up.Z<.999;
    const double Rise=FMath::Abs(X.Z)*H.X+FMath::Abs(Y.Z)*H.Y+Up.Z*H.Z;Q.Low=Q.P.Z-Rise;Q.High=Q.P.Z+Rise;Q.Floor=B->ComponentHasTag(TEXT("Floor"));List->Add(Q);
   }

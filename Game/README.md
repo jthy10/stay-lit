@@ -266,3 +266,19 @@ Pipeline/Guns/sidearms.py fits the models of Marksman, Snap and Night watch (slo
 ## Pistols v0.27.1
 
 Pipeline/Guns/pistol-audio.py makes the Marksman and Snap sounds; AGunFX::Fire() takes the starting pistol and picks them. Slot 2 is built by sidearms.py too. Read() in Ward.cpp tries the SM_Carry model before the old .bin, because the starting pistols have no .bin. The loadout reads name and numbers from SidearmList in Career.inl.
+
+## Storm and polish v0.28.0
+
+Storm: Storm.inl owns the weather over Blackridge. Downpour() draws two depths of rain with M_Downpour, a lit translucent material, so lamps, torches and lightning show it; Thunderstorm() runs the strikes. Each has several strokes that drive the moon, the sky, the fog and the rain together, and a channel drawn by Channel() with M_Bolt over the fog. Pipeline/Ultra/storm.py makes both materials and imports the sky, which Pipeline/Surface/storm-sky.cjs paints (run it with Node first). The sky has no moon in it, and MoonHaze keeps the fog from showing where the moonlight comes from. FAtmosphere::Shelter holds what the old town houses cover, since their roofs are drawn but not solid. With reduced motion a strike is one soft flash. Sky() holds the darkness and fog; -SkyLevel=, -MoonLevel=, -SoftLevel=, -SkyFill=, -FogThick=, -FogSoak=, -FogLevel=, -BankLevel=, -RainNear=, -RainFar=, -BoltMoon=, -BoltSky=, -BoltFog= and -StormEvery= try others with -LitTest, and -HoldBolt freezes a strike for a picture.
+
+Flashlight: off when a night starts. The hint under the gun's name shows the key it is bound to and glows where there is hardly any light (Murk and Gloom, set by LightHands). -Lamp starts test runs with it on.
+
+Sprint and shoot: firing stops the sprint, Brought raises the gun, Ready holds the shot until it is up, and the sprint resumes .16 s after the last one. Wish remembers a single click for .3 s.
+
+Pipes: FMapBuilder::Pipe() draws a pipe along points with elbows, couplings, hangers and a flange at each end. DuckUnder() puts a solid one at head height: its collider is tagged Low and is a WorldDynamic body, so it stops players and bullets while the infected, whose route finding skips it, bend beneath it (AField::Ducks, Stoop in Infected.cpp).
+
+Joints: where a tunnel meets a cellar with a higher roof, Structure() closes the step in roof and floor for every rectangle in Mouths. Hoist() in Props.inl is the crane with only its machine and feet solid. Stand() in MetroDress.inl is the row of desks people climb on Harrow Street. Heaps() are the drifts on Skybreak that replaced the straight snow walls.
+
+Stats: Stats.inl counts and saves lifetime numbers in Saved/Stats.txt; UI/StatsScreen.inl shows them. Totals from before v0.28.0 come from the achievements and stay out of the averages. The gun in Career is a scene capture (UI/Showcase.inl) far above the map; -CaseBias= sets its exposure.
+
+Volume: the engine resets the master volume to full on every map load, so ULitUI::KeepVolume() puts the setting back. Only the audio thread may read the current volume. Tests with -nosound never reach that code, so run at least one with sound.

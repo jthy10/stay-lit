@@ -22,7 +22,10 @@ void ULobbyLink::Initialize(FSubsystemCollectionBase& Collection){
  Plan.TrimQuotes().ParseIntoArray(Steps,TEXT("|"));for(const FString& Step:Steps){FString At,What;if(Step.Split(TEXT(":"),&At,&What))Script.Emplace(FCString::Atof(*At),What);}
 }
 FString ULobbyLink::NextCue(){
- if(!Script.Num()||FPlatformTime::Seconds()-GStartTime<Script[0].Key)return FString();
+ if(!Script.Num())return FString();
+ // Steps follow the game's own time, so a slow machine does not press keys before anything could happen.
+ static double Clock=0,Seen=0;const double Now=FPlatformTime::Seconds()-GStartTime;if(Seen<=0)Clock=Now;else Clock+=FMath::Min(Now-Seen,.034);Seen=Now;
+ if(Clock<Script[0].Key)return FString();
  const FString What=Script[0].Value;Script.RemoveAt(0);UE_LOG(LogTemp,Display,TEXT("LIT RUN %s"),*What);return What;
 }
 void ULobbyLink::Deinitialize(){Close();Super::Deinitialize();}

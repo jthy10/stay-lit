@@ -534,7 +534,8 @@ void AHollow::Animate(float D){
  Torso.Run(FMath::Min(D,.033f),150,13);Skull.Run(FMath::Min(D,.033f),190,14);
  const float T=GetWorld()->GetTimeSeconds()+Twitch,Jerk=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*.83f)),24.f)*FMath::Sin(T*31)*9;
  const bool Up=Mood!=Lying&&Mood!=Rising&&Mood!=Feeding&&!Low;
- W.Torso=FRotator3f(Torso.At.X-(Up?Lean:0),Torso.At.Y+(Up?Bias*6:0),Torso.At.Z+(Up?Bias*5:0)).Quaternion();
+ {float Bend=0;if(const auto S=GetWorld()->GetGameState<AField>())for(const FVector& P:S->Ducks)if(FMath::Abs(P.Z-Seen.Z)<160)Bend=FMath::Max(Bend,1-FMath::SmoothStep(70.f,170.f,float(FVector::Dist2D(P,Seen))));Stoop=FMath::FInterpTo(Stoop,Up?Bend:0.f,D,9);}
+ W.Torso=FRotator3f(Torso.At.X-(Up?Lean:0)-Stoop*(Heavy()?66:52),Torso.At.Y+(Up?Bias*6:0),Torso.At.Z+(Up?Bias*5:0)).Quaternion();
  FRotator3f Gaze(Skull.At.X+(Up?Lean*.7f:0)-Jerk*.4f,Skull.At.Y+Jerk,Skull.At.Z+Bias*15);
  if(Mood>=Alert&&Mood!=Rising){
   // Eyes stay on the nearest survivor while the body catches up.

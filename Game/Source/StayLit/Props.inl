@@ -22,6 +22,13 @@
  void Prop(const TCHAR* Name,FVector P,float Yaw=0,float Scale=1,FColor T=FColor::White,const TCHAR* Surface=TEXT("Metal"),float Tight=.94f){
   const FVector S=PropSize(Name)*Scale;Model(Name,P,Yaw,Scale,T);Solid(P+FVector(0,0,S.Z*.5),FVector(FMath::Max(12.,S.X*Tight),FMath::Max(12.,S.Y*Tight),S.Z),Yaw,Surface);
  }
+ // A chain hoist hanging from a gantry of its own. Only the machine and the feet are solid: the way beneath is open.
+ void Hoist(FVector P,float Yaw,FColor T){
+  Model(TEXT("crane"),P,Yaw,1,T);FTurn G(*this,P,Yaw);Solid(FVector(0,0,352),FVector(420,96,186),0,TEXT("Metal"));const FColor C(150,112,48),Dim=Mix(C,.7f);
+  Box(TRust,FVector(0,0,452),FVector(760,7,44),C,160);for(float Z:{430.f,474.f})Box(TRust,FVector(0,0,Z),FVector(760,28,5),C,160);
+  for(int e:{-1,1}){for(int s:{-1,1}){Tube(TRust,FVector(e*345,s*150,0),FVector(e*345,s*16,470),9,8,12,C);Box(TConcrete,FVector(e*345,s*150,5),FVector(52,46,10),FColor(116,112,104),120);Box(TRust,FVector(e*345,s*150,11),FVector(34,30,3),Dim,120);Solid(FVector(e*345,s*138,95),FVector(26,38,190),0,TEXT("Metal"));Tube(TRust,FVector(e*345,s*12,330),FVector(e*250,s*2,432),4,4,8,Dim);}
+   Tube(TRust,FVector(e*345,-82,240),FVector(e*345,82,240),5,5,8,Dim);Box(TRust,FVector(e*345,0,462),FVector(26,56,40),Dim,120);Box(TRust,FVector(e*382,0,456),FVector(5,34,54),Dim,120);}
+ }
  // The largest that fits a space, never far from its true size.
  static float Fit(const TCHAR* Name,FVector Room,float Low=.8f,float High=1.25f){const FVector S=PropSize(Name);return FMath::Clamp(float(FMath::Min3(Room.X/S.X,Room.Y/S.Y,Room.Z/S.Z)),Low,High);}
  FColor Worn(float Low=.72f){return Shade(FColor(235,232,226),Low,1.06f);}

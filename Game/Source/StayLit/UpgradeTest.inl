@@ -121,6 +121,10 @@ static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Val
  if(Verb==TEXT("give")){P->Perks=N(0);P->Mods=N(1);P->Cash=N(2);P->ApplyGait(P->GaitMode);return true;}
  if(Verb==TEXT("gun")){P->Owned|=61;P->Shells=P->Carbine=P->Cells=200;P->Tool=N(0);P->Clip=P->Rounds[N(0)]=P->Holds(N(0));P->ReloadTime=0;return true;}
  if(Verb==TEXT("drop")){LeaveDrop(S,Ahead(N(1))+FVector(0,0,40),N(0));return true;}
+ if(Verb==TEXT("goto")){P->SetActorLocation(FVector(N(0),N(1),N(2)+92),false,nullptr,ETeleportType::TeleportPhysics);P->GetController()->SetControlRotation(FRotator(N(4),N(3),0));return true;}
+ // "hold W" and "free W" press real keys; "where" writes down position, speed, stance and how far the gun is up.
+ if(Verb==TEXT("hold")||Verb==TEXT("free")){if(auto PC=Cast<APlayerController>(P->GetController())){const bool Down=Verb==TEXT("hold");PC->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*Value),Down?IE_Pressed:IE_Released,Down?1.f:0.f));}return true;}
+ if(Verb==TEXT("where")){const FVector Q=P->GetActorLocation();UE_LOG(LogTemp,Display,TEXT("STAGE where %s at %.0f %.0f feet %.0f speed %.0f crouched %d gun up %.2f clip %d since shot %.2f, cover %.1f rain %d"),*Value,Q.X,Q.Y,Q.Z-P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),P->GetVelocity().Size2D(),P->bIsCrouched?1:0,P->Brought,P->Clip,P->SinceShot,S->Air?S->Air->CoverGoal:0.f,S->Air&&S->Air->Falling.IsValid()&&S->Air->Falling->IsVisible()?1:0);return true;}
  if(Verb==TEXT("fury")){S->Fury=N(0);return true;}
  if(Verb==TEXT("fire")){P->AutoFire=N(0)!=0;return true;}
  if(Verb==TEXT("crate")){P->SetActorLocation(P->GetActorLocation()+(Bench-P->GetActorLocation()).GetClampedToMaxSize2D(140)*FVector(1,1,0),false,nullptr,ETeleportType::TeleportPhysics);return true;}
