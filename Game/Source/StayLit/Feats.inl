@@ -258,7 +258,7 @@ void ARunner::FeatBuy(int32 Which){
  using namespace Lit;const bool Gun=Which==3&&!(Owned&16);FeatMark(MSpent|(Which==0||Which==6?MHeal:0)|(Which>=4?MUpgrade:0));Feat(NBuy,Which,(AtCrate()==2?1:0)|(Gun?2:0));
 }
 // Every kill from one shot, told in one message.
-struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Kind==Brute;Far=FMath::Max(Far,Distance);}};
+struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();Far=FMath::Max(Far,Distance);}};
 static void FeatShot(ARunner* P,const FFeatShot& T,int32 Tool,bool Last){
  P->FeatMark((1<<Tool)|(T.Heads<T.Kills?Lit::MBody:0));if(!T.Kills||!P->GetController())return;P->FeatKills+=T.Kills;
  const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60?4:0);

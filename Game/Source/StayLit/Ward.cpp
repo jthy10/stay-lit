@@ -1,4 +1,5 @@
 #include "Ward.h"
+#include "Drops.h"
 #include "GunFX.h"
 #include "TownNav.h"
 #include "Mocap.h"
@@ -647,7 +648,7 @@ void AField::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimePr
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(AField,District);DOREPLIFETIME(AField,HordeRemaining);DOREPLIFETIME(AField,Marathon);DOREPLIFETIME(AField,FriendlyFire);DOREPLIFETIME(AField,Difficulty);DOREPLIFETIME(AField,Points);DOREPLIFETIME(AField,Combo);DOREPLIFETIME(AField,Bonus);DOREPLIFETIME(AField,Wave);DOREPLIFETIME(AField,Clock);
  DOREPLIFETIME(AField,Phase);DOREPLIFETIME(AField,HP);
- DOREPLIFETIME(AField,Kills);DOREPLIFETIME(AField,Public);DOREPLIFETIME(AField,Calls);DOREPLIFETIME(AField,Looted);DOREPLIFETIME(AField,Primed);
+ DOREPLIFETIME(AField,Kills);DOREPLIFETIME(AField,Public);DOREPLIFETIME(AField,Calls);DOREPLIFETIME(AField,Looted);DOREPLIFETIME(AField,Fury);DOREPLIFETIME(AField,Chief);DOREPLIFETIME(AField,Primed);
 }
 // Every marked place must be reachable from the generator, and lead back to it.
 void AField::CheckRoutes(){
@@ -669,13 +670,17 @@ void AField::CheckRoutes(){
  }
  UE_LOG(LogTemp,Display,TEXT("ROUTE CHECK district %d: %d places, %d cut off, %d without a way in, %d trapped cells in %d pockets %s"),District,Seen,Bad,Lost,Traps,Patch.Num(),*Where);
 }
+#include "Hazards.inl"
 #include "Director.inl"
 #include "MiniMap.inl"
 #include "Feats.inl"
+#include "BossWave.inl"
+#include "Upgrades.inl"
+#include "Career.inl"
 void AField::Next(){
  if(!HasAuthority()||Phase!=0||(!Marathon&&Wave>=5))return;
  Wave++;Clock=1;Phase=1;Reinforce=.4f;Seed=0;PulseLeft=0;Relax=0;
- HordeRemaining=HordeTarget();FeatWave(this,true);
+ Extra=0;BossDue=BossWave(Wave);HordeRemaining=HordeTarget();FeatWave(this,true);
 }
 void AField::Tick(float D){
  Super::Tick(D);
@@ -723,7 +728,7 @@ void AField::Tick(float D){
   }
  }
  if(!HasAuthority())return;
- Chain-=D;if(Chain<=0)Combo=0;Bonus=FMath::Max(0.f,Bonus-D);
+ Chain-=D;if(Chain<=0)Combo=0;Bonus=FMath::Max(0.f,Bonus-D);Fury=FMath::Max(0.f,Fury-D);StepHazards(D);StepBoss(D);if(Phase>=3)return;
  int Alive=0,Players=0;
  for(TActorIterator<ARunner> It(GetWorld());It;++It){
   if(!It->GetController())continue;
@@ -787,7 +792,7 @@ ARunner::ARunner(const FObjectInitializer& Init):Super(Init.SetDefaultSubobjectC
 }
 void ARunner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
- DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Heat);DOREPLIFETIME(ARunner,Burnt);DOREPLIFETIME(ARunner,Cash);DOREPLIFETIME(ARunner,XP);DOREPLIFETIME(ARunner,Perks);DOREPLIFETIME(ARunner,LampOn);
+ DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Heat);DOREPLIFETIME(ARunner,Burnt);DOREPLIFETIME(ARunner,Cash);DOREPLIFETIME(ARunner,XP);DOREPLIFETIME(ARunner,Perks);DOREPLIFETIME(ARunner,Mods);DOREPLIFETIME(ARunner,Level);DOREPLIFETIME(ARunner,Title);DOREPLIFETIME(ARunner,Wrap);DOREPLIFETIME(ARunner,Sidearm);DOREPLIFETIME(ARunner,LampOn);
 }
 void ARunner::ApplyGait(uint8 Mode){
  static const float Speeds[]={430,700,250,300};
@@ -1156,7 +1161,7 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  if(Act==61){Helping=false;return;}
  if(Life<=0)return;
  if(Act==60){Helping=true;return;}
- if(Act>=40&&Act<=46){if(AtCrate())Buy(Act-40);return;}
+ if(Act>=40&&Act<=55){if(AtCrate())Buy(Act-40);return;}
  if(Act>=100&&Act<164){S->Take(this,Act-100);return;}
  if(Act==20){if(S->Public)S->CallHorde(this);else if(IsLocallyControlled())S->Next();return;}
  if(Act>=30&&Act<=35){
@@ -1202,11 +1207,11 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
     int Earn=(Head?40:10)*(S->Bonus>0?2:1);Personal+=Earn;S->Points+=Earn;
     // Shotgun pellets land together, so only the first one pays for the hit.
     if(Marks.Num()==1||Z->Health<=0)this->Earn(10,true);
-    if(Z->Health<=0){Tale.Fell(Z,Head,H.Distance);Eliminations++;Personal+=Z->Worth;this->Earn(Z->Kind==Brute?300:Head?80:60,true);}
+    if(Z->Health<=0){Tale.Fell(Z,Head,H.Distance);Credit(Z,Head);}
    }else Seen.Surface=uint8(ESurface::Flesh);
-   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<260){It->Hit(26*(4+Rank)/4,Direction);Touch(*It,false);if(It->Health<=0){Tale.Fell(*It,false,0);Eliminations++;Personal+=It->Worth;this->Earn(It->Kind==Brute?300:60,true);}}
+   if(Tool==4)for(TActorIterator<AHollow> It(GetWorld());It;++It)if(*It!=Z&&It->Health>0&&FVector::Dist(It->GetActorLocation(),H.ImpactPoint)<260){It->Hit(26*(4+Rank)/4,Direction);Touch(*It,false);if(It->Health<=0){Tale.Fell(*It,false,0);Credit(*It,false);}}
   }
-  if(Z->Kind==Brute)break;Through.AddIgnoredActor(Z);Force*=Passing[Tool];
+  if(Z->Heavy())break;Through.AddIgnoredActor(Z);Force*=Passing[Tool];
   }
   Collaterals+=Felled>1;Tale.Line=FMath::Max(Tale.Line,Felled);
  }
@@ -2199,5 +2204,7 @@ void ALitHUD::DrawHUD(){
   const int32 Lines=Now<BannerUntil?0:P->Medals.Num();
   for(int32 i=0;i<Lines;i++)Pop(P->Medals[i].Name,.38f-.034f*i,1.5f,Now-P->Medals[i].At,2.f,Paper);
   if(P->Life>0)Lit::DrawCallout(Canvas,Plain.Get(),W,H);
+  // Each of these draws only when it has something to show.
+  DrawBossHud(P,S,W,H,F,Text,Centered,Rect);DrawUpgradeHud(P,S,W,H,F,Text,Centered,Rect);DrawCareerHud(P,S,W,H,F,Text,Centered,Rect);
  }
 }

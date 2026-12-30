@@ -11,7 +11,7 @@ UCLASS()
 class ULitUI : public UGameInstanceSubsystem {
  GENERATED_BODY()
 public:
- enum EScreen:uint8 {None,Main,MapSelect,Loadout,Guide,Settings,Online,Crew,Room,Pause,CrateShop,Results,Loading,Awards};
+ enum EScreen:uint8 {None,Main,MapSelect,Loadout,Guide,Settings,Online,Crew,Room,Pause,CrateShop,Results,Loading,Awards,Career};
  static ULitUI* Get();
  static ULitUI* Get(const UObject* Owner);
  virtual void Initialize(FSubsystemCollectionBase& Collection) override;

@@ -48,13 +48,13 @@ bool AField::FindSpawn(const FVector& Around,double Min,double Max,float Heading
  return false;
 }
 AHollow* AField::Spawn(const FVector& Point,int32 Kind,uint8 Mood,bool Horde){
- const float Skill[]={.8f,1.f,1.2f,1.45f};static const int32 Hp[]={72,62,84,72,620,56,48};
+ const float Skill[]={.8f,1.f,1.2f,1.45f};static const int32 Hp[]={72,62,84,72,620,56,48,95,110,210,5200};
  FActorSpawnParameters How;How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
  auto Z=GetWorld()->SpawnActor<AHollow>(Point+FVector(0,0,92),FRotator(0,FMath::FRandRange(0.f,360.f),0),How);if(!Z)return nullptr;
  Spawned++;double Gap=1e9;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())Gap=FMath::Min(Gap,FVector::Dist2D(R->GetActorLocation(),Point));
  // Kept as a running check that nothing ever appears in front of a survivor.
  if(!Unseen(Point,Closest()*.69)){Exposed++;UE_LOG(LogTemp,Warning,TEXT("DIRECTOR exposed spawn %.0f away at %s"),Gap,*Point.ToCompactString());}
- Z->Variation=FMath::RandRange(0,239);Z->Kind=Kind;Z->Horde=Horde;Z->Mood=Mood;Z->Health=FMath::RoundToInt(Hp[Kind]*Skill[FMath::Clamp(Difficulty,0,3)]*(1+.05f*FMath::Max(0,Wave-3)));
+ Z->Variation=FMath::RandRange(0,239);Z->Kind=Kind;Z->Horde=Horde;Z->Mood=Mood;Z->Health=FMath::RoundToInt(Hp[Kind]*Skill[FMath::Clamp(Difficulty,0,3)]*(1+.05f*FMath::Max(0,Wave-3)));Z->Full=Z->Health;
  Z->Make();Z->ForceNetUpdate();if(FParse::Param(FCommandLine::Get(),TEXT("LitSoak")))UE_LOG(LogTemp,Display,TEXT("SPAWN kind %d mood %d horde %d at %.0f %s"),Kind,Mood,int(Horde),Gap,*Point.ToCompactString());return Z;
 }
 int32 AField::PickKind(bool Horde) const{
@@ -102,8 +102,8 @@ void AField::StuckReport(){
 void AField::EndPlay(const EEndPlayReason::Type Why){StuckReport();Super::EndPlay(Why);}
 void AField::Noise(const FVector& Point,float Loudness){if(HasAuthority())for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Hear(Point,Loudness);}
 void AField::Killed(AHollow* Z){
- const bool Boss=Z->Kind==Brute;Kills++;Combo=FMath::Min(5,Combo+1);Chain=4;
- Z->Worth=(Boss?500:100)*Combo*(Bonus>0?2:1);Points+=Z->Worth;if(Kills%12==0)Bonus=15;Heat=FMath::Min(1.2f,Heat+.02f);
+ const bool Boss=Z->Heavy();Kills++;Combo=FMath::Min(5,Combo+1);Chain=4;
+ Z->Worth=(Boss?500:100)*Combo*(Bonus>0?2:1);Points+=Z->Worth;if(Kills%12==0)Bonus=FMath::Max(Bonus,15.f);Heat=FMath::Min(1.2f,Heat+.02f);if(Z->Kind==Titan)ChiefFell(Z);MaybeDrop(Z);
 }
 // ---- pacing
 void AField::Direct(float D){
@@ -141,12 +141,12 @@ void AField::Siege(float D){
  Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:1.f);
 }
 void AField::Fresh(){
- StuckReport();Owed.Reset();
+ StuckReport();Owed.Reset();ClearHazards();Chief=nullptr;BossDue=false;Extra=0;DropsLeft=0;Fury=0;
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;
  int32 Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){
   P->FeatFresh();
-  P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=FParse::Param(FCommandLine::Get(),TEXT("Loadout"))?61:5;P->Cash=0;P->XP=0;P->Perks=0;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,40,30,0,0,0};P->Heat=P->Burnt=0;P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->Shells=P->Owned&8?24:0;P->Carbine=P->Owned&32?120:0;P->Cells=P->Owned&16?16:0;P->Stress=0;
+  P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=FParse::Param(FCommandLine::Get(),TEXT("Loadout"))?61:5;P->Cash=0;P->XP=0;P->Perks=0;P->Mods=0;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,40,30,0,0,0};P->Heat=P->Burnt=0;P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->Shells=P->Owned&8?24:0;P->Carbine=P->Owned&32?120:0;P->Cells=P->Owned&16?16:0;P->Stress=0;
   P->SetActorLocation(FVector(-800,162*Index++,100),false,nullptr,ETeleportType::TeleportPhysics);P->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
  }
 }

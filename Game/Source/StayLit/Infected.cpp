@@ -16,9 +16,9 @@
 using namespace Night;
 // Clip numbers in Mocap.bin, grouped by what they are for.
 static constexpr int32 CrawlClip=20,HookClip=28,RiseClip=31,FeedClip=33;
-static const TArray<int32> Travels[KindCount]={{0,1,2,3},{4,5,6,7},{8,10,11,12},{14,15,16},{12},{17,18,19},{CrawlClip}};
+static const TArray<int32> Travels[KindCount]={{0,1,2,3},{4,5,6,7},{8,10,11,12},{14,15,16},{12},{17,18,19},{CrawlClip},{8,10,11},{8,10,11,12},{0,1,2,3},{12}};
 static const TArray<int32> Strolls={0,1,3,8,10,11};
-static const float Targets[KindCount]={62,80,122,248,112,430,64};
+static const float Targets[KindCount]={62,80,122,248,112,430,64,150,135,95,150};
 static const TCHAR* Bodies[]={TEXT("Delivery_Male_01"),TEXT("Male_Adult_08"),TEXT("Female_Adult_01"),TEXT("Male_Adult_14"),TEXT("Medical_Female_01"),TEXT("Business_Male_06"),TEXT("Female_Adult_08"),TEXT("Male_Adult_18"),TEXT("Police_Male_06"),TEXT("Construction_Male_04")};
 static USkeletalMesh* BodyMesh(int32 i){return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/%s.%s"),Bodies[i],Bodies[i]));}
 static UTexture* BodyTexture(int32 i,const TCHAR* Part){const FString N=FString::Printf(TEXT("T_%s_%s"),Bodies[i],Part);return LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/Textures/%s.%s"),*N,*N),nullptr,LOAD_NoWarn);}
@@ -62,18 +62,20 @@ AHollow::AHollow(){
 void AHollow::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(AHollow,Kind);DOREPLIFETIME(AHollow,Variation);DOREPLIFETIME(AHollow,Health);DOREPLIFETIME(AHollow,Mood);DOREPLIFETIME(AHollow,Take);
- DOREPLIFETIME(AHollow,Limbs);DOREPLIFETIME(AHollow,Wounds);DOREPLIFETIME(AHollow,Impact);DOREPLIFETIME(AHollow,ImpactPart);
+ DOREPLIFETIME(AHollow,Limbs);DOREPLIFETIME(AHollow,Wounds);DOREPLIFETIME(AHollow,Impact);DOREPLIFETIME(AHollow,Trick);DOREPLIFETIME(AHollow,Full);DOREPLIFETIME(AHollow,ImpactPart);
 }
+#include "Specials.inl"
+#include "Bosses.inl"
 void AHollow::BeginPlay(){Super::BeginPlay();Mesh->AddTickPrerequisiteActor(this);Seen=GetActorLocation();if(Kind>=0)Make();}
 void AHollow::Make(){
  if(Kind<0||Mesh->GetSkeletalMeshAsset()||Clips().IsEmpty())return;
  Kind=FMath::Clamp(Kind,0,KindCount-1);
  // Neighbouring seeds start out alike, so scramble them before the first pick.
  FRandomStream R(int32(HashCombine(GetTypeHash(Variation*2654435),GetTypeHash(Kind*977+5))));for(int32 i=0;i<4;i++)R.FRand();
- const int32 Body=Kind==Brute?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
+ const int32 Body=Heavy()?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
  auto Asset=BodyMesh(Body);if(!Asset)return;
  Mesh->SetSkeletalMeshAsset(Asset);Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());
- const float Size=Kind==Brute?1.24f:R.FRandRange(.94f,1.06f);Mesh->SetWorldScale3D(FVector(Size));
+ const float Size=Heavy()?1.24f:R.FRandRange(.94f,1.06f);Mesh->SetWorldScale3D(FVector(Size));
  // The server needs exact bodies for hits even when nobody is looking.
  Mesh->VisibilityBasedAnimTickOption=HasAuthority()?EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones:EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
  if(HasAuthority()){
@@ -99,10 +101,11 @@ void AHollow::Make(){
  Pace=FMath::Clamp(Targets[Kind]*R.FRandRange(.9f,1.12f)/Natural(Gait[1]),.75f,1.65f);
  Bias=R.FRandRange(-1.f,1.f);Lean=R.FRandRange(Kind>=Jogger&&Kind!=Crawler?2.f:-2.f,11.f);Voice=R.FRandRange(.5f,7.f);Poll=R.FRandRange(0.f,.4f);Twitch=R.FRandRange(0.f,100.f);
  if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){
-  A->Want.Girth=Kind==Brute?1.24f:R.FRandRange(.86f,1.2f);A->Want.Limbs=Kind==Brute?1.18f:R.FRandRange(.86f,1.08f);A->Want.Jaw=R.FRandRange(.05f,.6f);
+  A->Want.Girth=Heavy()?1.24f:R.FRandRange(.86f,1.2f);A->Want.Limbs=Heavy()?1.18f:R.FRandRange(.86f,1.08f);A->Want.Jaw=R.FRandRange(.05f,.6f);
   A->Want.Clip=Gait[2];A->Want.Frame=R.FRandRange(0.f,80.f);A->Want.Fade=1;
  }
  if(Kind==Crawler||Limbs&Legless)Lower();
+ if(Special())SpecialDress();
  Shown=255;ShowWounds();Animate(0);
 }
 FVector AHollow::Chest() const{return GetActorLocation()+FVector(0,0,Mood==Lying||Limbs&Legless||Kind==Crawler?-10:35);}
@@ -389,7 +392,7 @@ void AHollow::Act(float D,AField* S){
   if(Speed<=0)Turn(Diff,6);
   break;}
  case Striking:{
-  const float Rate=Kind==Sprinter?1.55f:Kind==Brute?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
+  const float Rate=Kind==Sprinter?1.55f:Heavy()?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
   if(!Struck&&Still==0)Hold=Length;Still+=D;Turn((Hunted?Hunted->GetActorLocation():Mark)-Pos,Still<Length*.4f?7.f:1.5f);
   const FVector To=(Hunted?Hunted->GetActorLocation():Mark)-Pos;
   if(Still<Length*.45f&&To.Size2D()>85*Reach){Way=GetActorForwardVector();Speed=FMath::Min(150.f,Swift(false)*.75f);}
@@ -397,12 +400,12 @@ void AHollow::Act(float D,AField* S){
    Struck=true;
    if(Hunted){
     if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&Hunted->Immunity<=0&&Hunted->Life>0){
-     static const int32 Bites[KindCount]={14,13,16,14,36,13,11};const float Skill[]={.7f,1,1.25f,1.55f};
+     static const int32 Bites[KindCount]={14,13,16,14,36,13,11,12,12,14,42};const float Skill[]={.7f,1,1.25f,1.55f};
      Hunted->Hurt(FMath::RoundToInt(Bites[Kind]*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);
     }
    }
   }
-  if(Hold<=0){Cool=Kind==Brute?1.1f:FMath::FRandRange(.15f,.7f);Become(Hunting);}
+  if(Hold<=0){Cool=Heavy()?1.1f:FMath::FRandRange(.15f,.7f);Become(Hunting);}
   break;}
  }
  if(Mood<Alert&&Speed==0&&Fall==0&&Push.IsZero()&&Age>1)return;
@@ -414,10 +417,10 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
  auto S=GetWorld()->GetGameState<AField>();
  if(Health<=0){
   Impact=Way.GetSafeNormal()*FMath::Clamp(150.f+Shock*4,220.f,900.f);ImpactPart=Part;
-  if(S)S->Killed(this);
+  if(S)S->Killed(this);if(Special()&&S)SpecialDeath(S);
   SetReplicateMovement(false);SetLifeSpan(26);ForceNetUpdate();Collapse();return;
  }
- const float Limit=Kind==Brute?170:Kind==Sprinter?38:46;
+ const float Limit=Heavy()?170:Kind==Sprinter?38:46;
  if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
   Push+=Way.GetSafeNormal2D()*FMath::Min(330.f,90+Shock*1.6f);Shock*=.3f;Become(Staggered,FMath::FRandRange(.5f,.85f));
  }else if(Mood<Alert)Rouse(GetActorLocation()-Way*900,true);
@@ -434,17 +437,17 @@ uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Dama
   const int32 B=Bone!=INDEX_NONE&&!Head?Bone:Rig->Bone[Slot];FWoundMark W;W.Point=Rig->Rest[B].TransformPosition(Mesh->GetBoneTransform(B).InverseTransformPosition(H.ImpactPoint));W.Size=uint8((Tool==3?5.2f:Head?4.6f:3.6f)*10);Wounds.Add(W);ShowWounds();
  }
  float Real=Damage;
- if(Head){Real=Damage*(Tool==3?2.6f:3);if(Kind!=Brute&&Tool!=3)Real=FMath::Max(Real,float(Health));}
+ if(Head){Real=Damage*(Tool==3?2.6f:3);if(!Heavy()&&Tool!=3)Real=FMath::Max(Real,float(Health));}
  else if(LegHit){
   Real*=.7f;const int32 s=Left?0:1;LegHurt[s]+=Damage;const uint8 Bit=Left?LeftLeg:RightLeg;
-  if(Kind!=Crawler&&Kind!=Brute&&!(Limbs&Legless)){
+  if(Kind!=Crawler&&!Heavy()&&!(Limbs&Legless)){
    const uint8 Was=Limbs;
    if(LegHurt[s]>=30)Limbs|=Bit;
    if(LegHurt[s]>=86||(Limbs&LeftLeg&&Limbs&RightLeg))Limbs|=Legless;
    if(Limbs!=Was){Lamed();if(Limbs&Legless&&Health>Real){Mood=Hunting;Hold=0;}}
   }
  }else if(ArmHit){
-  Real*=.6f;const int32 s=Slot<=SHandL?0:1;ArmHurt[s]+=Damage;if(ArmHurt[s]>=48&&Kind!=Brute){Limbs|=s?RightArm:LeftArm;Lamed();}
+  Real*=.6f;const int32 s=Slot<=SHandL?0:1;ArmHurt[s]+=Damage;if(ArmHurt[s]>=48&&!Heavy()){Limbs|=s?RightArm:LeftArm;Lamed();}
  }
  const int32 Dealt=FMath::Max(1,FMath::RoundToInt(Real));Hit(Dealt,Way,uint8(Slot));
  if(Health>0)Flinch(uint8(Slot),Way,uint8(FMath::Clamp(Damage*1.4f,8.f,90.f)));
@@ -452,7 +455,7 @@ uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Dama
 }
 void AHollow::Flinch_Implementation(uint8 Part,FVector_NetQuantizeNormal Way,uint8 Force){
  if(Health<=0)return;
- const FVector L=GetActorRotation().UnrotateVector(Way);const float K=Force*(Kind==Brute?2.6f:6.5f);
+ const FVector L=GetActorRotation().UnrotateVector(Way);const float K=Force*(Heavy()?2.6f:6.5f);
  if(Part==SHead||Part==SNeck){Skull.Speed+=FVector3f(-L.X*K*1.2f,L.Y*K,L.Y*K*.6f);Torso.Speed+=FVector3f(-L.X*K*.35f,0,0);}
  else if(Part>=SThighL)Torso.Speed+=FVector3f(-K*.55f,0,(Part<SThighR?-1:1)*K*.5f);
  else{const float Side=Part>=SClavicleR?1.f:Part>=SClavicleL?-1.f:FMath::Sign(Bias)*.35f;Torso.Speed+=FVector3f(-L.X*K*.8f,L.X*Side*K*1.1f,L.Y*K*.7f);Skull.Speed+=FVector3f(L.X*K*.5f,0,0);}
@@ -462,7 +465,7 @@ void AHollow::Flinch_Implementation(uint8 Part,FVector_NetQuantizeNormal Way,uin
 void AHollow::Speak(float D){
  auto F=AGunFX::Get(this);auto PC=GetWorld()->GetFirstPlayerController();if(!F||!PC||!PC->PlayerCameraManager)return;
  Voice-=D;if(Voice>0||FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation())>FMath::Square(3600.))return;
- const float Pitch=(Kind==Brute?.72f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
+ const float Pitch=(Heavy()?.72f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
  if(Mood==Lying){Voice=8;return;}
  if(Mood==Feeding){Voice=FMath::FRandRange(2.2f,3.6f);F->At(F->Vary(TEXT("Feed"),3),Mouth-FVector(0,0,60),.6f,Pitch);return;}
  if(Mood>=Hunting&&FMath::FRand()<.6f){Voice=FMath::FRandRange(3.5f,9.f);F->At(F->Vary(TEXT("ZombieGroan"),4),Mouth,.5f,Pitch);}
@@ -491,7 +494,7 @@ void AHollow::Animate(float D){
  else Clip=PickClip(LastTravel);
  if(Low&&Mood!=Lying)Clip=CrawlClip;
  if(Shown!=Mood){
-  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Kind==Brute?.74f:1.f)*(1-.08f*Bias);
+  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Heavy()?.74f:1.f)*(1-.08f*Bias);
   if(Shown!=255&&F){
    if(Mood==Alert||(Mood==Rising)){F->At(F->Vary(TEXT("Alert"),4),Mouth,.85f,Pitch);Voice=4;}
    else if(Mood==Striking){F->At(F->Vary(TEXT("ZombieAttack"),4),Mouth,.8f,Pitch);Voice=3;}
@@ -513,7 +516,7 @@ void AHollow::Animate(float D){
  if(!Timed&&W.Frame>=C.Frames)W.Frame=FMath::Fmod(W.Frame,float(C.Frames));
  // The gait being left behind keeps moving, so blends never freeze a leg.
  if(W.Fade<1&&All.IsValidIndex(W.Old)&&All[W.Old].Distance>0)W.OldFrame+=Travelled/(All[W.Old].Distance*Leg)*All[W.Old].Frames;
- const float Swing=Kind==Sprinter?1.55f:Kind==Brute?.95f:1.25f;
+ const float Swing=Kind==Sprinter?1.55f:Heavy()?.95f:1.25f;
  if(W.Upper>=0){W.UpperFrame+=D*30*Swing;const float End=All[W.Upper].Frames;const bool Done=Mood!=Striking||W.UpperFrame>=End-6;W.UpperWeight=FMath::FInterpConstantTo(W.UpperWeight,Done?0.f:Low?.55f:1.f,D,Done?4.5f:8.f);if(Done&&W.UpperWeight<=0)W.Upper=-1;}
  Torso.Run(FMath::Min(D,.033f),150,13);Skull.Run(FMath::Min(D,.033f),190,14);
  const float T=GetWorld()->GetTimeSeconds()+Twitch,Jerk=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*.83f)),24.f)*FMath::Sin(T*31)*9;
@@ -537,7 +540,7 @@ void AHollow::Animate(float D){
 void AHollow::Collapse(){
  if(Down>0)return;Down=.001f;Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());
- if(auto F=AGunFX::Get(this)){if(ImpactPart!=SHead||FMath::FRand()<.3f)F->At(F->Vary(TEXT("Death"),3),Chest(),.8f,(Kind==Brute?.74f:1.f)*(1-.08f*Bias));}
+ if(auto F=AGunFX::Get(this)){if(ImpactPart!=SHead||FMath::FRand()<.3f)F->At(F->Vary(TEXT("Death"),3),Chest(),.8f,(Heavy()?.74f:1.f)*(1-.08f*Bias));}
  Mesh->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
  Mesh->SetCollisionObjectType(ECC_PhysicsBody);Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);Mesh->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
  Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);Mesh->SetSimulatePhysics(true);Mesh->SetAllUseCCD(false);
@@ -553,7 +556,7 @@ void AHollow::Tick(float D){
   return;
  }
  if(S->Phase>=3)return;
- if(HasAuthority()){Think(D,S);Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
+ if(HasAuthority()){Think(D,S);if(!Special()||!SpecialStep(D,S))Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
  if(!Night::Hosting())Speak(D);
- Animate(D);
+ Animate(D);if(Special())SpecialLook(D);
 }

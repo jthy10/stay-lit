@@ -101,7 +101,25 @@ public:
  int32 HordeTarget() const {return FMath::Min(Crowd()>10?200:150,Crowd()*((Difficulty==0?10:Difficulty==1?16:Difficulty==2?20:26)+Wave*(Difficulty==0?5:Difficulty==1?8:Difficulty==2?10:12))/10);}
  UPROPERTY(Replicated) int32 Points=0;
  UPROPERTY(Replicated) int32 Combo=0;
- UPROPERTY(Replicated) float Bonus=0;
+ UPROPERTY(Replicated) float Bonus=0; // seconds of double cash left
+ UPROPERTY(Replicated) float Fury=0;  // seconds of double damage left
+ UPROPERTY(Replicated) TObjectPtr<AHollow> Chief; // the boss, while one is alive
+ // Shown on every machine. Kind is Night::EEffect; At and To are world points, Size a radius or a flight time.
+ UFUNCTION(NetMulticast,Reliable) void Effect(uint8 Kind,FVector_NetQuantize At,FVector_NetQuantize To,float Size);
+ // Hazards, server only (Hazards.inl): lobbed acid, acid pools and blasts.
+ struct FLob {FVector From,To;float Age=0,Flight=1,Radius=0;int32 Harm=0;bool Pool=false;};struct FAcid {FVector P;float Left=0,Radius=0,Tick=0;int32 Harm=0;};
+ TArray<FLob> Lobs;TArray<FAcid> Acids;
+ void Lob(const FVector& From,const FVector& To,float Flight,float Radius,int32 Harm,bool Pool);
+ // Hurts survivors, infected or both around a point, with cover. Kills are credited to Who when set.
+ void Blast(const FVector& At,float Radius,int32 ToSurvivors,int32 ToInfected,ARunner* Who,AHollow* Skip=nullptr);
+ void StepHazards(float D);void ClearHazards();
+ // Reinforcements a screamer or boss calls in, out of sight. They count towards the wave.
+ int32 Summon(const FVector& Near,int32 Count);int32 Extra=0; // Extra: summoned this wave
+ // Bosses (BossWave.inl).
+ bool BossWave(int32 W) const {return W>0&&W%5==0;}bool BossDue=false;void StepBoss(float D);void ChiefFell(AHollow* Z);
+ // Drops (Upgrades.inl).
+ int32 DropsLeft=0;void MaybeDrop(AHollow* Z);void Collect(ARunner* Who,class ADrop* D);
+ // ----
  float Chain=0;
  UPROPERTY() TObjectPtr<class UAudioComponent> Ambience;
  UPROPERTY() TObjectPtr<class UAudioComponent> BackgroundAmbience;
@@ -167,7 +185,20 @@ public:
  UPROPERTY(Replicated) int32 Owned=5;
  // Money for the supply crate. Each survivor earns and spends their own.
  UPROPERTY(Replicated) int32 Cash=0;
- UPROPERTY(Replicated) int32 Perks=0; // 1 fast hands, 2 body armor
+ UPROPERTY(Replicated) int32 Perks=0; // Night::EPerk
+ UPROPERTY(Replicated) int32 Mods=0;  // one bit for each weapon slot whose special upgrade is owned
+ bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
+ void Credit(AHollow* Z,bool Head); // everything a kill pays the one who made it
+ // Permanent progress (Career.inl). It is kept by the player's own game and only shown to others.
+ UPROPERTY(Replicated) int32 Level=1;
+ UPROPERTY(Replicated) uint8 Title=0;
+ UPROPERTY(Replicated) uint8 Wrap=0;  // gun finish
+ UPROPERTY(Replicated) uint8 Sidearm=0; // which starting pistol
+ UFUNCTION(Server,Reliable) void SetCareer(int32 InLevel,uint8 InTitle,uint8 InWrap,uint8 InSidearm);
+ void CareerStep(float D);void CareerGain(int32 Amount);
+ // Told to one survivor: a drop was picked up, a perk saved them. Kind is Night::ENote.
+ UFUNCTION(Client,Reliable) void Note(uint8 Kind,int32 A);
+ // ----
  void Earn(int32 Amount,bool Kill=false);
  // Experience: 10 for each hit, 30 for a head shot, 50 more when one bullet kills two or more.
  UPROPERTY(Replicated) int32 XP=0;
