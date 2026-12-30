@@ -61,6 +61,14 @@ public:
  UFUNCTION() void OnDistrict();
  UFUNCTION(NetMulticast,Unreliable) void Volley(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks);
  UFUNCTION(NetMulticast,Unreliable) void Howl(FVector_NetQuantize From);
+ // Things a bullet can move, see Knock.inl. Only for show, so every machine moves its own.
+ struct FLoose {TWeakObjectPtr<class UInstancedStaticMeshComponent> Set,Body;int32 Id=0;FVector P=FVector::ZeroVector,V=FVector::ZeroVector,Spin=FVector::ZeroVector,Size=FVector::OneVector,Mid=FVector::ZeroVector;FQuat Q=FQuat::Identity,Was=FQuat::Identity,Goal=FQuat::Identity;FLinearColor Tint=FLinearColor::White;float Scale=1,Age=0,Still=0,Hiss=0,FromZ=0,ToZ=0;uint8 Kind=0;int32 Bounces=0;bool Live=false,Settling=false;};
+ struct FSwing {TWeakObjectPtr<class UInstancedStaticMeshComponent> Door;FTransform Hinge;FVector Size=FVector::OneVector;float Angle=0,Speed=0;int32 Hits=0;bool Live=false;};
+ TArray<FLoose> Loose;TArray<FSwing> Swings;
+ void Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Marks);
+ void Shove(FLoose& L,const FVector& Way,const FVector& At,float Force);
+ void StepLoose(float D);
+ void Fling(const FVector& P,const FQuat& Q,const FVector& V); // the wreck of the tablet
  // Pacing: a short break to spend cash, then a wave that arrives in directed pulses.
  void Direct(float D);
  void Siege(float D);
@@ -278,7 +286,18 @@ public:
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Tubes;
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CarryTubes;
  float DrawClock=9,LoadTail=9,LastLoad=0;bool FirstShell=true,WasLoading=false,StockAway=false,ShellShown=false;
- bool BuildArms();
+ bool BuildArms();int32 GunLook() const {return Tool==2&&Sidearm>0&&Sidearm<4?20+Sidearm:Tool;} // which model is in hand: each starting pistol has its own
+ // How wide the eye sees, for the player's setting and how far the gun is raised.
+ float ViewFov(float Raised) const;
+ // The light on your hands and gun follows the lamps around you.
+ UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> HandGlow;
+ TArray<TWeakObjectPtr<class UPointLightComponent>> NearLamps;float HandPoll=0,HandWant=0,HandNow=0,HandMost=420,HandFill=0;int32 HandSurvey=0;FLinearColor HandHue=FLinearColor::White,HandAim=FLinearColor::White;
+ void LightHands(float D);
+ // Letting go of the gun to fetch the tablet. Fetch counts seconds, or is -1.
+ UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Ghost;
+ float Fetch=-1;FTransform FetchAt;TArray<TPair<FName,FTransform>> FetchArm;
+ void FetchTablet(float D);
+ void FetchEnd();
  void PoseArms(float T,float D);
  // Ray gun heat, 0 to 1. Burnt counts down while it is too hot to fire.
  UPROPERTY(Replicated) float Heat=0;
@@ -299,8 +318,12 @@ public:
  bool Joining=false,Travelled=false,Host=false;
  int32 Menu=0,Shown=-1,Choice=0,Sensitivity=325,AimPercent=75;
  bool MouseReady=false,WaitRelease=false,OptionsReady=false,Invert=false;
- UPROPERTY() TArray<TObjectPtr<USceneComponent>> Bones;
- float Pace=0;
+ // The body everyone else sees, see Survivor.inl. Figure is one of Night::LookCount, or 255 until its player has said.
+ UPROPERTY(Replicated) uint8 Figure=255;
+ UFUNCTION(Server,Reliable) void SetFigure(uint8 Which);
+ UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Suit;
+ struct FGuise {int32 Shown=-1,Shots=-1;float Ask=0,Hip=0,Low=0,Drop=0,Load=0,Kick=0,Fired=9,Life=0;bool Back=false,Turning=false,Set=false,Moved=false;};FGuise Guise;
+ void Embody(float D);void SurvivorStudy(float Time);
  float SmoothReload=0,Step=0,Zoom=0,Kick=0,Cool=0,LocalDelay=0,DamageTime=0,SwayX=0,SwayY=0;
  int32 LastHealth=100;
  bool bRangeSpawned=false,bObserved=false;

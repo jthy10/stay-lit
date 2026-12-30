@@ -26,14 +26,16 @@ const TCHAR* ActName(EAct A){return Table()[A].Name;}
 void FPrefs::Load(){
  const auto Int=[](const TCHAR* Name,int32& Out,int32 Low,int32 High){GConfig->GetInt(Section,Name,Out,GGameUserSettingsIni);Out=FMath::Clamp(Out,Low,High);};
  Int(TEXT("District"),Map,3,6);
- Int(TEXT("Master"),Master,0,100);Int(TEXT("Effects"),Effects,0,100);Int(TEXT("FieldOfView"),Fov,80,120);
+ Look=-1;Int(TEXT("Survivor"),Look,-1,3);if(Look<0){Look=FPlatformTime::Cycles()/7%4;GConfig->SetInt(Section,TEXT("Survivor"),Look,GGameUserSettingsIni);}
+ FParse::Value(FCommandLine::Get(),TEXT("Look="),Look);Look=FMath::Clamp(Look,0,3);
+ Int(TEXT("Master"),Master,0,100);Int(TEXT("Effects"),Effects,0,100);Int(TEXT("FieldOfView"),Fov,60,130);
  Int(TEXT("FrameLimit"),FrameLimit,0,240);Int(TEXT("TextSize"),TextSize,90,130);Int(TEXT("ColorSet"),Colors,0,2);
  GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++){FString Name;if(GConfig->GetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),Name,GGameUserSettingsIni)){const FKey K(*Name);if(K.IsValid()&&Bindable(K))Keys[i]=K;}}
 }
 void FPrefs::Save() const{
  const auto Int=[](const TCHAR* Name,int32 V){GConfig->SetInt(Section,Name,V,GGameUserSettingsIni);};
- Int(TEXT("District"),Map);Int(TEXT("Master"),Master);Int(TEXT("Effects"),Effects);Int(TEXT("FieldOfView"),Fov);Int(TEXT("FrameLimit"),FrameLimit);Int(TEXT("TextSize"),TextSize);Int(TEXT("ColorSet"),Colors);
+ Int(TEXT("District"),Map);Int(TEXT("Survivor"),Look);Int(TEXT("Master"),Master);Int(TEXT("Effects"),Effects);Int(TEXT("FieldOfView"),Fov);Int(TEXT("FrameLimit"),FrameLimit);Int(TEXT("TextSize"),TextSize);Int(TEXT("ColorSet"),Colors);
  GConfig->SetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++)GConfig->SetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),*Keys[i].ToString(),GGameUserSettingsIni);
  GConfig->Flush(false,GGameUserSettingsIni);

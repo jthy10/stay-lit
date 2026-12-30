@@ -278,7 +278,7 @@ def vending(n):
     box((0,y-.006,1.765),(.90,.016,.105),'Fabric',(.52,.46,.32),.004); words('NIGHT OWL SNACKS',(0,y-.017,1.765),.076,tint=OX); box((-.10,y+.004,.27),(.54,.012,.17),'Glass',(.03,.035,.035),.003,(-.30,0,0)); louvre(0,y-.001,.09,.70,.09,4); dent(b,(.46,-.2,.6),.35,.035,(-1,0,0)); finish(n,True)
 
 def fire_hose(n):
-    """a recessed-look hose cabinet, its door hanging open"""
+    """a recessed-look hose cabinet; its door is a model of its own, so the game can swing it"""
     fresh(); red=(.80,.09,.06); y=-.09
     for a in range(4): box(((-.36,.36,0,0)[a],0,(.45,.45,.012,.888)[a]),(.024 if a<2 else .744,.20,.90 if a<2 else .024),'Paint',red,.004)
     box((0,.09,.45),(.72,.012,.88),'Paint',(.62,.07,.05),0)
@@ -287,8 +287,26 @@ def fire_hose(n):
         for t in range(3): R=.10+t*.050; tube([(-.02+math.cos(k*2*pi/30)*R,-.042+q*.040,.50+math.sin(k*2*pi/30)*R) for k in range(30)],.022,'Fabric',(.42,.36,.25),7,True)
     tube(soft([(.21,-.05,.50),(.25,-.07,.34),(.20,-.12,.16),(.10,-.16,.06),(.02,-.15,.05)]),.022,'Fabric',(.42,.36,.25),8); lathe([(.024,0),(.030,.03),(.020,.08),(.013,.20),(.018,.21),(0,.21)],(.02,-.15,.05),'X',14,'Chrome',BRASS)
     tube([(.27,.06,.90),(.27,.06,.76),(.27,.0,.74)],.026,'Paint',(.55,.06,.04),12); w=[(.27+math.cos(a)*.055,-.03,.74+math.sin(a)*.055) for a in [k*2*pi/16 for k in range(16)]]; tube(w,.008,'Chrome',BRASS,7,True); tube([(.215,-.03,.74),(.325,-.03,.74)],.006,'Chrome',BRASS,6)
-    D=[box((.35,0,.45),(.70,.014,.86),'Paint',red,.004)]; cut(D[0],[box((.35,0,.54),(.50,.1,.48),'Paint',(1,1,1),0)]); D+=[loft([[(.35+p[0],q,.54+p[1]) for p in ((-.25,-.24),(.05,-.24),(-.10,.02),(-.25,.24))] for q in (-.002,.002)],'Glass',(.12,.13,.12),ring=True),words('FIRE',(.35,-.010,.17),.13,tint=(.62,.58,.48)),box((.66,-.014,.45),(.03,.02,.09),'Chrome',STEEL,.004)]
-    move(D,Matrix.Translation((-.37,-.105,0))@Matrix.Rotation(-1.92,4,'Z')); [lathe([(.010,-.05),(.010,.05)],(-.37,-.105,z),'Z',8,'Chrome',STEEL) for z in (.15,.75)]; finish(n,True)
+    [lathe([(.010,-.05),(.010,.05)],(-.37,-.105,z),'Z',8,'Chrome',STEEL) for z in (.15,.75)]; finish(n,False,False)
+
+def fire_hose_door(n):
+    """the glazed door of that cabinet, shut, with its hinge line at the origin and its foot at the level of the cabinet's"""
+    fresh(); red=(.80,.09,.06)
+    D=[box((.35,0,.45),(.70,.014,.86),'Paint',red,.004)]; cut(D[0],[box((.35,0,.54),(.50,.1,.48),'Paint',(1,1,1),0)]); D+=[loft([[(.35+p[0],q,.54+p[1]) for p in ((-.25,-.24),(.05,-.24),(-.10,.02),(-.25,.24))] for q in (-.002,.002)],'Glass',(.12,.13,.12),ring=True),words('FIRE',(.35,-.010,.17),.13,tint=(.62,.58,.48)),box((.66,-.014,.45),(.03,.02,.09),'Chrome',STEEL,.004)]; finish(n,False,False)
+
+def tablet(n):
+    """the handheld from the pause screen, after the fist: about 33 by 20 cm, lying on its back, screen up"""
+    fresh(); r=random.Random(5); shell=(.040,.047,.043); b=box((0,0,.013),(.33,.20,.024),'Paint',shell,.006,seg=3); cut(b,[box((0,.004,.027),(.272,.152,.010),'Dark',(.01,.01,.01),0)])
+    box((0,.004,.0215),(.272,.152,.001),'Dark',(.004,.005,.006),0)
+    for sx in (-1,1):
+        for sy in (-1,1): box((sx*.150,sy*.086,.0135),(.042,.040,.030),'Rubber',(.012,.012,.013),.007,seg=2)
+    hit=(-.02,.03)  # the glass: long splinters round the hole the fist made
+    for k in range(17):
+        a=k*2*pi/17+r.uniform(-.08,.08); a2=(k+1)*2*pi/17-.05; q=r.uniform(.020,.034)
+        P=[(hit[0]+math.cos(t)*d,hit[1]+math.sin(t)*d) for t,d in ((a,q),(a,.30),(a2,.30),(a2,q*1.2))]; P=[(max(-.134,min(.134,x)),max(-.070,min(.078,y))) for x,y in P]; z=.0232+r.uniform(0,.0012)
+        if r.random()<.82: loft([[(x,y,z+h) for x,y in P] for h in (0,.0012)],'Glass',(.10,.13,.14),ring=True)
+    box((.153,.02,.0265),(.010,.05,.004),'Fabric',(.55,.17,.03),.001); bolts([(sx*.158,sy*.045,.0255) for sx in (-1,1) for sy in (-1,1)],.004,'Z'); tube(soft([(-.05,.10,.014),(-.07,.13,.010),(-.03,.155,.004),(.02,.150,.003)]),.0022,'Rubber',(.012,.012,.013),6)
+    finish(n,False,False)
 
 def route_map_case(n):
     """a framed diagram of the lines: Harbor, Crosstown and North; the glass is cracked"""
@@ -320,7 +338,7 @@ def station_clock(n):
     for s in (-1,1): tube(soft([(s*.02,0,.98),(s*.12,0,.90),(s*.15,0,.80),(s*.09,0,.76),(s*.07,0,.82)]),.008,'Dark',IRON,8)
     finish(n,True)
 
-ALL=dict(turnstile=turnstile,ticket_machine=ticket_machine,subway_bench=subway_bench,rail_buffer=rail_buffer,signal_head=signal_head,payphone_wall=payphone_wall,token_booth=token_booth,relay_rack=relay_rack,pump_set=pump_set,track_trolley=track_trolley,sleeper_pile=sleeper_pile,vending=vending,fire_hose=fire_hose,route_map_case=route_map_case,station_clock=station_clock)
+ALL=dict(turnstile=turnstile,ticket_machine=ticket_machine,subway_bench=subway_bench,rail_buffer=rail_buffer,signal_head=signal_head,payphone_wall=payphone_wall,token_booth=token_booth,relay_rack=relay_rack,pump_set=pump_set,track_trolley=track_trolley,sleeper_pile=sleeper_pile,vending=vending,fire_hose=fire_hose,fire_hose_door=fire_hose_door,tablet=tablet,route_map_case=route_map_case,station_clock=station_clock)
 if __name__=='__main__':
     for n,f in ALL.items():
         if only and n not in only: continue

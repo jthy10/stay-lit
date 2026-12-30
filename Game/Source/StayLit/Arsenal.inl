@@ -8,7 +8,11 @@ static const FArmSet& ArmSet(int32 Tool){ // hip and aimed place, lens the gun i
   {{36,4.6,-6.6},{34,0,-5.95},80,{9.5,0,4.6},{2,1.6,5},120,9},
   {{32,5.6,-8.9},{19,0,-7.85},80,{67,0,3.9},{10,1.8,4.4},71,8},
   {{33,5.2,-7.9},{31,0,-10.1},80,{23,0,4.75},{},120,9},
-  {{33,5.6,-10.2},{21,0,-11.25},80,{49,0,5.7},{7,2,5.9},108,6}};
+  {{33,5.6,-10.2},{21,0,-10.42},80,{49,0,5.7},{7,2,5.9},108,6}};
+ // The other starting pistols: Marksman, Snap and Night watch, with its silencer.
+ static const FArmSet Sidearms[]={
+  {{36,4.6,-6.6},{34,0,-6.4},80,{16.4,0,4.1},{1.2,1.5,4.3},120,9},{{36,4.6,-6.6},{34,0,-5.25},80,{6.5,0,3.8},{-.5,1.4,4.4},120,9},{{36,4.6,-6.6},{34,0,-6.05},80,{29.9,0,4.4},{1.5,1.5,5},120,9}};
+ if(Tool>20&&Tool<24)return Sidearms[Tool-21];
  return Sets[FMath::Clamp(Tool,0,5)];
 }
 // When the magazine leaves, when it seats, and when the bolt or slide goes home, as parts of the whole reload.
@@ -17,7 +21,7 @@ static void ReloadMarks(int32 Tool,bool Empty,float& Out,float& In,float& Bolt){
  else{const bool Slide=Empty&&Tool==2;Out=Slide?.20f:.22f;In=Slide?.71f:.75f;Bolt=.78f;}
 }
 bool ARunner::BuildArms(){
- Arms=nullptr;Tubes=nullptr;const FString Name=FString::Printf(TEXT("SK_View%d"),Tool);
+ Arms=nullptr;Tubes=nullptr;const FString Name=FString::Printf(TEXT("SK_View%d"),GunLook());
  auto Skin=LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/View/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);
  auto Moves=LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/View/%s_Anim.%s_Anim"),*Name,*Name),nullptr,LOAD_NoWarn);
  if(!Skin||!Moves)return false;
@@ -30,7 +34,7 @@ bool ARunner::BuildArms(){
  DrawClock=0;StockAway=false;ShellShown=false;LoadTail=9;WasLoading=false;return true;
 }
 void ARunner::PoseArms(float T,float D){
- if(!Arms)return;const bool Loading=ReloadTime>0;const auto& Set=ArmSet(Tool);DrawClock+=D;float F=0;
+ if(!Arms)return;const bool Loading=ReloadTime>0;const auto& Set=ArmSet(GunLook());DrawClock+=D;float F=0;
  const float Shot=SinceShot*24;
  if(Loading){
   if(!WasLoading)FirstShell=true;else if(T<LastLoad-.3f)FirstShell=false;LastLoad=T;LoadTail=0;DrawClock=9;
@@ -49,8 +53,8 @@ void ARunner::PoseArms(float T,float D){
   if(F==0&&DrawClock<.26f)F=Set.Lower+Set.Drop*(1-DrawClock/.26f);
  }
  WasLoading=Loading;Arms->SetPosition(F/24,false);
- // Up close the stock is beside your cheek, not in front of the sight.
- if(Tool==5&&(Zoom>.45f)!=StockAway){StockAway=!StockAway;if(StockAway)Arms->HideBoneByName(TEXT("stock"),PBO_None);else Arms->UnHideBoneByName(TEXT("stock"));}
+ // Up close the stock and the charging handle are beside your cheek, not in front of the sight.
+ if(Tool==5&&(Zoom>.45f)!=StockAway){StockAway=!StockAway;for(const TCHAR* B:{TEXT("stock"),TEXT("handle"),TEXT("handle2")})if(StockAway)Arms->HideBoneByName(B,PBO_None);else Arms->UnHideBoneByName(B);}
  if(Tool==3){const bool See=Loading&&F>=37&&F<46;if(See!=ShellShown){ShellShown=See;if(See)Arms->UnHideBoneByName(TEXT("slug"));else Arms->HideBoneByName(TEXT("slug"),PBO_None);}}
 }
 // ---- ray gun heat. The server owns it and it runs whether or not the gun is in hand, so putting the gun away gains nothing.

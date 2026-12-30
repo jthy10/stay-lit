@@ -5,6 +5,8 @@
 #include "MenuStage.h"
 #include "../Ward.h"
 #include "../LobbyLink.h"
+#include "Components/SceneComponent.h"
+#include "EngineUtils.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -48,7 +50,7 @@ ULitUI::EScreen ULitUI::Pick(ARunner* P,AField* S) const{
  if(S->District<0){
   if(Link&&Link->Travelled)return Loading;
   if(P->GetNetMode()==NM_Client||P->Menu==6)return Room;
-  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;}
+  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;case 13:return Survivor;}
   return Main;
  }
  if(S->Phase>=3)return Results;
@@ -70,7 +72,7 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(Screen==Results&&Next!=Results)Earned.Reset();
  if(Toss>=0){Toss+=FMath::Min(D,.05f);if(Next!=None||P->Life<=0||Toss>TossEnd){Toss=-1;Dirty=true;}}
  // The page stays where it is, so the fist goes through whatever was on the screen.
- if(Next==None&&Screen!=None&&Root->Held&&S->District>=0&&P->Life>0&&!Calm()){
+ if(Next==None&&Screen!=None&&Root->Held&&S->District>=0&&P->Life>0&&!Calm()&&FPlatformTime::Seconds()-Drew>Wait+.42){
   Toss=0;Screen=None;Age=0;Dirty=false;Steer=false;Root->Held=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;Hot.Reset();Route=nullptr;
   Root->Body->SetVisibility(EVisibility::HitTestInvisible);
  }
@@ -121,11 +123,12 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(auto Now=Stage.Get()){
   if(PC->GetViewTarget()!=Now)PC->SetViewTarget(Now);
-  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career?AMenuStage::Clear:AMenuStage::Camp);
+  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Survivor?AMenuStage::Mirror:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career?AMenuStage::Clear:AMenuStage::Camp);
   if(Screen==Loadout)Now->Exhibit(Item);
   TArray<AMenuStage::FMate> Who;
-  if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready});
-  else if(Screen==Room){const int32 N=S->PlayerArray.Num();for(int32 i=0;i<2;i++)Who.Add({i<N,i<N});}
+  if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready,Link->Seats.IsValidIndex(i)&&Link->Seats[i].You?Prefs().Look:-1});
+  else if(Screen==Room){const int32 N=S->PlayerArray.Num();TArray<ARunner*> All;for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(R->GetPlayerState()||*R==P)All.Add(*R);All.Sort([P](const ARunner& A,const ARunner& B){return &A==P&&&B!=P;}); // the order the name plates use
+   for(int32 i=0;i<2;i++)Who.Add({i<N,i<N,!All.IsValidIndex(i)?-1:All[i]==P?Prefs().Look:All[i]->Figure<Night::LookCount?int32(All[i]->Figure):-1});}
   if(Who.Num())Now->Muster(Who);
  }
 }
@@ -233,7 +236,9 @@ void SLitRoot::Construct(const FArguments&){
   +SOverlay::Slot()[SAssignNew(Drop,SBox).Visibility(EVisibility::SelfHitTestInvisible)]]];
 }
 void SLitRoot::Page(TSharedRef<SWidget> W,ULitUI::EScreen S,bool OnTablet){
- const bool Fresh=!Held;Held=OnTablet;Body->SetVisibility(EVisibility::SelfHitTestInvisible);
+ const bool Fresh=!Held;Held=OnTablet;
+ if(OnTablet&&Fresh)if(auto U=ULitUI::Get()){const auto P=U->Me.Get();U->Wait=Calm()||!P||!P->View->GetVisibleFlag()?0.f:.36f;U->Drew=FPlatformTime::Seconds();} // one hand has to let go of the gun first
+ Body->SetVisibility(EVisibility::SelfHitTestInvisible);
  if(S==ULitUI::None){Body->SetContent(SNew(SBox).Visibility(EVisibility::Collapsed));return;}
  if(OnTablet){Body->SetContent(Tablet(W,Fresh));return;}
  // The invisible sheet keeps clicks between buttons away from the game.

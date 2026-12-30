@@ -7,6 +7,7 @@ into one space: X along the barrel, Y left, Z up, centimetres, with the trigger 
 sampled at 60 frames a second. arsenal.py imports the result into Unreal.
 """
 import bpy, sys, os, math, json
+sys.path.insert(0, os.path.join(os.environ.get('STAYLIT_GUNS') or os.path.dirname(os.path.abspath(__file__))))
 from mathutils import Matrix, Vector, Quaternion
 argv = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT = argv[:2]
 ONLY = argv[2].split(',') if len(argv) > 2 else None; PROBE = 'probe' in argv
@@ -16,6 +17,9 @@ SETS = {
     '3': dict(rig='226237e0f49c4f69a9fc5a78df6a236c', trigger='trigger', gun='7c8a8f89d3464573bea6bf06082677a1'),
     '2': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '4': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger', gun='66918bdb17634334a024eed11f3bd5fd'),
+    '21': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),  # the other starting pistols, see sidearms.py
+    '22': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
+    '23': dict(rig='b7c78c533ced40cd986c44594b778ed6', trigger='trigger'),
     '0': dict(rig='f3140db917cc43389c14b5b2536c1dc8', trigger='knife'),
 }
 TURN = Matrix.Rotation(math.radians(90), 4, 'Z')  # the sources point along -Y
@@ -90,6 +94,7 @@ def place(slot, new, T):
             G = Matrix(((-90, 0, 0, 5.6 + CZ[0]), (0, -90, 0, .09), (0, 0, 90, .65 + CZ[1]), (0, 0, 0, 1)))
             out.append((o, G @ o.matrix_world, 'slide' if 'material1' in o.name else 'base'))
         return out, {'base', 'slide', 'slidecatch', 'trigger', 'hammer', 'bullet', 'bullet2'}
+    if slot in ('21', '22', '23'): import sidearms; return sidearms.fit(slot, load)
     if slot == '0':  # the game builds the pickaxe itself and hangs it on the knife bone; this stand-in is for stills only
         kn = next(o for o in new if o.name.startswith('knife_')); P = [T @ kn.matrix_world @ v.co for v in kn.data.vertices]; hand = arm_at('R_middle1') * .5 + arm_at('R_middle3') * .5
         a = max(P, key=lambda p: (p - hand).length); b = max(P, key=lambda p: (p - a).length); up = (a - b).normalized()
@@ -117,6 +122,50 @@ def pick_at(hand, up):
 LEFT = {'0': Vector((-40, 0, -70))}  # moves the left arm out of sight for the pickaxe
 # A magazine change on a loaded gun leaves the slide and the bolt alone: (parts, first frame, last frame).
 STILL = {'2': (('slide', 'slidecatch', 'hammer'), 11, 62), '5': (('bolt', 'boltcatch'), 7, 54)}
+STILL.update({k: STILL['2'] for k in ('21', '22', '23')})
+
+DOT = 10.42  # height of the red dot over the bore; the game aims along it (ArmSet in Arsenal.inl)
+def reflex(paint, glow):
+    """A small open red dot sight: an arched hood that sweeps down into a flat body, and nothing in the window but the dot."""
+    vs, fs = [], []
+    def skin(rings):
+        for a, b in zip(rings, rings[1:]): m = len(a); fs.extend((a[i], a[(i + 1) % m], b[(i + 1) % m], b[i]) for i in range(m))
+    def block(x0, x1, w0, w1, z0, z1, e=.12):  # a machined block, narrower on top, with its edges broken
+        rows = [(z0, w0, 0), (z1 - e, w0 + (w1 - w0) * .8, 0), (z1, w1 - 2 * e, e)]; rings = []
+        for z, w, i in rows: first = len(vs); vs.extend([(x0 + i, -w / 2, z), (x1 - i, -w / 2, z), (x1 - i, w / 2, z), (x0 + i, w / 2, z)]); rings.append(range(first, first + 4))
+        skin(rings); fs.append(tuple(rings[-1]))
+        fs.append(tuple(reversed(rings[0])))
+    W, t, low, top, brow = 3.0, .15, DOT - 1.42, DOT + 1.28, DOT + .84
+    # The hood: up one side, over the arch and down the other. Its rear edge sweeps back toward the foot, which also flares.
+    side = [(h, W / 2, low + (brow - low) * h) for h in (-.08, 0, .08, .17, .28, .42, .6, .8, 1)]; arch = [(1, W / 2 * math.cos(math.pi * k / 14), brow + (top - brow) * math.sin(math.pi * k / 14) ** .9) for k in range(1, 14)]
+    line = side + arch + [(h, -y, z) for h, y, z in reversed(side)]; rings = []
+    for h, y, z in line:
+        g = max(0, 1 - max(0, h)); flare = .34 * g ** 3; back = 1.15 - 2.1 * g ** 2.4; up = t if h == 1 and abs(y) < W / 2 - .01 else t * .6 if h == 1 else 0; out = (t + flare) * (y / (W / 2)); first = len(vs)
+        vs.extend([(back, y + out * .82, z + up * .82), (back + .05, y, z), (1.95, y, z), (2.0, y + out, z + up), (back + .12, y + out, z + up)]); rings.append(range(first, first + 5))
+    skin(rings)
+    block(-2.9, 2.35, 3.5, 3.2, 8.35, low, .14)                    # the body, flat and low behind the glass
+    block(-3.3, -2.5, 2.7, 2.3, 8.35, low - .22)                   # its sloping tail
+    def disc(x, y, z0, z1, rx, ry, n=22):                          # the round cover over the battery
+        rows = []
+        for z, k in ((z0, 1), (z1 - .07, 1), (z1, .93)): first = len(vs); vs.extend((x + rx * k * math.cos(2 * math.pi * i / n), y + ry * k * math.sin(2 * math.pi * i / n), z) for i in range(n)); rows.append(range(first, first + n))
+        skin(rows); fs.append(tuple(rows[-1]))
+    disc(-.75, 0, low - .02, low + .2, 1.25, 1.32); block(-2.35, -1.75, .7, .42, low - .02, low + .17, .06); block(1.05, 1.6, .86, .74, low - .02, low + .42, .06)  # latch behind it, emitter in front
+    for x in (-2.0, 1.55):
+        block(x - .5, x + .5, 3.9, 3.7, 8.15, 8.72)                # clamps on the rail
+        for sy in (-1, 1):                                         # and their ribbed knobs
+            rows = []
+            for y, r in ((1.8, .3), (1.98, .3), (2.0, .43), (2.36, .43), (2.42, .36)): first = len(vs); vs.extend((x + r * (1 if i % 2 else .9) * math.cos(i * math.pi / 9), sy * y, 8.45 + r * (1 if i % 2 else .9) * math.sin(i * math.pi / 9)) for i in range(18)); rows.append(range(first, first + 18))
+            skin(rows); fs.append(tuple(rows[-1]))
+    body = bpy.data.meshes.new('reflex'); body.from_pydata(vs, [], fs); uv = body.uv_layers.new(name='UVMap')
+    for l in body.loops:  # one plain patch of the rifle's own painted metal
+        x, y, z = body.vertices[l.vertex_index].co; uv.data[l.index].uv = (.2109 + .004 * (y + x), .3984 + .004 * (z - DOT + x))
+    import bmesh
+    b = bmesh.new(); b.from_mesh(body); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(body); b.free()
+    for p in body.polygons: p.use_smooth = True
+    body.set_sharp_from_angle(angle=math.radians(38)); body.materials.append(paint)
+    r = .105 * 26 / 20; dot = bpy.data.meshes.new('dot'); dot.from_pydata([(1.5, r, DOT - r), (1.5, -r, DOT - r), (1.5, -r, DOT + r), (1.5, r, DOT + r)], [], [(0, 1, 2, 3)]); uv = dot.uv_layers.new(name='UVMap')
+    for i, (a, c) in enumerate(((1, -1), (-1, -1), (-1, 1), (1, 1))): uv.data[i].uv = (.5 + a * 26 / 512, .4961 + c * 26 / 512)  # only the middle of the old reticle
+    dot.materials.append(glow); return body, dot
 
 def build(slot):
     S = SETS[slot]; bpy.ops.wm.read_factory_settings(use_empty=True); new, act = load(S['rig']); sc = bpy.context.scene; sc.frame_set(0)
@@ -189,6 +238,10 @@ def build(slot):
                 keep[i] = (c, [{x: 1.} for x in kind])
         bones['stock'] = bones['base'].copy()
         for row in poses: row['stock'] = row['base']
+    if slot == '5':  # the source's big tube sight makes way for the small open one, on the same bones
+        old = {w: c for c, w in keep if isinstance(w, str)}
+        body, dot = reflex(old['scope'].materials[0], old['lens'].materials[0])
+        keep = [(body, w) if isinstance(w, str) and w == 'scope' else (dot, w) if isinstance(w, str) and w == 'lens' else (c, w) for c, w in keep]
     for c, w in keep:
         if not isinstance(w, dict) and (isinstance(w, str) or w is keep[-1][1]): print('EXTENT', w if isinstance(w, str) else 'arms', ' '.join('%.1f' % f(v.co[k] for v in c.vertices) for f in (min, max) for k in range(3)))
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)

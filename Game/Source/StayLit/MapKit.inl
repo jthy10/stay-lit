@@ -163,6 +163,7 @@ struct FMapBuilder {
    if(Caps&&R1>1)Quad(M,B,B+U*R1,B+V*R1,B,T,Tile);
   }
  }
+ bool Seethrough=false; // on while something bullets pass through is being built: railings, fences, bars, wire
  // Surface is what boots and bullets hear: Wood, Metal, Stone, Dirt, Snow or Water.
  void Hull(FVector C,FVector S,FRotator Turn,const TCHAR* Surface,bool Walk){
   if(Field->Cut>0&&FVector::DistSquared2D(F.TransformPosition(C),Field->Focus)>FMath::Square(900.+S.Size2D()*.5))return;
@@ -171,7 +172,7 @@ struct FMapBuilder {
   B->SetRelativeLocationAndRotation(F.TransformPosition(C),(F.GetRotation()*Turn.Quaternion()).Rotator());
   B->SetCollisionProfileName(TEXT("BlockAll"));B->SetGenerateOverlapEvents(false);B->SetCanEverAffectNavigation(false);B->SetMobility(EComponentMobility::Movable);
   {const FVector L=B->GetRelativeLocation(),A=B->GetRelativeRotation().Vector();for(double V:{L.X,L.Y,L.Z,S.X,S.Y,S.Z,A.X*400,A.Y*400,A.Z*400,double(Walk)})Sum=HashCombineFast(Sum,GetTypeHash(FMath::RoundToInt32(V)));}
-  B->ComponentTags.Add(TEXT("DistrictBuilding"));if(Walk)B->ComponentTags.Add(TEXT("Floor"));if(Surface)B->ComponentTags.Add(Surface);
+  B->ComponentTags.Add(TEXT("DistrictBuilding"));if(Walk)B->ComponentTags.Add(TEXT("Floor"));if(Seethrough)B->ComponentTags.Add(TEXT("Thin"));if(Surface)B->ComponentTags.Add(Surface);
   B->RegisterComponent();
  }
  void Solid(FVector C,FVector S,float Yaw=0,const TCHAR* Surface=nullptr){Hull(C,S,FRotator(0,Yaw,0),Surface,false);}
@@ -306,7 +307,7 @@ struct FMapBuilder {
     const double X=X0+Len*i/Count;
     Box(S,FVector(X,-3,Iron?68:48),FVector(Iron?3:11,3,Iron?136:R.FRandRange(84,96)),C,300,FRotator(Iron?0:R.FRandRange(-3,3),0,0),16);
    }
-   Solid(FVector(M,0,Iron?68:46),FVector(Len,10,Iron?136:92));
+   TGuardValue<bool> Gappy(Seethrough,true);Solid(FVector(M,0,Iron?68:46),FVector(Len,10,Iron?136:92));
   };
   if(Gate){Span(-L*.5,-95);Span(95,L*.5);}else Span(-L*.5,L*.5);
  }
@@ -452,7 +453,7 @@ struct FMapBuilder {
   const FVector D=B-A;const double L=D.Size();if(L<20)return;const FRotator Q=D.Rotation();const FVector Up(0,0,1);
   const int N=FMath::Max(1,int(L/115));for(int i=0;i<=N;i++){const FVector P=FMath::Lerp(A,B,double(i)/N);Tube(M,P,P+Up*H,2.3f,2.3f,5,C,false);}
   for(float Z:{H,H*.52f})Box(M,(A+B)*.5+Up*Z,FVector(L,4,4),C,160,Q);
-  Hull((A+B)*.5+Up*(H*.5+2),FVector(L,6,H-4),Q,TEXT("Metal"),false);
+  TGuardValue<bool> Gappy(Seethrough,true);Hull((A+B)*.5+Up*(H*.5+2),FVector(L,6,H-4),Q,TEXT("Metal"),false);
  }
  // Stairs climb towards +X from P. The collision is one smooth ramp through the steps.
  // Rails: 1 on the -Y side, 2 on the +Y side. Under: close off the space below.
@@ -716,7 +717,7 @@ struct FMapBuilder {
  void Wire(FVector A,FVector B){ // coiled barbed wire
   const FVector D=(B-A).GetSafeNormal(),S=FVector::CrossProduct(FVector::UpVector,D);const double L=FVector::Dist(A,B);const int N=int(L/9);FVector Last=A+FVector(0,0,70);
   for(int i=1;i<=N;i++){const double T=i*.9;const FVector Q=A+D*(L*i/N)+S*FMath::Sin(T)*32+FVector(0,0,36+FMath::Cos(T)*33);Tube(TRust,Last,Q,.9f,.9f,3,FColor(120,96,78),false);Last=Q;}
-  Hull((A+B)*.5+FVector(0,0,36),FVector(L,46,72),D.Rotation(),TEXT("Metal"),false);
+  TGuardValue<bool> Gappy(Seethrough,true);Hull((A+B)*.5+FVector(0,0,36),FVector(L,46,72),D.Rotation(),TEXT("Metal"),false);
  }
  // Furniture, doors and planks heaped across an opening.
  // Whatever was in the room, shoved into a line with planks nailed over it.

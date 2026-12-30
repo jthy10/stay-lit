@@ -15,7 +15,7 @@ int32 ClipNamed(const TCHAR* Name);
 // How one character's skeleton maps onto the captured one.
 struct FRig {
  TArray<int32> Parent;TArray<FTransform> Local,Rest;TArray<int8> Slot;
- int32 Bone[Slots];FQuat Align[Slots];FQuat Face=FQuat::Identity;int32 Jaw=-1;
+ int32 Bone[Slots];FQuat Align[Slots];FQuat Face=FQuat::Identity;int32 Jaw=-1;bool Palms=false; // Palms: it says which way its hands face
  float Leg=80,Thigh=40,Calf=40,Ankle=8;
  int32 SlotOf(int32 B) const {while(B>=0&&Slot[B]<0)B=Parent[B];return B<0?0:Slot[B];}
  static TSharedPtr<FRig> For(USkeletalMesh* Mesh);

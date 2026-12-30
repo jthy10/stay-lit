@@ -294,6 +294,16 @@ TRP and serøutōnin//deprivəd, and tunnel echoes by modusmogulus and Tim_Verbe
 Changes: cut, lowered, filtered and played through the tunnel echoes. Every source is listed in
 Pipeline/Maps/Horn/sources.txt.
 
+STARTING PISTOLS    /    v0.27.0
+
+All licensed under Creative Commons Attribution 4.0. Changes: names and logos removed, recoloured, parts
+split and rigged for STAY LIT. The makers of the real guns have no part in this game.
+Marksman: Desert Eagle by ELIZION    https://sketchfab.com/3d-models/cabde59f5cf24effaf80536e35d04e95
+Snap: Springfield Armory XD Mod.2 Sub-Compact by raimeiyonke    https://sketchfab.com/3d-models/7e635c86995b4d27b76bfe3bb45e4bc1
+Night watch: MK23 SOCOM by h1ggs    https://sketchfab.com/3d-models/e4016383d3cf434484f2db9a4ea600f1
+Silencer: Silencers Pack 1 by Pedro Silva    https://sketchfab.com/3d-models/e96a019757a6440390edfef888f0867e
+The silenced shot is original synthesis.
+
 RECORDED WEATHER    /    v0.23.0
 
 Rain, wind, blizzard and thunder: Sonniss GameAudioGDC bundles (2015, 2016, 2018, 2019, 2020),
@@ -301,3 +311,11 @@ licensed for use in games. Contributors: Soundopolis, GainWalkers, 2496 Sound Ef
 Machina, Ivo Vicic, Pole Position Production, Hzandbits, Borys Peter and Soundrangers.
 Changes: cut, filtered, evened out, layered and joined into loops. Every source file is listed in
 Pipeline/Maps/weather-sources.txt. https://sonniss.com/gameaudiogdc/
+
+THE SURVIVORS
+
+The four playable survivors: Soldier and Female Soldier by Grab3D, under CC0.
+https://grab3d.com/models/characters/soldier/
+https://grab3d.com/models/characters/female-soldier/
+Changes: hands closed around a grip, fewer triangles, repainted clothing, dirt and wear, original
+scarves, hats and face covers, baked textures, and their walk and run fitted to the game's skeleton.

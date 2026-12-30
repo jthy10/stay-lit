@@ -14,6 +14,8 @@ struct FInfectedPose {
  float Jaw=.1f,Girth=1,Limbs=1,Hang[2]={0,0};
  bool Plant=false;float Step=.016f;
  // Survivors on the title screen: both hands go to these places, measured from the chest.
+ // Steady measures them along Aim instead, so a gun stays on target while the chest moves.
+ bool Steady=false;FQuat Aim=FQuat::Identity;float Drop=0; // Drop: how far the hips are lowered over planted feet
  bool Hold=false;FVector Hand[2]={FVector::ZeroVector,FVector::ZeroVector};FQuat Palm[2]={FQuat::Identity,FQuat::Identity};
 };
 UCLASS(Transient,NotBlueprintable)
@@ -43,6 +45,9 @@ enum ENote:uint8 {NotePickup,NoteWind};
 // A healthy person made from one of the scanned bodies, and where their chest is right now.
 bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Cloth);
 FTransform ChestOf(const USkeletalMeshComponent* Mesh);
+// The four playable survivors: two men, then two women.
+constexpr int32 LookCount=4;
+bool MakeSurvivor(USkeletalMeshComponent* Mesh,int32 Look);
 enum ELimb:uint8 {LeftLeg=1,RightLeg=2,Legless=4,LeftArm=8,RightArm=16};
 }
 UCLASS()

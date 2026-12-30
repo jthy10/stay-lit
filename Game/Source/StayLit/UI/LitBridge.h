@@ -4,6 +4,8 @@ class ARunner;class AField;
 // What the screens need to know from the game. Defined next to the game code in LitBridge.inl.
 namespace Lit {
 constexpr int32 Districts=4;
+FString LookName(int32 Look);           // which survivor: two men, then two women
+FString LookNote(int32 Look);
 int32 MapAt(int32 Choice);              // place in the row of cards to district number
 int32 ChoiceOf(int32 District);
 FString MapName(int32 District);
