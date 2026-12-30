@@ -44,7 +44,7 @@ void AField::Blast(const FVector& At,float Radius,int32 ToSurvivors,int32 ToInfe
  int32 Fell=0,Heavies=0;double Far=0;
  for(auto Z:All){
   if(!IsValid(Z)||Z->Health<=0||!Open(Z->GetActorLocation()))continue;const FVector Way=Z->GetActorLocation()-At;
-  Z->Bane=Who;Z->Hit(FMath::Max(1,FMath::RoundToInt(ToInfected*Part(Way.Size()))),(Way.GetSafeNormal2D()+FVector(0,0,.5)).GetSafeNormal());
+  Z->Bane=Who;Z->Hit(FMath::Max(1,FMath::RoundToInt(ToInfected*(Z->Kind==Bloater?1.6f:1.f)*Part(Way.Size()))),(Way.GetSafeNormal2D()+FVector(0,0,.5)).GetSafeNormal());
   if(Z->Health<=0&&Who){Who->Credit(Z,false);Fell++;Heavies+=Z->Heavy();Far=FMath::Max(Far,FVector::Dist(Who->GetActorLocation(),Z->GetActorLocation()));}
  }
  if(Fell){Who->XP+=10*Fell;Who->Award(10*Fell,0,0);FeatBlast(Who,Fell,Heavies,Far);}

@@ -86,7 +86,7 @@ public:
  bool Horde=false,Rendered=false;float Age=0,Down=0;
  float Pace=0,LastTravel=0,Stuck=0;
  uint8 Shown=255;
- friend class ARunner;friend class AField;
+ friend class ARunner;friend class AField;friend struct FStage;
  bool Heavy() const {return Kind==Night::Brute||Kind==Night::Titan;}
  bool Special() const {return Kind>=Night::Spitter;}
 private:

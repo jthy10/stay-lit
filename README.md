@@ -13,6 +13,18 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Bosses, specials and levels · v0.25.0
+
+Every fifth wave belongs to a boss, the infected have new tricks, and the nights you survive now count for good.
+
+- **Three bosses.** Patient Zero in Blackridge spits acid and calls the others. The Foreman in Pinewood is still burning and charges you: make him hit a wall and he stuns himself. The Operator in Skybreak screams hard enough to knock you back. One comes every fifth wave, each has a second phase at half health, and everyone gets $3000 or more when it falls.
+- **Three special infected.** Spitters hit you from a distance and leave acid on the ground. Screamers call more in unless you stop them first. Bloaters burst beside you, or beside their friends if you shoot them early.
+- **Five new perks.** Quick feet, Second wind, Field medic, Scavenger and Deep pockets, on a second page of the supply crate.
+- **An upgrade for every gun.** The pistol goes fully automatic, the shotgun sets infected alight, the rifle shoots through heavies and the ray gun arcs from body to body.
+- **Drops.** Now and then an infected leaves something: full ammunition, double damage, double cash or a nuke. Walk over it before it is gone. It counts for the whole team.
+- **Levels that stay.** XP is kept between matches, up to level 50. It unlocks gun finishes, titles and three other starting pistols on the new Career page. Points from your achievements give you a head start.
+- **Six more achievements,** for the bosses and the specials. There are 84 now.
+
 ## Smash the tablet, free the infected · v0.24.0
 
 - **A tablet you really hold.** Esc pulls it out of your pocket and you hold it in both gloved hands. When you are finished you punch the screen, it cracks and dies, and you toss it away.

@@ -81,9 +81,9 @@ void AField::BossCheck(float D){
   const TCHAR* Names[]={TEXT("first move"),TEXT("second move"),TEXT("third move")};
   if(!Began){if(Chief->Trick)return;const bool Near=District==5&&Move==1||District==3&&Move==0;if(!Put(Near?230:District==6&&Move==2?320:560,Near?330:District==6&&Move==2?640:1100)){if(++Looks>20){Say(FString(Names[Move])+TEXT(" (no open floor)"),false);Looks=0;if(++Move>=3)Go(3);}return;}Chief->NextMove=Move;Chief->TrickCool=0;Began=true;At=0;Looks=0;return;}
   static const uint8 Moves[3][3]={{Volleying,Calling,Charging},{Charging,Slamming,Raging},{Slamming,Charging,Calling}};const uint8 Want=Moves[District==6?0:District==5?1:2][Move];
-  if(Chief->Trick==Want||At>4){Say(Names[Move],Chief->Trick==Want);if(Chief->Trick==Want)Go(20);else if(++Move>=3)Go(3);Began=false;}
+  if(Chief->Trick==Want||At>4){Say(Names[Move],Chief->Trick==Want);if(Chief->Trick==Want)Go(8);else if(++Move>=3)Go(3);Began=false;}
   break;}
- case 20:P->Immunity=9;if(!Chief){Say(TEXT("boss survived his own move"),false);Finish();return;}if(Chief->Trick&&At<7)return;Say(FString::Printf(TEXT("move %d ends after %.1f s"),Move+1,At),!Chief->Trick);Go(++Move>=3?3:2);break;
+ case 8:P->Immunity=9;if(!Chief){Say(TEXT("boss survived his own move"),false);Finish();return;}if(Chief->Trick&&At<7)return;Say(FString::Printf(TEXT("move %d ends after %.1f s"),Move+1,At),!Chief->Trick);Go(++Move>=3?3:2);break;
  case 3:Alone();if(At<2.5f)return;Say(TEXT("wave goes on while he lives"),Phase==1&&Chief&&HordeRemaining>0);if(!Chief){Finish();return;}Chief->Health=Chief->Full*45/100;Go(4);break;
  case 4:P->Immunity=9;if(!Chief||At<1.5f)return;Say(TEXT("second phase"),Chief->Wrath);Kept=Chief->Health;KeptFull=Chief->Full;Withdraw(Chief);Say(TEXT("taken away when stuck"),!Chief&&BossDue);Go(5);break;
  case 5:Alone();if(At<.5f)return;if(!Chief&&At<20)return;Say(TEXT("same health when he returns"),Chief&&Chief->Health==Kept&&Chief->Full==KeptFull);Say(FString::Printf(TEXT("came twice in all, seen %d"),Known.Num()),Known.Num()==2);if(!Chief){Finish();return;}

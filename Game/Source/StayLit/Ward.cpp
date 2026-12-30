@@ -1516,7 +1516,7 @@ void ARunner::Tick(float Dt){
  }
  // Both hands are on the tablet.
  if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12)&&View->GetVisibleFlag())View->SetVisibility(false,true);
- FeatStep(Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);if(FParse::Param(FCommandLine::Get(),TEXT("UpgradeTest"))&&HasAuthority()&&S->District>=0&&!Frozen&&GetWorld()->GetTimeSeconds()>3)UpgradeTest(this,S,Dt);
+ FeatStep(Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);if(FParse::Param(FCommandLine::Get(),TEXT("UpgradeTest"))&&HasAuthority()&&S->District>=0&&!Frozen&&GetWorld()->GetTimeSeconds()>3)UpgradeTest(this,S,Dt);if(FParse::Param(FCommandLine::Get(),TEXT("TestNew"))&&IsLocallyControlled()&&S->District>=0)CoopTest(this,S,Dt);
  if(FParse::Param(FCommandLine::Get(),TEXT("SpecialTest"))&&HasAuthority()&&IsLocallyControlled()&&S->District>=0&&S->TownNav.IsValid()&&GetWorld()->GetTimeSeconds()>3)S->SpecialTest(this,Dt);
  if(S->District>=0&&UI)Sheet().Step(S,FeetOf(this),Frozen||GetCharacterMovement()->IsMovingOnGround(),Dt);
  bool Visible=S->District<0||Menu!=0||S->Phase>=3;
@@ -1538,7 +1538,7 @@ void ARunner::Tick(float Dt){
  int Click=UI?UI->TakeClick():0;if(Click)UE_LOG(LogTemp,Display,TEXT("MENU action %d"),Click);
  if(auto Link=ULobbyLink::Get(this))if(const FString Cue=Link->NextCue();!Cue.IsEmpty()){
   FString Verb,Value;if(!Cue.Split(TEXT(" "),&Verb,&Value))Verb=Cue;const int32 Number=FCString::Atoi(*Value);
-  if(Verb==TEXT("feat"))Lit::GrantFeat(Value);else if(Verb==TEXT("callout"))Lit::Book().Say(Value,3);else if(Verb==TEXT("click"))Click=Number;else if(Verb==TEXT("menu"))Menu=Number;else if(Verb==TEXT("use"))Use(Number,PC->GetControlRotation());else if(!UI||!UI->Script(Verb,Value))PC->ConsoleCommand(Cue);
+  if(Verb==TEXT("feat"))Lit::GrantFeat(Value);else if(Verb==TEXT("callout"))Lit::Book().Say(Value,3);else if(Verb==TEXT("click"))Click=Number;else if(Verb==TEXT("menu"))Menu=Number;else if(Verb==TEXT("use"))Use(Number,PC->GetControlRotation());else if(StageCue(this,S,Verb,Value));else if(!UI||!UI->Script(Verb,Value))PC->ConsoleCommand(Cue);
  }
  if(!Click&&(Busy||(UI&&UI->Modal())))return;
  if(Visible){
