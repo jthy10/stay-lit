@@ -25,7 +25,7 @@ bool AHollow::SpecialStep(float D,AField* S){
   if(Trick==Spitting){
    if((TrickFor-=D)>.18f)TrickAt=Hunted->GetActorLocation()-FVector(0,0,80)+(Hunted->GetVelocity()*FVector(1,1,0)).GetClampedToMaxSize(520)*.4;
    if(TrickFor<=0){
-    const FVector From=SkullPoint()+GetActorForwardVector()*14;S->Lob(From,TrickAt,FMath::Clamp(float(FVector::Dist(From,TrickAt))/1150,.5f,1.5f),170,16,true);
+    static const float Skill[]={.7f,1,1.25f,1.55f};const FVector From=SkullPoint()+GetActorForwardVector()*14;S->Lob(From,TrickAt,FMath::Clamp(float(FVector::Dist(From,TrickAt))/1150,.5f,1.5f),170,FMath::RoundToInt(16*Skill[FMath::Clamp(S->Difficulty,0,3)]),true);
     Set(NoTrick);TrickCool=FMath::FRandRange(3.f,4.5f);
    }
    return Stay(7);

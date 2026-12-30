@@ -14,7 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
-static constexpr int32 Capacity[]={260,56,260,300};
+static constexpr int32 Capacity[]={260,140,280,300};
 static constexpr int32 BulletMarks=48,BloodMarks=44,CaseCount=30;
 static float Any(float A,float B){return FMath::FRandRange(A,B);}
 static UMaterialInterface* Look(const TCHAR* Name){return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/FX/%s.%s"),Name,Name));}
@@ -237,7 +237,7 @@ void AGunFX::Hush(){
  Arcs.Reset();Vats.Reset();Glows.Reset();Asks.Reset();
 }
 void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
- using namespace Night;
+ using namespace Night;const bool Hot=Size<0&&(Kind==FxLob||Kind==FxSplash||Kind==FxPool);if(Hot)Size=-Size; // fire instead of acid
  const auto Smokes=[&](int32 N,const FVector& P,float Out,float Up,float Big,float Grow,float Life,FColor C){for(int32 i=0;i<N;i++){FMote M;const FVector W=FMath::VRand();M.P=P+W*Big;M.V=FVector(W.X*Out,W.Y*Out,FMath::Abs(W.Z)*Up);M.Life=Life*Any(.7f,1.3f);M.Size=Big*Any(.7f,1.2f);M.Grow=Grow*Any(.7f,1.3f);M.Drag=2.6f;M.Turn=Any(0,360);M.Spin=Any(-25,25);M.Seed=Any(0,1);M.C=C;Emit(Smoke,M);}};
  const auto Ring=[&](int32 N,const FVector& P,float Speed,float Life,float Big,float Grow,FColor C){for(int32 i=0;i<N;i++){FMote M;const float T=2*PI*(i+Any(0,.6f))/N;const FVector W(FMath::Cos(T),FMath::Sin(T),0);M.P=P+W*20;M.V=W*Speed+FVector(0,0,Any(5,40));M.Life=Life*Any(.8f,1.2f);M.Size=Big;M.Grow=Grow;M.Drag=2.4f;M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=C;Emit(Smoke,M);}};
  const auto Drops=[&](int32 N,const FVector& P,float Speed,float Big,FColor C){for(int32 i=0;i<N;i++){FMote M;FVector W=FMath::VRand();W.Z=FMath::Abs(W.Z)*.9+.2;M.P=P;M.V=W*Speed*Any(.35f,1);M.Life=Any(.45f,1.f);M.Size=Big*Any(.4f,1);M.Fall=980;M.Drag=.5f;M.C=C;Emit(Drop,M);}};
@@ -245,12 +245,13 @@ void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
  const auto Fires=[&](int32 N,const FVector& P,float Wide,float Big,float Life,FColor C){for(int32 i=0;i<N;i++){FMote M;M.P=P+FVector(Any(-Wide,Wide),Any(-Wide,Wide),Any(0,Big));M.V=FVector(0,0,Any(60,190));M.Life=Life*Any(.6f,1.2f);M.Size=Big*Any(.6f,1.1f);M.Drag=1;M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=C;Emit(Flame,M);}};
  const FVector Low=A+FVector(0,0,12);
  switch(Kind){
- case FxLob:{FArc Q;Q.From=A;Q.To=B;Q.Flight=FMath::Max(.15f,Size);if(Arcs.Num()<40)Arcs.Add(Q);At(Vary(TEXT("ZombieAttack"),4),A,.9f,.7f);At(Vary(TEXT("HitFlesh"),3),A,1.f,.55f);break;}
- case FxSplash:Drops(26,Low,430,1.7f,FColor(80,225,24,245));Smokes(7,Low,90,70,14,70,1.1f,FColor(84,150,30,120));Flare(A+FVector(0,0,40),FLinearColor(.25f,1,.08f),2600,520,.45f);At(Vary(TEXT("HitFlesh"),3),A,1.2f,.6f);break;
- case FxPool:{
-  FVat V;V.P=A;V.Radius=Size;
-  Mark(true,A+FVector(0,0,1),FVector::UpVector,Size*1.12f,FLinearColor(3,75,10));V.Mark=BulletMarks+(NextMark[1]+BloodMarks-1)%BloodMarks;
-  if(Vats.Num()>13){const int32 Old=Vats[0].Mark;MarkState[Old].Age=FMath::Max(MarkState[Old].Age,79.f);Vats.RemoveAt(0);}Vats.Add(V);At(TEXT("RayBurn"),A,.5f,.6f);break;}
+ case FxLob:{FArc Q;Q.From=A;Q.To=B;Q.Flight=FMath::Max(.15f,Size);Q.Fire=Hot;if(Arcs.Num()<40)Arcs.Add(Q);At(Vary(TEXT("ZombieAttack"),4),A,.9f,.7f);At(Vary(TEXT("HitFlesh"),3),A,1.f,.55f);break;}
+ case FxSplash:if(Hot){Fires(7,Low,60,44,.2f,FColor(255,124,30,255));Sparks(22,Low,560,.7f,FColor(255,140,40,235));Smokes(6,Low,90,110,16,80,1.4f,FColor(36,32,30,130));Flare(A+FVector(0,0,40),FLinearColor(1,.42f,.08f),5200,650,.45f);At(TEXT("FarShotgun1"),A,.8f,.8f,1);break;}
+  Drops(26,Low,430,1.7f,FColor(80,225,24,245));Smokes(7,Low,90,70,14,70,1.1f,FColor(84,150,30,120));Flare(A+FVector(0,0,40),FLinearColor(.25f,1,.08f),2600,520,.45f);At(Vary(TEXT("HitFlesh"),3),A,1.2f,.6f);break;
+ case FxFire:case FxPool:{
+  const bool Burns=Hot||Kind==FxFire;FVat V;V.P=A;V.Radius=Size;V.Fire=Burns;if(B.Z-A.Z>=1&&B.Z-A.Z<=30)V.Age=7-float(B.Z-A.Z); // To may sit as many cm above At as the patch lasts seconds
+  Mark(true,A+FVector(0,0,1),FVector::UpVector,Size*1.12f,Burns?FLinearColor(.12f,.5f,.6f):FLinearColor(3,75,10));V.Mark=BulletMarks+(NextMark[1]+BloodMarks-1)%BloodMarks;
+  if(Vats.Num()>19){const int32 Old=Vats[0].Mark;MarkState[Old].Age=FMath::Max(MarkState[Old].Age,79.f);Vats.RemoveAt(0);}Vats.Add(V);At(TEXT("RayBurn"),A,.5f,.6f);break;}
  case FxBurst:{
   Drops(44,A,640,2.6f,FColor(70,6,3,250));Drops(24,A,520,2.f,FColor(150,170,24,240));Smokes(14,A,260,130,26,130,1.7f,FColor(128,132,40,150));Smokes(6,A,120,60,20,80,.8f,FColor(92,10,6,170));Fires(3,A,20,46,.09f,FColor(190,220,70,255));
   Flare(A+FVector(0,0,30),FLinearColor(.8f,1,.15f),9000,900,.35f);At(TEXT("FarShotgun0"),A,1.5f,.62f,2);At(TEXT("HitHead0"),A,1.7f,.6f);At(TEXT("HitHead1"),A,1.5f,.45f);
@@ -258,7 +259,6 @@ void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
   break;}
  case FxScream:for(int32 k=0;k<3;k++)Sparks(26,A,FMath::Max(500.f,Size*2.2f)*(1-.24f*k),.42f,FColor(200,215,255,120),true);Ring(16,A,Size*1.1f,.7f,10,60,FColor(190,196,210,60));Flare(A,FLinearColor(.75f,.86f,1),2600,800,.5f);At(TEXT("HordeCall"),A,1.3f,1.25f,2);break;
  case FxSlam:Ring(26,Low,Size*2.5f,1.1f,24,100,FColor(116,106,92,150));Smokes(10,Low,120,230,24,100,1.5f,FColor(110,100,88,130));Drops(30,Low,560,1.9f,FColor(84,72,56,255));At(TEXT("FarShotgun1"),A,1.7f,.5f,2);At(Vary(TEXT("HitStone"),2),A,1.6f,.45f);break;
- case FxFire:Fires(FMath::Clamp(int32(Size/30),4,14),Low,Size*.7f,FMath::Clamp(Size*.22f,16.f,60.f),.28f,FColor(255,118,26,255));Sparks(8,Low,320,.7f,FColor(255,140,40,230));Smokes(3,Low+FVector(0,0,50),40,150,20,80,1.5f,FColor(34,30,28,110));Flare(A+FVector(0,0,60),FLinearColor(1,.42f,.08f),3000,FMath::Max(500.f,Size*2.4f),.4f);break;
  case FxNuke:Fires(10,Low,160,220,.22f,FColor(255,246,226,255));Sparks(60,A+FVector(0,0,60),2600,.7f,FColor(255,236,200,255));Ring(36,Low,2600,1.6f,40,190,FColor(210,204,196,120));Flare(A+FVector(0,0,220),FLinearColor(1,.96f,.88f),240000,7000,1.1f);At(TEXT("FarShotgun0"),A,2,.4f,2);break;
  case FxShock:Sparks(24,A,900,.25f,FColor(110,210,255,255));for(int32 i=0;i<5;i++)Trace(A,A+FMath::VRand()*FMath::Max(260.f,Size),7);Flare(A,FLinearColor(.25f,.7f,1),6000,FMath::Max(500.f,Size*2),.3f);At(Vary(TEXT("RayShot"),4),A,1.2f,.7f,2);break;
  case FxChiefIn:Ring(20,Low,700,1.6f,30,120,FColor(70,66,64,150));Flare(A+FVector(0,0,150),FLinearColor(1,.12f,.05f),9000,1400,1.4f);Cue(TEXT("HordeCall"),1.4f,.55f);break;
@@ -270,17 +270,23 @@ void AGunFX::StepHazards(float D,const FVector& Eye){
  for(int32 i=Arcs.Num()-1;i>=0;i--){
   FArc& Q=Arcs[i];const FVector Was=LobPoint(Q.From,Q.To,Q.Age/Q.Flight);Q.Age+=D;const FVector P=LobPoint(Q.From,Q.To,FMath::Min(1.f,Q.Age/Q.Flight));FHitResult H;
   if(Q.Age>=Q.Flight||GetWorld()->LineTraceSingleByObjectType(H,Was,P,FCollisionObjectQueryParams(ECC_WorldStatic))){Arcs.RemoveAtSwap(i);continue;}
-  const FVector V=(P-Was)/FMath::Max(D,.001f);Glimmer(P,FLinearColor(.25f,1,.08f),1500,480);
-  FMote M;M.P=P;M.V=V;M.Life=.03f;M.Size=Any(9,13);M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=FColor(110,255,40,255);Emit(Flame,M);
-  for(int32 k=0;k<2;k++){FMote G;G.P=FMath::Lerp(Was,P,double(Any(0,1)))+FMath::VRand()*4;G.V=V*.2+FMath::VRand()*30;G.Life=Any(.3f,.6f);G.Size=Any(.7f,1.6f);G.Fall=600;G.C=FColor(84,230,24,245);Emit(Drop,G);}
-  FMote S;S.P=P;S.V=V*.1;S.Life=Any(.4f,.7f);S.Size=5;S.Grow=18;S.Drag=2;S.Turn=Any(0,360);S.Seed=Any(0,1);S.C=FColor(74,140,26,95);Emit(Smoke,S);
+  const FVector V=(P-Was)/FMath::Max(D,.001f);Glimmer(P,Q.Fire?FLinearColor(1,.42f,.08f):FLinearColor(.25f,1,.08f),1500,480);
+  FMote M;M.P=P;M.V=V;M.Life=.03f;M.Size=Any(9,13);M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=Q.Fire?FColor(255,140,40,255):FColor(110,255,40,255);Emit(Flame,M);
+  for(int32 k=0;k<2;k++){FMote G;G.P=FMath::Lerp(Was,P,double(Any(0,1)))+FMath::VRand()*4;G.V=V*.2+FMath::VRand()*30;G.Life=Any(.3f,.6f);G.Size=Any(.7f,1.6f);G.Fall=600;G.C=Q.Fire?FColor(255,130,36,240):FColor(84,230,24,245);G.Streak=Q.Fire;if(Q.Fire)G.Size*=.4f;Emit(Q.Fire?Spark:Drop,G);}
+  FMote S;S.P=P;S.V=V*.1;S.Life=Any(.4f,.7f);S.Size=5;S.Grow=18;S.Drag=2;S.Turn=Any(0,360);S.Seed=Any(0,1);S.C=Q.Fire?FColor(40,36,34,110):FColor(74,140,26,95);Emit(Smoke,S);
  }
  for(int32 i=Vats.Num()-1;i>=0;i--){
   FVat& V=Vats[i];V.Age+=D;
   if(V.Age>=7){MarkState[V.Mark].Age=FMath::Max(MarkState[V.Mark].Age,79.5f);Vats.RemoveAt(i);continue;} // as long as the server's AcidStay
-  const float K=FMath::Min(1.f,(7-V.Age)*.8f);Glimmer(V.P+FVector(0,0,45),FLinearColor(.22f,1,.07f),420*K*Any(.92f,1.08f),V.Radius*2.6f);
+  const float K=FMath::Min(1.f,(7-V.Age)*.8f);Glimmer(V.P+FVector(0,0,45),V.Fire?FLinearColor(1,.42f,.08f):FLinearColor(.22f,1,.07f),(V.Fire?1300:420)*K*(V.Fire?Any(.75f,1.2f):Any(.92f,1.08f)),V.Radius*2.6f);
   if((V.Fume-=D)>0||FVector::DistSquared(V.P,Eye)>FMath::Square(4500.))continue;V.Fume=.13f;
   const float T=Any(0,2*PI),R=V.Radius*FMath::Sqrt(Any(0,.85f));const FVector P=V.P+FVector(FMath::Cos(T)*R,FMath::Sin(T)*R,4);
+  if(V.Fire){ // flames all over the patch, a spark or two, thin black smoke
+   V.Fume=.09f;for(int32 k=0;k<3;k++){const float U=Any(0,2*PI),O=V.Radius*FMath::Sqrt(Any(0,.8f));FMote M;M.P=V.P+FVector(FMath::Cos(U)*O,FMath::Sin(U)*O,Any(8,26));M.V=FVector(0,0,Any(50,150));M.Life=Any(.18f,.34f);M.Size=Any(14,30)*(.5f+.5f*K);M.Drag=1;M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=FColor(255,uint8(Any(96,140)),26,255);Emit(Flame,M);}
+   FMote E;E.P=P;E.V=FVector(Any(-40,40),Any(-40,40),Any(90,240));E.Life=Any(.4f,.9f);E.Size=Any(.25f,.5f);E.Drag=.8f;E.Fall=-40;E.Streak=true;E.C=FColor(255,140,40,230);Emit(Spark,E);
+   if(FMath::FRand()<.35f){FMote S;S.P=P+FVector(0,0,40);S.V=FVector(0,0,Any(60,120));S.Life=Any(1.f,1.7f);S.Size=12;S.Grow=Any(40,70);S.Drag=.6f;S.Turn=Any(0,360);S.Seed=Any(0,1);S.C=FColor(32,29,27,uint8(90*K));Emit(Smoke,S);}
+   continue;
+  }
   FMote S;S.P=P;S.V=FVector(Any(-9,9),Any(-9,9),Any(24,56));S.Life=Any(1.f,1.8f);S.Size=Any(7,13);S.Grow=Any(26,46);S.Drag=.7f;S.Turn=Any(0,360);S.Spin=Any(-20,20);S.Seed=Any(0,1);S.C=FColor(80,150,30,uint8(70*K));Emit(Smoke,S);
   for(int32 k=0;k<2;k++){FMote G;G.P=P;G.V=FVector(Any(-20,20),Any(-20,20),Any(70,150));G.Life=Any(.2f,.4f);G.Size=Any(.6f,1.5f);G.Fall=800;G.C=FColor(96,235,30,235);Emit(Drop,G);}
  }

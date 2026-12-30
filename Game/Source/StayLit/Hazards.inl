@@ -1,6 +1,9 @@
 // Lobbed acid, acid pools, blasts and what they look like. Included by Ward.cpp before Director.inl.
 // EEffect is in Infected.h. For callers:
-// - Harm and ToSurvivors are figures for NORMAL; they are scaled here by .7, 1, 1.25 and 1.55 for the difficulty.
+// - Harm and ToSurvivors are what is really dealt: scale them for the difficulty before calling (HarmScale: .7, 1, 1.25, 1.55).
+// - Entries may be put straight into Acids (P, Left, Radius, Harm for each half second); show those with FxFire, which burns for 7 s,
+//   or for as many seconds as To is centimetres above At: Effect(FxFire,At,At+FVector(0,0,Left),Radius).
+// - A negative Size on FxLob, FxSplash and FxPool means fire instead of acid. Lob does this by itself for the boss of district 5.
 // - Lob: a direct hit does Harm at the middle of Radius and 35% at its edge. With Pool it leaves acid of the same
 //   radius for 7 s that does 30% of Harm twice a second. Overlapping pools do not add up. It bursts on the first wall it meets.
 //   The game draws the lob, the splash and the pool itself, so do not call Effect for those.
@@ -16,7 +19,7 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  const auto Flat=[&](const TCHAR* Name,float Volume,float Pitch){if(auto W=MapSound(Name))UGameplayStatics::PlaySound2D(this,W,Volume,Pitch);};
  const auto Shake=[&](double Range,float Most){if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+Most*FMath::Clamp(float(1.3-FVector::Dist(P->GetActorLocation(),At)/Range),0.f,1.f));};
  switch(Kind){
- case FxSplash:Play(TEXT("StepWater1"),1.6f,.62f,2600);break;
+ case FxSplash:if(Size>0)Play(TEXT("StepWater1"),1.6f,.62f,2600);break;
  case FxBurst:Play(TEXT("StepWater3"),2.f,.45f,4000);Play(TEXT("Thunder0"),1.1f,1.5f,5000);Shake(1500,.7f);break;
  case FxScream:Shake(1800,.55f);break;
  case FxSlam:Play(TEXT("Thunder0"),1.6f,.8f,6000);Shake(FMath::Max(1800.,Size*3.),.95f);break;
@@ -27,14 +30,15 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  }
 }
 void AField::Lob(const FVector& From,const FVector& To,float Flight,float Radius,int32 Harm,bool Pool){
- if(!HasAuthority()||Lobs.Num()>=40)return;FLob L;L.From=From;L.To=To;L.Flight=FMath::Max(.15f,Flight);L.Radius=Radius;L.Harm=Harm;L.Pool=Pool;Lobs.Add(L);Effect(FxLob,From,To,L.Flight);
+ if(!HasAuthority()||Lobs.Num()>=40)return;FLob L;L.From=From;L.To=To;L.Flight=FMath::Max(.15f,Flight);L.Radius=Radius;L.Harm=Harm;L.Pool=Pool;
+ L.Fire=District==5&&IsValid(Chief)&&FVector::DistSquared(Chief->GetActorLocation(),From)<FMath::Square(600.);Lobs.Add(L);Effect(FxLob,From,To,L.Fire?-L.Flight:L.Flight);
 }
 void AField::Blast(const FVector& At,float Radius,int32 ToSurvivors,int32 ToInfected,ARunner* Who,AHollow* Skip){
  if(!HasAuthority()||Phase>=3||Radius<=0)return;
  const auto Open=[&](const FVector& Q){FHitResult H;for(double Up:{35.,-35.})if(!GetWorld()->LineTraceSingleByObjectType(H,At+FVector(0,0,25),Q+FVector(0,0,Up),FCollisionObjectQueryParams(ECC_WorldStatic)))return true;return false;};
  const auto Part=[&](double Gap){return FMath::Lerp(1.f,.35f,FMath::Clamp(float((Gap-60)/FMath::Max(1.f,Radius-60)),0.f,1.f));};
  if(ToSurvivors>0){TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)All.Add(*R);
-  for(auto R:All){if(!R->GetController()||R->Life<=0||R->Immunity>0)continue;const double Gap=FVector::Dist(R->GetActorLocation(),At+FVector(0,0,60));if(Gap<Radius&&Open(R->GetActorLocation()))R->Hurt(FMath::Max(1,FMath::RoundToInt(ToSurvivors*Part(Gap)*HarmScale(this))),At);}}
+  for(auto R:All){if(!R->GetController()||R->Life<=0||R->Immunity>0)continue;const double Gap=FVector::Dist(R->GetActorLocation(),At+FVector(0,0,60));if(Gap<Radius&&Open(R->GetActorLocation()))R->Hurt(FMath::Max(1,FMath::RoundToInt(ToSurvivors*Part(Gap))),At);}}
  if(ToInfected<=0)return;
  TArray<AHollow*> All;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(*Z!=Skip&&Z->Health>0&&FVector::DistSquared(Z->GetActorLocation(),At)<FMath::Square(double(Radius)))All.Add(*Z);
  int32 Fell=0,Heavies=0;double Far=0;
@@ -48,15 +52,15 @@ void AField::Blast(const FVector& At,float Radius,int32 ToSurvivors,int32 ToInfe
 void AField::StepHazards(float D){
  for(int32 i=Fuses.Num()-1;i>=0;i--){
   if((Fuses[i].Left-=D)>0)continue;const FFuse Q=Fuses[i];Fuses.RemoveAt(i); // new fuses go on the end and wait for the next frame
-  Effect(FxBurst,Q.P,Q.P,420);Blast(Q.P,420,45,190,Q.Who.Get(),Q.From.Get());
+  Effect(FxBurst,Q.P,Q.P,420);Blast(Q.P,420,FMath::RoundToInt(45*HarmScale(this)),190,Q.Who.Get(),Q.From.Get());
  }
  for(int32 i=Lobs.Num()-1;i>=0;i--){
   FLob& L=Lobs[i];const FVector A=LobPoint(L.From,L.To,L.Age/L.Flight);L.Age+=D;const float T=FMath::Min(1.f,L.Age/L.Flight);const FVector B=LobPoint(L.From,L.To,T);
   FHitResult H;const bool Met=GetWorld()->LineTraceSingleByObjectType(H,A,B,FCollisionObjectQueryParams(ECC_WorldStatic));if(!Met&&T<1)continue;
   const FLob Was=L;Lobs.RemoveAt(i);const FVector P=Met?H.ImpactPoint+H.ImpactNormal*8:B;
-  Effect(FxSplash,P,P,Was.Radius);Blast(P,Was.Radius,Was.Harm,0,nullptr);
+  Effect(FxSplash,P,P,Was.Fire?-Was.Radius:Was.Radius);Blast(P,Was.Radius,Was.Harm,0,nullptr);
   if(Was.Pool&&GetWorld()->LineTraceSingleByObjectType(H,P+FVector(0,0,20),P-FVector(0,0,420),FCollisionObjectQueryParams(ECC_WorldStatic))&&H.ImpactNormal.Z>.6){
-   if(Acids.Num()>=AcidMost)Acids.RemoveAt(0);FAcid Q;Q.P=H.ImpactPoint;Q.Left=AcidStay;Q.Radius=Was.Radius;Q.Harm=FMath::Max(1,FMath::RoundToInt(Was.Harm*.3f));Acids.Add(Q);Effect(FxPool,Q.P,Q.P,Q.Radius);
+   if(Acids.Num()>=AcidMost)Acids.RemoveAt(0);FAcid Q;Q.P=H.ImpactPoint;Q.Left=AcidStay;Q.Radius=Was.Radius;Q.Harm=FMath::Max(1,FMath::RoundToInt(Was.Harm*.3f));Acids.Add(Q);Effect(FxPool,Q.P,Q.P,Was.Fire?-Q.Radius:Q.Radius);
   }
  }
  if(Acids.IsEmpty())return;
@@ -65,7 +69,7 @@ void AField::StepHazards(float D){
  for(TActorIterator<ARunner> R(GetWorld());R;++R){
   if(!R->GetController()||R->Life<=0||R->Immunity>0)continue;const FVector Sole=R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());int32 Worst=0;FVector From=Sole;
   for(const auto& Q:Acids)if(FVector::Dist2D(Q.P,Sole)<Q.Radius&&FMath::Abs(Q.P.Z-Sole.Z)<70&&Q.Harm>Worst){Worst=Q.Harm;From=Q.P;}
-  if(Worst)R->Hurt(FMath::Max(1,FMath::RoundToInt(Worst*HarmScale(this))),From);
+  if(Worst)R->Hurt(Worst,From);
  }
 }
 void AField::ClearHazards(){Lobs.Reset();Acids.Reset();Fuses.Reset();AcidClock=0;}

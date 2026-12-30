@@ -47,7 +47,7 @@ private:
  UPROPERTY() TObjectPtr<UAudioComponent> Tails[2];
  TMap<FString,int32> Last;
  USoundBase* Sound(const FString& Name);
- struct FArc {FVector From,To;float Age=0,Flight=1;};struct FVat {FVector P;float Age=0,Radius=0,Fume=0;int32 Mark=-1;};struct FGlow {FVector P;FLinearColor C;float Watts=0,Radius=0,Age=0,Life=0;};TArray<FArc> Arcs;TArray<FVat> Vats;TArray<FGlow> Glows,Asks;TArray<UPointLightComponent*> Lamps;void Flare(const FVector& P,const FLinearColor& C,float Watts,float Radius,float Life);void StepHazards(float D,const FVector& Eye);void Emit(int32 Kind,const FMote& M);
+ struct FArc {FVector From,To;float Age=0,Flight=1;bool Fire=false;};struct FVat {FVector P;float Age=0,Radius=0,Fume=0;int32 Mark=-1;bool Fire=false;};struct FGlow {FVector P;FLinearColor C;float Watts=0,Radius=0,Age=0,Life=0;};TArray<FArc> Arcs;TArray<FVat> Vats;TArray<FGlow> Glows,Asks;TArray<UPointLightComponent*> Lamps;void Flare(const FVector& P,const FLinearColor& C,float Watts,float Radius,float Life);void StepHazards(float D,const FVector& Eye);void Emit(int32 Kind,const FMote& M);
  void Mark(bool Red,const FVector& Point,const FVector& Normal,float Size,const FLinearColor& Tone,float Grow=0);
  void DrawSheet(int32 Kind,const FVector& Eye,const FRotator& Look);
 };

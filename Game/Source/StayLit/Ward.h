@@ -107,7 +107,7 @@ public:
  // Shown on every machine. Kind is Night::EEffect; At and To are world points, Size a radius or a flight time.
  UFUNCTION(NetMulticast,Reliable) void Effect(uint8 Kind,FVector_NetQuantize At,FVector_NetQuantize To,float Size);
  // Hazards, server only (Hazards.inl): lobbed acid, acid pools and blasts.
- struct FLob {FVector From,To;float Age=0,Flight=1,Radius=0;int32 Harm=0;bool Pool=false;};struct FAcid {FVector P;float Left=0,Radius=0,Tick=0;int32 Harm=0;};
+ struct FLob {FVector From,To;float Age=0,Flight=1,Radius=0;int32 Harm=0;bool Pool=false,Fire=false;};struct FAcid {FVector P;float Left=0,Radius=0,Tick=0;int32 Harm=0;};
  TArray<FLob> Lobs;TArray<FAcid> Acids;struct FFuse {FVector P;float Left=0;TWeakObjectPtr<ARunner> Who;TWeakObjectPtr<AHollow> From;};TArray<FFuse> Fuses;float AcidClock=0;void SpecialTest(ARunner* P,float D); // Fuses: dead bloaters about to burst
  void Lob(const FVector& From,const FVector& To,float Flight,float Radius,int32 Harm,bool Pool);
  // Hurts survivors, infected or both around a point, with cover. Kills are credited to Who when set.
