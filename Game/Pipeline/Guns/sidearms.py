@@ -1,11 +1,13 @@
-"""The three other starting pistols, for viewmodels.py: where each part sits, which bone moves it, and the
-marks painted out. Slots 21, 22 and 23 are Marksman, Snap and Night watch. Same hands and motions as slot 2."""
+"""The starting pistols, for viewmodels.py: where each part sits, which bone moves it, and the
+marks painted out. Slot 2 is the one everybody starts with; 21, 22 and 23 are Marksman, Snap and
+Night watch. All four share one pair of hands and one set of motions."""
 import bpy, math
 import numpy as np
 from mathutils import Matrix
+DUTY = '60a8cea2656640f3b4e0968650a2167b'
 MAG, SUB, SOC, CAN = 'cabde59f5cf24effaf80536e35d04e95', '7e635c86995b4d27b76bfe3bb45e4bc1', 'e4016383d3cf434484f2db9a4ea600f1', 'e96a019757a6440390edfef888f0867e'
 DROPPED = {'base', 'slide', 'slidecatch', 'trigger', 'hammer', 'bullet', 'bullet2', 'clip'}
-SIT = {'21': (0, 0, 0), '22': (0, 0, 0), '23': (0, 0, 0)}  # nudges each gun in the hand
+SIT = {'2': (0, 0, 0), '21': (0, 0, 0), '22': (0, 0, 0), '23': (0, 0, 0)}  # nudges each gun in the hand
 def pix(im): return np.array(im.pixels[:], dtype=np.float32).reshape(im.size[1], im.size[0], 4)[::-1].copy()
 def put(im, a): im.pixels = a[::-1].ravel().tolist(); im.update()
 def maps(m):
@@ -41,7 +43,29 @@ def frame(forward, left, at, k, slot):  # rows give our X, Y and Z in the source
     M = Matrix((forward, left, (0, 0, 1))).to_4x4(); return Matrix.Translation(SIT[slot]) @ Matrix.Scale(k, 4) @ M @ Matrix.Translation([-x for x in at])
 def fit(slot, load):
     out = []; add = lambda o, G, bone: out.append((o, G @ o.matrix_world, bone))
-    if slot == '21':
+    if slot == '2':
+        gun, _ = load(DUTY); G = frame((0, 1, 0), (-1, 0, 0), (0, .95, 7.95), 1.04, slot); keep = []
+        for o in gun:  # the red dot sight and what the closed gun hides stay behind
+            if o.type != 'MESH': continue
+            if o.data.materials[0].name != 'Material' or o.name.startswith(('Bullet', 'Case', 'Cartridge', 'Magazine Coil', 'Firing', 'Extractor Spring')): bpy.data.objects.remove(o)
+            else: keep.append(o)
+        S = maps(keep[0].data.materials[0]); gloss = next(l.from_node.image for l in keep[0].data.materials[0].node_tree.links if l.to_socket.name == 'Roughness')
+        words = [(290, 392, 650, 678), (906, 920, 256, 296), (780, 797, 726, 772), (250, 290, 890, 908)]
+        a, n, r = pix(S['C']), pix(S['N']), pix(gloss); wipe(a, words); wipe(r, words); flat(n, words)
+        Y, X = np.mgrid[0:1024, 0:1024]; n[(X - 125) ** 2 + (Y - 573) ** 2 < 23 ** 2] = (.5, .5, 1, 1)
+        n[126:162, 80:154] = n[166:202, 80:154]; n[300:380, 408:436] = n[300:380, 376:404]  # stippling over the name on the grip
+        l = a[..., :3].mean(-1); white = l > .70; paint = np.clip((l - .16) / .2, 0, 1); rough = 1 - r[..., 3]; ao = pix(S['R'])[..., 0]
+        if rough.mean() > .5: rough = 1 - rough
+        def finish(name, tone, worn, metal, lo, hi, N):  # painted surfaces take the new tone and keep their wear; bare black parts stay as they are
+            c = np.empty_like(a); k = np.clip(l / .5, .55, 1.5) ** worn; g = paint * k; dark = np.clip(l, .05, .2)
+            for i in range(3): c[..., i] = np.where(white, .8, tone[i] * g + dark * (1 - paint))
+            c[..., 3] = 1; q = np.dstack([ao, np.clip(lo + (rough - rough.mean()) * .9 + (1 - paint) * .02, .22, hi), np.where(white, 0, metal * paint + .75 * (1 - paint)), np.ones_like(l)])
+            return simple(name, new(name + 'c', c), N, new(name + 'r', q, True))
+        N = new('dutyn', n, True); slide = finish('duty_slide', (.36, .37, .385), 1.2, .85, .44, .7, N); body = finish('duty_frame', (.135, .137, .142), 1.0, 0, .60, .85, N); mag = finish('duty_mag', (.17, .17, .18), 1.0, .5, .42, .7, N)
+        for o in keep:
+            up = o.name.startswith(('Slide_', 'Slide Cap', 'Front', 'Rear', 'Adjustable', 'Extractor')); mg = o.name.startswith('Magazine') and 'Catch' not in o.name
+            o.data.materials[0] = body if o.name.startswith(('Grip', 'Magazine Floor', 'Frame Cap')) else mag if mg else slide; add(o, G, 'clip' if mg else 'slide' if up else 'base')
+    elif slot == '21':
         gun, _ = load(MAG); G = frame((0, -1, 0), (1, 0, 0), (0, 5.7, 19.7), .97, slot)
         gun = [o for o in gun if o.type == 'MESH' and 'Bullet' not in o.data.materials[0].name]; mats = {m.name.split('.')[0]: m for o in gun for m in o.data.materials}
         S, B, M = (maps(mats[k]) for k in ('Slide', 'MainBody', 'Magazine'))

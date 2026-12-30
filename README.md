@@ -13,6 +13,15 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Pistols that match · v0.27.1
+
+- **Other players see your pistol.** Marksman, Snap and Night watch were invisible in other players' hands. Now everyone sees them.
+- **The loadout shows your pick.** Choose a starting pistol in your career and the loadout shows that gun, with its own name, damage, fire rate and magazine, in the finish you wear.
+- **Each pistol has its own voice.** Marksman booms deep and loud, Snap cracks short and sharp, and both sound right from across the map.
+- **A new standard pistol.** The old scanned model is gone. In its place is a clean SIG P320 with white-dot sights. It handles the same.
+- **The light is on the gun.** Your flashlight now kicks with every shot, sways as you turn and dips when you reload.
+- **No more looking through the floor.** On top of the train in Harrow Street you could see up into the rooms above. The gap is closed.
+
 ## Survivors, pistols and feel · v0.27.0
 
 - **Four new survivors.** Two men and two women replace the old multiplayer body. Pick yours on the new SURVIVOR page or in the lobby, and everyone in the match sees it. They aim where you look, hold what you hold and drop to their knees when they go down.

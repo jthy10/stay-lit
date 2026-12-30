@@ -7,7 +7,7 @@
 // ---- starting pistols, picked on the career page. Each has its own model (ARunner::GunLook) and trades one thing for another.
 struct FSidearm {const TCHAR* Name;const TCHAR* Note;int32 Level;float Power,Pace;int32 Rounds;float Loud;}; // times the standard damage, time between shots, magazine, times the noise
 static const FSidearm SidearmList[]={
- {TEXT("CZ P-07"),TEXT("12 rounds. The one everybody starts with."),1,1,1,12,1},
+ {TEXT("SIG P320"),TEXT("12 rounds. The one everybody starts with."),1,1,1,12,1},
  {TEXT("Marksman"),TEXT("Hits 40% harder. Slower to fire, 10 rounds."),6,1.4f,1.5f,10,1},
  {TEXT("Snap"),TEXT("Fires a third faster, 16 rounds. Hits 28% softer."),12,.72f,.75f,16,1},
  {TEXT("Night watch"),TEXT("Heard from half as far. Hits 12% softer."),18,.88f,1,12,.5f}};

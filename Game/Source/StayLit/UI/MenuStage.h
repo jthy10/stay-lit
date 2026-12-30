@@ -20,7 +20,7 @@ public:
  void Exhibit(int32 Which);         // loadout piece, as ULitUI::Item
  void Spin(FVector2D By);
  FVector Crown(int32 i) const;      // just above a survivor's head, or above an open place
- int32 District=-1,Item=-1;EShot Shot=Camp;
+ int32 District=-1,Item=-1,Own=-1;EShot Shot=Camp;
 private:
  struct FSurvivor {TWeakObjectPtr<USkeletalMeshComponent> Mesh;TWeakObjectPtr<USceneComponent> Gun;FTransform Hold;float Seed=0,In=0,Gaze=0;int32 Look=-1,Weapon=5;bool Want=false,Ready=false;FVector At;float Yaw=0;};
  struct FLurker {TWeakObjectPtr<AHollow> Body;FVector At,Way;float Frame=0,Speed=0;};

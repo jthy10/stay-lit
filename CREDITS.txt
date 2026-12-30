@@ -302,7 +302,9 @@ Marksman: Desert Eagle by ELIZION    https://sketchfab.com/3d-models/cabde59f5cf
 Snap: Springfield Armory XD Mod.2 Sub-Compact by raimeiyonke    https://sketchfab.com/3d-models/7e635c86995b4d27b76bfe3bb45e4bc1
 Night watch: MK23 SOCOM by h1ggs    https://sketchfab.com/3d-models/e4016383d3cf434484f2db9a4ea600f1
 Silencer: Silencers Pack 1 by Pedro Silva    https://sketchfab.com/3d-models/e96a019757a6440390edfef888f0867e
-The silenced shot is original synthesis.
+SIG P320 (v0.27.1): SIG Sauer Handgun by Michael Egorov (Lagsalot)    https://sketchfab.com/3d-models/60a8cea2656640f3b4e0968650a2167b
+The silenced shot is original synthesis. Marksman and Snap shots are layered from the recordings credited
+under Infected and Gunplay, with original synthesis.
 
 RECORDED WEATHER    /    v0.23.0
 
