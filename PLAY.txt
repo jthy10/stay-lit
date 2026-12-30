@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.28.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.29.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -117,7 +117,6 @@ INFECTED
 Shamblers, limpers, walkers, joggers, crawlers, sprinters and heavies all come for you
 at their own pace, in groups. A head shot kills all but the heavy ones. Leg shots make
 them limp, then crawl. Arm shots weaken their attacks.
-Spitters keep their distance and throw acid, which stays on the ground for a while.
 Screamers call more infected. Shoot one while it screams and nobody comes.
 Bloaters burst when they reach you or die. Shoot them early, next to the others.
 
@@ -128,8 +127,10 @@ Blackridge, PATIENT ZERO: spits acid, calls others and lunges. Keep moving.
 Pinewood, THE FOREMAN: charges, slams the ground and throws fire. Dodge his charge near a
 wall and he stuns himself.
 Skybreak, THE OPERATOR: his scream knocks you back and slows you. Get behind something.
-Harrow Street, THE MOTORMAN: sends current along the floor, so step aside. Jump his pulse. It
-spreads on the tracks, so fight him on a platform. His whistle calls runners from the tunnels.
+Harrow Street, THE MOTORMAN: he runs you down. Current fans out along the floor, and again
+through the gaps, so step twice. Jump his rings as they pass. Leave any ring marked on the
+ground before the strike lands, and expect him to vanish and come back beside you. After his
+rings and leaps he shorts out for a moment and takes extra damage: shoot then.
 
 DROPS
 Now and then an infected leaves a drop, and a boss always does. Walk over it to take it.

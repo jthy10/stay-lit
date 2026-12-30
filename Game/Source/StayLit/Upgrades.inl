@@ -93,7 +93,7 @@ void AField::Collect(ARunner* Who,ADrop* D){
 // Kills without paying for each one, and without the explosions or calls a special would leave behind.
 static void NukeOne(AField* S,AHollow* Z){
  auto& U=Upgrade(S);TGuardValue<bool> Going(U.Nuking,true);const int32 Points=S->Points,Combo=S->Combo;const float Bonus=S->Bonus,Chain=S->Chain;
- Z->Killer()=nullptr;if(Z->Kind==Titan)Z->Hit(FMath::Min(600,FMath::Max(1,Z->Health-1)),FVector::UpVector);
+ Z->Killer()=nullptr;if(Z->Kind==Titan)Z->Hit(FMath::Min(600,FMath::Max(1,Z->Motorman()?(Z->Health-1)*5/8:Z->Health-1)),FVector::UpVector); // he takes more while shorted out
  else if(Z->Heavy())Z->Hit(600,FVector::UpVector);
  else{const int32 Was=Z->Kind;if(Z->Special())Z->Kind=Walker;Z->Hit(Z->Health,(FVector(FMath::FRandRange(-1.f,1.f),FMath::FRandRange(-1.f,1.f),.6f)).GetSafeNormal());Z->Kind=Was;}
  S->Points=Points+(Z->Health<=0?20:0);S->Combo=Combo;S->Bonus=Bonus;S->Chain=Chain;

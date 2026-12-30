@@ -5,10 +5,16 @@
 //   6      Volleying acid   Calling others    Charging: one lunge
 //   5      Charging wall    Slamming ground   Raging: throws fire
 //   3      Slamming scream  Charging bursts   Calling others
-//   4      Raging: live arc  Slamming pulse   Calling: whistles down the tunnels
-// The Motorman never charges, so no doorway, pit or parked train can catch him in the middle of a move.
-// His current runs along the floor: sidestep the arc, jump the pulse, and keep off the track beds, where it spreads.
-static constexpr float ArcStep=150,ArcPace=1500,ArcWide=95,ArcLock=.6f,PulseGap=.95f;static constexpr int32 ArcMost=12;
+// The Motorman (4) has five: Raging, current in a fan along the floor, then again through the gaps. Slamming, rings to jump.
+// Charging, he turns to current and comes back right beside you. Volleying, strikes from above. Calling, the lights go and more come.
+// He runs, he hits fast, and below half health strikes follow you between his moves. Rings and leaps leave him shorted out for a moment.
+// Every one of them is shown before it lands, and every one can be stepped out of or jumped.
+static constexpr float ArcStep=150,ArcPace=2200,ArcWide=72,ArcLock=.45f,ArcFan=30,RingMost=1050,LeapGap=.95f,LeapMark=.5f,LeapHit=.22f,LeapWide=230,StrikeWide=165,StrikeWait=.9f;static constexpr int32 ArcMost=12;
+// When each fan runs and each ring leaves, in seconds after the warning. They come in pairs with a breath between.
+static float ArcTime(int32 k,bool Late){return k*(Late?.8f:.9f)+(k/2)*.6f;}
+static int32 ArcCount(bool Late){return Late?4:2;}
+static int32 ArcProngs(int32 k){return k%2?4:3;}
+static FVector ArcWay(const FVector& Mid,int32 k,int32 Prong){return FRotator(0,ArcFan*(Prong-(ArcProngs(k)-1)*.5f),0).RotateVector(Mid);}
 // Where the current runs from here: floor points one step apart, up to the first wall or drop. The same on every machine.
 static void ArcLine(const AActor* From,FVector P,const FVector& Way,TArray<FVector>& Out){
  const FCollisionObjectQueryParams Solid(ECC_WorldStatic);const UWorld* W=From->GetWorld();FHitResult H;Out.Reset();Out.Add(P);
@@ -18,16 +24,35 @@ static void ArcLine(const AActor* From,FVector P,const FVector& Way,TArray<FVect
   if(!W->LineTraceSingleByObjectType(H,Next+FVector(0,0,75),Next-FVector(0,0,260),Solid))break;
   P=H.ImpactPoint;Out.Add(P);if(Wall)break;}
 }
-static float ArcSpread(const FVector& A,const FVector& B){return FMath::Max(A.Z,B.Z)<-80?ArcWide*1.6f:ArcWide;} // rails carry it sideways
+static float ArcSpread(const FVector& A,const FVector& B){return FMath::Max(A.Z,B.Z)<-80?ArcWide*1.5f:ArcWide;} // rails carry it sideways
 static constexpr float TitanHarm[]={.7f,1,1.25f,1.55f};
-static uint8 TitanMove(int32 Map,int32 Turn){
- static const uint8 Moves[4][3]={{Volleying,Calling,Charging},{Charging,Slamming,Raging},{Slamming,Charging,Calling},{Raging,Slamming,Calling}};
- return Moves[Map==6?0:Map==5?1:Map==4?3:2][Turn%3];
+namespace Night {
+int32 BossMoves(int32 Map){return Map==4?5:3;}
+uint8 BossMove(int32 Map,int32 Turn){
+ static const uint8 Moves[3][3]={{Volleying,Calling,Charging},{Charging,Slamming,Raging},{Slamming,Charging,Calling}},Motor[5]={Raging,Slamming,Charging,Volleying,Calling};
+ return Map==4?Motor[Turn%5]:Moves[Map==6?0:Map==5?1:2][Turn%3];
+}
 }
 // Seconds of warning before a move does anything.
 static float TitanWarning(int32 Map,uint8 Move){
- if(Map==4)return Move==Calling?1.4f:1.25f;
+ if(Map==4)return Move==Raging?.95f:Move==Slamming?1.f:Move==Charging?LeapMark:Move==Volleying?.7f:1.2f;
  switch(Move){case Volleying:return 1.f;case Calling:return 1.4f;case Raging:return .9f;case Slamming:return Map==3?1.15f:.95f;case Charging:return Map==6?.65f:Map==5?1.f:.8f;}return 1;
+}
+// The Motorman's strikes. The mark goes out at once and the current comes down on it later, whatever he is doing by then.
+void AHollow::CallDown(const FVector& At,float Wait,AField* S){
+ FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,70),At-FVector(0,0,400),FCollisionObjectQueryParams(ECC_WorldStatic)))return;
+ const FVector P=Floor.ImpactPoint;const float Lands=float(GetWorld()->GetTimeSeconds())+Wait;
+ // Survivors standing together share a mark instead of each bringing one down on all of them.
+ for(const auto& E:Embers)if(FMath::Abs(E.Value-Lands)<.3f&&FVector::DistSquared(E.Key,P)<FMath::Square(170.))return;
+ Embers.Add({P,Lands});S->Effect(FxMark,P,P+FVector(0,0,Wait*100),StrikeWide);
+}
+void AHollow::StepStrikes(AField* S){
+ const float Now=GetWorld()->GetTimeSeconds();
+ for(int32 i=Embers.Num()-1;i>=0;i--){
+  if(Now<Embers[i].Value)continue;const FVector P=Embers[i].Key;Embers.RemoveAt(i);S->Effect(FxStrike,P,P,StrikeWide);
+  TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)All.Add(*R);
+  for(auto R:All)if(R->Life>0&&R->Immunity<=0&&R->GetController()&&FVector::Dist2D(R->GetActorLocation(),P)<StrikeWide&&FMath::Abs(R->GetActorLocation().Z-90-P.Z)<150&&Now-Burnt.FindRef(&*R,-9.f)>.35f&&!GetWorld()->LineTraceTestByObjectType(P+FVector(0,0,60),R->GetActorLocation(),FCollisionObjectQueryParams(ECC_WorldStatic))){Burnt.Add(&*R,Now);R->Hurt(FMath::RoundToInt(26*TitanHarm[FMath::Clamp(S->Difficulty,0,3)]),P);}
+ }
 }
 bool AHollow::TitanStep(float D,AField* S){
  const bool Late=Health*2<Full;const int32 Map=Variation;auto Hunted=Cast<ARunner>(Prey.Get());const FVector Pos=GetActorLocation();
@@ -35,22 +60,26 @@ bool AHollow::TitanStep(float D,AField* S){
   Wrath=true;Pace*=1.4f;TrickCool=.6f;S->Effect(FxScream,Pos+FVector(0,0,90),Pos,900);UE_LOG(LogTemp,Display,TEXT("BOSS second phase with %d of %d"),Health,Full);
  }
  const auto End=[&](float Rest){Trick=NoTrick;TrickFor=0;TrickStep=0;TrickCool=Rest*(Late?.62f:1.f);Struck=false;Stuck=0;Steer=0;};
+ if(Map==4){ // angry, he brings it down on them while he is still running
+  StepStrikes(S);if(Late&&Mood>=Hunting&&Mood!=Staggered&&!Trick&&(NextStrike-=D)<=0){NextStrike=FMath::FRandRange(3.2f,4.6f);for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000)CallDown(R->GetActorLocation()-FVector(0,0,60)+R->GetVelocity()*FVector(1,1,0)*.35,StrikeWait,S);}
+ }
  if(Climbing||Mood==Staggered||Mood==Rising){if(Trick)End(2);return false;}
  if(!Trick){
   if((TrickCool-=D)>0||Mood!=Hunting||Fall!=0||Ledge||!Hunted||Hunted->Life<=0)return false;
   const FVector To=Hunted->GetActorLocation()-Pos;const double Gap=To.Size2D(),High=FMath::Abs(To.Z);const bool View=Sees(Hunted);
   const auto Open=[&]{return View&&High<150&&(!S->TownNav.IsValid()||S->TownNav->Sight(Feet(),Hunted->GetActorLocation()-FVector(0,0,Hunted->GetCapsuleComponent()->GetScaledCapsuleHalfHeight())));};
   // Moves take turns. One that would be wasted from here is passed over.
-  for(int32 i=0;i<3;i++){
-   const uint8 Move=TitanMove(Map,NextMove+i);bool Fits=false;
+  const int32 Many=BossMoves(Map);
+  for(int32 i=0;i<Many;i++){
+   const uint8 Move=BossMove(Map,NextMove+i);bool Fits=false;
    switch(Move){
-   case Volleying:Fits=View&&Gap>420&&Gap<2700;break;
-   case Raging:Fits=View&&Gap>380&&Gap<(Map==4?1650:2500)&&(Map!=4||High<230);break;
+   case Volleying:Fits=Map==4?Gap<3000:View&&Gap>420&&Gap<2700;break;
+   case Raging:Fits=View&&Gap>(Map==4?260:380)&&Gap<(Map==4?1650:2500)&&(Map!=4||High<230);break;
    case Calling:Fits=Gap<3500&&S->Extra<FMath::Min(30,6+2*S->Wave);break;
-   case Slamming:Fits=High<190&&Gap<(Map==3?640:Map==4?430:360)&&View;break;
-   case Charging:Fits=Gap>(Map==6?230:330)&&Gap<(Map==6?760:Map==5?2200:1700)&&Open();break;}
+   case Slamming:Fits=High<190&&Gap<(Map==3?640:Map==4?760:360)&&View;break;
+   case Charging:if(Map==4){Fits=Gap>380&&Gap<4200;break;}Fits=Gap>(Map==6?230:330)&&Gap<(Map==6?760:Map==5?2200:1700)&&Open();break;}
    if(!Fits)continue;
-   NextMove=(NextMove+i+1)%3;Trick=Move;TrickFor=0;TrickStep=0;Struck=false;TrickAt=Hunted->GetActorLocation();ForceNetUpdate();
+   NextMove=(NextMove+i+1)%Many;Trick=Move;TrickFor=0;TrickStep=0;Struck=false;TrickAt=Hunted->GetActorLocation();ForceNetUpdate();
    if(Move==Calling)S->Effect(FxScream,Pos+FVector(0,0,90),Pos,1200);
    break;
   }
@@ -79,25 +108,36 @@ bool AHollow::TitanStep(float D,AField* S){
  const FVector Mouth=Pos+FVector(0,0,75*Reach)+GetActorForwardVector()*45;
  switch(Trick){
  case Volleying:{
+  if(Map==4){ // it comes down on where each of them is going and on a way out besides, and he keeps walking
+   Face(Mark_,6);const int32 Waves=Late?6:4;const float Beat=Late?.42f:.5f;
+   if(T>=Beat*TrickStep&&TrickStep<Waves){
+    for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000){
+     const FVector Q=Sole(*R)+FVector(0,0,30),V=R->GetVelocity()*FVector(1,1,0);CallDown(Q+V*(TrickStep%2?.75:.3),StrikeWait,S);
+     const float A=FMath::FRandRange(0.f,2*PI);CallDown(Q+FVector(FMath::Cos(A),FMath::Sin(A),0)*FMath::FRandRange(260.f,430.f),StrikeWait,S);}
+    TrickStep++;}
+   if(Hunted&&T>0&&FVector::Dist2D(Pos,Mark_)>260&&S->TownNav.IsValid()&&S->TownNav->Sight(Feet(),Sole(Hunted))){Way=(Mark_-Pos).GetSafeNormal2D();Speed=210;}
+   if(T>Beat*Waves+.35f)End(2.2f);break;
+  }
   Face(Mark_,5);const int32 Shots=Late?5:3;
   if(T>=.3f*TrickStep&&TrickStep<Shots){const float Flight=FMath::Clamp(float(FVector::Dist2D(Pos,Mark_))/1150,.7f,1.7f);S->Lob(Mouth,Lead(Flight,TrickStep?210:60),Flight,165,FMath::RoundToInt(15*Skill),TrickStep%2==0);TrickStep++;}
   if(T>.3f*Shots+.5f)End(5);break;}
  case Raging:{
-  if(Map==4){ // the line is set a moment before it runs, and he stands still until it has
-   if(T<-ArcLock){Face(Mark_,6);break;}
-   if(!TrickStep){TrickStep=1;TrickAt=(Mark_-Pos).GetSafeNormal2D();if(TrickAt.IsNearlyZero())TrickAt=GetActorForwardVector();}
-   SetActorRotation(FRotator(0,TrickAt.Rotation().Yaw,0));
-   if(T>=0){if(T-D<0&&Hunted&&FParse::Param(FCommandLine::Get(),TEXT("BossTest"))){TArray<FVector> L;ArcLine(this,Feet(),TrickAt,L);UE_LOG(LogTemp,Display,TEXT("BOSS arc from %s, %d steps to %s, player %s"),*Feet().ToCompactString(),L.Num()-1,*L.Last().ToCompactString(),*Sole(Hunted).ToCompactString());}
-    TArray<TPair<FVector,FVector>> Live;TArray<FVector> Line;const int32 Side=Late?1:0;
-    for(int32 k=-Side;k<=Side;k++){ArcLine(this,Feet(),FRotator(0,28*k,0).RotateVector(TrickAt),Line);
-     for(int32 i=1;i<Line.Num();i++){const float When=i*ArcStep/ArcPace;if(When>T-D&&When<=T)Live.Add({Line[i-1],Line[i]});}}
-    if(Live.Num()){TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->Immunity<=0&&R->GetController())All.Add(*R);
-     for(auto R:All){const FVector Q=Sole(R);for(const auto& L:Live){
-      const FVector Along=(L.Value-L.Key)*FVector(1,1,0);const double K=((Q-L.Key)|Along)/FMath::Max(1.,Along.SizeSquared());if(K<0||K>=1)continue;
-      const FVector At=FMath::Lerp(L.Key,L.Value,K);if(FVector::Dist2D(At,Q)>ArcSpread(L.Key,L.Value)||FMath::Abs(At.Z-Q.Z)>60)continue;
-      R->Hurt(FMath::RoundToInt(26*Skill),At);break;}}}
-   }
-   if(T>ArcMost*ArcStep/ArcPace+.1f)End(4.2f);break;
+  if(Map==4){ // a fan, then a second one through the gaps of the first; angry, he does it twice. The line is set a moment before it runs.
+   const int32 Count=ArcCount(Late);
+   if(TrickStep<Count&&T>=ArcTime(TrickStep,Late)-ArcLock){
+    if(TrickStep%2==0){TrickAt=(Mark_-Pos).GetSafeNormal2D();if(TrickAt.IsNearlyZero())TrickAt=GetActorForwardVector();SetActorRotation(FRotator(0,TrickAt.Rotation().Yaw,0));}
+    TrickStep++;ForceNetUpdate();}
+   if(!TrickStep)Face(Mark_,8);else SetActorRotation(FRotator(0,TrickAt.Rotation().Yaw,0));
+   if(!TrickStep)Settled.Reset();TArray<TPair<FVector,FVector>> Live;TArray<int32> Fan;TArray<FVector> Line;
+   for(int32 k=0;k<TrickStep;k++){const float In=T-ArcTime(k,Late);if(In<0||In-D>ArcMost*ArcStep/ArcPace)continue;
+    if(In-D<0&&Hunted&&FParse::Param(FCommandLine::Get(),TEXT("BossTest")))UE_LOG(LogTemp,Display,TEXT("BOSS fan %d from %s along %.2f %.2f, player %s"),k,*Feet().ToCompactString(),TrickAt.X,TrickAt.Y,*Sole(Hunted).ToCompactString());
+    for(int32 q=0;q<ArcProngs(k);q++){ArcLine(this,Feet(),ArcWay(TrickAt,k,q),Line);for(int32 i=1;i<Line.Num();i++){const float When=i*ArcStep/ArcPace;if(When>In-D&&When<=In){Live.Add({Line[i-1],Line[i]});Fan.Add(k);}}}}
+   if(Live.Num()){TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->Immunity<=0&&R->GetController())All.Add(*R);
+    for(auto R:All){const FVector Q=Sole(R);for(int32 n=0;n<Live.Num();n++){const auto& L=Live[n];const TPair<int32,const void*> Once(Fan[n],&*R);if(Settled.Contains(Once))continue; // each fan hits a survivor once
+     const FVector Along=(L.Value-L.Key)*FVector(1,1,0);const double K=((Q-L.Key)|Along)/FMath::Max(1.,Along.SizeSquared());if(K<0||K>=1)continue;
+     const FVector At=FMath::Lerp(L.Key,L.Value,K);if(FVector::Dist2D(At,Q)>ArcSpread(L.Key,L.Value)||FMath::Abs(At.Z-Q.Z)>60)continue;
+     Settled.Add(Once);R->Hurt(FMath::RoundToInt(28*Skill),At);break;}}}
+   if(T>ArcTime(Count-1,Late)+ArcMost*ArcStep/ArcPace+.1f)End(1.9f);break;
   }
   Face(Mark_,5);const int32 Shots=Late?4:2;
   if(T>=.35f*TrickStep&&TrickStep<Shots){const float Flight=FMath::Clamp(float(FVector::Dist2D(Pos,Mark_))/1100,.75f,1.7f);const FVector At=Lead(Flight,TrickStep?260:60);S->Lob(Mouth,At,Flight,150,FMath::RoundToInt(13*Skill),false);Embers.Add({At,T+Flight});TrickStep++;}
@@ -105,17 +145,19 @@ bool AHollow::TitanStep(float D,AField* S){
   for(int32 i=Embers.Num()-1;i>=0;i--)if(T>=Embers[i].Value){Flame(Embers[i].Key,Late?9:6,150);Embers.RemoveAt(i);}
   if(TrickStep>=Shots&&Embers.IsEmpty())End(4.5f);break;}
  case Calling:
-  Face(Mark_,2);if(T>=0&&!TrickStep){TrickStep=1;const int32 Came=S->Summon(Mark_,Late?6:4);UE_LOG(LogTemp,Display,TEXT("BOSS called %d"),Came);}
-  if(T>.8f)End(5.5f);break;
+  Face(Mark_,2);if(T>=0&&!TrickStep){TrickStep=1;if(Map==4)S->Effect(FxDark,Pos,Pos,Late?7:5);const int32 Came=S->Summon(Mark_,Map==4?(Late?8:6):Late?6:4);UE_LOG(LogTemp,Display,TEXT("BOSS called %d"),Came);}
+  if(T>(Map==4?.35f:.8f))End(Map==4?1.4f:5.5f);break;
  case Slamming:
   if(T<-.25f)Face(Mark_,3.5f);
-  if(Map==4){ // through the floor: anyone off the ground at that moment is spared. Two in a row when he is angry.
-   if(TrickStep<(Late?2:1)&&T>=TrickStep*PulseGap){
-    TrickStep++;const float Wide=Late?600:520;const FVector At=Feet()+FVector(0,0,14);S->Effect(FxShock,At,At,Wide);
-    TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)All.Add(*R);
-    for(auto R:All)if(R->Life>0&&R->Immunity<=0&&R->GetController()&&!R->GetCharacterMovement()->IsFalling()&&FVector::Dist2D(R->GetActorLocation(),Pos)<Wide&&FMath::Abs(Sole(R).Z-At.Z)<150&&Clear(R->GetActorLocation())){R->Shaken=1.5f;R->Hurt(FMath::RoundToInt(22*Skill),At);}
-   }
-   if(T>(Late?PulseGap:0)+.7f)End(4.5f);break;
+  if(Map==4){ // rings of current race out along the floor: be in the air as each one passes. The second pair comes when he is angry.
+   const int32 Count=Late?4:2;const FVector At=Feet()+FVector(0,0,14);
+   if(TrickStep<Count&&T>=RingTime(TrickStep)){TrickStep++;S->Effect(FxShock,At,At,RingMost);}
+   TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->Immunity<=0&&R->GetController())All.Add(*R);
+   if(!TrickStep)Settled.Reset(); // each ring is settled once for each survivor, as it reaches them
+   for(int32 k=0;k<TrickStep;k++){const float In=T-RingTime(k),R1=In*RingPace;if(In<0||R1-D*RingPace>RingMost)continue;
+    for(auto R:All){const double G=FVector::Dist2D(R->GetActorLocation(),Pos);const TPair<int32,const void*> Once(k,&*R);if(G>=R1||Settled.Contains(Once))continue;Settled.Add(Once);if(G>RingMost||R->GetCharacterMovement()->IsFalling()||FMath::Abs(Sole(R).Z-At.Z)>150||!Clear(R->GetActorLocation()))continue;R->Shaken=.9f;R->Hurt(FMath::RoundToInt(24*Skill),At);}}
+   if(T>RingTime(Count-1)+RingMost/RingPace){End(1.6f);Shock=0;Become(Staggered,1.5f);UE_LOG(LogTemp,Display,TEXT("BOSS shorts out"));ForceNetUpdate();}
+   break;
   }
   if(T>=0&&!TrickStep){
    TrickStep=1;
@@ -129,6 +171,32 @@ bool AHollow::TitanStep(float D,AField* S){
   }
   if(T>.8f)End(4.5f);break;
  case Charging:{
+  if(Map==4){ // each leap: the place is marked, he is gone, he is there, and then it hits
+   const int32 Leaps=Late?4:2,Leap=TrickStep/3,Part=TrickStep%3;const float In=T-Leap*LeapGap;
+   if(Leap>=Leaps){Face(Mark_,8);if(In>-.2f){End(Landed?1.6f:.4f);if(Landed){Shock=0;Become(Staggered,1.3f);UE_LOG(LogTemp,Display,TEXT("BOSS shorts out"));}ForceNetUpdate();}break;}if(!TrickStep)Landed=0;
+   Face(Mark_,10);
+   if(Part==0&&In>=-LeapMark){
+    // Floor close to them that he could walk to them from, and room to stand on it.
+    int32 Best=-1,Seen_=0;auto Nav=S->TownNav.Get();FVector Under=Hunted?Sole(Hunted):Pos;FHitResult Hits; // jumping does not hide them
+    if(Hunted&&GetWorld()->LineTraceSingleByObjectType(Hits,Under+FVector(0,0,60),Under-FVector(0,0,300),FCollisionObjectQueryParams(ECC_WorldStatic)))Under=Hits.ImpactPoint;
+    if(Nav&&Hunted&&Hunted->Life>0){const FVector To=Under+Hunted->GetVelocity()*FVector(1,1,0)*.3;FCollisionQueryParams Mine(NAME_None,false,this);int32 Looks=0;
+     const int32 Start=FMath::RandHelper(FMath::Max(1,Nav->Nodes.Num()));
+     for(int32 n=0;n<Nav->Nodes.Num()&&Looks<40&&Seen_<3;n++){const int32 i=(Start+n)%Nav->Nodes.Num();const FVector Q=Nav->Point(i);const double G=FVector::Dist2D(Q,To);if(G<130||G>300||FMath::Abs(Q.Z-To.Z)>70)continue;Looks++;
+      if(!Nav->Sight(Q,Under)||GetWorld()->OverlapBlockingTestByChannel(Q+FVector(0,0,97),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87),Mine))continue;if(FMath::RandHelper(++Seen_)==0)Best=i;}}
+    if(Best<0){TrickStep=Leaps*3;TrickFor=Warn+Leaps*LeapGap-.3f;break;} // nowhere to go: leave it at that
+    TrickAt=S->TownNav->Point(Best);S->Effect(FxMark,TrickAt,TrickAt+FVector(0,0,(LeapMark+LeapHit)*100),LeapWide);TrickStep++;
+   }else if(Part==1&&In>=0){
+    // Someone may have stepped onto the mark since. Then he comes down right beside it, or not at all if there is no room.
+    FCollisionQueryParams Mine(NAME_None,false,this);const auto Free=[&](const FVector& Q){return !GetWorld()->OverlapBlockingTestByChannel(Q+FVector(0,0,97),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87),Mine);};
+    FVector Spot=TrickAt;if(!Free(Spot)){double Close=1e9;for(const auto& Node:S->TownNav->Nodes){const FVector Q=S->TownNav->Point(int32(&Node-S->TownNav->Nodes.GetData()));const double G=FVector::DistSquared(Q,TrickAt);if(G<Close&&G<FMath::Square(260.)&&S->TownNav->Sight(TrickAt,Q)&&Free(Q)){Close=G;Spot=Q;}}if(Close>1e8){TrickStep+=2;break;}}
+    Landed++;const FVector From=Pos;SetActorLocation(Spot+FVector(0,0,93),false,nullptr,ETeleportType::TeleportPhysics);Settle();S->Effect(FxBlink,From,GetActorLocation(),0);TrickStep++;ForceNetUpdate();
+    if(Hunted)SetActorRotation(FRotator(0,(Hunted->GetActorLocation()-GetActorLocation()).Rotation().Yaw,0));
+   }else if(Part==2&&In>=LeapHit){
+    const FVector At=TrickAt;S->Effect(FxStrike,At,At,LeapWide);TrickStep++;TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)All.Add(*R);
+    for(auto R:All)if(R->Life>0&&R->Immunity<=0&&R->GetController()&&FVector::Dist2D(R->GetActorLocation(),At)<LeapWide&&FMath::Abs(Sole(R).Z-At.Z)<150&&Clear(R->GetActorLocation()))R->Hurt(FMath::RoundToInt(28*Skill),Pos);
+   }
+   break;
+  }
   const int32 Rushes=Map==3?(Late?5:3):1;const float Run=Map==3?.27f:Map==6?.55f:2.f,Rest=Map==3?.36f:.4f,Part=Run+Rest,In=T-TrickStep*Part;
   // The line is set a moment before it runs, so a late sidestep works.
   if(In<-.2f){Face(Mark_,7);TrickAt=(Mark_-Pos).GetSafeNormal2D();
@@ -175,6 +243,7 @@ static void MotorCap(AHollow* Z){
 }
 void AHollow::TitanDress(){
  const int32 Map=Variation;const float Was=Mesh->GetComponentScale().X,Size=1.42f;Mesh->SetWorldScale3D(FVector(Size));Leg*=Size/FMath::Max(.1f,Was);Reach=Size;Bias*=.3f;
+ if(Map==4){Gait[1]=15;Pace=FMath::Clamp(365/Natural(15),.5f,1.9f);NextStrike=2;TrickCool=1.2f;} // the only one of them that runs
  const FLinearColor Flesh=Map==4?FLinearColor(.34f,.36f,.42f):Map==6?FLinearColor(.62f,.86f,.50f):Map==5?FLinearColor(.17f,.11f,.09f):FLinearColor(.58f,.74f,.95f),Cloth=Map==4?FLinearColor(.10f,.13f,.24f):Map==6?FLinearColor(.55f,.66f,.60f):Map==5?FLinearColor(.16f,.12f,.10f):FLinearColor(.16f,.20f,.28f);
  for(auto M:Skins){M->SetVectorParameterValue(TEXT("Flesh"),Flesh);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetScalarParameterValue(TEXT("Gore"),Map==6?.55f:.6f);}
  if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){A->Want.Girth=Map==3?1.05f:Map==4?1.18f:1.36f;A->Want.Limbs=Map==3?1.12f:Map==4?1.38f:1.3f;}
@@ -187,31 +256,39 @@ void AHollow::TitanDress(){
 // What the Motorman's current looks like. Drawn from where he stands and faces, so nothing extra is sent.
 static void MotorLook(AHollow* Z,AGunFX* F,uint8 Trick,float T,bool Late,float D,float& Next){
  if(!F||(Next-=D)>0)return;Next=.06f;const FVector Pos=Z->GetActorLocation(),Sole=Pos-FVector(0,0,Z->Hull->GetScaledCapsuleHalfHeight());const auto Any=[](float A,float B){return FMath::FRandRange(A,B);};
- const FLinearColor Blue(.30f,.62f,1);
- if(FMath::FRand()<(Late?.55f:.25f))F->Jolt(Pos+FVector(Any(-30,30),Any(-30,30),Any(-40,95)),Pos+FVector(Any(-48,48),Any(-48,48),Any(-85,100)));
- if(Trick==Raging&&T>=-ArcLock){
-  TArray<FVector> Line;const int32 Side=Late?1:0;const float Front=T*ArcPace/ArcStep;
-  for(int32 k=-Side;k<=Side;k++){
-   ArcLine(Z,Sole,FRotator(0,28*k,0).RotateVector(Z->GetActorForwardVector()),Line);const FVector Lift(0,0,7);
-   if(T<0)for(int32 i=1,From=0;i<Line.Num();i++){ // the warning: both edges of the lane it is about to take, and a crackle down the middle
-    const FVector Across=FVector::CrossProduct((Line[i]-Line[i-1]).GetSafeNormal2D(),FVector::UpVector)*ArcSpread(Line[i-1],Line[i]);
-    if(i==Line.Num()-1||FMath::Abs(Line[i+1].Z-Line[i].Z)>6){for(int32 e:{-1,1})F->Trace(Line[From]+Lift+Across*e,Line[i]+Lift+Across*e,4);From=i+1<Line.Num()&&FMath::Abs(Line[i+1].Z-Line[i].Z)>6?i+1:i;}
-    if(FMath::FRand()<(Late?.12f:.3f)){const FVector P=FMath::Lerp(Line[i-1],Line[i],double(Any(0,.5f)))+Lift;F->Jolt(P,P+(Line[i]-Line[i-1])*.5+Across*Any(-.5f,.5f));}
-    if(i%4==2)F->Glimmer(Line[i]+FVector(0,0,24),Blue,420,340);
-   }else for(int32 i=1;i<Line.Num();i++)if(i<=Front+1&&i>Front-(Late?1.4f:2.2f)){
-    const FVector A=Line[i-1]+Lift,B=Line[i]+Lift,Across=FVector::CrossProduct((B-A).GetSafeNormal2D(),FVector::UpVector)*ArcSpread(Line[i-1],Line[i])*.8;
-    F->Jolt(A,B);F->Jolt(A+Across*Any(.4f,1),B-Across*Any(0,.8f));if(!Late){F->Jolt(A-Across*Any(.4f,1),B+Across*Any(0,.8f));F->Jolt((A+B)*.5,(A+B)*.5+FVector(Any(-30,30),Any(-30,30),Any(60,130)));}F->Glimmer(B+FVector(0,0,40),Blue,5200,560);
+ const FLinearColor Blue(.30f,.62f,1);const bool Out=Z->Mood==Staggered;
+ if(FMath::FRand()<(Out?.9f:Late?.7f:.35f))F->Jolt(Pos+FVector(Any(-30,30),Any(-30,30),Any(-40,95)),Pos+FVector(Any(-48,48),Any(-48,48),Any(-85,100)));
+ if(Out){F->Jolt(Pos+FVector(Any(-30,30),Any(-30,30),Any(0,110)),Pos+FVector(Any(-110,110),Any(-110,110),Any(-85,150)));if(FMath::FRand()<.4f)F->Steam(Pos+FVector(0,0,60),FVector(Any(-.4f,.4f),Any(-.4f,.4f),1),.6f);return;}
+ // Live feet: he leaves a crackle on the floor as he runs.
+ if(Z->LastTravel>120&&FMath::FRand()<.6f){const FVector P=Sole+FVector(Any(-40,40),Any(-40,40),5);F->Jolt(P,P+FVector(Any(-90,90),Any(-90,90),0));}
+ const FVector Lift(0,0,7);
+ if(Trick==Raging){
+  TArray<FVector> Line;
+  for(int32 k=0;k<ArcCount(Late);k++){
+   const float In=T-ArcTime(k,Late),Front=In*ArcPace/ArcStep;if(In<-ArcLock-(k%2?.3f:0)||In>ArcMost*ArcStep/ArcPace+.12f)continue;
+   for(int32 q=0;q<ArcProngs(k);q++){
+    ArcLine(Z,Sole,ArcWay(Z->GetActorForwardVector(),k,q),Line);
+    if(In<0)for(int32 i=1,From=0;i<Line.Num();i++){ // the warning: both edges of each lane it is about to take, and a crackle down the middle
+     const FVector Across=FVector::CrossProduct((Line[i]-Line[i-1]).GetSafeNormal2D(),FVector::UpVector)*ArcSpread(Line[i-1],Line[i]);
+     if(i==Line.Num()-1||FMath::Abs(Line[i+1].Z-Line[i].Z)>6){for(int32 e:{-1,1})F->Trace(Line[From]+Lift+Across*e,Line[i]+Lift+Across*e,4);From=i+1<Line.Num()&&FMath::Abs(Line[i+1].Z-Line[i].Z)>6?i+1:i;}
+     if(FMath::FRand()<.1f){const FVector P=FMath::Lerp(Line[i-1],Line[i],double(Any(0,.5f)))+Lift;F->Jolt(P,P+(Line[i]-Line[i-1])*.5+Across*Any(-.5f,.5f));}
+     if(i%5==2)F->Glimmer(Line[i]+FVector(0,0,24),Blue,420,340);
+    }else for(int32 i=1;i<Line.Num();i++)if(i<=Front+1&&i>Front-1.8f){
+     const FVector A=Line[i-1]+Lift,B=Line[i]+Lift,Across=FVector::CrossProduct((B-A).GetSafeNormal2D(),FVector::UpVector)*ArcSpread(Line[i-1],Line[i])*.8;
+     F->Jolt(A,B);F->Jolt(A+Across*Any(.4f,1),B-Across*Any(0,.8f));if(FMath::FRand()<.4f)F->Jolt((A+B)*.5,(A+B)*.5+FVector(Any(-30,30),Any(-30,30),Any(60,130)));F->Glimmer(B+FVector(0,0,40),Blue,5200,560);
+    }
    }
   }
  }
- if(Trick==Slamming&&T<(Late?PulseGap:0)){ // the ring shows how far it will reach; a second one closes in on him as the pulse comes
-  const float Wide=Late?600:520,Wind=FMath::Clamp(T<0?1+T/1.25f:T/PulseGap,0.f,1.f);static int32 Half=0;Half^=1;
-  const auto Chord=[&](float R,float Turn,float Part){const FVector P=Sole+FRotator(0,Turn,0).Vector()*R+FVector(0,0,8),Q=Sole+FRotator(0,Turn+Part,0).Vector()*R+FVector(0,0,8);F->Jolt(P,Q);};
-  for(int32 i=0;i<12;i++)F->Trace(Sole+FRotator(0,i*30,0).Vector()*Wide+FVector(0,0,8),Sole+FRotator(0,(i+1)*30,0).Vector()*Wide+FVector(0,0,8),4); // steady, so it reads at a glance; Trace skips anything under 250
-  for(int32 i=0;i<6;i++)Chord(Wide,(i*2+Half)*30,30);
-  for(int32 i=0;i<3;i++)Chord(Wide*(1-Wind)*.9f+40,Any(0,360),26);
-  F->Glimmer(Sole+FVector(0,0,50),Blue,900+4200*Wind*Wind,Wide*1.1f);
+ if(Trick==Slamming){
+  const int32 Count=Late?4:2;
+  const auto Hoop=[&](double R,int32 Parts,bool Hot){for(int32 i=0;i<Parts;i++){const float A=360.f*i/Parts,B=360.f*(i+1)/Parts;const FVector P=Sole+FRotator(0,A,0).Vector()*R+Lift,Q=Sole+FRotator(0,B,0).Vector()*R+Lift;FHitResult H;
+    if(Z->GetWorld()->LineTraceSingleByObjectType(H,Sole+FVector(0,0,60),(P+Q)*.5+FVector(0,0,50),FCollisionObjectQueryParams(ECC_WorldStatic)))continue;F->Jolt(P,Q);if(Hot&&i%3==0)F->Jolt(P,P+FVector(0,0,Any(24,60)));}};
+  if(T<0){const float Wind=FMath::Clamp(1+T,0.f,1.f);Hoop(60+240*(1-Wind),9,false);F->Glimmer(Sole+FVector(0,0,50),Blue,900+5200*Wind*Wind,900);}
+  for(int32 k=0;k<Count;k++){const float In=T-RingTime(k);const double R=In*RingPace;if(In<0||R>RingMost)continue;Hoop(FMath::Max(50.,R),FMath::Clamp(int32(R/55),8,20),true);const FVector To=Sole+FRotator(0,Any(0,360),0).Vector()*R;F->Glimmer(To+FVector(0,0,40),Blue,5200,620);}
  }
+ if(Trick==Charging&&FMath::FRand()<.9f){F->Jolt(Pos+FVector(0,0,Any(-80,100)),Pos+FVector(Any(-120,120),Any(-120,120),Any(-85,130)));F->Glimmer(Pos,Blue,3800,700);}
+ if(Trick==Volleying){const FVector Up=Pos+FVector(0,0,110);F->Jolt(Up+FVector(Any(-30,30),Any(-30,30),0),Up+FVector(Any(-150,150),Any(-150,150),Any(70,190)));F->Glimmer(Up,Blue,4200,800);}
  if(Trick==Calling)F->Glimmer(Pos+FVector(0,0,110),FLinearColor(1,.85f,.6f),1500,600);
 }
 void AHollow::TitanLook(float D){
@@ -219,19 +296,30 @@ void AHollow::TitanLook(float D){
  if(TitanSeen!=Trick){
   TitanSeen=Trick;TrickSeen=0;
   if(F)switch(Trick){
-  case Volleying:F->At(F->Vary(TEXT("Feed"),3),At,1.3f,.6f,2);break;
-  case Charging:F->At(F->Vary(TEXT("Alert"),4),At,1.4f,Map==3?.85f:.58f,2);break;
-  case Slamming:F->At(Map==3?TEXT("HordeCall"):*F->Vary(TEXT("ZombieAttack"),4),At,1.4f,Map==3?1.45f:.55f,2);break;
-  case Raging:F->At(F->Vary(TEXT("ZombieAttack"),4),At,1.4f,.62f,2);break;}
+  case Volleying:if(Map==4){F->At(TEXT("MotorCharge"),At,1.5f,1,2);F->At(TEXT("MotorRoar1"),At,1.3f,1,2);break;}F->At(F->Vary(TEXT("Feed"),3),At,1.3f,.6f,2);break;
+  case Charging:if(Map==4){F->At(F->Vary(TEXT("MotorRoar"),2),At,1.3f,1.12f,2);break;}F->At(F->Vary(TEXT("Alert"),4),At,1.4f,Map==3?.85f:.58f,2);break;
+  case Slamming:if(Map==4){F->At(TEXT("MotorCharge"),At,1.6f,1.15f,2);F->At(TEXT("MotorRoar0"),At,1.3f,1,2);break;}F->At(Map==3?TEXT("HordeCall"):*F->Vary(TEXT("ZombieAttack"),4),At,1.4f,Map==3?1.45f:.55f,2);break;
+  case Raging:if(Map==4)F->At(TEXT("MotorCharge"),At,1.4f,1.25f,2);F->At(F->Vary(TEXT("ZombieAttack"),4),At,1.4f,.62f,2);break;}
  }
  TrickSeen+=D;const float Warn=TitanWarning(Map,Trick),T=TrickSeen-Warn;const bool Late=Health*2<Full;
- if(Map==4){MotorLook(this,F,Trick,T,Late,D,EmberFor);
-  if(!HasAuthority()&&Trick==Slamming)for(int32 k=0;k<(Late?2:1);k++)if(T>=k*PulseGap&&T-D<k*PulseGap)if(auto PC=GetWorld()->GetFirstPlayerController())if(auto R=Cast<ARunner>(PC->GetPawn()))if(R->Life>0&&R->Immunity<=0&&!R->GetCharacterMovement()->IsFalling()&&FVector::Dist2D(R->GetActorLocation(),GetActorLocation())<(Late?600:520)&&Clear(R->GetActorLocation()))R->Shaken=1.5f;}
+ if(Map==4){
+  MotorLook(this,F,Trick,T,Late,D,EmberFor);auto PC=GetWorld()->GetFirstPlayerController();auto R=PC?Cast<ARunner>(PC->GetPawn()):nullptr;
+  // The rings slow whoever they catch. Each player's own game does its own survivor, as with the scream.
+  if(R&&!HasAuthority()&&Trick==Slamming&&R->Life>0&&R->Immunity<=0&&!R->GetCharacterMovement()->IsFalling()){const double G=FVector::Dist2D(R->GetActorLocation(),GetActorLocation());for(int32 k=0;k<(Late?4:2);k++){const float In=T-RingTime(k);if(In>=0&&G<RingMost&&G>=(In-D)*RingPace-12&&G<In*RingPace+12&&Clear(R->GetActorLocation()))R->Shaken=.9f;}}
+  // Every step is felt: once for each foot, from the stride itself.
+  if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance());A&&A->Want.Clip>=0&&F){
+   const FClip& C=Clips()[A->Want.Clip];const int32 Now_=C.Distance>0&&LastTravel>60?int32(FMath::Frac((A->Want.Frame-C.Onset)/C.Frames+1)*2):-1;
+   if(Now_>=0&&Tread>=0&&Now_!=Tread){const FVector P=GetActorLocation()-FVector(0,0,80);F->At(F->Vary(TEXT("MotorStep"),3),P,1.15f,FMath::FRandRange(.94f,1.06f),2);if(R&&!Lit::Calm())R->Trauma=FMath::Max(R->Trauma,.42f*FMath::Clamp(float(1.15-FVector::Dist(R->GetActorLocation(),P)/1500),0.f,1.f));}
+   Tread=Now_;
+  }
+  // Bent under a ceiling: the cap and shoulders drag along it, throwing sparks.
+  if(F&&Crouch>.3f&&LastTravel>60&&(Scrape-=D)<=0){Scrape=FMath::FRandRange(.05f,.16f);FHitResult H;const FVector Back=GetActorLocation()+GetActorForwardVector()*FMath::FRandRange(0.f,60.f)+GetActorRightVector()*FMath::FRandRange(-35.f,35.f);if(GetWorld()->LineTraceSingleByObjectType(H,Back+FVector(0,0,20),Back+FVector(0,0,190),FCollisionObjectQueryParams(ECC_WorldStatic)))F->Jolt(H.ImpactPoint-FVector(0,0,3),H.ImpactPoint-GetActorForwardVector()*40-FVector(0,0,16));}
+ }
  // Scream: each player's own game slows its own survivor, so the server and the client agree.
  if(!HasAuthority()&&Map==3&&Trick==Slamming&&T>=0&&T-D<0)if(auto PC=GetWorld()->GetFirstPlayerController())if(auto R=Cast<ARunner>(PC->GetPawn()))if(R->Life>0&&FVector::Dist(R->GetActorLocation(),GetActorLocation())<(Late?820:680)&&Clear(R->GetActorLocation()))R->Shaken=1.6f;
  const float Now=GetWorld()->GetTimeSeconds(),Wind=Trick?FMath::Clamp(TrickSeen/Warn,0.f,1.f):0;
  if(auto L=FindComponentByClass<UPointLightComponent>()){
-  const float Beat=Map==5?.8f+.2f*FMath::Sin(Now*17)*FMath::Sin(Now*7.3f):Map==3?(FMath::Sin(Now*23)>.92f?.3f:1.f):Map==4?(FMath::Sin(Now*31)*FMath::Sin(Now*12.7f)>.3f?.35f:1.f):.85f+.15f*FMath::Sin(Now*3);
+  const float Beat=Map==5?.8f+.2f*FMath::Sin(Now*17)*FMath::Sin(Now*7.3f):Map==3?(FMath::Sin(Now*23)>.92f?.3f:1.f):Map==4?(Mood==Staggered?(FMath::FRand()<.7f?.05f:.8f):FMath::Sin(Now*31)*FMath::Sin(Now*12.7f)>.3f?.35f:1.f):.85f+.15f*FMath::Sin(Now*3);
   L->SetIntensity((Late?900:500)*Beat*(1+2.5f*Wind*Wind));
  }
  if(F&&Map==5&&(EmberFor-=D)<=0){EmberFor=.07f;F->Embers(GetActorLocation()+FVector(FMath::FRandRange(-24.f,24.f),FMath::FRandRange(-24.f,24.f),FMath::FRandRange(-50.f,95.f)),Trick==Charging&&T>0?1.6f:Late?1.2f:.8f);}
@@ -239,13 +327,14 @@ void AHollow::TitanLook(float D){
  // Lean back through the warning, then throw everything forward.
  const float Snap=T<0?0:FMath::Exp(-T*3.5f);float Tilt=0,Nod=0;
  switch(Trick){
- case Volleying:case Raging:{if(Map==4){Tilt=T<0?26*Wind:-38*Snap;Nod=T<0?14*Wind:-10*Snap;break;}const float Beat=T<0?0:FMath::Abs(FMath::Sin(T*PI/(Trick==Raging?.35f:.3f)));Tilt=T<0?24*Wind:-16*Beat;Nod=T<0?20*Wind:-10*Beat;break;}
+ case Volleying:case Raging:{if(Map==4){if(Trick==Volleying){Tilt=20*Wind;Nod=26*Wind;break;}float Hit=0;for(int32 k=0;k<ArcCount(Late);k++)if(T>=ArcTime(k,Late))Hit=FMath::Exp(-(T-ArcTime(k,Late))*3.5f);Tilt=T<0?26*Wind:14-50*Hit;Nod=T<0?14*Wind:-10*Hit;break;}const float Beat=T<0?0:FMath::Abs(FMath::Sin(T*PI/(Trick==Raging?.35f:.3f)));Tilt=T<0?24*Wind:-16*Beat;Nod=T<0?20*Wind:-10*Beat;break;}
  case Calling:Tilt=26*Wind;Nod=30*Wind;break;
- case Slamming:Tilt=T<0?30*Wind:-46*Snap;Nod=T<0?18*Wind:-12*Snap;break;
+ case Slamming:if(Map==4&&T>0){float Hit=0;for(int32 k=0;k<(Late?4:2);k++)if(T>=RingTime(k))Hit=FMath::Exp(-(T-RingTime(k))*3.5f);Tilt=16-60*Hit;Nod=-12*Hit;break;}Tilt=T<0?30*Wind:-46*Snap;Nod=T<0?18*Wind:-12*Snap;break;
  case Charging:Tilt=T<0?-20*Wind:-30;Nod=14;break;}
+ if(Tilt>0)Tilt*=1-FMath::Min(1.f,Crouch*2);Nod*=1-Crouch; // no leaning back with a ceiling on his neck
  W.Torso=FRotator3f(Tilt,0,0).Quaternion()*W.Torso;W.Skull=FRotator3f(Nod*.6f,0,0).Quaternion()*W.Skull;W.Jaw=1.3f;
- if(Trick==Slamming||Trick==Raging||(Trick==Charging&&T<0)){ // arms go up with the warning and come down on the beat
-  const float Frames=Clips()[HookClip].Frames;W.Upper=HookClip;W.UpperFrame=T<0?Frames*.38f*Wind:FMath::Min(Frames-1,Frames*(.38f+T*1.1f));W.UpperWeight=FMath::Min(1.f,Wind*3)*(T<.7f?1.f:FMath::Max(0.f,1-(T-.7f)*4));
+ if(Trick==Slamming||Trick==Raging||(Trick==Charging&&T<0)||(Map==4&&Trick==Volleying)){ // arms go up with the warning and come down on the beat
+  const float Frames=Clips()[HookClip].Frames;W.Upper=HookClip;const bool Aloft=Map==4&&Trick==Volleying;W.UpperFrame=T<0||Aloft?Frames*.38f*Wind:FMath::Min(Frames-1,Frames*(.38f+T*1.1f));W.UpperWeight=FMath::Min(1.f,Wind*3)*(T<.7f||Aloft?1.f:FMath::Max(0.f,1-(T-.7f)*4))*(1-.75f*Crouch);
  }
 }
 void AHollow::TitanDeath(AField*){Trick=NoTrick;Impact=FVector(Impact)*.5;}

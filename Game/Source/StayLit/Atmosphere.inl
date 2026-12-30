@@ -5,7 +5,7 @@ static USoundBase* MapSound(const FString& Name){return LoadObject<USoundBase>(n
 static const TCHAR* MapHas(const TCHAR* Name,const TCHAR* Else){static TMap<FName,bool> Known;const FName Key(Name);const bool* Was=Known.Find(Key);if(Was)return *Was?Name:Else;const bool There=MapSound(Name)!=nullptr;Known.Add(Key,There);UE_LOG(LogTemp,Display,TEXT("MAP sound %s: %s"),Name,There?TEXT("there"):Else);return There?Name:Else;}
 void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  auto World=Field->GetWorld();Clock+=D;const int Map=Field->District;const FVector Eye=Watch.Get(Viewer->GetPawnViewLocation()),Feet=Watch.IsSet()?Eye-FVector(0,0,140):Viewer->GetActorLocation()-FVector(0,0,90);
- const auto Runner=Cast<ARunner>(Viewer);const float Loud=Runner?Runner->RainLevel/50.f:1.f;
+ const auto Runner=Cast<ARunner>(Viewer);const float Loud=(Runner?Runner->RainLevel/50.f:1.f)*Quieter;
  if((Poll-=D)<=0){
   Poll=.2f;Below=Feet.Z<-140||Map==4;FCollisionQueryParams Skip(NAME_None,false,Viewer);FHitResult H;int Hits=0;bool Roof=false;
   for(int i=0;i<5;i++){const FVector Way=i?FVector(i==1?.8:i==2?-.8:0,i==3?.8:i==4?-.8:0,1):FVector(0,0,1);if(World->LineTraceSingleByObjectType(H,Eye,Eye+Way*650,FCollisionObjectQueryParams(ECC_WorldStatic),Skip)){Hits++;Roof|=!i;}}
@@ -58,10 +58,12 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  // Under Harrow Street a flash is the supply failing: the lamps drop, catch, sag and come back, and dust shakes loose.
  float Grid=1;
  if(Map==4){
+  if(Dark>0&&Dip>0&&Dip<1.6f)Dip=1.6f;
   if(Flash>=1&&Dip<=0){Dip=2.8f;Lamps.Reset();TSet<UPointLightComponent*> Own;for(auto& L:Flickers)Own.Add(L.L.Get());TInlineComponentArray<UPointLightComponent*> All(Field);for(auto L:All)if(!Own.Contains(L))Lamps.Add({L,L->Intensity,L->Intensity});}
   Flash=0;
   if(Dip>0){
-   Dip=FMath::Max(0.f,Dip-D);const float T=2.8f-Dip;Grid=FMath::Lerp(1.f,.10f,FMath::SmoothStep(0.f,.18f,T));Grid=FMath::Max(Grid,.55f*FMath::SmoothStep(.45f,.6f,T)*(1-FMath::SmoothStep(.75f,.95f,T)));Grid=FMath::Lerp(Grid,1.f,FMath::SmoothStep(1.7f,2.8f,T));
+   Dip=FMath::Max(0.f,Dip-D);if(Dark>0&&Dip<1.6f){Dark-=D;Dip=1.6f;}const float T=2.8f-Dip; // held at the bottom while it is dark
+   Grid=FMath::Lerp(1.f,.10f,FMath::SmoothStep(0.f,.18f,T));Grid=FMath::Max(Grid,.55f*FMath::SmoothStep(.45f,.6f,T)*(1-FMath::SmoothStep(.75f,.95f,T)));Grid=FMath::Lerp(Grid,1.f,FMath::SmoothStep(1.7f,2.8f,T));
    for(auto& L:Lamps)if(auto C=L.C.Get();C&&C->Intensity==L.Last){L.Last=L.Full*(Dip>0?Grid:1);C->SetIntensity(L.Last);}else L.C.Reset();Shed=9; // one that something else runs is left to it
   }
   if(Shed>0){Shed=FMath::Max(0.f,Shed-D);if(Airborne.DustLook.IsValid())Airborne.DustLook->SetScalarParameterValue(TEXT("Amount"),1+2.2f*Shed/9);}

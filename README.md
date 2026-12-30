@@ -13,6 +13,14 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Current and dread · v0.29.0
+
+- **The Motorman is a real fight.** He runs you down, fans current across the floor, sends out rings you have to jump, vanishes and lands beside you, and calls strikes from above. Below half health he does all of it harder, and he can take the lights out. After his rings and leaps he shorts out for a moment and takes extra damage: that is your chance.
+- **He bends under low ceilings.** On top of the train, inside the cars and in doorways he crouches and scrapes along instead of going through the roof. Every other boss and brute does the same.
+- **It gets tense when it should.** The sound now follows how much trouble you are in: a crowd closing in around you, a heartbeat when you run away hurt, a low pulse as the pressure builds, something right behind you, and quiet when only one is left. The edges of the screen close in too. Reduced motion keeps the sound and calms the picture.
+- **Spitters are gone.** Screamers and bloaters stay as they were, and screamers now show up from wave 3.
+- **Harrow Street doors open.** You can walk through the JUNCTION door and into the signal cabin.
+
 ## Pistols that match · v0.27.1
 
 - **Other players see your pistol.** Marksman, Snap and Night watch were invisible in other players' hands. Now everyone sees them.

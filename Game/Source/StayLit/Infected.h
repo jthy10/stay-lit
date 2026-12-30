@@ -35,12 +35,12 @@ struct FWoundMark {
 };
 namespace Night {
 enum EMood:uint8 {Lying,Waiting,Feeding,Roaming,Alert,Searching,Hunting,Striking,Staggered,Rising,Moods};
-enum EKind:int32 {Shambler,Limper,Walker,Jogger,Brute,Sprinter,Crawler,Spitter,Screamer,Bloater,Titan,KindCount};
+enum EKind:int32 {Shambler,Limper,Walker,Jogger,Brute,Sprinter,Crawler,Screamer,Bloater,Titan,KindCount};
 // What a special one is doing right now. Replicated, so every machine can show the wind-up.
-enum ETrick:uint8 {NoTrick,Spitting,Calling,Swelling,Charging,Slamming,Volleying,Raging};
+enum ETrick:uint8 {NoTrick,Calling,Swelling,Charging,Slamming,Volleying,Raging};
 enum EPerk:int32 {FastHands=1,BodyArmor=2,QuickFeet=4,SecondWind=8,FieldMedic=16,Scavenger=32,DeepPockets=64};
 // AField::Effect kinds. To is where a lob lands, Size its flight time; otherwise Size is a radius.
-enum EEffect:uint8 {FxLob,FxSplash,FxPool,FxBurst,FxScream,FxSlam,FxFire,FxNuke,FxShock,FxChiefIn,FxChiefDown,FxPickup};
+enum EEffect:uint8 {FxLob,FxSplash,FxPool,FxBurst,FxScream,FxSlam,FxFire,FxNuke,FxShock,FxChiefIn,FxChiefDown,FxPickup,FxMark,FxStrike,FxBlink,FxDark}; /* the last four are the Motorman's: a mark on the floor (To is one centimetre above At for each hundredth of a second it waits), the strike, him leaving At for To, the lights going */ int32 BossMoves(int32 Map);uint8 BossMove(int32 Map,int32 Turn);inline float RingTime(int32 k){return (k/2)*2.1f+(k%2)*.95f;}constexpr float RingPace=950; // which ETrick a boss does on each turn (Bosses.inl)
 enum ENote:uint8 {NotePickup,NoteWind};
 // A healthy person made from one of the scanned bodies, and where their chest is right now.
 bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Cloth);
@@ -93,7 +93,7 @@ public:
  uint8 Shown=255;
  friend class ARunner;friend class AField;friend struct FStage;
  bool Heavy() const {return Kind==Night::Brute||Kind==Night::Titan;}
- bool Special() const {return Kind>=Night::Spitter;}
+ bool Motorman() const {return Kind==Night::Titan&&Variation==4;} bool Special() const {return Kind>=Night::Screamer;}
 private:
  struct FSpring {FVector3f At=FVector3f::ZeroVector,Speed=FVector3f::ZeroVector;void Run(float D,float K,float C){Speed+=(-At*K-Speed*C)*D;At+=Speed*D;}};
  UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Skins;
@@ -129,4 +129,7 @@ private:
  void SpecialLook(float D);           // everyone: wind-ups, glow and sound, at the end of Animate
  void SpecialDeath(AField* S);        // server: at the moment of death
  bool TitanStep(float D,AField* S);void TitanDress();void TitanLook(float D);void TitanDeath(AField* S);bool Wrath=false;uint8 TitanSeen=0;int32 NextMove=0;float EmberFor=0,Crash=0;TArray<TPair<FVector,float>> Embers;
+ void CallDown(const FVector& At,float Wait,AField* S);void StepStrikes(AField* S);float NextStrike=5,Scrape=0;int32 Landed=0;TArray<TPair<int32,const void*>> Settled;TMap<const void*,float> Burnt;int32 Tread=-1; // the Motorman's strikes from above, held in Embers with the time each one lands
+ // ---- big ones under a low ceiling: how much room there is above, and how far down they have gone (0 to 1)
+ void Duck(float D,bool Up,bool Near);float Room=9999,RoomPoll=0,Crouch=0;
 };
