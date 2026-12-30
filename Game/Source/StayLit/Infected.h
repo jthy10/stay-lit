@@ -33,7 +33,13 @@ struct FWoundMark {
 };
 namespace Night {
 enum EMood:uint8 {Lying,Waiting,Feeding,Roaming,Alert,Searching,Hunting,Striking,Staggered,Rising,Moods};
-enum EKind:int32 {Shambler,Limper,Walker,Jogger,Brute,Sprinter,Crawler,KindCount};
+enum EKind:int32 {Shambler,Limper,Walker,Jogger,Brute,Sprinter,Crawler,Spitter,Screamer,Bloater,Titan,KindCount};
+// What a special one is doing right now. Replicated, so every machine can show the wind-up.
+enum ETrick:uint8 {NoTrick,Spitting,Calling,Swelling,Charging,Slamming,Volleying,Raging};
+enum EPerk:int32 {FastHands=1,BodyArmor=2,QuickFeet=4,SecondWind=8,FieldMedic=16,Scavenger=32,DeepPockets=64};
+// AField::Effect kinds. To is where a lob lands, Size its flight time; otherwise Size is a radius.
+enum EEffect:uint8 {FxLob,FxSplash,FxPool,FxBurst,FxScream,FxSlam,FxFire,FxNuke,FxShock,FxChiefIn,FxChiefDown,FxPickup};
+enum ENote:uint8 {NotePickup,NoteWind};
 // A healthy person made from one of the scanned bodies, and where their chest is right now.
 bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Cloth);
 FTransform ChestOf(const USkeletalMeshComponent* Mesh);
@@ -54,6 +60,9 @@ public:
  UPROPERTY(Replicated) int32 Variation=0;
  UPROPERTY(Replicated) int32 Health=62;
  int32 Worth=0; // team points its death paid; the player who did it gets the same
+ UPROPERTY(ReplicatedUsing=Tricked) uint8 Trick=0; // ETrick
+ UPROPERTY(Replicated) int32 Full=0; // health it started with, for the boss bar
+ UFUNCTION() void Tricked();
  UPROPERTY(ReplicatedUsing=Moved) uint8 Mood=Night::Waiting;
  UPROPERTY(Replicated) uint8 Take=0; // which attack, stagger or get-up
  UPROPERTY(ReplicatedUsing=Lamed) uint8 Limbs=0;
@@ -71,13 +80,15 @@ public:
  void Hear(const FVector& Point,float Loudness);
  void Rouse(const FVector& Point,bool Known);
  void Become(uint8 Next,float Hold=0);
- bool Active() const {return Health>0&&Mood>=Night::Alert;}
+ void Shove(const FVector& By){Push+=By;} TWeakObjectPtr<ARunner>& Killer(){return Bane;} bool Active() const {return Health>0&&Mood>=Night::Alert;}
  FVector Chest() const;
  FVector SkullPoint() const;
  bool Horde=false,Rendered=false;float Age=0,Down=0;
  float Pace=0,LastTravel=0,Stuck=0;
  uint8 Shown=255;
- friend class ARunner;friend class AField;
+ friend class ARunner;friend class AField;friend struct FStage;
+ bool Heavy() const {return Kind==Night::Brute||Kind==Night::Titan;}
+ bool Special() const {return Kind>=Night::Spitter;}
 private:
  struct FSpring {FVector3f At=FVector3f::ZeroVector,Speed=FVector3f::ZeroVector;void Run(float D,float K,float C){Speed+=(-At*K-Speed*C)*D;At+=Speed*D;}};
  UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Skins;
@@ -106,4 +117,11 @@ private:
  int32 PickClip(float Speed) const;
  float Swift(bool Stroll) const;
  bool Sees(const ARunner* R) const;
+ // ---- specials (Specials.inl) and bosses (Bosses.inl)
+ float TrickFor=0,TrickCool=3,TrickSeen=0,Haste=0;int32 TrickStep=0;FVector TrickAt=FVector::ZeroVector;TWeakObjectPtr<ARunner> Bane; // Bane: who struck last
+ bool SpecialStep(float D,AField* S); // server: true when it has taken over from Act for this frame
+ void SpecialDress();                 // everyone: size and colours, at the end of Make
+ void SpecialLook(float D);           // everyone: wind-ups, glow and sound, at the end of Animate
+ void SpecialDeath(AField* S);        // server: at the moment of death
+ bool TitanStep(float D,AField* S);void TitanDress();void TitanLook(float D);void TitanDeath(AField* S);bool Wrath=false;uint8 TitanSeen=0;int32 NextMove=0;float EmberFor=0,Crash=0;TArray<TPair<FVector,float>> Embers;
 };

@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.24.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.25.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -66,9 +66,17 @@ The cash you earn is yours alone.
 XP
 Each hit is worth 10 XP and a head shot 30. Kill two or more with one bullet for a
 collateral, worth 50 more. Pistol, shotgun and rifle bullets go through bodies.
+Everyone gets 500 for a boss.
+
+CAREER
+Your XP is kept between matches and raises your level, up to 50. Levels unlock gun
+finishes, titles and three other starting pistols. Each pistol trades one thing for
+another, so none is simply better. Pick yours under Career on the title screen or the
+tablet. Others see your level, title and finish. A new pistol comes with your next match.
+Your career is saved on this PC. Achievement points you already had give you a start.
 
 ACHIEVEMENTS
-There are 78, from Bronze through Silver and Gold to Blackout, worth 10 to 100 points.
+There are 84, from Bronze through Silver and Gold to Blackout, worth 10 to 100 points.
 Your points decide your survivor title. A few stay secret until you earn them.
 Challenges are about how you play a wave: only the pistol, no reloading, no healing,
 flashlight off. Break one and it starts again with the next wave. The tablet shows how
@@ -83,6 +91,15 @@ gun, the same button sells its ammunition for $400, $500 or $1500.
 Damage +25% per rank, four ranks: $2500, $5500, $9000 and $13000.
 Fast hands $3500: quicker reloads. Body armor $5000: 35% less damage.
 
+The second page has perks and gun upgrades. You keep them until the match ends.
+Quick feet $4000: 12% faster. Field medic $3000: heal sooner, revive in half the time and
+to full health. Scavenger $3500: 25% more from kills, and more drops. Deep pockets $4500:
+50% more ammunition. Second wind $4000: gets you back up once, then costs $2000 more.
+You need the gun before you can upgrade it. Auto sear $5000: the pistol fires on its own,
+18 rounds, a little softer. Dragon's breath $7000: the shotgun sets infected alight.
+Tungsten core $8000: the rifle shoots through heavies. Arc coil $15000: the ray gun jumps
+to three more infected.
+
 A second crate, the SUPPLY DEPOT, stands deep in every map. Its shutters are open on
 every other wave and it charges a quarter less. Follow the signs. Its beacon is
 green when open and red when shut.
@@ -96,6 +113,22 @@ INFECTED
 Shamblers, limpers, walkers, joggers, crawlers, sprinters and heavies all come for you
 at their own pace, in groups. A head shot kills all but the heavy ones. Leg shots make
 them limp, then crawl. Arm shots weaken their attacks.
+Spitters keep their distance and throw acid, which stays on the ground for a while.
+Screamers call more infected. Shoot one while it screams and nobody comes.
+Bloaters burst when they reach you or die. Shoot them early, next to the others.
+
+BOSSES
+Every fifth wave has a boss as well as a smaller horde. It shows its health at the top of
+the screen, gets faster at half health and pays everyone $3000, or more later on.
+Blackridge, PATIENT ZERO: spits acid, calls others and lunges. Keep moving.
+Pinewood, THE FOREMAN: charges, slams the ground and throws fire. Dodge his charge near a
+wall and he stuns himself.
+Skybreak, THE OPERATOR: his scream knocks you back and slows you. Get behind something.
+
+DROPS
+Now and then an infected leaves a drop, and a boss always does. Walk over it to take it.
+It counts for everyone: full ammunition, double damage or double cash for 25 seconds, or
+a nuke that kills nearly everything and pays $400. It disappears if you leave it.
 
 CONTROLS
 WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.

@@ -12,13 +12,17 @@ FString ModeNote(bool E){return ModeDescription(E);}
 FString DifficultyName(int32 D){return DifficultyNames[FMath::Clamp(D,0,3)];}
 FString DifficultyNote(int32 D){return DifficultyDescription(D);}
 FDeal Deal(const ARunner* P,int32 i){
- static const TCHAR* Names[]={TEXT("Full heal"),TEXT("Shotgun"),TEXT("Assault rifle"),TEXT("Ray gun"),TEXT("Damage"),TEXT("Fast hands"),TEXT("Body armor")};static const int32 Slots[]={0,3,5,4};
+ static const TCHAR* Names[]={TEXT("Full heal"),TEXT("Shotgun"),TEXT("Assault rifle"),TEXT("Ray gun"),TEXT("Damage"),TEXT("Fast hands"),TEXT("Body armor"),TEXT("Quick feet"),TEXT("Second wind"),TEXT("Field medic"),TEXT("Scavenger"),TEXT("Deep pockets"),TEXT("Auto sear"),TEXT("Dragon's breath"),TEXT("Tungsten core"),TEXT("Arc coil")};static const int32 Slots[]={0,3,5,4};
  FDeal D;i=FMath::Clamp(i,0,Deals-1);D.Name=Names[i];
- static const TCHAR* Notes[]={TEXT("Back to full health at once."),TEXT("Eight pellets. Best up close."),TEXT("Fast and steady at any range."),TEXT("Rapid fire that burns everything close by. Watch the heat."),TEXT("Every weapon hits 25% harder. Up to four times."),TEXT("Every reload is about a third quicker."),TEXT("You take 35% less damage.")};D.Note=Notes[i];
+ static const TCHAR* Notes[]={TEXT("Back to full health at once."),TEXT("Eight pellets. Best up close."),TEXT("Fast and steady at any range."),TEXT("Rapid fire that burns everything close by. Watch the heat."),TEXT("Every weapon hits 25% harder. Up to four times."),TEXT("Every reload is about a third quicker."),TEXT("You take 35% less damage."),
+  TEXT("You walk, sprint and crouch 12% faster."),TEXT("When you would go down, you get back up at 40 health with three seconds to get clear. It works once, and the next one costs $2,000 more."),TEXT("Health comes back after 3.5 seconds instead of six. You revive others twice as fast, to full health."),TEXT("Every kill pays 25% more, and your kills leave drops more often."),TEXT("Carry 50% more spare ammo, and get half as much again from every refill."),
+  TEXT("For the pistol. Hold to fire three shots in the time of two, with less kick and 18 rounds."),TEXT("For the shotgun. Every pellet sets what it hits on fire for four seconds."),TEXT("For the assault rifle. A bullet goes through six bodies at full force, heavies included."),TEXT("For the ray gun. Each hit jumps to three more infected close by.")};D.Note=Notes[i];
  if(!P)return D;const FOffer O=Offer(P,i);D.Price=O.Price;D.Open=O.Open;
  if(i==0)D.Note=O.Open?FString::Printf(TEXT("%d of 100 health"),FMath::Max(0,P->Life)):FString(TEXT("Already at full health"));
  else if(i<4){if(P->Owned&(1<<Slots[i])){D.Owned=true;D.Tag=TEXT("OWNED");D.Note=O.Name;}else D.Note=i==1?TEXT("With 24 spare shells"):i==2?TEXT("With 120 spare rounds"):TEXT("With 160 spare cells");}
  else if(i==4){D.Owned=P->Rank>0;D.Tag=P->Rank>=4?FString(TEXT("MAXED")):FString::Printf(TEXT("RANK %d OF 4"),P->Rank);D.Note=P->Rank>=4?FString(TEXT("+100% damage")):FString::Printf(TEXT("+%d%% damage"),25*(P->Rank+1));}
+ else if(i>=12){static const int32 For[]={2,3,5,4};static const TCHAR* Short[]={TEXT("Hold to fire"),TEXT("Sets them alight"),TEXT("Goes through six"),TEXT("Jumps to three")};static const TCHAR* Need[]={TEXT(""),TEXT("Buy the shotgun first"),TEXT("Buy the assault rifle first"),TEXT("Buy the ray gun first")};D.Owned=P->Modded(For[i-12]);D.Tag=TEXT("FITTED");D.Note=D.Owned||D.Open?Short[i-12]:Need[i-12];}
+ else if(i>=7){static const int32 Bits[]={QuickFeet,SecondWind,FieldMedic,Scavenger,DeepPockets};static const TCHAR* Short[]={TEXT("Move 12% faster"),TEXT("Get back up once"),TEXT("Faster healing"),TEXT("25% more a kill"),TEXT("50% more ammo")};D.Owned=P->Has(Bits[i-7]);D.Tag=i==8?TEXT("READY"):TEXT("OWNED");D.Note=Short[i-7];}
  else{D.Owned=(P->Perks&(i==5?1:2))!=0;D.Tag=TEXT("OWNED");D.Note=i==5?TEXT("Quicker reloads"):TEXT("35% less damage");}
  return D;
 }

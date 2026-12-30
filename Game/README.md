@@ -205,6 +205,12 @@ MiniMap.inl draws one sheet for each floor from the walkable boxes on a worker t
 
 Esc opens the tablet, drawn by Tablet() in LitScreens.cpp around UI/tablet.png. Pipeline/Menus/tablet.py renders that picture in Blender (scale 1.5); its Glass numbers must match GlassAt and GlassSize. With nobody else in the match (Lit::Solo) the world is really paused, and only the player still ticks, for the menu.
 
+## Bosses, specials, perks and career v0.25.0
+
+Specials.inl has the spitter, screamer and bloater, Hazards.inl acid, blasts and calls for more infected. Bosses.inl moves the three bosses (one kind, Titan, whose Variation is its district) and BossWave.inl decides when one comes and what it pays. Upgrades.inl has perks, gun upgrades and what drops do; Drops.cpp is the drop itself. Career.inl counts XP on the player's own PC (Saved/Career.txt) and tells the server only the level, title, finish and pistol; the server checks each against the level.
+
+Self-tests, alone in a district with -NullRHI: -SpecialTest, -BossTest, -UpgradeTest and -CareerTest with a -userdir of its own. -TestNew runs on a host (with -LitLocalHost) and a guest together. In -LitRun, "open", "pose kind distance [move]", "give perks mods cash", "gun slot" and "drop kind distance" set up a scene for a picture; see StageCue() in UpgradeTest.inl. None of them write to a real save.
+
 ## Stuck infected v0.24.0
 
 AHollow::Watch() in Infected.cpp checks each hunting infected twice a second on the server. No ground covered, or ten seconds without getting nearer along the route, starts a timer: at 2.5 s a nudge, 5 s a hop to clear floor nearby, 9 s a move out of sight, 16 s a move even while seen. If none of that works it is withdrawn and the wave sends the same kind again with the same health. Time runs at a quarter speed while it queues behind others.

@@ -2,7 +2,7 @@
 // fast pulses from one side at a time. Included by Ward.cpp.
 FVector AField::Generator() const{return Gen;}
 void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks){
- auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;
+ auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;if(Weapon>=8){UpgradeLook(F,Origin,Weapon,Marks);return;}
  const bool Mine=Shooter&&Shooter->IsLocallyControlled();const FVector From=Shooter?Shooter->Muzzle():FVector(Origin);
  if(!Mine)F->Fire(Weapon,From,(FVector(Marks[0].Point)-From).GetSafeNormal(),false,Shooter&&Shooter->Indoors());
  int32 Flesh=0,Hard=0;
@@ -48,20 +48,25 @@ bool AField::FindSpawn(const FVector& Around,double Min,double Max,float Heading
  return false;
 }
 AHollow* AField::Spawn(const FVector& Point,int32 Kind,uint8 Mood,bool Horde){
- const float Skill[]={.8f,1.f,1.2f,1.45f};static const int32 Hp[]={72,62,84,72,620,56,48};
+ const float Skill[]={.8f,1.f,1.2f,1.45f};static const int32 Hp[]={72,62,84,72,620,56,48,95,110,210,5200};
  FActorSpawnParameters How;How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
  auto Z=GetWorld()->SpawnActor<AHollow>(Point+FVector(0,0,92),FRotator(0,FMath::FRandRange(0.f,360.f),0),How);if(!Z)return nullptr;
  Spawned++;double Gap=1e9;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())Gap=FMath::Min(Gap,FVector::Dist2D(R->GetActorLocation(),Point));
  // Kept as a running check that nothing ever appears in front of a survivor.
  if(!Unseen(Point,Closest()*.69)){Exposed++;UE_LOG(LogTemp,Warning,TEXT("DIRECTOR exposed spawn %.0f away at %s"),Gap,*Point.ToCompactString());}
- Z->Variation=FMath::RandRange(0,239);Z->Kind=Kind;Z->Horde=Horde;Z->Mood=Mood;Z->Health=FMath::RoundToInt(Hp[Kind]*Skill[FMath::Clamp(Difficulty,0,3)]*(1+.05f*FMath::Max(0,Wave-3)));
+ Z->Variation=Kind==Titan?District:FMath::RandRange(0,239);Z->Kind=Kind;Z->Horde=Horde;Z->Mood=Mood;Z->Health=FMath::RoundToInt(Hp[Kind]*Skill[FMath::Clamp(Difficulty,0,3)]*(1+.05f*FMath::Max(0,Wave-3)));Z->Full=Z->Health;
  Z->Make();Z->ForceNetUpdate();if(FParse::Param(FCommandLine::Get(),TEXT("LitSoak")))UE_LOG(LogTemp,Display,TEXT("SPAWN kind %d mood %d horde %d at %.0f %s"),Kind,Mood,int(Horde),Gap,*Point.ToCompactString());return Z;
 }
 int32 AField::PickKind(bool Horde) const{
  const int32 W=FMath::Max(1,Wave);
+ if(Horde&&Seed==6&&W>=2&&W<=4)return W==2?Bloater:W==3?Spitter:Screamer; // each new kind is sure to show up in its first wave
+ // A few specials at a time, more for a larger crowd.
+ int32 Up[KindCount]={};if(Horde)for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0&&Z->Kind>=0&&Z->Kind<KindCount)Up[Z->Kind]++;
+ const auto Rare=[&](int32 K,int32 From,int32 Most,float Odd){return !Horde||W<From||Up[K]*10>=Most*Crowd()?0.f:Odd;};
  // Early waves are mostly walkers; runners take over as the night goes on.
- const float Odds[]={FMath::Max(3.f,18.f-4*W),FMath::Max(3.f,12.f-3*W),28,FMath::Min(46.f,14.f+6*W),0,W<2?0:FMath::Min(24.f,3.f+3*W),Horde?5.f:9.f};
- float Roll=0;for(float O:Odds)Roll+=O;Roll*=FMath::FRand();for(int32 i=0;i<7;i++)if((Roll-=Odds[i])<=0)return i;return Walker;
+ const float Odds[]={FMath::Max(3.f,18.f-4*W),FMath::Max(3.f,12.f-3*W),28,FMath::Min(46.f,14.f+6*W),0,W<2?0:FMath::Min(24.f,3.f+3*W),Horde?5.f:9.f,
+  Rare(Spitter,3,3,FMath::Min(9.f,2.5f+.6f*W)),Rare(Screamer,4,2,FMath::Min(5.f,1.f+.4f*W)),Rare(Bloater,2,4,FMath::Min(9.f,2.5f+.6f*W))};
+ float Roll=0;for(float O:Odds)Roll+=O;Roll*=FMath::FRand();for(int32 i=0;i<int32(UE_ARRAY_COUNT(Odds));i++)if((Roll-=Odds[i])<=0)return i;return Walker;
 }
 // Moves one to a hidden, reachable place near a survivor. Without Force it stays put while anyone can see it.
 bool AField::Relocate(AHollow* Z,bool Force){
@@ -72,7 +77,7 @@ bool AField::Relocate(AHollow* Z,bool Force){
 }
 // Nothing could free it: take it away and let the wave send the same one again from somewhere better.
 void AField::Withdraw(AHollow* Z){
- NoteStuck(Z,5,true);if(Z->Horde&&Phase>0)Owed.Add({Z->Kind,Z->Health});Z->Destroy();
+ NoteStuck(Z,5,true);if(Z->Kind==Titan){ChiefHealth=Z->Health;ChiefFull=Z->Full;Chief=nullptr;BossDue=true;BossIn=.5f;BossTries=0;}else if(Z->Horde&&Phase>0)Owed.Add({Z->Kind,Z->Health});Z->Destroy();
 }
 // ---- where they get stuck
 // Written to the log and to Saved/Stuck/<district>.csv, so the places themselves can be put right.
@@ -102,8 +107,8 @@ void AField::StuckReport(){
 void AField::EndPlay(const EEndPlayReason::Type Why){StuckReport();Super::EndPlay(Why);}
 void AField::Noise(const FVector& Point,float Loudness){if(HasAuthority())for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Z->Hear(Point,Loudness);}
 void AField::Killed(AHollow* Z){
- const bool Boss=Z->Kind==Brute;Kills++;Combo=FMath::Min(5,Combo+1);Chain=4;
- Z->Worth=(Boss?500:100)*Combo*(Bonus>0?2:1);Points+=Z->Worth;if(Kills%12==0)Bonus=15;Heat=FMath::Min(1.2f,Heat+.02f);
+ const bool Boss=Z->Heavy();Kills++;Combo=FMath::Min(5,Combo+1);Chain=4;
+ Z->Worth=(Boss?500:100)*Combo*(Bonus>0?2:1);Points+=Z->Worth;if(Kills%12==0)Bonus=FMath::Max(Bonus,15.f);Heat=FMath::Min(1.2f,Heat+.02f);if(Z->Kind==Titan)ChiefFell(Z);MaybeDrop(Z);
 }
 // ---- pacing
 void AField::Direct(float D){
@@ -115,13 +120,13 @@ void AField::Direct(float D){
   R->Stress=FMath::Clamp(R->Stress-.05f*D+Near*.018f*D,0.f,1.2f);Heat=FMath::Max(Heat,R->Life<=0?1.f:R->Stress+Near*.05f);
  }
  if(Dead>15&&Oldest&&Oldest->Down>3)Oldest->Destroy();
- if(Phase==1)HordeRemaining=Hunters+FMath::Max(0,HordeTarget()-Seed)+Owed.Num();
+ if(Phase==1)HordeRemaining=Hunters+FMath::Max(0,HordeTarget()-Seed)+Owed.Num()+BossDue;
  Reinforce-=D;if(Phase!=0)Siege(D);
 }
 void AField::Siege(float D){
  if(Reinforce>0)return;
  int32 Alive=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)Alive++;
- const int32 Cap=FMath::Min(38,16+Wave*4+Difficulty*2);
+ const bool Duel=Phase==1&&BossWave(Wave);const int32 Cap=FMath::Min(38,16+Wave*4+Difficulty*2)*(Duel?11:20)/20; // fewer at once around a boss
  if(Alive>=Cap||(Phase==1&&Seed>=HordeTarget()&&Owed.IsEmpty())){Reinforce=.3f;return;}
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);if(Up.IsEmpty())return;
  ARunner* Target=Up[Seed%Up.Num()];
@@ -136,17 +141,17 @@ void AField::Siege(float D){
  if(!FindSpawn(Target->GetActorLocation(),Closest(),Out,Misses>5?-1:PulseAngle,P)){Misses++;Reinforce=.12f;return;}
  // One that had to be withdrawn comes back first, just as hurt as it was.
  if(Owed.Num()){const FOwed Back=Owed.Last();if(auto Z=Spawn(P,Back.Kind,Hunting,true)){Owed.Pop();Z->Health=Back.Health;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}Reinforce=.3f;return;}
- const bool Boss=Wave>=4&&((Seed==4&&Wave%2==0)||Seed%29==28);
+ const bool Boss=Wave>=4&&!Duel&&((Seed==4&&Wave%2==0)||Seed%29==28);
  if(auto Z=Spawn(P,Boss?Brute:PickKind(true),Hunting,true)){Seed++;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}
- Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:1.f);
+ Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:Duel?1.6f:1.f);
 }
 void AField::Fresh(){
- StuckReport();Owed.Reset();
+ StuckReport();Owed.Reset();ClearHazards();ClearDrops(this);Chief=nullptr;BossDue=false;BossIn=0;BossTries=ChiefHealth=ChiefFull=0;Extra=0;DropsLeft=0;Fury=0;
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;
  int32 Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){
   P->FeatFresh();
-  P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=FParse::Param(FCommandLine::Get(),TEXT("Loadout"))?61:5;P->Cash=0;P->XP=0;P->Perks=0;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,40,30,0,0,0};P->Heat=P->Burnt=0;P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->Shells=P->Owned&8?24:0;P->Carbine=P->Owned&32?120:0;P->Cells=P->Owned&16?16:0;P->Stress=0;
+  P->Life=100;P->Personal=0;P->Shots=0;P->Hits=0;P->Headshots=0;P->Eliminations=0;P->Rank=0;P->Owned=FParse::Param(FCommandLine::Get(),TEXT("Loadout"))?61:5;P->Cash=0;P->XP=0;P->Perks=0;P->Mods=0;P->Tool=2;P->Clip=12;P->Rounds={0,0,12,6,40,30,0,0,0};P->TakeSidearm();P->Heat=P->Burnt=0;P->ReloadTime=0;P->Bleed=0;P->Aid=0;P->Helping=false;P->Immunity=3;P->Recovery=0;P->Shells=P->Owned&8?24:0;P->Carbine=P->Owned&32?120:0;P->Cells=P->Owned&16?16:0;P->Stress=0;
   P->SetActorLocation(FVector(-800,162*Index++,100),false,nullptr,ETeleportType::TeleportPhysics);P->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
  }
 }
