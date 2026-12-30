@@ -680,7 +680,7 @@ void AField::CheckRoutes(){
 void AField::Next(){
  if(!HasAuthority()||Phase!=0||(!Marathon&&Wave>=5))return;
  Wave++;Clock=1;Phase=1;Reinforce=.4f;Seed=0;PulseLeft=0;Relax=0;
- Extra=0;BossDue=BossWave(Wave);HordeRemaining=HordeTarget();FeatWave(this,true);
+ Extra=0;BossDue=BossWave(Wave);BossIn=5;BossTries=ChiefHealth=0;HordeRemaining=HordeTarget();FeatWave(this,true);
 }
 void AField::Tick(float D){
  Super::Tick(D);
@@ -754,7 +754,7 @@ void AField::Tick(float D){
   if(Primed&&FVector::Dist(It->GetActorLocation(),Exit)<265){UE_LOG(LogTemp,Display,TEXT("ESCAPE made it with %.1f s left"),Clock);Points+=1500;FeatExit(this);Phase=3;return;}
  }
  // A wave ends when the last one falls, not on a timer.
- if(Phase==1)Clock=HordeRemaining<=0&&Seed>=HordeTarget()?0:1;
+ if(Phase==1)Clock=HordeRemaining<=0&&!BossDue&&!Chief&&Seed>=HordeTarget()?0:1;
  if(Clock<=0){
   if(Phase==0)Next();
   else if(Phase==1){
@@ -1356,7 +1356,7 @@ void ARunner::ApplyPresentation(){
  UE_LOG(LogTemp,Display,TEXT("BLACKWOOD graphics preset %d, internal screen percentage %.0f, hardware ray tracing %d"),GraphicsPreset,IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat(),IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->GetInt());
 }
 void ARunner::Tick(float Dt){
- Super::Tick(Dt);ShowHeat(Dt);
+ Super::Tick(Dt);ShowHeat(Dt);if(Shaken>0){Shaken-=Dt;ApplyGait(GaitMode);if(Shaken>0)GetCharacterMovement()->MaxWalkSpeed*=.55f;}
  if(Bones.Num()==11){
   float Speed=GetVelocity().Size2D();
   Pace+=Dt*Speed*.024f;
@@ -2110,7 +2110,7 @@ void ALitHUD::DrawHUD(){
  if(Now<GainUntil&&Gain)Text(FString::Printf(TEXT("%s$%d"),Gain>0?TEXT("+"):TEXT("-"),FMath::Abs(Gain)),.135,.83,1.6,(Gain>0?Gold:Muted*1.7f).CopyWithNewOpacity(FMath::Clamp((GainUntil-Now)*2,0.f,1.f)));
  // Call out the start and end of each wave.
  if(S->Phase!=LastPhase||S->Wave!=LastWave){
-  if(S->Phase==1){Banner=FString::Printf(TEXT("WAVE %d"),S->Wave);BannerNote=FString::Printf(TEXT("%d infected"),S->HordeTarget());BannerUntil=Now+2.6f;}
+  if(S->Phase==1){Banner=FString::Printf(TEXT("WAVE %d"),S->Wave);BannerNote=S->BossWave(S->Wave)?FString(TEXT("Something big is coming.")):FString::Printf(TEXT("%d infected"),S->HordeTarget());BannerUntil=Now+2.6f;}
   else if(LastPhase==1&&S->Phase==0&&S->Wave>0){Banner=TEXT("WAVE CLEARED");BannerNote=FString::Printf(TEXT("$%d bonus"),300+100*S->Wave);BannerUntil=Now+2.6f;}
   LastPhase=S->Phase;LastWave=S->Wave;
  }
@@ -2131,7 +2131,8 @@ void ALitHUD::DrawHUD(){
  }else{
   Task=FString::Printf(TEXT("KILL THEM ALL: %d LEFT"),S->HordeRemaining);How=Afford?TEXT("You can afford something at the crate."):TEXT("Head shots pay more.");
   // The last few can be anywhere in the district, so point straight at the closest.
-  if(S->HordeRemaining<=5){
+  if(const AHollow* Big=S->Chief.Get();IsValid(Big)&&Big->Health>0){const auto& Who=ChiefOf(S->District);Task=FString(TEXT("KILL "))+Who.Name;How=Who.Tip;Objective=Big->GetActorLocation();TargetName=Who.Name;Urgent=true;}
+  else if(S->HordeRemaining<=5){
    double Near=1e9;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0){const double Gap=FVector::Dist(Z->GetActorLocation(),P->GetActorLocation());if(Gap<Near){Near=Gap;Objective=Z->GetActorLocation();TargetName=TEXT("INFECTED");How=TEXT("Hunt down the last ones.");}}
   }
  }

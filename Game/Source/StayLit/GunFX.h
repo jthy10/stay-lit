@@ -24,7 +24,7 @@ public:
  void Trace(const FVector& From,const FVector& To,int32 Tool);
  void Strike(const FVector& Point,const FVector& Normal,const FVector& Way,ESurface Surface,bool Quiet=false);
  void Blood(const FVector& Point,const FVector& Way,ESurface Part,float Amount,bool Quiet=false);
- void Pool(const FVector& Floor);
+ void Pool(const FVector& Floor);void Embers(const FVector& Point,float Strength);
  void Cue(const FString& Name,float Volume=1,float Pitch=1);
  void At(const FString& Name,const FVector& Point,float Volume=1,float Pitch=1,int32 Reach=1);
  FString Vary(const TCHAR* Name,int32 Count);

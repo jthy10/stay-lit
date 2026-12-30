@@ -54,7 +54,7 @@ AHollow* AField::Spawn(const FVector& Point,int32 Kind,uint8 Mood,bool Horde){
  Spawned++;double Gap=1e9;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())Gap=FMath::Min(Gap,FVector::Dist2D(R->GetActorLocation(),Point));
  // Kept as a running check that nothing ever appears in front of a survivor.
  if(!Unseen(Point,Closest()*.69)){Exposed++;UE_LOG(LogTemp,Warning,TEXT("DIRECTOR exposed spawn %.0f away at %s"),Gap,*Point.ToCompactString());}
- Z->Variation=FMath::RandRange(0,239);Z->Kind=Kind;Z->Horde=Horde;Z->Mood=Mood;Z->Health=FMath::RoundToInt(Hp[Kind]*Skill[FMath::Clamp(Difficulty,0,3)]*(1+.05f*FMath::Max(0,Wave-3)));Z->Full=Z->Health;
+ Z->Variation=Kind==Titan?District:FMath::RandRange(0,239);Z->Kind=Kind;Z->Horde=Horde;Z->Mood=Mood;Z->Health=FMath::RoundToInt(Hp[Kind]*Skill[FMath::Clamp(Difficulty,0,3)]*(1+.05f*FMath::Max(0,Wave-3)));Z->Full=Z->Health;
  Z->Make();Z->ForceNetUpdate();if(FParse::Param(FCommandLine::Get(),TEXT("LitSoak")))UE_LOG(LogTemp,Display,TEXT("SPAWN kind %d mood %d horde %d at %.0f %s"),Kind,Mood,int(Horde),Gap,*Point.ToCompactString());return Z;
 }
 int32 AField::PickKind(bool Horde) const{
@@ -72,7 +72,7 @@ bool AField::Relocate(AHollow* Z,bool Force){
 }
 // Nothing could free it: take it away and let the wave send the same one again from somewhere better.
 void AField::Withdraw(AHollow* Z){
- NoteStuck(Z,5,true);if(Z->Horde&&Phase>0)Owed.Add({Z->Kind,Z->Health});Z->Destroy();
+ NoteStuck(Z,5,true);if(Z->Kind==Titan){ChiefHealth=Z->Health;ChiefFull=Z->Full;Chief=nullptr;BossDue=true;BossIn=.5f;BossTries=0;}else if(Z->Horde&&Phase>0)Owed.Add({Z->Kind,Z->Health});Z->Destroy();
 }
 // ---- where they get stuck
 // Written to the log and to Saved/Stuck/<district>.csv, so the places themselves can be put right.
@@ -115,13 +115,13 @@ void AField::Direct(float D){
   R->Stress=FMath::Clamp(R->Stress-.05f*D+Near*.018f*D,0.f,1.2f);Heat=FMath::Max(Heat,R->Life<=0?1.f:R->Stress+Near*.05f);
  }
  if(Dead>15&&Oldest&&Oldest->Down>3)Oldest->Destroy();
- if(Phase==1)HordeRemaining=Hunters+FMath::Max(0,HordeTarget()-Seed)+Owed.Num();
+ if(Phase==1)HordeRemaining=Hunters+FMath::Max(0,HordeTarget()-Seed)+Owed.Num()+BossDue;
  Reinforce-=D;if(Phase!=0)Siege(D);
 }
 void AField::Siege(float D){
  if(Reinforce>0)return;
  int32 Alive=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)Alive++;
- const int32 Cap=FMath::Min(38,16+Wave*4+Difficulty*2);
+ const bool Duel=Phase==1&&BossWave(Wave);const int32 Cap=FMath::Min(38,16+Wave*4+Difficulty*2)*(Duel?11:20)/20; // fewer at once around a boss
  if(Alive>=Cap||(Phase==1&&Seed>=HordeTarget()&&Owed.IsEmpty())){Reinforce=.3f;return;}
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);if(Up.IsEmpty())return;
  ARunner* Target=Up[Seed%Up.Num()];
@@ -136,12 +136,12 @@ void AField::Siege(float D){
  if(!FindSpawn(Target->GetActorLocation(),Closest(),Out,Misses>5?-1:PulseAngle,P)){Misses++;Reinforce=.12f;return;}
  // One that had to be withdrawn comes back first, just as hurt as it was.
  if(Owed.Num()){const FOwed Back=Owed.Last();if(auto Z=Spawn(P,Back.Kind,Hunting,true)){Owed.Pop();Z->Health=Back.Health;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}Reinforce=.3f;return;}
- const bool Boss=Wave>=4&&((Seed==4&&Wave%2==0)||Seed%29==28);
+ const bool Boss=Wave>=4&&!Duel&&((Seed==4&&Wave%2==0)||Seed%29==28);
  if(auto Z=Spawn(P,Boss?Brute:PickKind(true),Hunting,true)){Seed++;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}
- Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:1.f);
+ Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:Duel?1.6f:1.f);
 }
 void AField::Fresh(){
- StuckReport();Owed.Reset();ClearHazards();Chief=nullptr;BossDue=false;Extra=0;DropsLeft=0;Fury=0;
+ StuckReport();Owed.Reset();ClearHazards();Chief=nullptr;BossDue=false;BossIn=0;BossTries=ChiefHealth=ChiefFull=0;Extra=0;DropsLeft=0;Fury=0;
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;
  int32 Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){

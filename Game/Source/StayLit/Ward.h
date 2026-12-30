@@ -98,7 +98,7 @@ public:
  UPROPERTY(Replicated) bool Marathon=false;
  UPROPERTY(Replicated) bool FriendlyFire=false;
  UPROPERTY(Replicated) int32 Difficulty=1;
- int32 HordeTarget() const {return FMath::Min(Crowd()>10?200:150,Crowd()*((Difficulty==0?10:Difficulty==1?16:Difficulty==2?20:26)+Wave*(Difficulty==0?5:Difficulty==1?8:Difficulty==2?10:12))/10);}
+ int32 HordeTarget() const {return FMath::Min(Crowd()>10?200:150,Crowd()*((Difficulty==0?10:Difficulty==1?16:Difficulty==2?20:26)+Wave*(Difficulty==0?5:Difficulty==1?8:Difficulty==2?10:12))/10)*(BossWave(Wave)?11:20)/20;}
  UPROPERTY(Replicated) int32 Points=0;
  UPROPERTY(Replicated) int32 Combo=0;
  UPROPERTY(Replicated) float Bonus=0; // seconds of double cash left
@@ -116,7 +116,7 @@ public:
  // Reinforcements a screamer or boss calls in, out of sight. They count towards the wave.
  int32 Summon(const FVector& Near,int32 Count);int32 Extra=0; // Extra: summoned this wave
  // Bosses (BossWave.inl).
- bool BossWave(int32 W) const {return W>0&&W%5==0;}bool BossDue=false;void StepBoss(float D);void ChiefFell(AHollow* Z);
+ bool BossWave(int32 W) const {return W>0&&W%5==0;}bool BossDue=false;float BossIn=0;int32 BossTries=0,ChiefHealth=0,ChiefFull=0;void BossCheck(float D);void StepBoss(float D);void ChiefFell(AHollow* Z);
  // Drops (Upgrades.inl).
  int32 DropsLeft=0;void MaybeDrop(AHollow* Z);void Collect(ARunner* Who,class ADrop* D);
  // ----
@@ -163,7 +163,7 @@ public:
  float GraphicsMemoryPoll=0;
  bool GraphicsMemoryReduced=false;
  float FrameSeconds=1.f/60;
- int32 FootVariant=0;
+ int32 FootVariant=0;float Shaken=0; // Shaken: seconds of slow left from a scream
  int32 AcousticRoom=-1;
  float AcousticPoll=0;
  UPROPERTY() TObjectPtr<class UReverbEffect> RoomReverb;

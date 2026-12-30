@@ -123,5 +123,5 @@ private:
  void SpecialDress();                 // everyone: size and colours, at the end of Make
  void SpecialLook(float D);           // everyone: wind-ups, glow and sound, at the end of Animate
  void SpecialDeath(AField* S);        // server: at the moment of death
- bool TitanStep(float D,AField* S);void TitanDress();void TitanLook(float D);void TitanDeath(AField* S);
+ bool TitanStep(float D,AField* S);void TitanDress();void TitanLook(float D);void TitanDeath(AField* S);bool Wrath=false;uint8 TitanSeen=0;int32 NextMove=0;float EmberFor=0,Crash=0;TArray<TPair<FVector,float>> Embers;
 };

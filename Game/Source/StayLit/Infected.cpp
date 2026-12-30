@@ -5,6 +5,7 @@
 #include "TownNav.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
 #include "EngineUtils.h"
@@ -72,7 +73,7 @@ void AHollow::Make(){
  Kind=FMath::Clamp(Kind,0,KindCount-1);
  // Neighbouring seeds start out alike, so scramble them before the first pick.
  FRandomStream R(int32(HashCombine(GetTypeHash(Variation*2654435),GetTypeHash(Kind*977+5))));for(int32 i=0;i<4;i++)R.FRand();
- const int32 Body=Heavy()?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
+ const int32 Body=Kind==Titan?(Variation==6?4:Variation==5?9:5):Heavy()?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
  auto Asset=BodyMesh(Body);if(!Asset)return;
  Mesh->SetSkeletalMeshAsset(Asset);Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());
  const float Size=Heavy()?1.24f:R.FRandRange(.94f,1.06f);Mesh->SetWorldScale3D(FVector(Size));
@@ -117,7 +118,7 @@ FVector AHollow::SkullPoint() const{
 float AHollow::Natural(int32 Clip) const{const FClip& C=Clips()[Clip];return FMath::Max(5.f,C.Distance*Leg*30/C.Frames);}
 int32 AHollow::PickClip(float Speed) const{
  if(Kind==Crawler||Limbs&Legless)return CrawlClip;
- if(Speed<7)return Gait[2];
+ if(Speed<7)return Gait[2];if(Kind==Titan&&Trick==Charging)return 17;
  if(Limbs&(LeftLeg|RightLeg))return (Limbs&LeftLeg?4:5)+(Variation&1?2:0);
  return Mood==Roaming||(Mood==Searching&&!Loud)?Gait[0]:Gait[1];
 }
@@ -420,7 +421,7 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
   if(S)S->Killed(this);if(Special()&&S)SpecialDeath(S);
   SetReplicateMovement(false);SetLifeSpan(26);ForceNetUpdate();Collapse();return;
  }
- const float Limit=Heavy()?170:Kind==Sprinter?38:46;
+ const float Limit=Kind==Titan?(Trick?1e9f:1100.f):Heavy()?170:Kind==Sprinter?38:46;
  if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
   Push+=Way.GetSafeNormal2D()*FMath::Min(330.f,90+Shock*1.6f);Shock*=.3f;Become(Staggered,FMath::FRandRange(.5f,.85f));
  }else if(Mood<Alert)Rouse(GetActorLocation()-Way*900,true);
@@ -437,7 +438,7 @@ uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Dama
   const int32 B=Bone!=INDEX_NONE&&!Head?Bone:Rig->Bone[Slot];FWoundMark W;W.Point=Rig->Rest[B].TransformPosition(Mesh->GetBoneTransform(B).InverseTransformPosition(H.ImpactPoint));W.Size=uint8((Tool==3?5.2f:Head?4.6f:3.6f)*10);Wounds.Add(W);ShowWounds();
  }
  float Real=Damage;
- if(Head){Real=Damage*(Tool==3?2.6f:3);if(!Heavy()&&Tool!=3)Real=FMath::Max(Real,float(Health));}
+ if(Head){Real=Damage*(Kind==Titan?1.8f:Tool==3?2.6f:3);if(!Heavy()&&Tool!=3)Real=FMath::Max(Real,float(Health));}
  else if(LegHit){
   Real*=.7f;const int32 s=Left?0:1;LegHurt[s]+=Damage;const uint8 Bit=Left?LeftLeg:RightLeg;
   if(Kind!=Crawler&&!Heavy()&&!(Limbs&Legless)){
