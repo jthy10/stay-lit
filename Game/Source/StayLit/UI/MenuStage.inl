@@ -2,8 +2,8 @@
 // as the districts themselves: what you see here is the real place, cut down to one corner.
 struct FStageSpot {FVector2D At;float Yaw;FLinearColor Back;};
 static const FStageSpot& SpotFor(int32 Map){
- static const FStageSpot Town{{2475,4400},90,FLinearColor(.42f,.60f,1)},Camp{{-900,1300},55,FLinearColor(1,.44f,.16f)},Station{{0,0},45,FLinearColor(.56f,.84f,1)};
- return Map==6?Town:Map==5?Camp:Station;
+ static const FStageSpot Town{{2475,4400},90,FLinearColor(.42f,.60f,1)},Camp{{-900,1300},55,FLinearColor(1,.44f,.16f)},Station{{0,0},45,FLinearColor(.56f,.84f,1)},Metro{{-480,-20},0,FLinearColor(.70f,.92f,.80f)};
+ return Map==6?Town:Map==5?Camp:Map==4?Metro:Station;
 }
 // Small things seen close up: turned and padded shapes with smooth edges, made with the map kit.
 struct FKeepsake {
@@ -39,7 +39,7 @@ FVector AMenuStage::Out(double Along,double Right,double Up) const{return Mark+F
 void AMenuStage::Build(ARunner* Player,int32 Map){
  const double Start=FPlatformTime::Seconds();District=Map;Mine=Player;const auto& Spot=SpotFor(Map);Mark=FVector(Spot.At,0);Heading=Spot.Yaw;
  Set=GetWorld()->SpawnActorDeferred<AField>(AField::StaticClass(),FTransform::Identity,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);if(!Set)return;
- Set->Stage=true;Set->District=Map;Set->Cut=Map==6?5200:6400;Set->Focus=Out(1500,0);Set->SetReplicates(false);Set->SetActorTickEnabled(false);Set->FinishSpawning(FTransform::Identity);
+ Set->Stage=true;Set->District=Map;Set->Cut=Map==6?5200:Map==4?4200:6400;Set->Focus=Out(1500,0);Set->SetReplicates(false);Set->SetActorTickEnabled(false);Set->FinishSpawning(FTransform::Identity);
  Set->Scenery();const auto Root=Set->GetRootComponent();
  // Stand on whatever ground is there.
  FHitResult Ground;if(GetWorld()->LineTraceSingleByObjectType(Ground,Out(260,60,300),Out(260,60,-300),FCollisionObjectQueryParams(ECC_WorldStatic)))Mark.Z=Ground.ImpactPoint.Z;

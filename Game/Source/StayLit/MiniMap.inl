@@ -1,7 +1,7 @@
 // A floor plan drawn from the district's own colliders, for the corner of the screen and the
 // tablet. Included by Ward.cpp. North is +Y, which puts +X on the left, as seen from above.
 #include "Places.inl"
-static double SheetHalf(int32 Map){return Map==6?12500:5000;}
+static double SheetHalf(int32 Map){return Map==6?12500:Map==4?6000:5000;}
 static const FPlace* PlaceAt(int32 Map,const FVector& Feet){
  for(const auto& P:Places)if(P.Map==Map&&Feet.X>=P.Min.X&&Feet.X<=P.Max.X&&Feet.Y>=P.Min.Y&&Feet.Y<=P.Max.Y&&Feet.Z>=P.Low&&Feet.Z<=P.High)return &P;
  return nullptr;
@@ -66,7 +66,7 @@ static FVector FeetOf(const ARunner* P){return P->GetActorLocation()-FVector(0,0
 // The round map in the corner. It turns with the player, so ahead is always up.
 static void DrawMiniMap(UCanvas* Canvas,ARunner* P,AField* S,const FVector& Goal,const FLinearColor& GoalColor,FVector2D Mid,float R){
  auto& Q=Sheet();if(!Q.Shown||Q.Of.Get()!=S||!Q.Picture.IsValid()||!Q.Picture->GetResource())return;
- static float Reach=4200;Reach=FMath::FInterpTo(Reach,P->AcousticRoom>0?2300.f:4200.f,P->FrameSeconds,2.5f);
+ static float Reach=4200;Reach=FMath::FInterpTo(Reach,S->District==4?3000.f:P->AcousticRoom>0?2300.f:4200.f,P->FrameSeconds,2.5f);
  const float Yaw=float(FMath::DegreesToRadians(P->GetControlRotation().Yaw));const FVector2D Ahead(FMath::Cos(Yaw),FMath::Sin(Yaw)),Side(-Ahead.Y,Ahead.X),Here(P->GetActorLocation());const double K=Reach/R;
  const auto& B=Lit::Brush();const auto Tex=[](const FSlateBrush* X){auto T=Cast<UTexture2D>(X->GetResourceObject());return T?T->GetResource():nullptr;};
  const auto Stamp=[&](const FSlateBrush* X,FVector2D At,float Size,FLinearColor C,float Turn=0){auto T=Tex(X);if(!T)return;FCanvasTileItem I(At-FVector2D(Size,Size)*.5,T,FVector2D(Size,Size),C);I.BlendMode=SE_BLEND_Translucent;I.Rotation=FRotator(0,Turn,0);I.PivotPoint=FVector2D(.5,.5);Canvas->DrawItem(I);};
@@ -105,7 +105,7 @@ static FVector2D NameSpot(const FPlace& A,double Z){
 }
 bool MapSheet(const ARunner* P,FSheetView& Out){
  const auto S=P?P->GetWorld()->GetGameState<AField>():nullptr;auto& Q=Sheet();if(!S||!Q.Shown||Q.Of.Get()!=S)return false;
- Out.Picture=Q.Picture.Get();Out.Here=Q.UV(FVector2D(P->GetActorLocation()));Out.Below=FeetOf(P).Z<-60;Out.Marks.Reset();Out.Names.Reset();
+ Out.Picture=Q.Picture.Get();Out.Here=Q.UV(FVector2D(P->GetActorLocation()));Out.Below=FeetOf(P).Z<-60||S->District==4;Out.Marks.Reset();Out.Names.Reset();
  // Facing +Y is up the page; +X is to the left.
  const FVector F=FRotator(0,P->GetControlRotation().Yaw,0).Vector();Out.Yaw=float(FMath::RadiansToDegrees(FMath::Atan2(-F.X,F.Y)));
  const double Z=Q.Level;for(const auto& A:Places)if(A.Map==S->District&&Z>=A.Low&&Z<=A.High)Out.Names.Add({A.Name,Q.UV(NameSpot(A,Z)),(A.Max.X-A.Min.X)*(A.Max.Y-A.Min.Y)});

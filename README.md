@@ -13,6 +13,19 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Harrow Street · v0.26.0
+
+A fourth map: an abandoned subway terminal, with a train standing at the platform and no way back up to the street.
+
+- **Four platforms and an older one.** Harbor Line, Crosstown and North Line each have their own color, so you can tell where you are in a fight. Behind the staff rooms lies the City Loop platform, opened in 1904 and long closed.
+- **A train you can run through.** Every door is open on both sides and you can walk from car to car, so you can cross it anywhere or go straight through. A ladder takes you up to run along the roofs. One more car lies off the rails in the tunnel.
+- **No way out.** Rubble has buried every entrance from the street.
+- **They come out of the dark.** Infected arrive from the tunnels, the pump and relay rooms, the shops and toilets above, and the old loop platform.
+- **Up and down.** A ticket hall lies behind the buffers and a mezzanine crosses over the platforms, open in places to the train and tracks below. Drop through, or take the stairs and dead escalators.
+- **Extraction or Endless.** In Extraction, throw the points in the signal cabin, then reach the work train in the west tunnel.
+- **A boss of its own,** the Motorman: a dead train driver full of live current. He sends current along the floor, sends out a pulse you can jump, and whistles runners out of the tunnels.
+- **Four more achievements,** for the map and its boss. There are 88 now.
+
 ## Bosses, specials and levels · v0.25.0
 
 Every fifth wave belongs to a boss, the infected have new tricks, and the nights you survive now count for good.
@@ -170,6 +183,7 @@ The objective panel indicates the current task, target distance and turn directi
 | 1 | Skybreak Relay | Extraction, Endless |
 | 2 | Pinewood | Extraction, Endless |
 | 3 | Blackridge | Endless |
+| 4 | Harrow Street | Extraction, Endless |
 
 Hover each district to see a real in-game preview, its setting and available modes.
 

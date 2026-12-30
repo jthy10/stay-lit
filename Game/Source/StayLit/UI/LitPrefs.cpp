@@ -25,7 +25,7 @@ void FPrefs::ResetKeys(){for(int32 i=0;i<Acts;i++)Keys[i]=Table()[i].Default;}
 const TCHAR* ActName(EAct A){return Table()[A].Name;}
 void FPrefs::Load(){
  const auto Int=[](const TCHAR* Name,int32& Out,int32 Low,int32 High){GConfig->GetInt(Section,Name,Out,GGameUserSettingsIni);Out=FMath::Clamp(Out,Low,High);};
- Int(TEXT("District"),Map,3,6);if(Map==4)Map=6;
+ Int(TEXT("District"),Map,3,6);
  Int(TEXT("Master"),Master,0,100);Int(TEXT("Effects"),Effects,0,100);Int(TEXT("FieldOfView"),Fov,80,120);
  Int(TEXT("FrameLimit"),FrameLimit,0,240);Int(TEXT("TextSize"),TextSize,90,130);Int(TEXT("ColorSet"),Colors,0,2);
  GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);

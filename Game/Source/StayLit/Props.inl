@@ -214,7 +214,7 @@
   const TArray<FStash> All=Field->Stashes;TArray<FStash> Keep;
   for(int Pass=0;Pass<2;Pass++)while(Keep.Num()<48){int Best=-1;double Far=650;for(int i=0;i<All.Num();i++){if(!Pass&&All[i].Tier<0)continue;double Gap=1e6;for(const auto& K:Keep)Gap=FMath::Min(Gap,FVector::Dist(K.P,All[i].P));if(Gap>Far){Far=Gap;Best=i;}}if(Best<0)break;Keep.Add(All[Best]);}
   static const int Turn[]={0,1,2,1,0,1,0,2};
-  for(int i=0;i<Keep.Num();i++){auto& S=Keep[i];const double Far=FVector::Dist2D(S.P,FVector(-800,80,0));if(S.Tier<0)S.Tier=int8(FMath::Clamp(int(Far>(Field->District==6?4200:2600))+int(S.P.Z<-150||S.P.Z>520),0,2));if(S.Kind<0)S.Kind=int8(Turn[i%8]);}
+  for(int i=0;i<Keep.Num();i++){auto& S=Keep[i];const double Far=FVector::Dist2D(S.P,FVector(-800,80,0));if(S.Tier<0)S.Tier=int8(FMath::Clamp(int(Far>(Field->District==6?4200:2600))+int(S.P.Z<-150||S.P.Z>(Field->District==4?480:520)),0,2));if(S.Kind<0)S.Kind=int8(Turn[i%8]);}
   Field->Stashes=MoveTemp(Keep);if(Blind||Baking())return;
   auto World=Field->GetWorld();const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);
   for(int i=0;i<Field->Stashes.Num();i++){

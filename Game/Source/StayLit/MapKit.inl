@@ -8,7 +8,7 @@
 // Only colliders tagged "Floor" can be walked on by the infected (see TownNav.h).
 
 enum ETown{TBrick,TPlaster,TSiding,TShingle,TCobble,TYard,TConcrete,TWood,TMetal,TAsphalt,TGlass,TLit,TDark,
- TRust,TPeel,TTile,TRock,TSnow,TAsh,TChar,TWater,TCloth,TForest,TBark,TGrime,TGlow,TOWN_SURFACES};
+ TRust,TPeel,TTile,TRock,TSnow,TAsh,TChar,TWater,TCloth,TForest,TBark,TGrime,TGlow,TSubway,TSteel,TBallast,TOWN_SURFACES};
 // Kinds of grime drawn by M_Grime. From GArt on, cells of the Marks sheet.
 enum EGrime{GStreak,GBlood,GMold,GPuddle,GPeel,GRust,GCrack,GSoot,GDirt,GDrag,GMoss,GRing,GClaw,GFrost,GAsh,GTyre,GArt};
 enum EArt{ABelow,ANoExit,AArrow,ASearch,ATally,AGod,AStayLit,AHelp,AMissing,AQuarantine,AEvac,AHazard,AHands,ASymbol,AWater,ARun};
@@ -74,10 +74,12 @@ struct FMapBuilder {
  FColor Streak=FColor(34,30,24),Mould=FColor(26,34,20),Soil=FColor(44,38,29),Gore=FColor(64,5,3),Rusty=FColor(92,42,18);
 
  // ---- primitives -------------------------------------------------------------
+ // Harrow Street has panels centred exactly on a line between two cells, where two builds may round apart. This settles it.
+ double Lean() const{return Field->District==4?12000.37:12000;}
  FBatch& Bin(int M,const FVector& Mid){
   if(Into)return Into->FindOrAdd(M);
   const bool Fine=Band==1||Band==2;const double Cell=Fine?2000:4000;const int Most=Fine?11:5;
-  const int CX=FMath::Clamp(int((Mid.X+12000)/Cell),0,Most),CY=FMath::Clamp(int((Mid.Y+12000)/Cell),0,Most);
+  const int CX=FMath::Clamp(int((Mid.X+Lean())/Cell),0,Most),CY=FMath::Clamp(int((Mid.Y+Lean())/Cell),0,Most);
   return Batches.FindOrAdd(((M*4+Band)*16+CX)*16+CY);
  }
  // The title screen shows one corner of a district, so it builds only what stands near the camera
@@ -86,7 +88,7 @@ struct FMapBuilder {
  bool Far(const FVector& P) const{return Field->Cut>0&&!Into&&FVector::DistSquared2D(P,Field->Focus)>Field->Cut*Field->Cut;}
  bool Spared(int M,const FVector& Mid){
   if(Field->Cut<=0||Into)return false;if(Far(Mid))return true;
-  const double Cell=Band?2000:4000;const int Most=Band?11:5;const int32 Key=((M*4+Band)*16+FMath::Clamp(int((Mid.X+12000)/Cell),0,Most))*16+FMath::Clamp(int((Mid.Y+12000)/Cell),0,Most);
+  const double Cell=Band?2000:4000;const int Most=Band?11:5;const int32 Key=((M*4+Band)*16+FMath::Clamp(int((Mid.X+Lean())/Cell),0,Most))*16+FMath::Clamp(int((Mid.Y+Lean())/Cell),0,Most);
   if(const bool* Was=Finished.Find(Key))return *Was;
   const bool Have=Bakery(Field->District).Known.Contains(FString::Printf(TEXT("SM_%d"),Key));if(Have)Batches.FindOrAdd(Key);return Finished.Add(Key,Have);
  }
@@ -806,11 +808,12 @@ struct FMapBuilder {
   Stain(GDrag,FVector(-20,90,.6),110,220,8,Gore);Entry(FVector(0,-180,-Deep));Entry(FVector(0,130,0));Noise(FAtmosphere::Drip,FVector(0,-60,-Deep));
  }
  // ---- surfaces and drawing ------------------------------------------------------
- static int Layer(int M){static const int Layers[TOWN_SURFACES]={8,8,8,8,12,12,8,11,6,12,6,2,0,6,8,8,8,12,12,8,1,9,12,8,2,2};return Layers[M];}
+ static int Layer(int M){static const int Layers[TOWN_SURFACES]={8,8,8,8,12,12,8,11,6,12,6,2,0,6,8,8,8,12,12,8,1,9,12,8,2,2,8,6,12};return Layers[M];}
  UMaterialInterface* Paint(int M) const{
   static const TCHAR* Paths[TOWN_SURFACES]={TEXT("Town/M_Brick.M_Brick"),TEXT("Town/M_Plaster.M_Plaster"),TEXT("Town/M_Siding.M_Siding"),TEXT("Town/M_Shingle.M_Shingle"),TEXT("Town/M_Cobble.M_Cobble"),TEXT("Town/M_Yard.M_Yard"),TEXT("Render/M_Concrete.M_Concrete"),TEXT("NextIteration/M_weathered_planks.M_weathered_planks"),TEXT("Render/M_Metal.M_Metal"),TEXT("Blackwood/M_Asphalt.M_Asphalt"),TEXT("Town/M_Glass.M_Glass"),TEXT("Town/M_Lit.M_Lit"),TEXT("M_Base.M_Base"),
-   TEXT("Maps/M_Rust.M_Rust"),TEXT("Maps/M_Peel.M_Peel"),TEXT("Maps/M_Tile.M_Tile"),TEXT("Maps/M_Rock.M_Rock"),TEXT("Maps/M_Snow.M_Snow"),TEXT("Maps/M_Ash.M_Ash"),TEXT("Maps/M_Char.M_Char"),TEXT("Maps/M_Water.M_Water"),TEXT("Maps/M_Cloth.M_Cloth"),TEXT("NextIteration/M_forrest_ground_03.M_forrest_ground_03"),TEXT("Props/M_BurntBark.M_BurntBark"),TEXT("Maps/M_Grime.M_Grime"),TEXT("")};
+   TEXT("Maps/M_Rust.M_Rust"),TEXT("Maps/M_Peel.M_Peel"),TEXT("Maps/M_Tile.M_Tile"),TEXT("Maps/M_Rock.M_Rock"),TEXT("Maps/M_Snow.M_Snow"),TEXT("Maps/M_Ash.M_Ash"),TEXT("Maps/M_Char.M_Char"),TEXT("Maps/M_Water.M_Water"),TEXT("Maps/M_Cloth.M_Cloth"),TEXT("NextIteration/M_forrest_ground_03.M_forrest_ground_03"),TEXT("Props/M_BurntBark.M_BurntBark"),TEXT("Maps/M_Grime.M_Grime"),TEXT(""),TEXT("Metro/M_SubwayTile.M_SubwayTile"),TEXT("Metro/M_TrainSteel.M_TrainSteel"),TEXT("Metro/M_Ballast.M_Ballast")};
   if(M==TGlow)return Night::Finish(2);
+  if(M>=TSubway){if(auto Own=LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Night/"))+Paths[M]),nullptr,LOAD_NoWarn))return Own;return Paint(M==TSubway?TTile:M==TSteel?TMetal:TYard);}
   const TCHAR* Wild=M==TSnow?TEXT("M_SnowDeep"):M==TAsh?TEXT("M_AshGround"):M==TRock?(Field->District==3?TEXT("M_CliffIce"):Field->District==5?TEXT("M_CliffAsh"):TEXT("M_Cliff")):M==TForest&&Field->District==6?TEXT("M_ForestGround"):nullptr;
   if(Wild)if(auto L=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Props/%s.%s"),Wild,Wild),nullptr,LOAD_NoWarn))return L;
   return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Night/"))+Paths[M]),nullptr,LOAD_NoWarn);

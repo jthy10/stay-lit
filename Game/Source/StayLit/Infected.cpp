@@ -14,6 +14,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+#include "ProceduralMeshComponent.h"
 using namespace Night;
 // Clip numbers in Mocap.bin, grouped by what they are for.
 static constexpr int32 CrawlClip=20,HookClip=28,RiseClip=31,FeedClip=33;

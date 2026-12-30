@@ -1,11 +1,11 @@
 // The game's side of the menus: names, prices and settings, read from the same tables the match uses.
 namespace Lit {
-int32 MapAt(int32 i){return MapChoices[FMath::Clamp(i,0,2)];}
+int32 MapAt(int32 i){return MapChoices[FMath::Clamp(i,0,Districts-1)];}
 int32 ChoiceOf(int32 D){for(int32 i=0;i<Districts;i++)if(MapChoices[i]==D)return i;return 2;}
 FString MapName(int32 D){return D>=0&&D<int32(UE_ARRAY_COUNT(Maps))?Maps[D]:TEXT("");}
-FString MapStory(int32 D){return D==3?TEXT("A snowbound listening station: radar dish, missile silo and tunnels."):D==5?TEXT("A burned logging camp: lodge, sawmill, fire lookout and old mine."):TEXT("A whole town, from its sewers to its rooftops, with a sealed hospital.");}
-FString MapWeather(int32 D){return D==3?TEXT("BLIZZARD"):D==5?TEXT("FALLING ASH"):TEXT("THUNDERSTORM");}
-const TCHAR* MapWeatherIcon(int32 D){return D==3?TEXT("snow"):D==5?TEXT("ash"):TEXT("rain");}
+FString MapStory(int32 D){return D==3?TEXT("A snowbound listening station: radar dish, missile silo and tunnels."):D==5?TEXT("A burned logging camp: lodge, sawmill, fire lookout and old mine."):D==4?TEXT("A sealed subway terminal: a dead train, dark tunnels and no way up."):TEXT("A whole town, from its sewers to its rooftops, with a sealed hospital.");}
+FString MapWeather(int32 D){return D==3?TEXT("BLIZZARD"):D==5?TEXT("FALLING ASH"):D==4?TEXT("UNDERGROUND"):TEXT("THUNDERSTORM");}
+const TCHAR* MapWeatherIcon(int32 D){return D==3?TEXT("snow"):D==5?TEXT("ash"):D==4?TEXT("train"):TEXT("rain");}
 bool EndlessOnly(int32 D){return D==6;}
 FString ModeName(bool E){return E?TEXT("ENDLESS"):TEXT("EXTRACTION");}
 FString ModeNote(bool E){return ModeDescription(E);}

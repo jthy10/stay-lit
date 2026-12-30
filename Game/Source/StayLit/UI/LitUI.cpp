@@ -113,7 +113,9 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  const bool Right=Stage.IsValid()&&Stage->District==Map;
  Curtain=FMath::FInterpConstantTo(Curtain,Right&&Stage->GetGameTimeSinceCreation()>.25f?0.f:1.f,D,Right?1.6f:Calm()?20.f:5.f);
  if(!Right&&Curtain>=1&&WantFor>.12f&&Age>.05f){
-  if(auto Old=Stage.Get()){Old->Destroy();GEngine->ForceGarbageCollection(true);}
+  // The old set goes first and the next is built a moment later, still behind the curtain. Both in one frame may crash the
+  // engine: it frees ray tracing geometry on a worker thread while the render thread is listing the new geometry.
+  if(auto Old=Stage.Get()){if(PC->GetViewTarget()==Old)PC->SetViewTarget(P);Old->Destroy();GEngine->ForceGarbageCollection(true);Stage=nullptr;WantFor=0;return;}
   FActorSpawnParameters How;How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
   auto New=P->GetWorld()->SpawnActor<AMenuStage>(AMenuStage::StaticClass(),FTransform::Identity,How);Stage=New;if(New)New->Build(P,Map);
  }

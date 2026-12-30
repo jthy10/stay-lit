@@ -277,6 +277,16 @@ https://github.com/jpt/barlow   Licensed under the SIL Open Font License, Versio
 The license text is in Content/Ward/UI/Barlow-OFL.txt. The files are unchanged.
 Menu icons, textures and pictures of the weapons are original work for STAY LIT.
 
+HARROW STREET    /    v0.26.0
+
+The terminal, its train, tracks and signs are original work for STAY LIT, built from code and the
+models listed above. The station, its lines and the train are invented and stand for no real place,
+transit agency or manufacturer. The turnstile, ticket
+machine, token booth, benches, vending machine, payphone, clock, map case, hose cabinet, signal,
+buffer stop, relay rack, pump, sleepers and work trolley are original models. The glazed tile,
+train steel and track stone are original surfaces. The trains, tunnels, doors, hum, arcs, whistle
+and announcements are original synthesis.
+
 RECORDED WEATHER    /    v0.23.0
 
 Rain, wind, blizzard and thunder: Sonniss GameAudioGDC bundles (2015, 2016, 2018, 2019, 2020),

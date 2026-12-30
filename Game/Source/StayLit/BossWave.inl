@@ -4,8 +4,9 @@ struct FChief {const TCHAR *Name,*Line,*Tip;};
 static const FChief& ChiefOf(int32 Map){
  static const FChief Six={TEXT("PATIENT ZERO"),TEXT("The first one never left the hospital."),TEXT("Keep moving when he leans back to spit.")},
   Five={TEXT("THE FOREMAN"),TEXT("He is still burning."),TEXT("Dodge his charge near a wall. He stuns himself.")},
-  Three={TEXT("THE OPERATOR"),TEXT("Something answered the signal."),TEXT("Get behind cover when he screams.")};
- return Map==6?Six:Map==5?Five:Three;
+  Three={TEXT("THE OPERATOR"),TEXT("Something answered the signal."),TEXT("Get behind cover when he screams.")},
+  Four={TEXT("THE MOTORMAN"),TEXT("Last train. All the current is in him now."),TEXT("Sidestep the arc, jump the pulse, keep off the tracks.")};
+ return Map==6?Six:Map==5?Five:Map==4?Four:Three;
 }
 static int32 ChiefFullHealth(const AField* S){
  // About 60 to 100 seconds for one survivor at wave 5. Each teammate adds 60%, each later boss 45% up to three times as much.
@@ -58,13 +59,13 @@ template<class FT,class FC,class FR> static void DrawBossHud(ARunner* P,AField* 
 void AField::BossCheck(float D){
  static int32 Leg=0,Bad=0,Move=0,Kept=0,KeptFull=0,Purse=0,Looks=0;static float At=0,Clock_=0;static bool Began=false;
  static TSet<TWeakObjectPtr<AHollow>> Known;ARunner* P=nullptr;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()){P=*R;break;}
- if(!P||!TownNav.IsValid()||Leg>=9)return;Clock_+=D;At+=D;P->Life=100;
+ if(!P||!TownNav.IsValid()||Leg==9)return;Clock_+=D;At+=D;static bool Stung=false;if(P->Life<100&&Chief&&Chief->Trick)Stung=true;P->Life=100;
  for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Kind==Titan)Known.Add(*Z);
  const auto Say=[&](const FString& What,bool Good){Bad+=!Good;UE_LOG(LogTemp,Display,TEXT("BOSS %s %s"),Good?TEXT("PASS"):TEXT("FAIL"),*What);};
  const auto Go=[&](int32 To){Leg=To;At=0;};
  const auto Alone=[&]{TArray<AHollow*> Out;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(*Z!=Chief&&Z->Health>0)Out.Add(*Z);for(auto Z:Out)Z->Destroy();Owed.Reset();Seed=FMath::Max(Seed,HordeTarget());};
  const auto Finish=[&]{UE_LOG(LogTemp,Display,TEXT("BOSS TEST done, %d failed, %.0f s"),Bad,Clock_);Leg=9;if(auto PC=Cast<APlayerController>(P->GetController()))PC->ConsoleCommand(TEXT("quit"));};
- if(Clock_>110){Say(FString::Printf(TEXT("ran out of time at step %d"),Leg),false);Finish();return;}
+ if(Clock_>(District==4?150:110)){Say(FString::Printf(TEXT("ran out of time at step %d"),Leg),false);Finish();return;}
  // Somewhere on open floor in plain sight of the survivor.
  const auto Put=[&](double Min,double Max){
   const FVector Sole=P->GetActorLocation()-FVector(0,0,P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());int32 Best=-1,Seen=0;
@@ -79,13 +80,25 @@ void AField::BossCheck(float D){
  case 2:{ // each move in turn
   P->Immunity=9;Alone();if(!Chief){Say(TEXT("boss still there"),false);Finish();return;}
   const TCHAR* Names[]={TEXT("first move"),TEXT("second move"),TEXT("third move")};
-  if(!Began){if(Chief->Trick)return;const bool Near=District==5&&Move==1||District==3&&Move==0;if(!Put(Near?230:District==6&&Move==2?320:560,Near?330:District==6&&Move==2?640:1100)){if(++Looks>20){Say(FString(Names[Move])+TEXT(" (no open floor)"),false);Looks=0;if(++Move>=3)Go(3);}return;}Chief->NextMove=Move;Chief->TrickCool=0;Began=true;At=0;Looks=0;return;}
-  static const uint8 Moves[3][3]={{Volleying,Calling,Charging},{Charging,Slamming,Raging},{Slamming,Charging,Calling}};const uint8 Want=Moves[District==6?0:District==5?1:2][Move];
+  if(!Began){if(Chief->Trick)return;const bool Near=(District==5||District==4)&&Move==1||District==3&&Move==0;if(!Put(Near?230:District==6&&Move==2?320:560,Near?330:District==6&&Move==2?640:1100)){if(++Looks>20){Say(FString(Names[Move])+TEXT(" (no open floor)"),false);Looks=0;if(++Move>=3)Go(3);}return;}Chief->NextMove=Move;Chief->TrickCool=0;Began=true;At=0;Looks=0;return;}
+  static const uint8 Moves[4][3]={{Volleying,Calling,Charging},{Charging,Slamming,Raging},{Slamming,Charging,Calling},{Raging,Slamming,Calling}};const uint8 Want=Moves[District==6?0:District==5?1:District==4?3:2][Move];
   if(Chief->Trick==Want||At>4){Say(Names[Move],Chief->Trick==Want);if(Chief->Trick==Want)Go(8);else if(++Move>=3)Go(3);Began=false;}
   break;}
- case 8:P->Immunity=9;if(!Chief){Say(TEXT("boss survived his own move"),false);Finish();return;}if(Chief->Trick&&At<7)return;Say(FString::Printf(TEXT("move %d ends after %.1f s"),Move+1,At),!Chief->Trick);Go(++Move>=3?3:2);break;
- case 3:Alone();if(At<2.5f)return;Say(TEXT("wave goes on while he lives"),Phase==1&&Chief&&HordeRemaining>0);if(!Chief){Finish();return;}Chief->Health=Chief->Full*45/100;Go(4);break;
- case 4:P->Immunity=9;if(!Chief||At<1.5f)return;Say(TEXT("second phase"),Chief->Wrath);Kept=Chief->Health;KeptFull=Chief->Full;Withdraw(Chief);Say(TEXT("taken away when stuck"),!Chief&&BossDue);Go(5);break;
+ case 8:P->Immunity=9;if(!Chief){Say(TEXT("boss survived his own move"),false);Finish();return;}if(Chief->Trick&&At<7)return;Say(FString::Printf(TEXT("move %d ends after %.1f s"),Move+1,At),!Chief->Trick);++Move;if(Move>=3&&District==4){Move=0;Began=false;Go(10);}else Go(Move>=3?3:2);break;
+ case 10:{ // the Motorman's current: what it hits, and that each way out of it works
+  static const TCHAR* What[]={TEXT("the pulse stings whoever stands"),TEXT("a jump clears the pulse"),TEXT("the arc hits whoever stands"),TEXT("a sidestep clears the arc")};static bool Moved=false;
+  Alone();if(!Chief){Say(TEXT("boss still there"),false);Finish();return;}static int32 Tries=0;const uint8 Trick_=Move%4<2?Slamming:Raging;const bool Late=Move>=4;const FString Which=FString(What[Move%4])+(Late?TEXT(", angry"):TEXT(""));static bool Again=false;static FVector Post;if(!Move&&!Began&&!Tries++)Post=P->GetActorLocation();
+  if(!Began){P->Immunity=9;if(FVector::Dist2D(P->GetActorLocation(),Post)>60)P->SetActorLocation(Post,false,nullptr,ETeleportType::TeleportPhysics);if(Chief->Trick||!P->GetCharacterMovement()->IsMovingOnGround()||!Put(Move%4<2?230:700,Move%4<2?330:1000)){if(At>8){Say(Which+TEXT(" (no open floor)"),false);Move=Late?8:4;Go(Late?4:3);}return;}Chief->NextMove=Move%4<2?1:0;Chief->TrickCool=0;Began=true;Moved=Again=Stung=false;At=0;return;}
+  P->Immunity=Chief->Trick==Trick_?0:9;
+  if(Moved&&Late&&!Again&&Move%4==1&&Chief->Trick==Trick_&&Chief->TrickFor>2.f){Again=true;P->LaunchCharacter(FVector(0,0,730),true,true);}
+  if(!Moved&&Chief->Trick==Trick_){
+   if(Move%4==1&&Chief->TrickFor>1.05f){Moved=true;P->LaunchCharacter(FVector(0,0,730),true,true);}
+   if(Move%4==3&&Chief->TrickStep==1){Moved=true;const FVector Side=FVector::CrossProduct(Chief->TrickAt,FVector::UpVector)*(Late?FVector::Dist2D(P->GetActorLocation(),Chief->GetActorLocation())*.25:230.);const FVector Was=P->GetActorLocation();P->SetActorLocation(Was+Side,true);if(FVector::Dist2D(P->GetActorLocation(),Chief->GetActorLocation()+Chief->TrickAt*((P->GetActorLocation()-Chief->GetActorLocation())|Chief->TrickAt))<130){P->SetActorLocation(Was,false);P->SetActorLocation(Was-Side,true);}}
+  }
+  if(Chief->Trick||At<1)return;Say(Which,Stung==(Move%2==0)&&(Moved||Move%2==0));Began=false;At=0;if(++Move%4==0)Go(Late?4:3);
+  break;}
+ case 3:P->Immunity=9;Alone();if(At<2.5f)return;Say(TEXT("wave goes on while he lives"),Phase==1&&Chief&&HordeRemaining>0);if(!Chief){Finish();return;}Chief->Health=Chief->Full*45/100;Go(4);break;
+ case 4:P->Immunity=9;if(!Chief||At<1.5f)return;if(District==4&&Move==4){Say(TEXT("second phase"),Chief->Wrath);Began=false;Go(10);return;}if(District!=4)Say(TEXT("second phase"),Chief->Wrath);Kept=Chief->Health;KeptFull=Chief->Full;Withdraw(Chief);Say(TEXT("taken away when stuck"),!Chief&&BossDue);Go(5);break;
  case 5:Alone();if(At<.5f)return;if(!Chief&&At<20)return;Say(TEXT("same health when he returns"),Chief&&Chief->Health==Kept&&Chief->Full==KeptFull);Say(FString::Printf(TEXT("came twice in all, seen %d"),Known.Num()),Known.Num()==2);if(!Chief){Finish();return;}
   {AHollow* Z=Chief;Purse=P->Cash;Z->Hit(Z->Health+1,FVector::ForwardVector);Say(FString::Printf(TEXT("pays $%d"),P->Cash-Purse),P->Cash-Purse>=3000);Say(TEXT("no boss left"),!Chief&&!BossDue&&Z->Health<=0);}Alone();Go(6);break;
  case 6:Alone();if(Phase==1&&At<6)return;Say(TEXT("wave ends after him"),Phase==0&&Wave==5);Finish();break;
