@@ -6,7 +6,7 @@ namespace Lit {
 enum EMark:uint32 {MPick=1,MGuns=0x3C,MPistol=4,MShotgun=8,MRay=16,MRifle=32,MReload=64,MHurt=128,MHeal=256,MUpgrade=512,MBody=1024,MSpent=2048,MDown=4096,MAlone=8192,MTeamDown=16384,
  MLamp=1u<<20,MRoof=1u<<21,MAim=1u<<22,
  MKeep=MHeal|MUpgrade|MSpent}; // shopping in the break counts against the wave after it
-enum EFeatNote:uint8 {NFresh,NStart,NMark,NKill,NHurt,NClear,NExit,NBuy,NStash,NBurn,NRevive};
+enum EFeatNote:uint8 {NFresh,NStart,NMark,NKill,NHurt,NClear,NExit,NBuy,NStash,NBurn,NRevive,NBoss,NSpecial};
 constexpr double ChainGap=1.5;
 // Waves in a row that keep to a rule. Break lists the marks that spoil one.
 struct FOath {const TCHAR* Id;uint32 Break;int32 Kills,From,Crew;};
@@ -104,6 +104,13 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("crew"),TEXT("NOBODY GOES DOWN"),TEXT("Clear 5 waves in a row with a teammate and no one going down."),G::Team,T::Silver,5,TEXT("team"));
   Add(TEXT("full4"),TEXT("FULL HOUSE"),TEXT("Clear a wave with 4 or more survivors."),G::Team,T::Bronze,1,TEXT("team"));
   Add(TEXT("exitall"),TEXT("LEAVE NO ONE"),TEXT("Escape with a teammate and everyone on their feet."),G::Team,T::Silver,1,TEXT("team"));
+  // ---- bosses and special infected
+  Add(TEXT("boss6"),TEXT("TIME OF DEATH"),TEXT("Help bring down Patient Zero in Blackridge."),G::Killing,T::Gold,1,TEXT("town"));
+  Add(TEXT("boss5"),TEXT("PUT HIM OUT"),TEXT("Help bring down the Foreman in Pinewood."),G::Killing,T::Gold,1,TEXT("flame"));
+  Add(TEXT("boss3"),TEXT("DEAD AIR"),TEXT("Help bring down the Operator in Skybreak."),G::Killing,T::Gold,1,TEXT("snow"));
+  Add(TEXT("bossclean"),TEXT("STILL STANDING"),TEXT("Bring down a boss without going down during the wave."),G::Survival,T::Silver,1,TEXT("shield"));
+  Add(TEXT("sorts3"),TEXT("SPECIAL TREATMENT"),TEXT("Kill a spitter, a screamer and a bloater in one match."),G::Killing,T::Silver,3,TEXT("skull"));
+  Add(TEXT("specials25"),TEXT("PEST CONTROL"),TEXT("Kill 25 spitters, screamers or bloaters."),G::Killing,T::Silver,25,TEXT("skull"));
   // Standing back while the team does the work does not count, and the card says so.
   for(auto& F:L)for(const auto& O:Oaths)if(F.Id==FName(O.Id))F.Line+=FString::Printf(TEXT(" Needs %d kills of your own%s."),O.Kills,F.Goal>1?TEXT(" each wave"):TEXT(""));
   return L;}();
@@ -162,7 +169,7 @@ struct FFeatBook {
 static FFeatBook& Book(){static FFeatBook B;return B;}
 // ---- one match, as the local survivor played it
 struct FFeatMatch {
- TWeakObjectPtr<const ARunner> Who;bool In=false,Bought=false;uint32 Marks=0;int32 Wave=0,Played=0,Chain=0,Clean=0,HeadRow=0,Runs[OathCount]={};double LastKill=-99;float LampFor=0,RoofFor=0,Combo=0,Poll=0;
+ TWeakObjectPtr<const ARunner> Who;bool In=false,Bought=false;uint32 Marks=0;int32 Wave=0,Sorts=0,Played=0,Chain=0,Clean=0,HeadRow=0,Runs[OathCount]={};double LastKill=-99;float LampFor=0,RoofFor=0,Combo=0,Poll=0;
  void Restart(const ARunner* P){*this=FFeatMatch();Who=P;}
  // An upgrade stays bought, so that rule cannot start over in the same match.
  bool Lost(const FOath& O) const {return O.Break&MUpgrade&&Who.IsValid()&&(Who->Rank||Who->Perks);}
@@ -213,6 +220,8 @@ static void FeatNews(ARunner* P,uint8 Kind,int32 A,int32 N,double Now){
  case NStash:B.Add(TEXT("stash50"));break;
  case NBurn:B.Add(TEXT("burn"));B.Add(TEXT("burn10"));break;
  case NRevive:B.Add(TEXT("revive1"));B.Add(TEXT("revive25"));if(A<=25)B.Add(TEXT("revivelow"));break;
+ case NBoss:B.Add(*FString::Printf(TEXT("boss%d"),A));if(N)B.Add(TEXT("bossclean"));break;
+ case NSpecial:M.Sorts|=A&7;B.Reach(TEXT("sorts3"),FMath::CountBits(uint64(M.Sorts)));B.Add(TEXT("specials25"),N);break;
  }
 }
 // ---- what the screens ask for
@@ -258,11 +267,11 @@ void ARunner::FeatBuy(int32 Which){
  using namespace Lit;const bool Gun=Which==3&&!(Owned&16);FeatMark(MSpent|(Which==0||Which==6?MHeal:0)|(Which>=4?MUpgrade:0));Feat(NBuy,Which,(AtCrate()==2?1:0)|(Gun?2:0));
 }
 // Every kill from one shot, told in one message.
-struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();Far=FMath::Max(Far,Distance);}};
+struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0,Sorts=0,Specials=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();if(Z->Kind>=Spitter&&Z->Kind<=Bloater){Specials++;Sorts|=1<<(Z->Kind-Spitter);}Far=FMath::Max(Far,Distance);}};
 static void FeatShot(ARunner* P,const FFeatShot& T,int32 Tool,bool Last){
  P->FeatMark((1<<Tool)|(T.Heads<T.Kills?Lit::MBody:0));if(!T.Kills||!P->GetController())return;P->FeatKills+=T.Kills;
  const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60?4:0);
- P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));
+ P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Specials)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);
 }
 static void FeatWave(AField* S,bool Start){
  int32 Up=0,Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()){Crew++;Up+=R->Life>0;}
