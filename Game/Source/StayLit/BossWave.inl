@@ -45,7 +45,7 @@ template<class FT,class FC,class FR> static void DrawBossHud(ARunner* P,AField* 
  Shown=FMath::FInterpConstantTo(Shown,On?1.f:0.f,D,3);
  if(On&&Shown>0){
   const float K=FMath::Clamp(float(Z->Health)/Z->Full,0.f,1.f);Trail=K>Trail?K:FMath::Max(K,Trail-D*FMath::Max(.05f,(Trail-K)*1.4f));
-  const float X=.32f,Wide=.36f,Y=.178f,Tall=.0115f;const bool Late=K<.5f;const FLinearColor Blood=Late?FLinearColor(1,.17f,.05f)*(.85f+.15f*FMath::Sin(Now*7)):FLinearColor(.72f,.055f,.035f);
+  const float X=.335f,Wide=.33f,Y=.178f,Tall=.0115f;const bool Late=K<.5f;const FLinearColor Blood=Late?FLinearColor(1,.17f,.05f)*(.85f+.15f*FMath::Sin(Now*7)):FLinearColor(.72f,.055f,.035f);
   Rect(X-.004f,Y-.036f,Wide+.008f,Tall+.044f,FLinearColor(.006f,.008f,.01f,.62f*Shown));
   Centered(Who.Name,.5f,Y-.033f,1.45f,(Late?Ember:Paper).CopyWithNewOpacity(Shown));
   Rect(X,Y,Wide,Tall,FLinearColor(.03f,.03f,.035f,.9f*Shown));Rect(X,Y,Wide*Trail,Tall,FLinearColor(.95f,.80f,.55f,.55f*Shown));Rect(X,Y,Wide*K,Tall,Blood.CopyWithNewOpacity(Shown));

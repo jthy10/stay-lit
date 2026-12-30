@@ -64,7 +64,7 @@ void AHollow::SpecialDress(){
  Lean=Kind==Spitter?19.f:Kind==Bloater?-7.f:4.f;
  const FLinearColor Skin=Kind==Spitter?FLinearColor(.50f,.92f,.30f):Kind==Screamer?FLinearColor(1.25f,1.28f,1.34f):FLinearColor(.88f,.86f,.38f);
  const FLinearColor Cloth=Kind==Spitter?FLinearColor(.20f,.30f,.14f):Kind==Screamer?FLinearColor(.95f,.95f,1):FLinearColor(.34f,.33f,.16f);
- for(auto M:Skins){M->SetVectorParameterValue(TEXT("Flesh"),Skin);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetScalarParameterValue(TEXT("Gore"),Kind==Bloater?1.5f:Kind==Screamer?.35f:1.f);}
+ for(auto M:Skins){M->SetVectorParameterValue(TEXT("Flesh"),Skin);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetScalarParameterValue(TEXT("Gore"),Kind==Bloater?.75f:Kind==Screamer?.35f:1.f);}
  if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){A->Want.Girth=Kind==Bloater?1.62f:Kind==Screamer?.74f:.96f;A->Want.Limbs=Kind==Bloater?1.3f:Kind==Screamer?.76f:.9f;}
 }
 void AHollow::SpecialLook(float D){

@@ -29,7 +29,7 @@ void ADrop::Dress(){
   const FQuat Q(FVector::ForwardVector,FMath::DegreesToRadians(Roll));const FVector E=Size*.5;
   for(int32 Axis=0;Axis<3;Axis++)for(int32 s:{-1,1}){
    FVector Out=FVector::ZeroVector,A=Out,B=Out;Out[Axis]=s;A[(Axis+1)%3]=1;B[(Axis+2)%3]=s;const int32 Base=P.Num();
-   for(int32 c=0;c<4;c++){const double a=c==1||c==2?1:-1,b=c>1?1:-1;P.Add(At+Q.RotateVector((Out+A*a+B*b)*E));N.Add(Q.RotateVector(Out));U.Add(FVector2D(.5,.5));C.Add(K);}
+   for(int32 c=0;c<4;c++){const double a=c==1||c==2?1:-1,b=c>1?1:-1;P.Add(At+Q.RotateVector((Out+A*a+B*b)*E));N.Add(Q.RotateVector(Out));U.Add(FVector2D(.5,.5));C.Add(FColor(uint8(K.R*.05f),uint8(K.G*.05f),uint8(K.B*.05f)));} // the material multiplies this many times over
    for(int32 k:{0,2,1,0,3,2})I.Add(Base+k);
   }};
  const FColor Pale(uint8((Tone.R+510)/3),uint8((Tone.G+510)/3),uint8((Tone.B+510)/3));

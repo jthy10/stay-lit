@@ -31,7 +31,7 @@ bool AHollow::TitanStep(float D,AField* S){
    switch(Move){
    case Volleying:Fits=View&&Gap>420&&Gap<2700;break;
    case Raging:Fits=View&&Gap>380&&Gap<2500;break;
-   case Calling:Fits=Gap<3500;break;
+   case Calling:Fits=Gap<3500&&S->Extra<FMath::Min(30,6+2*S->Wave);break;
    case Slamming:Fits=High<190&&Gap<(Map==3?640:360)&&View;break;
    case Charging:Fits=Gap>(Map==6?230:330)&&Gap<(Map==6?760:Map==5?2200:1700)&&Open();break;}
    if(!Fits)continue;
@@ -120,11 +120,11 @@ bool AHollow::TitanStep(float D,AField* S){
 void AHollow::TitanDress(){
  const int32 Map=Variation;const float Was=Mesh->GetComponentScale().X,Size=1.42f;Mesh->SetWorldScale3D(FVector(Size));Leg*=Size/FMath::Max(.1f,Was);Reach=Size;Bias*=.3f;
  const FLinearColor Flesh=Map==6?FLinearColor(.62f,.86f,.50f):Map==5?FLinearColor(.17f,.11f,.09f):FLinearColor(.58f,.74f,.95f),Cloth=Map==6?FLinearColor(.55f,.66f,.60f):Map==5?FLinearColor(.16f,.12f,.10f):FLinearColor(.16f,.20f,.28f);
- for(auto M:Skins){M->SetVectorParameterValue(TEXT("Flesh"),Flesh);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetScalarParameterValue(TEXT("Gore"),Map==6?1.7f:1.2f);}
+ for(auto M:Skins){M->SetVectorParameterValue(TEXT("Flesh"),Flesh);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetScalarParameterValue(TEXT("Gore"),Map==6?.55f:.6f);}
  if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){A->Want.Girth=Map==3?1.05f:1.36f;A->Want.Limbs=Map==3?1.12f:1.3f;}
  if(!Night::Hosting()&&!FindComponentByClass<UPointLightComponent>()){
-  auto L=NewObject<UPointLightComponent>(this);L->SetupAttachment(Hull);L->SetRelativeLocation(FVector(30,0,55));L->SetLightColor(Map==6?FLinearColor(.45f,1,.2f):Map==5?FLinearColor(1,.38f,.08f):FLinearColor(.25f,.65f,1));
-  L->SetAttenuationRadius(620);L->SetSourceRadius(12);L->SetCastShadows(false);L->SetIntensity(900);L->RegisterComponent();
+  auto L=NewObject<UPointLightComponent>(this);L->SetupAttachment(Hull);L->SetRelativeLocation(FVector(95,0,70));L->SetLightColor(Map==6?FLinearColor(.45f,1,.2f):Map==5?FLinearColor(1,.38f,.08f):FLinearColor(.25f,.65f,1));
+  L->SetAttenuationRadius(620);L->SetSourceRadius(20);L->SetCastShadows(false);L->SetIntensity(500);L->RegisterComponent();
  }
 }
 void AHollow::TitanLook(float D){
@@ -143,7 +143,7 @@ void AHollow::TitanLook(float D){
  const float Now=GetWorld()->GetTimeSeconds(),Wind=Trick?FMath::Clamp(TrickSeen/Warn,0.f,1.f):0;
  if(auto L=FindComponentByClass<UPointLightComponent>()){
   const float Beat=Map==5?.8f+.2f*FMath::Sin(Now*17)*FMath::Sin(Now*7.3f):Map==3?(FMath::Sin(Now*23)>.92f?.3f:1.f):.85f+.15f*FMath::Sin(Now*3);
-  L->SetIntensity((Late?1700:900)*Beat*(1+4*Wind*Wind));
+  L->SetIntensity((Late?900:500)*Beat*(1+2.5f*Wind*Wind));
  }
  if(F&&Map==5&&(EmberFor-=D)<=0){EmberFor=.07f;F->Embers(GetActorLocation()+FVector(FMath::FRandRange(-24.f,24.f),FMath::FRandRange(-24.f,24.f),FMath::FRandRange(-50.f,95.f)),Trick==Charging&&T>0?1.6f:Late?1.2f:.8f);}
  auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance());if(!A||!Trick)return;FInfectedPose& W=A->Want;

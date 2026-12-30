@@ -123,7 +123,7 @@ static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Val
  if(Verb==TEXT("drop")){LeaveDrop(S,Ahead(N(1))+FVector(0,0,40),N(0));return true;}
  if(Verb==TEXT("fury")){S->Fury=N(0);return true;}
  if(Verb==TEXT("fire")){P->AutoFire=N(0)!=0;return true;}
- if(Verb==TEXT("crate")){P->SetActorLocation(S->Depot+FVector(0,0,95),false,nullptr,ETeleportType::TeleportPhysics);return true;}
+ if(Verb==TEXT("crate")){P->SetActorLocation(P->GetActorLocation()+(Bench-P->GetActorLocation()).GetClampedToMaxSize2D(140)*FVector(1,1,0),false,nullptr,ETeleportType::TeleportPhysics);return true;}
  if(Verb==TEXT("clear")){TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(P->GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();S->ClearHazards();S->Chief=nullptr;S->Phase=0;return true;}
  return false;
 }
