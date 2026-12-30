@@ -112,14 +112,17 @@ const TArray<FFeat>& Feats(){
 constexpr int32 OathCount=UE_ARRAY_COUNT(Oaths);
 static int32 FeatIndex(FName Id){static const TMap<FName,int32> Map=[]{TMap<FName,int32> M;for(int32 i=0;i<Feats().Num();i++)M.Add(Feats()[i].Id,i);return M;}();const int32* At=Map.Find(Id);return At?*At:-1;}
 // ---- the save file: plain lines, so one bad line costs only itself
+// Tests and bots never touch a real player's progress, unless they were given a folder of their own.
+static bool OwnSave(const TCHAR* Line){
+ FString Own;const bool Bot=FParse::Param(Line,TEXT("LitTest"))||FParse::Param(Line,TEXT("LitSoak"))||FParse::Param(Line,TEXT("CareerTest"))||FCString::Stristr(Line,TEXT("-LitRun="));
+ return !FParse::Param(Line,TEXT("FeatTest"))&&(!Bot||FParse::Value(Line,TEXT("userdir="),Own));
+}
 struct FFeatBook {
  TArray<int32> Have;TArray<int64> When;TSet<FString> Seen;TArray<int32> Fresh;FCallout Call;bool Dirty=false,Paper=true;double SaveAt=0;
  static FString Path(){return FPaths::ProjectSavedDir()/TEXT("Achievements.txt");}
  FFeatBook(){
   Have.SetNumZeroed(Feats().Num());When.SetNumZeroed(Feats().Num());
-  // Tests and bots never touch a real player's progress, unless they were given a folder of their own.
-  const TCHAR* Line=FCommandLine::Get();FString Own;const bool Bot=FParse::Param(Line,TEXT("LitTest"))||FParse::Param(Line,TEXT("LitSoak"))||FCString::Stristr(Line,TEXT("-LitRun="));
-  Paper=!IsRunningDedicatedServer()&&!Night::Hosting()&&!FParse::Param(Line,TEXT("FeatTest"))&&(!Bot||FParse::Value(Line,TEXT("userdir="),Own));
+  Paper=!IsRunningDedicatedServer()&&!Night::Hosting()&&OwnSave(FCommandLine::Get());
   if(Paper&&!Read(Path(),Have,When,Seen))Read(Path()+TEXT(".bak"),Have,When,Seen);
  }
  static const TCHAR* Title(){return TEXT("STAY LIT ACHIEVEMENTS 1");}

@@ -195,7 +195,7 @@ public:
  UPROPERTY(Replicated) uint8 Wrap=0;  // gun finish
  UPROPERTY(Replicated) uint8 Sidearm=0; // which starting pistol
  UFUNCTION(Server,Reliable) void SetCareer(int32 InLevel,uint8 InTitle,uint8 InWrap,uint8 InSidearm);
- void CareerStep(float D);void CareerGain(int32 Amount);
+ void CareerStep(float D);void CareerGain(int32 Amount);void TakeSidearm();uint8 NextSidearm=0;bool SidearmSet=false;int32 SentSidearm=-1,Worn=0;float CareerAt=0;TWeakObjectPtr<USceneComponent> WornOn;
  // Told to one survivor: a drop was picked up, a perk saved them. Kind is Night::ENote.
  UFUNCTION(Client,Reliable) void Note(uint8 Kind,int32 A);
  // ----
