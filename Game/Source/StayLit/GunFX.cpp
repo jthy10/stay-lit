@@ -80,7 +80,7 @@ USoundBase* AGunFX::Sound(const FString& Name){
 void AGunFX::Warm(){
  static const struct{const TCHAR* Name;int32 Takes;} All[]={{TEXT("Alert"),4},{TEXT("Case"),4},{TEXT("CaseWood"),2},{TEXT("Death"),3},{TEXT("Dry"),3},{TEXT("FarPistol"),3},{TEXT("FarRifle"),3},{TEXT("FarShotgun"),2},{TEXT("Feed"),3},{TEXT("HitDirt"),2},{TEXT("HitFlesh"),3},{TEXT("HitGlass"),1},{TEXT("HitHead"),2},{TEXT("HitMetal"),2},{TEXT("HitStone"),2},{TEXT("HitWood"),2},{TEXT("Idle"),4},{TEXT("Pain"),3},{TEXT("Pump"),3},{TEXT("Shell"),2},{TEXT("ShellIn"),4},{TEXT("RayShot"),4},{TEXT("ShotPistol"),5},{TEXT("ShotRifle"),6},{TEXT("ShotShotgun"),4},{TEXT("TailInPistol"),2},{TEXT("TailInRifle"),2},{TEXT("TailInShotgun"),2},{TEXT("TailOutPistol"),2},{TEXT("TailOutRifle"),2},{TEXT("TailOutShotgun"),2},{TEXT("ZombieAttack"),4},{TEXT("ZombieGroan"),4}};
  for(const auto& E:All)for(int32 i=0;i<E.Takes;i++)Sound(FString::Printf(TEXT("%s%d"),E.Name,i));
- for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall"),TEXT("RayBurn"),TEXT("RayCell")})Sound(Name);
+ for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall"),TEXT("RayBurn"),TEXT("RayCell"),TEXT("Feat0"),TEXT("Feat1"),TEXT("Feat2"),TEXT("Feat3"),TEXT("Streak1"),TEXT("Streak2"),TEXT("Streak3"),TEXT("Streak4"),TEXT("Streak5"),TEXT("Pocket"),TEXT("Wreck"),TEXT("Hinge")})Sound(Name);
 }
 // A different take from last time, so repeated sounds never machine-gun.
 FString AGunFX::Vary(const TCHAR* Name,int32 Count){

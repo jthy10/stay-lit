@@ -61,6 +61,14 @@ public:
  UFUNCTION() void OnDistrict();
  UFUNCTION(NetMulticast,Unreliable) void Volley(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks);
  UFUNCTION(NetMulticast,Unreliable) void Howl(FVector_NetQuantize From);
+ // Things a bullet can move, see Knock.inl. Only for show, so every machine moves its own.
+ struct FLoose {TWeakObjectPtr<class UInstancedStaticMeshComponent> Set,Body;int32 Id=0;FVector P=FVector::ZeroVector,V=FVector::ZeroVector,Spin=FVector::ZeroVector,Size=FVector::OneVector,Mid=FVector::ZeroVector;FQuat Q=FQuat::Identity,Was=FQuat::Identity,Goal=FQuat::Identity;FLinearColor Tint=FLinearColor::White;float Scale=1,Age=0,Still=0,Hiss=0,FromZ=0,ToZ=0;uint8 Kind=0;int32 Bounces=0;bool Live=false,Settling=false;};
+ struct FSwing {TWeakObjectPtr<class UInstancedStaticMeshComponent> Door;FTransform Hinge;FVector Size=FVector::OneVector;float Angle=0,Speed=0;int32 Hits=0;bool Live=false;};
+ TArray<FLoose> Loose;TArray<FSwing> Swings;
+ void Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Marks);
+ void Shove(FLoose& L,const FVector& Way,const FVector& At,float Force);
+ void StepLoose(float D);
+ void Fling(const FVector& P,const FQuat& Q,const FVector& V); // the wreck of the tablet
  // Pacing: a short break to spend cash, then a wave that arrives in directed pulses.
  void Direct(float D);
  void Siege(float D);
@@ -279,6 +287,17 @@ public:
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CarryTubes;
  float DrawClock=9,LoadTail=9,LastLoad=0;bool FirstShell=true,WasLoading=false,StockAway=false,ShellShown=false;
  bool BuildArms();
+ // How wide the eye sees, for the player's setting and how far the gun is raised.
+ float ViewFov(float Raised) const;
+ // The light on your hands and gun follows the lamps around you.
+ UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> HandGlow;
+ TArray<TWeakObjectPtr<class UPointLightComponent>> NearLamps;float HandPoll=0,HandWant=0,HandNow=0,HandMost=420,HandFill=0;int32 HandSurvey=0;FLinearColor HandHue=FLinearColor::White,HandAim=FLinearColor::White;
+ void LightHands(float D);
+ // Letting go of the gun to fetch the tablet. Fetch counts seconds, or is -1.
+ UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Ghost;
+ float Fetch=-1;FTransform FetchAt;TArray<TPair<FName,FTransform>> FetchArm;
+ void FetchTablet(float D);
+ void FetchEnd();
  void PoseArms(float T,float D);
  // Ray gun heat, 0 to 1. Burnt counts down while it is too hot to fire.
  UPROPERTY(Replicated) float Heat=0;

@@ -57,7 +57,7 @@ struct FMetroHalls:FMetroVault {
  }
  // Bars from the floor to over head height.
  void Bars(float X0,float X1,float H=206){
-  const FColor C=Shade(FColor(74,84,78),.7f);for(float Z:{10.f,H*.5f,H})Box(TRust,FVector((X0+X1)*.5f,0,Z),FVector(X1-X0,5,5),C,160);for(float X=X0+4;X<X1;X+=13)Tube(TRust,FVector(X,0,0),FVector(X,0,H+9),1.3f,1.1f,5,C,false);Solid(FVector((X0+X1)*.5f,0,H*.5f+4),FVector(X1-X0,8,H+8),0,TEXT("Metal"));
+  const FColor C=Shade(FColor(74,84,78),.7f);for(float Z:{10.f,H*.5f,H})Box(TRust,FVector((X0+X1)*.5f,0,Z),FVector(X1-X0,5,5),C,160);for(float X=X0+4;X<X1;X+=13)Tube(TRust,FVector(X,0,0),FVector(X,0,H+9),1.3f,1.1f,5,C,false);TGuardValue<bool> Gappy(Seethrough,true);Solid(FVector((X0+X1)*.5f,0,H*.5f+4),FVector(X1-X0,8,H+8),0,TEXT("Metal"));
  }
  // A fare line along X. T a turnstile, F a run of bars, G a wide service gate somebody forced.
  static float LineLong(const char* Plan){float L=0;for(;*Plan;Plan++)L+=*Plan=='T'?86:*Plan=='G'?290:150;return L;}
@@ -248,7 +248,7 @@ struct FMetroHalls:FMetroVault {
    for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,250,210),FaceYaw(s));const float L=s%2?190.f:230.f;for(float X=-L*.5f+7;X<L*.5f;X+=14)Tube(TMetal,FVector(X,0,102),FVector(X,0,226),1,1,5,FColor(150,122,70),false);Box(TMetal,FVector(0,0,164),FVector(L,3,4),FColor(130,104,58));Box(TMetal,FVector(0,-4,240),FVector(L+40,6,32),Green);Words(FVector(0,-7.6f,240),TEXT("INFORMATION"),24,FColor(232,216,170));}
    Box(TMetal,FVector(0,0,232),FVector(262,222,8),Mix(Post,.8f));Model(TEXT("chair"),FVector(-30,10,14),30,1,Worn());Model(TEXT("candelabra"),FVector(40,-20,102),0,.6f,Worn());Light(FVector(30,-10,180),FColor(255,170,90),620,1500,.5f,4);Strew({-220,-200,220,-130},.6f,8,{LPaper,LPaper,LShard});}
   if(Have(TEXT("station_clock")))for(const FVector& P:{FVector(100,300,214),FVector(-1350,-560,214),FVector(1560,900,214)})Model(TEXT("station_clock"),P,90,1,Worn());
-  if(Have(TEXT("fire_hose"))){Model(TEXT("fire_hose"),FVector(2555,770,100),90,1,Worn());Model(TEXT("fire_hose"),FVector(-2655,300,100),-90,1,Worn());}
+  if(Have(TEXT("fire_hose"))){HoseBox(FVector(2588.6f,782.5f,100),90,Worn());HoseBox(FVector(-2688.6f,287.5f,100),-90,Worn());}
   Cache(FVector(-420,390,0),2,1);{FTurn T(*this,FVector(-420,356,0),0);Soft(TCloth,FVector(-70,40,0),FVector(90,180,12),FColor(84,92,78),FRotator(0,82,0),.3f,.1f);Model(TEXT("suitcase_b"),FVector(70,26,0),20,.9f,Worn());Model(TEXT("cans"),FVector(20,70,0),0,1,Worn());}
   // Signs overhead: where the stairs go and which way the street used to be.
   Hung(FVector(1300,200,262),90,TEXT("PLATFORMS 2 - 3  CROSSTOWN"),FColor(60,150,110),58,true);Hung(FVector(-1700,200,262),90,TEXT("PLATFORMS 2 - 3  CROSSTOWN"),FColor(60,150,110),58,false);Hung(FVector(1420,-1120,262),90,TEXT("PLATFORM 1  HARBOR"),FColor(190,60,50),58,true);Hung(FVector(-820,1690,262),90,TEXT("PLATFORM 4  NORTH"),FColor(70,100,190),58,true);

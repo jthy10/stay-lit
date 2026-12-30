@@ -5,7 +5,7 @@ void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,u
  auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;if(Weapon>=8){UpgradeLook(F,Origin,Weapon,Marks);return;}
  const bool Mine=Shooter&&Shooter->IsLocallyControlled();const FVector From=Shooter?Shooter->Muzzle():FVector(Origin);
  if(!Mine)F->Fire(Weapon,From,(FVector(Marks[0].Point)-From).GetSafeNormal(),false,Shooter&&Shooter->Indoors());
- int32 Flesh=0,Hard=0;
+ int32 Flesh=0,Hard=0;Knock(Origin,Weapon,Marks);
  for(int32 i=0;i<Marks.Num();i++){
   const FVector At=Marks[i].Point,Way=(At-FVector(Origin)).GetSafeNormal();const auto Surface=ESurface(Marks[i].Surface);
   // One bullet can leave several marks as it passes through bodies, but it draws one streak.

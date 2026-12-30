@@ -238,3 +238,17 @@ Feats.inl holds the list and the rules, UI/LitFeats.h what the screens may read,
 ARunner::Use() awards experience: 10 for each infected hit, 30 instead for a head shot, and 50 more when one bullet kills two or more. Pistol, shotgun and rifle bullets pass through bodies and lose force in each; a brute stops them. ARunner::Award() sends the result to the shooter, which shows the hit marker and the numbers.
 
 Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards and that the player and the team score the same for a kill, saves screenshots, measures the climb of a full magazine and quits. Look for GUN TEST PASS lines in the log.
+
+## Feel v0.27.0
+
+Red dot: reflex() in Pipeline/Guns/viewmodels.py builds the sight on the old scope and lens bones; DOT there must match Aim.Z of tool 5 in ArmSet (Arsenal.inl). STAYLIT_MESHES_ONLY=1 makes arsenal.py import only the meshes in its folder.
+
+Rewards: Pipeline/Guns/stings.py makes Feat0-3, Streak1-5, Pocket, Wreck and Hinge from scratch (numpy; Blender's Python has it). ChargeTime() in FeatScreens.inl must match the rise at the start of each Feat sound.
+
+View: ARunner::ViewFov() turns the setting into the camera's angle for hip and aim. The gun is scaled by the same amount, so it keeps its size on the screen. LightHands() looks at the lamps near the player five times a second and sets the two lights that only touch the gun; -GunGlow= sets the most they give.
+
+Bullets: colliders built while FMapBuilder::Seethrough is on carry the tag Thin, and Use_Implementation traces on through them. It costs no penetration and leaves no mark. Server and players need the same build.
+
+Knock.inl moves what is shot, for show only and separately on each machine. LooseKind() in Ward.cpp lists the props that can be knocked away; a model named <something>_door becomes a hinged door. The wrecked tablet (P_tablet) is thrown by AField::Fling().
+
+Tablet: ARunner::FetchTablet() lowers the gun and moves the left arm with a poseable copy of the first-person mesh, also while the match is paused; ULitUI::Wait holds the tablet back until then.
