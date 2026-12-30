@@ -287,6 +287,13 @@ buffer stop, relay rack, pump, sleepers and work trolley are original models. Th
 train steel and track stone are original surfaces. The trains, tunnels, doors, hum, arcs, whistle
 and announcements are original synthesis.
 
+HARROW STREET TRAIN HORN    /    v0.26.2
+
+Real recordings from Freesound, all Creative Commons 0: freight and passenger train horns by C-V,
+TRP and serøutōnin//deprivəd, and tunnel echoes by modusmogulus and Tim_Verberne.
+Changes: cut, lowered, filtered and played through the tunnel echoes. Every source is listed in
+Pipeline/Maps/Horn/sources.txt.
+
 RECORDED WEATHER    /    v0.23.0
 
 Rain, wind, blizzard and thunder: Sonniss GameAudioGDC bundles (2015, 2016, 2018, 2019, 2020),

@@ -738,6 +738,8 @@ void AField::Tick(float D){
    const bool Own=MapSound(TEXT("TrainRumble"))!=nullptr;
    if(auto Roll=MapSound(Own?TEXT("TrainRumble"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(this,Roll,3.f,Own?1.f:.55f);
    if(auto Rail=MapSound(Own?*FString::Printf(TEXT("RailScreech%d"),Wave%2):TEXT("Winch")))UGameplayStatics::PlaySound2D(this,Rail,Own?.8f:.5f,Own?.9f:.6f);
+   // And its horn, a long way down the line. Three takes in turn.
+   if(auto Horn=MapSound(FString::Printf(TEXT("TrainHorn%d"),(Wave+2)%3)))UGameplayStatics::PlaySound2D(this,Horn,1.1f);else UE_LOG(LogTemp,Warning,TEXT("TRAIN horn missing"));
    if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+.3f);
   }else if(!Hosting()){
    if(Air.IsValid())Air->Flash=1;

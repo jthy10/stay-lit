@@ -13,6 +13,10 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Train horn · v0.26.2
+
+- **A train horn opens every round at Harrow Street:** loud, far down the line and echoing through the tunnels, over the rumble of the train that was already there.
+
 ## Harrow Street fixes · v0.26.1
 
 - **Clear tracks.** The fallen ceiling, the stairs and the mine cart no longer stand on the rails. Climb back to the platform by a ladder or by jumping at the edge.
