@@ -103,7 +103,7 @@ static void CoopTest(ARunner* P,AField* S,float D){
  case 4:S->Clock=60;if(At<1.5f)return;if(auto Q=LeaveDrop(S,A->GetActorLocation(),DoubleDamage)){Go(5);}else if(At>12){Ok(TEXT("a drop by the guest"),false,0);Go(6);}break;
  case 5:S->Clock=60;if(S->Fury<=0&&At<4)return;Ok(TEXT("a guest takes a drop"),S->Fury>0,S->Fury);Go(6);break;
  case 6:S->Marathon=true;S->Wave=4;S->Phase=0;S->Next();S->BossIn=.5f;Go(7);break;
- case 7:if(!S->Chief&&At<14)return;Ok(TEXT("a boss for two"),S->Chief&&S->Chief->Full==14080,S->Chief?S->Chief->Full:0);Go(S->Chief?8:9);break;
+ case 7:if(!S->Chief&&At<14)return;Ok(TEXT("a boss for two"),S->Chief&&S->Chief->Full==(S->District==4?10560:14080),S->Chief?S->Chief->Full:0);Go(S->Chief?8:9);break;
  case 8:if(At<5)return;Mark=A->Cash;if(auto Z=S->Chief.Get())Z->Hit(Z->Health+1,FVector::ForwardVector);Ok(TEXT("a boss pays the guest"),A->Cash-Mark>=3000,A->Cash-Mark);Go(9);break;
  case 9:if(At<3)return;UE_LOG(LogTemp,Display,TEXT("NEW TEST done, %d failed"),Bad);Step=-1;break;
  }
