@@ -1,0 +1,7 @@
+Harrow Street's train horn. Every recording is Creative Commons 0 (public domain) from Freesound; the MP3s are Freesound's own previews.
+554501  train horn fades.wav, by C-V                                                   https://freesound.org/s/554501/  (TrainHorn0)
+577321  Train, approach, horn, bell, engine, STRATFORD, 2011.wav, by TRP               https://freesound.org/s/577321/  (TrainHorn1)
+723526  A heavy freight train approaching with a horn sequence, by serøutōnin//deprivəd  https://freesound.org/s/723526/  (TrainHorn2)
+846029  Balloon Pop, 300m Long Steel Tunnel (impulse response), by modusmogulus        https://freesound.org/s/846029/  (echo)
+537673  IR_ST_Tunnel_02.wav, by Tim_Verberne                                           https://freesound.org/s/537673/  (echo)
+Changes: cut, slowed and lowered, filtered for distance, and played through the two tunnel echoes by metro_horn.py.
