@@ -80,7 +80,7 @@ public:
  void Hear(const FVector& Point,float Loudness);
  void Rouse(const FVector& Point,bool Known);
  void Become(uint8 Next,float Hold=0);
- bool Active() const {return Health>0&&Mood>=Night::Alert;}
+ void Shove(const FVector& By){Push+=By;} TWeakObjectPtr<ARunner>& Killer(){return Bane;} bool Active() const {return Health>0&&Mood>=Night::Alert;}
  FVector Chest() const;
  FVector SkullPoint() const;
  bool Horde=false,Rendered=false;float Age=0,Down=0;

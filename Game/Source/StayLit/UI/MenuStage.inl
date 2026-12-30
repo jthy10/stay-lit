@@ -103,8 +103,10 @@ void AMenuStage::Muster(const TArray<FMate>& Who){
 }
 FVector AMenuStage::Crown(int32 i) const{return Crew.IsValidIndex(i)?Crew[i].At+FVector(0,0,196):Mark;}
 void AMenuStage::Exhibit(int32 Which){
+ if(Which>13)Which-=13; // a gun upgrade is shown on its gun
  if(Item==Which)return;Item=Which;if(Piece){TArray<USceneComponent*> Old;Piece->GetChildrenComponents(true,Old);for(auto C:Old)C->DestroyComponent();Piece->DestroyComponent();}
  Piece=Part<USceneComponent>(Set->GetRootComponent(),Out(190,0,140));Angle=FVector2D(Which<5?-28:155,6);Push=FVector2D::ZeroVector;auto Inner=Part<USceneComponent>(Piece);
+ if(Which>8)return; // perks have an icon on the page instead
  if(Which==0)Pickaxe(Set,Inner,FTransform::Identity);
  else if(Which<5)Read(FString::Printf(TEXT("Carry%d"),Slots5[FMath::Clamp(Which,0,4)]),Inner);
  else{

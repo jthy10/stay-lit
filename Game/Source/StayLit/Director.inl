@@ -2,7 +2,7 @@
 // fast pulses from one side at a time. Included by Ward.cpp.
 FVector AField::Generator() const{return Gen;}
 void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks){
- auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;
+ auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;if(Weapon>=8){UpgradeLook(F,Origin,Weapon,Marks);return;}
  const bool Mine=Shooter&&Shooter->IsLocallyControlled();const FVector From=Shooter?Shooter->Muzzle():FVector(Origin);
  if(!Mine)F->Fire(Weapon,From,(FVector(Marks[0].Point)-From).GetSafeNormal(),false,Shooter&&Shooter->Indoors());
  int32 Flesh=0,Hard=0;
@@ -141,7 +141,7 @@ void AField::Siege(float D){
  Reinforce=PulseLeft>0?FMath::FRandRange(.08f,.35f):FMath::Max(.8f,FMath::FRandRange(2.f,3.5f)-.2f*Wave)*(Phase==2?.5f:1.f);
 }
 void AField::Fresh(){
- StuckReport();Owed.Reset();ClearHazards();Chief=nullptr;BossDue=false;Extra=0;DropsLeft=0;Fury=0;
+ StuckReport();Owed.Reset();ClearHazards();ClearDrops(this);Chief=nullptr;BossDue=false;Extra=0;DropsLeft=0;Fury=0;
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;
  int32 Index=0;for(TActorIterator<ARunner> P(GetWorld());P;++P){

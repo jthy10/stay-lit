@@ -66,7 +66,7 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(S->District<0&&Link&&Link->Travelled&&LoadMap!=Link->Lobby&&Link->Lobby){LoadMap=Link->Lobby;LoadDifficulty=Link->Difficulty;const auto R=Link->Room(LoadMap);LoadEndless=!R||R->Endless;Dirty=true;}
  const EScreen Next=Pick(P,S);
  if(Next==Settings&&Screen!=Settings)Tab=P->Menu==7?2:P->Menu==5?1:0;
- if(Next==Awards&&Screen!=Awards)Tab=0;
+ if((Next==Awards||Next==CrateShop)&&Screen!=Next)Tab=0;
  if(Screen==Results&&Next!=Results)Earned.Reset();
  if(Toss>=0){Toss+=FMath::Min(D,.05f);if(Next!=None||P->Life<=0||Toss>TossEnd){Toss=-1;Dirty=true;}}
  // The page stays where it is, so the fist goes through whatever was on the screen.

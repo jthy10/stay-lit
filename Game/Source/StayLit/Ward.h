@@ -187,7 +187,7 @@ public:
  UPROPERTY(Replicated) int32 Cash=0;
  UPROPERTY(Replicated) int32 Perks=0; // Night::EPerk
  UPROPERTY(Replicated) int32 Mods=0;  // one bit for each weapon slot whose special upgrade is owned
- bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
+ int32 Holds(int32 Which) const {return Which==2&&(Mods&4)?18:Capacity(Which);}int32 Carries(int32 Which) const {const int32 N=Which==3?64:Which==5?300:Which==4?240:0;return Perks&Night::DeepPockets?N*3/2:N;} bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
  void Credit(AHollow* Z,bool Head); // everything a kill pays the one who made it
  // Permanent progress (Career.inl). It is kept by the player's own game and only shown to others.
  UPROPERTY(Replicated) int32 Level=1;

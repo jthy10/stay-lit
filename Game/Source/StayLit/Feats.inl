@@ -119,7 +119,7 @@ struct FFeatBook {
   Have.SetNumZeroed(Feats().Num());When.SetNumZeroed(Feats().Num());
   // Tests and bots never touch a real player's progress, unless they were given a folder of their own.
   const TCHAR* Line=FCommandLine::Get();FString Own;const bool Bot=FParse::Param(Line,TEXT("LitTest"))||FParse::Param(Line,TEXT("LitSoak"))||FCString::Stristr(Line,TEXT("-LitRun="));
-  Paper=!IsRunningDedicatedServer()&&!Night::Hosting()&&!FParse::Param(Line,TEXT("FeatTest"))&&(!Bot||FParse::Value(Line,TEXT("userdir="),Own));
+  Paper=!IsRunningDedicatedServer()&&!Night::Hosting()&&!FParse::Param(Line,TEXT("FeatTest"))&&!FParse::Param(Line,TEXT("UpgradeTest"))&&(!Bot||FParse::Value(Line,TEXT("userdir="),Own));
   if(Paper&&!Read(Path(),Have,When,Seen))Read(Path()+TEXT(".bak"),Have,When,Seen);
  }
  static const TCHAR* Title(){return TEXT("STAY LIT ACHIEVEMENTS 1");}
@@ -165,7 +165,7 @@ struct FFeatMatch {
  TWeakObjectPtr<const ARunner> Who;bool In=false,Bought=false;uint32 Marks=0;int32 Wave=0,Played=0,Chain=0,Clean=0,HeadRow=0,Runs[OathCount]={};double LastKill=-99;float LampFor=0,RoofFor=0,Combo=0,Poll=0;
  void Restart(const ARunner* P){*this=FFeatMatch();Who=P;}
  // An upgrade stays bought, so that rule cannot start over in the same match.
- bool Lost(const FOath& O) const {return O.Break&MUpgrade&&Who.IsValid()&&(Who->Rank||Who->Perks);}
+ bool Lost(const FOath& O) const {return O.Break&MUpgrade&&Who.IsValid()&&(Who->Rank||Who->Perks||Who->Mods);}
  bool Fits(const FOath& O,int32 Crew) const {return !(Marks&O.Break)&&!Lost(O)&&Crew>=O.Crew;}
 };
 static FFeatMatch& Match(){static FFeatMatch M;return M;}
