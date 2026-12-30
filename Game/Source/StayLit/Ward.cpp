@@ -1431,7 +1431,7 @@ void ARunner::LightHands(float D){
    const FVector To=Got[i].L->GetComponentLocation();const float Seen=GetWorld()->LineTraceTestByObjectType(At,To+(At-To).GetSafeNormal()*30,FCollisionObjectQueryParams(ECC_WorldStatic))?.1f:1.f;
    const float E=Got[i].E*Seen;Sum+=E;Hue+=Got[i].L->GetLightColor()*E;}
   // Enough to make out the gun in the dark, then up with the room. A lit flashlight throws a little back.
-  const float Room=Sum*3969*.55f,Dark=46+(Lamp->IsVisible()?18.f:0.f);HandWant=FMath::Min(HandMost,Dark+Room);
+  const float Room=Sum*3969*.55f,Dark=140+(Lamp->IsVisible()?18.f:0.f);HandWant=FMath::Min(HandMost,Dark+Room);
   const FLinearColor Night_(.62f,.72f,1.f);const float Most=FMath::Max3(Hue.R,Hue.G,Hue.B);HandAim=FMath::Lerp(Night_,Most>0?Hue/Most:Night_,.8f*Room/(Room+Dark));
   if(HandNow<=0){HandNow=HandWant;HandHue=HandAim;}
  }
