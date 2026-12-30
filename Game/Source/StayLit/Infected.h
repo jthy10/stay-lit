@@ -118,7 +118,7 @@ private:
  float Swift(bool Stroll) const;
  bool Sees(const ARunner* R) const;
  // ---- specials (Specials.inl) and bosses (Bosses.inl)
- float TrickFor=0,TrickCool=3,TrickSeen=0;int32 TrickStep=0;FVector TrickAt=FVector::ZeroVector;TWeakObjectPtr<ARunner> Bane; // Bane: who struck last
+ float TrickFor=0,TrickCool=3,TrickSeen=0,Haste=0;int32 TrickStep=0;FVector TrickAt=FVector::ZeroVector;TWeakObjectPtr<ARunner> Bane; // Bane: who struck last
  bool SpecialStep(float D,AField* S); // server: true when it has taken over from Act for this frame
  void SpecialDress();                 // everyone: size and colours, at the end of Make
  void SpecialLook(float D);           // everyone: wind-ups, glow and sound, at the end of Animate

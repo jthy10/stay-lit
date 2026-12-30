@@ -59,9 +59,14 @@ AHollow* AField::Spawn(const FVector& Point,int32 Kind,uint8 Mood,bool Horde){
 }
 int32 AField::PickKind(bool Horde) const{
  const int32 W=FMath::Max(1,Wave);
+ if(Horde&&Seed==6&&W>=2&&W<=4)return W==2?Bloater:W==3?Spitter:Screamer; // each new kind is sure to show up in its first wave
+ // A few specials at a time, more for a larger crowd.
+ int32 Up[KindCount]={};if(Horde)for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0&&Z->Kind>=0&&Z->Kind<KindCount)Up[Z->Kind]++;
+ const auto Rare=[&](int32 K,int32 From,int32 Most,float Odd){return !Horde||W<From||Up[K]*10>=Most*Crowd()?0.f:Odd;};
  // Early waves are mostly walkers; runners take over as the night goes on.
- const float Odds[]={FMath::Max(3.f,18.f-4*W),FMath::Max(3.f,12.f-3*W),28,FMath::Min(46.f,14.f+6*W),0,W<2?0:FMath::Min(24.f,3.f+3*W),Horde?5.f:9.f};
- float Roll=0;for(float O:Odds)Roll+=O;Roll*=FMath::FRand();for(int32 i=0;i<7;i++)if((Roll-=Odds[i])<=0)return i;return Walker;
+ const float Odds[]={FMath::Max(3.f,18.f-4*W),FMath::Max(3.f,12.f-3*W),28,FMath::Min(46.f,14.f+6*W),0,W<2?0:FMath::Min(24.f,3.f+3*W),Horde?5.f:9.f,
+  Rare(Spitter,3,3,FMath::Min(9.f,2.5f+.6f*W)),Rare(Screamer,4,2,FMath::Min(5.f,1.f+.4f*W)),Rare(Bloater,2,4,FMath::Min(9.f,2.5f+.6f*W))};
+ float Roll=0;for(float O:Odds)Roll+=O;Roll*=FMath::FRand();for(int32 i=0;i<int32(UE_ARRAY_COUNT(Odds));i++)if((Roll-=Odds[i])<=0)return i;return Walker;
 }
 // Moves one to a hidden, reachable place near a survivor. Without Force it stays put while anyone can see it.
 bool AField::Relocate(AHollow* Z,bool Force){
