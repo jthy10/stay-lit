@@ -7,6 +7,7 @@
 #include "MenuStage.h"
 #include "../Ward.h"
 #include "../LobbyLink.h"
+#include "../GunFX.h"
 #include "Brushes/SlateImageBrush.h"
 #include "Brushes/SlateNoResource.h"
 #include "Components/AudioComponent.h"
@@ -20,7 +21,6 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "TimerManager.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Styling/SlateTypes.h"
@@ -378,7 +378,7 @@ static TArray<TSharedRef<SWidget>> SettingRows(int32 Tab){
   R.Add(SNew(SLitSlider).Name(TEXT("Look speed")).Note(TEXT("How far the view turns for each movement of the mouse.")).Low(25).High(1000).Step(25).Get(Own(&ARunner::Sensitivity)).Set(Keep(&ARunner::Sensitivity)).Show([](int32 V){return FString::Printf(TEXT("%.2fx"),V*.01f);}));
   R.Add(SNew(SLitSlider).Name(TEXT("Aim speed")).Note(TEXT("Look speed while aiming down the sights, compared with normal.")).Low(15).High(150).Step(5).Get(Own(&ARunner::AimPercent)).Set(Keep(&ARunner::AimPercent)).Show(Percent));
   R.Add(SNew(SLitToggle).Name(TEXT("Invert vertical look")).Note(TEXT("Moving the mouse up looks down.")).Get(Mine(&ARunner::Invert)).Set(Flip(&ARunner::Invert)));
-  R.Add(SNew(SLitSlider).Name(TEXT("Field of view")).Note(TEXT("How much you see to each side. A wider view shows more but makes things look smaller. Aiming is not affected.")).Low(80).High(120).Step(1).Get(Pref(&FPrefs::Fov)).Set(Store(&FPrefs::Fov)));
+  R.Add(SNew(SLitSlider).Name(TEXT("Field of view")).Note(TEXT("How much of the world you see at once. Higher shows more to each side and feels faster, lower brings things closer. Your gun stays the same size.")).Low(60).High(130).Step(1).Get(Pref(&FPrefs::Fov)).Set(Store(&FPrefs::Fov)));
   R.Add(SNew(SLitToggle).Name(TEXT("Full body motion")).Note(TEXT("The camera sways, leans and dips with your body. Turn it off for a steadier view.")).Get(Mine(&ARunner::FullMotion)).Set(Flip(&ARunner::FullMotion)));
   R.Add(SNew(SLitToggle).Name(TEXT("Frame rate counter")).Note(TEXT("Shows frames per second in the top corner during a match.")).Get(Mine(&ARunner::ShowFPS)).Set(Flip(&ARunner::ShowFPS)));
   R.Add(SNew(SLitToggle).Name(TEXT("Minimap")).Note(TEXT("A round map in the corner that turns with you, with the name of the area. The full map is on your tablet.")).Get([]{return Prefs().MiniMap;}).Set([](bool V){Put([=]{Prefs().MiniMap=V;});}));break;
@@ -393,7 +393,7 @@ static TArray<TSharedRef<SWidget>> SettingRows(int32 Tab){
   R.Add(SNew(SLitToggle).Name(TEXT("VSync")).Note(TEXT("Stops the picture tearing, but adds a little delay to your aim.")).Get([]{return Prefs().VSync;}).Set([](bool V){Put([=]{Prefs().VSync=V;});}));
   static const int32 Limits[]={30,60,75,90,120,144,165,240,0};TArray<FString> Rates;for(int32 L:Limits)Rates.Add(L?FString::Printf(TEXT("%d FPS"),L):FString(TEXT("Unlimited")));
   R.Add(SNew(SLitPick).Name(TEXT("Frame limit")).Note(TEXT("A limit near what your PC can hold keeps the game smooth, cool and quiet.")).Options(Rates).Get([]{for(int32 i=0;i<9;i++)if(Limits[i]==Prefs().FrameLimit)return i;return -1;}).Set([](int32 V){Put([=]{Prefs().FrameLimit=Limits[FMath::Clamp(V,0,8)];});}));
-  static const TCHAR* Notes[]={TEXT("Bright lights spread a soft glow."),TEXT("Things far from what you look at go soft."),TEXT("Fast movement smears a little, like on film."),TEXT("Muted, filmic colors and contrast."),TEXT("A fine camera noise over the picture."),TEXT("The curved edges and tint of a body camera.")};
+  static const TCHAR* Notes[]={TEXT("Bright lights spread a soft glow."),TEXT("Distant scenery goes a little soft. Your gun and anything close stay sharp."),TEXT("Fast movement smears a little, like on film."),TEXT("Muted, filmic colors and contrast."),TEXT("A fine camera noise over the picture."),TEXT("The curved edges and tint of a body camera.")};
   for(int32 i=0;i<6;i++)R.Add(SNew(SLitToggle).Name(EffectName(i)).Note(Notes[i]).Get([W,i]{return W.IsValid()&&(W->PostEffects&(1<<i));}).Set([W,i](bool){if(auto Q=W.Get()){Q->PostEffects^=1<<i;Commit(Q);}}));break;}
  case 3:
   R.Add(SNew(SLitSlider).Name(TEXT("Master volume")).Note(TEXT("Everything you hear.")).Get(Pref(&FPrefs::Master)).Set(Store(&FPrefs::Master)).Show(Percent));
@@ -429,11 +429,11 @@ static const FVector2D GlassAt(192,172),GlassSize(1536,864);
 class SLitRise : public SCompoundWidget {
 public:
  SLATE_BEGIN_ARGS(SLitRise){} SLATE_DEFAULT_SLOT(FArguments,Content) SLATE_END_ARGS()
- void Construct(const FArguments& A){ChildSlot[A._Content.Widget];SetVisibility(EVisibility::SelfHitTestInvisible);SetRenderTransformPivot(FVector2D(.62,1.1));if(Calm())return;Place(0);RegisterActiveTimer(0,FWidgetActiveTimerDelegate::CreateSP(this,&SLitRise::Step));}
+ void Construct(const FArguments& A){ChildSlot[A._Content.Widget];SetVisibility(EVisibility::SelfHitTestInvisible);SetRenderTransformPivot(FVector2D(.38,1.1));if(Calm())return;if(auto U=UI())Age=-U->Wait;Place(0);RegisterActiveTimer(0,FWidgetActiveTimerDelegate::CreateSP(this,&SLitRise::Step));}
 private:
  float Age=0;
- // Up out of a pocket low on the right, turning level, with a small settle at the end.
- void Place(float K){const float E=1-FMath::Pow(1-K,3.4f),Over=FMath::Sin(K*PI)*K*.05f,Off=1-E-Over;SetRenderTransform(FSlateRenderTransform(FQuat2f(FMath::DegreesToRadians(17*Off)),FVector2f(260*Off,1240*Off)));}
+ // Up out of a pocket low on the left, in the hand that let go of the gun, turning level, with a small settle at the end.
+ void Place(float K){const float E=1-FMath::Pow(1-K,3.4f),Over=FMath::Sin(K*PI)*K*.05f,Off=1-E-Over;SetRenderTransform(FSlateRenderTransform(FQuat2f(FMath::DegreesToRadians(-19*Off)),FVector2f(-300*Off,1240*Off)));}
  EActiveTimerReturnType Step(double,float D){Age+=FMath::Min(D,.05f);const float K=FMath::Clamp(Age/.46f,0.f,1.f);Place(K);return K<1?EActiveTimerReturnType::Continue:EActiveTimerReturnType::Stop;}
 };
 // Follows a function of time, for the things held in front of the camera.
@@ -449,17 +449,17 @@ private:
 static float Tossed(){auto U=UI();return U?U->Toss:-1;}
 static float Part01(float X,float A,float B){X=FMath::Clamp((X-A)/(B-A),0.f,1.f);return X*X*(3-2*X);}
 static FSlateRenderTransform Pose(float Size,float Degrees,FVector2f At){return FSlateRenderTransform(FScale2f(Size)).Concatenate(FSlateRenderTransform(FQuat2f(FMath::DegreesToRadians(Degrees)))).Concatenate(FSlateRenderTransform(At));}
-constexpr float LetGo=.74f;
-// Breathing while it is held, a knock when the fist lands, then a swing back and away over the left shoulder.
-static FSlateRenderTransform HoldCase(float X){
+// Breathing while it is held. Then he backs it away from his face, punches it, winds up and throws it out ahead of
+// him; from there it is a real thing in the street (AField::Fling). Hand: the glove, which stays with the arm.
+static FSlateRenderTransform HoldCase(float X,bool Hand=false){
  if(Calm())return FSlateRenderTransform();
  const float C=float(FMath::Fmod(Now(),3600.));FVector2f At(FMath::Sin(C*.9f)*2.6f,FMath::Sin(C*1.7f)*3.4f);float Size=1.007f,Turn=0; // a touch large, so the gloves always reach past the edges of the screen
-
  if(X>=0){
-  Turn-=1.6f*Part01(X,0,.2f)*(1-Part01(X,.45f,.6f));At+=FVector2f(-14,-10)*Part01(X,0,.2f)*(1-Part01(X,.45f,.6f));
+  const float Away=Part01(X,0,.26f);Size-=.2f*Away;At+=FVector2f(0,44)*Away;Turn-=1.8f*Away;
   const float U=X-ULitUI::Smash;if(U>=0){const float K=FMath::Exp(-9*U)*FMath::Cos(U*38);At+=FVector2f(-26,38)*K;Turn-=2.6f*K;Size-=.055f*K;}
-  const float Back=Part01(X,.5f,.62f);At+=FVector2f(26,80)*Back;Turn+=2.5f*Back;Size+=.06f*Back;
-  const float Go=FMath::Max(0.f,X-.62f);At+=FVector2f(-3900*Go,-1500*Go+4300*Go*Go);Turn-=430*Go;Size*=FMath::Max(.12f,1-1.5f*Go);
+  const float Back=Part01(X,.6f,.72f);At+=FVector2f(60,90)*Back;Turn+=7*Back;Size+=.12f*Back;
+  const float Go=FMath::Square(FMath::Clamp((X-.72f)/(ULitUI::LetGo-.72f),0.f,1.f));At+=FVector2f(-150,-250)*Go;Turn-=58*Go;Size=FMath::Lerp(Size,Hand?.7f:.27f,Go);
+  if(!Hand&&X>=ULitUI::LetGo)At.X+=9000;
  }
  return Pose(Size,Turn,At);
 }
@@ -497,9 +497,10 @@ static void DrawBroken(const FGeometry& G,FSlateWindowElementList& O,int32 L,flo
 }
 // The fist, and the glass it knocks loose. Not part of the tablet, so neither follows its swing.
 static void DrawPunch(const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
- const float X=Tossed();if(X<0)return;const FVector2D Hit=PunchAt+GlassAt;const float U=X-ULitUI::Smash;
+ if(Tossed()<0)return;const float U=Tossed()-ULitUI::Smash,X=U+.3f;const FVector2D Mid(960,605),Hit=Mid+(PunchAt+GlassAt-Mid)*.8+FVector2D(0,44); // the tablet is an arm's length off by now
+ 
  if(const auto Fist=Picture(TEXT("UI/tablet_fist.png")))if(X>.05f&&X<.62f){
-  const FVector2D Low(1950,1750),Cocked(1560,960);const float Wind=Part01(X,.05f,.2f),Drive=FMath::Pow(FMath::Clamp((X-.2f)/(ULitUI::Smash-.2f),0.f,1.f),1.8f),Home=Part01(X,.38f,.6f);
+  const FVector2D Low(1950,1750),Cocked(1560,960);const float Wind=Part01(X,.05f,.2f),Drive=FMath::Pow(FMath::Clamp((X-.2f)/.1f,0.f,1.f),1.8f),Home=Part01(X,.38f,.6f);
   FVector2D At=FMath::Lerp(FMath::Lerp(Low,Cocked,double(Wind)),Hit,double(Drive));float Size=FMath::Lerp(1.95f,1.15f,Drive);
   if(U>0)At+=FVector2D(-10,16)*FMath::Exp(-16*U)*FMath::Cos(U*46);At=FMath::Lerp(At,Low,double(Home));Size=FMath::Lerp(Size,1.7f,Home);
   Box(O,L+1,G,Fist,At-FVector2D(420,380)*Size,FVector2D(1000,1000)*Size,Fade(FLinearColor::White,A));
@@ -511,9 +512,10 @@ static void DrawPunch(const FGeometry& G,FSlateWindowElementList& O,int32 L,floa
   FSlateDrawElement::MakeRotatedBox(O,L+2,G.ToPaintGeometry(FVector2f(Long,Thin)*Grow,FSlateLayoutTransform(At-FVector2f(Long,Thin)*.5f*Grow)),Brush().White,ESlateDrawEffect::None,Way+Spin*U,TOptional<FVector2f>(),FSlateDrawElement::RelativeToElement,FLinearColor(.45f*Tone,.6f*Tone,.66f*Tone,(.35f+.6f*Glint)*(1-FMath::Square(U/Life))*A));
  }
 }
+static float Later(){auto U=UI();return U?U->Wait:0;} // the tablet starts up out of the pocket this long after the key
 TSharedRef<SWidget> Tablet(TSharedRef<SWidget> Page_,bool Fresh){
- if(Fresh)if(auto U=UI())U->Sound(TEXT("MenuSelect"),1.2f,.7f);
- const auto Awake=[Fresh]{return !Fresh||Calm()||Tossed()>=0?1.f:FMath::Clamp((Since()-.34f)/.22f,0.f,1.f);};
+ if(Fresh)if(auto U=UI())if(U->Wait<=0)U->Sound(TEXT("MenuSelect"),1.2f,.7f);
+ const auto Awake=[Fresh]{return !Fresh||Calm()||Tossed()>=0?1.f:FMath::Clamp((Since()-Later()-.34f)/.22f,0.f,1.f);};
  auto Glass=SNew(SOverlay)
   +OS[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
    const FVector2D S(G.GetLocalSize());const auto& B=Brush();Box(O,L,G,B.White,FVector2D::ZeroVector,S,Fade(FLinearColor(.0026f,.0042f,.0048f),A));
@@ -539,24 +541,25 @@ TSharedRef<SWidget> Tablet(TSharedRef<SWidget> Page_,bool Fresh){
   +OS.Padding(0,0,0,-180)[SNew(SLitPicture).Image(Frame).Cover(false)];
  // Two small lights on the case.
  Unit->AddSlot()[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const float K=Calm()?1.f:.6f+.4f*FMath::Sin(float(FMath::Fmod(Now(),600.))*2.2f);if(Tossed()>ULitUI::Smash+.1f)return;const FLinearColor C=Solo(Me())?Teal():Ember();Box(O,L,G,Brush().Round,FVector2D(1690,146),FVector2D(26,26),Fade(C,.55f*K*A));Box(O,L+1,G,Brush().Round,FVector2D(1698,154),FVector2D(10,10),Fade(Mix(C,FLinearColor::White,.4f),A));})];
- // Both gloves are on it. The right one drew it from the pocket, so it rides along; the left one comes
- // up to meet it, and is the one that throws it away.
+ // Both gloves are on it. The left one let go of the gun and drew it from the pocket, so it rides along, and is
+ // the one that throws it away; the right one puts the gun down and comes up to meet it.
  const auto Glove=[](const TCHAR* File)->TSharedRef<SWidget>{return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)+OS.Padding(0,0,0,-180)[SNew(SLitPicture).Image(Picture(File)).Cover(false)];};
  auto Carried=SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
   +OS[SNew(SLitCarry).Place([]{return HoldCase(Tossed());})[Unit]]
-  +OS[SNew(SLitCarry).Place([]{const float X=Tossed();const auto At=HoldCase(FMath::Min(X,.3f));return X<0?At:At.Concatenate(FSlateRenderTransform(FVector2f(420,900)*Part01(X,.02f,.17f)));})[Glove(TEXT("UI/tablet_right.png"))]];
+  +OS[SNew(SLitCarry).Place([]{
+   const float X=Tossed();if(X>ULitUI::LetGo)return HoldCase(ULitUI::LetGo,true).Concatenate(FSlateRenderTransform(FVector2f(-700,1500)*Part01(X,ULitUI::LetGo+.02f,ULitUI::LetGo+.3f)));return HoldCase(X,true);})[Glove(TEXT("UI/tablet_left.png"))]];
  TSharedRef<SWidget> Raised=Fresh?StaticCastSharedRef<SWidget>(SNew(SLitRise)[Carried]):StaticCastSharedRef<SWidget>(Carried);
  auto Up=SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
   +OS[Raised]
   +OS[SNew(SLitCarry).Place([Fresh]{
-   const float X=Tossed();if(X>LetGo)return HoldCase(LetGo).Concatenate(FSlateRenderTransform(FVector2f(-900,1500)*Part01(X,LetGo,LetGo+.28f)));
-   const float Come=!Fresh||Calm()||X>=0?0.f:1-Part01(Since(),.24f,.5f);return HoldCase(X).Concatenate(FSlateRenderTransform(FVector2f(-420,820)*Come));})[Glove(TEXT("UI/tablet_left.png"))]]
+   const float X=Tossed();if(X>=0)return HoldCase(FMath::Min(X,ULitUI::Smash),true).Concatenate(FSlateRenderTransform(FVector2f(420,900)*Part01(X,.14f,.31f)));
+   const float Come=!Fresh||Calm()?0.f:1-Part01(Since()-Later(),.24f,.5f);return HoldCase(X,true).Concatenate(FSlateRenderTransform(FVector2f(420,820)*Come));})[Glove(TEXT("UI/tablet_right.png"))]]
   +OS[SNew(SLitDraw).Paint(&DrawPunch)];
- const auto Dark=[Fresh]{if(Tossed()>=0)return 1-Part01(Tossed(),ULitUI::Smash,.7f);return !Fresh||Calm()?1.f:FMath::Clamp(Since()/.3f,0.f,1.f);};
+ const auto Dark=[Fresh]{if(Tossed()>=0)return 1-Part01(Tossed(),ULitUI::Smash,.84f);return !Fresh||Calm()?1.f:FMath::Clamp((Since()-Later()*.6f)/.34f,0.f,1.f);};
  return SNew(SOverlay)
   +OS[SNew(SBorder).BorderImage(Brush().White).BorderBackgroundColor(TAttribute<FSlateColor>::CreateLambda([Dark]{return FSlateColor(Fade(Ink(),.46f*Dark()));})).OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})]
   +OS[SNew(SBackgroundBlur).Visibility(EVisibility::HitTestInvisible).BlurStrength_Lambda([Dark]{return 7*Dark();})]
-  +OS[SNew(SImage).Image(Brush().Vignette).ColorAndOpacity_Lambda([Dark]{return FLinearColor(0,0,0,.7f*(Tossed()>=0?Dark():1.f));}).Visibility(EVisibility::HitTestInvisible)]
+  +OS[SNew(SImage).Image(Brush().Vignette).ColorAndOpacity_Lambda([Dark]{return FLinearColor(0,0,0,.7f*Dark());}).Visibility(EVisibility::HitTestInvisible)]
   +OS[Up];
 }
 // The whole district with its areas named, north at the top.

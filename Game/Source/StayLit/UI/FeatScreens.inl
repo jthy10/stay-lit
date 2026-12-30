@@ -110,35 +110,52 @@ static TSharedRef<SWidget> AwardsPage(){
 
 // ---- during a match
 static constexpr double ToastW=500,ToastH=146;
+static void Circle(const FGeometry& G,FSlateWindowElementList& O,int32 L,FVector2D Mid,double R,float Thick,FLinearColor C){
+ TArray<FVector2f> P;constexpr int32 N=56;P.Reserve(N+1);for(int32 i=0;i<=N;i++){const double A=2*PI*i/N;P.Add(FVector2f(Mid+FVector2D(FMath::Cos(A),FMath::Sin(A))*R));}
+ FSlateDrawElement::MakeLines(O,L,G.ToPaintGeometry(),MoveTemp(P),ESlateDrawEffect::None,C,true,Thick);
+}
+static void Shard_(const FGeometry& G,FSlateWindowElementList& O,int32 L,FVector2D Mid,double Long,double Thin,float Way,FLinearColor C){
+ const FVector2f S(Long,Thin);FSlateDrawElement::MakeRotatedBox(O,L,G.ToPaintGeometry(S,FSlateLayoutTransform(FVector2f(Mid)-S*.5f)),Brush().White,ESlateDrawEffect::None,Way,TOptional<FVector2f>(),FSlateDrawElement::RelativeToElement,C);
+}
+// How long each tier charges up before it lands. Keep in step with Pipeline/Guns/stings.py.
+static float ChargeTime(int32 Tier){static const float Up[]={.30f,.38f,.50f,.66f};return Up[FMath::Clamp(Tier,0,3)];}
 TSharedRef<SWidget> Toast(){
  // Right side, under the objective and clear of the crosshair, the map, the wave calls and the ammo.
+ // Light is drawn in to a point, it bursts, and the card is thrown open by the blast.
  return SNew(SLitDraw).Size(FVector2D(1920,1080)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
-  const auto U=UI();if(!U||!Feats().IsValidIndex(U->Toast))return;const auto& F=Feats()[U->Toast];const auto& B=Brush();const FLinearColor C=TierColor(F.Tier);const float Age=U->ToastAge,Out=FMath::Clamp((ULitUI::ToastStay-Age)/.32f,0.f,1.f),Come=FMath::Clamp(Age/.42f,0.f,1.f),Ease=1-FMath::Pow(1-Come,4.f);
-  A*=FMath::Min(Calm()?Come:FMath::Min(1.f,Come*3),Out);const double Slide=Calm()?0:(1-Ease)*(ToastW+80)+(1-Out)*60;const FVector2D S(ToastW,ToastH),At(G.GetLocalSize().X-44-ToastW+Slide,U->Screen==ULitUI::Main?150:300);
-  Box(O,L,G,B.Glow,At-FVector2D(40,40),S+FVector2D(80,80),Fade(C,(.16f+(Calm()?0:.5f*FMath::Exp(-Age*2.6f)))*A));
-  Box(O,L+1,G,B.Plate,At,S,Fade(FLinearColor(.0055f,.0048f,.0042f),.94f*A));Box(O,L+2,G,B.FadeLeft,At+FVector2D(3,3),FVector2D(S.X*.75,S.Y-6),Fade(C,.17f*A));Box(O,L+2,G,B.Frame,At,S,Fade(C,.42f*A));Box(O,L+2,G,B.White,At+FVector2D(0,5),FVector2D(4,S.Y-10),Fade(C,A));
-  const float Pop=Calm()?1:1+.35f*FMath::Square(1-FMath::Clamp((Age-.18f)/.3f,0.f,1.f));const double E=96*Pop;Emblem(G,O,L+3,At+FVector2D(66-E*.5,ToastH*.5-E*.5),E,U->Toast,true,A,Calm()?-1:(Age-.5f)/.6f);
-  const double X=126;const auto Small=Font(EFace::Bold,15,90);
-  Write(O,L+3,G,FString(TEXT("ACHIEVEMENT   /   "))+TierName(F.Tier),Small,At+FVector2D(X,13),Fade(C,A));const FString Worth=FString::Printf(TEXT("+%d"),FeatPoints(F.Tier));const auto W=Font(EFace::Head,24);Write(O,L+3,G,Worth,W,At+FVector2D(S.X-18-Measure(Worth,W).X,8),Fade(C,A));
-  Fit(G,O,L+3,F.Name,Font(EFace::Head,34,20),At+FVector2D(X,29),S.X-X-18,Fade(FLinearColor::White,A));
-  Para(G,O,L+3,F.Line,17,At+FVector2D(X,70),S.X-X-16,3,Fade(Soft(),A));});
+  const auto U=UI();if(!U||!Feats().IsValidIndex(U->Toast))return;const auto& F=Feats()[U->Toast];const auto& B=Brush();const FLinearColor C=TierColor(F.Tier),Hot=Mix(C,FLinearColor::White,.65f);const int32 Tier=FMath::Clamp(int32(F.Tier),0,3);
+  const bool Still=Calm();const float Up=Still?0.f:ChargeTime(Tier),K=U->ToastAge-Up,Out=FMath::Clamp((ULitUI::ToastStay-U->ToastAge)/.32f,0.f,1.f);
+  const FVector2D At(G.GetLocalSize().X-44-ToastW+(Still?0:(1-Out)*60),U->Screen==ULitUI::Main?150:300),Core=At+FVector2D(66,ToastH*.5);
+  if(K<0){
+   const float V=FMath::Clamp(U->ToastAge/Up,0.f,1.f),E=V*V;const double Glow=70+230*E;Box(O,L,G,B.Glow,Core-FVector2D(Glow,Glow)*.5,FVector2D(Glow,Glow),Fade(C,(.15f+.85f*E)*A));
+   for(int32 i=0;i<26+8*Tier;i++){FRandomStream R(i*131+7);const float Way=R.FRandRange(0.f,2*PI),Go=float(FMath::Frac(V*R.FRandRange(1.1f,1.9f)+R.FRand())),Far=(1-Go*Go)*(150+70*Tier);
+    Shard_(G,O,L+1,Core+FVector2D(FMath::Cos(Way),FMath::Sin(Way))*Far,8+34*Go,2.2,Way,Fade(Hot,Go*(.3f+.7f*V)*A));}
+   for(int32 r=0;r<2;r++){const float Q=FMath::Clamp(V*1.35f-.35f*r,0.f,1.f);Circle(G,O,L+1,Core,170+40*Tier-(130+40*Tier)*Q*Q,1.5f+2.5f*Q,Fade(Hot,Q*.8f*A));}
+   const double Dot=8+40*E;Box(O,L+2,G,B.Round,Core-FVector2D(Dot,Dot)*.5,FVector2D(Dot,Dot),Fade(FLinearColor::White,V*A));return;
+  }
+  A*=Out*(Still?FMath::Clamp(K/.42f,0.f,1.f):1.f);const float Open=Still?1.f:1-FMath::Pow(1-FMath::Clamp(K/.3f,0.f,1.f),4.f),Blast=Still?0.f:FMath::Exp(-K*7),Words_=Still?1.f:FMath::Clamp((K-.14f)/.18f,0.f,1.f);const FVector2D S(FMath::Lerp(132.,ToastW,double(Open)),ToastH);
+  Box(O,L,G,B.Glow,At-FVector2D(46,46)-FVector2D(90,90)*Blast,S+FVector2D(92,92)+FVector2D(180,180)*Blast,Fade(C,FMath::Min(1.f,.2f+1.2f*Blast)*A));
+  Box(O,L+1,G,B.Plate,At,S,Fade(FLinearColor(.0055f,.0048f,.0042f),.94f*A));Box(O,L+2,G,B.FadeLeft,At+FVector2D(3,3),FVector2D(S.X*.75,S.Y-6),Fade(C,(.17f+.6f*Blast)*A));Box(O,L+2,G,B.Frame,At,S,Fade(Mix(C,FLinearColor::White,Blast),(.42f+.58f*Blast)*A));Box(O,L+2,G,B.White,At+FVector2D(0,5),FVector2D(4,S.Y-10),Fade(C,A));
+  if(!Still){
+   // Rays turn slowly behind the emblem of the rarer ones.
+   if(Tier>0)for(int32 i=0;i<12;i++){const float Way=i*PI/6+K*.35f;const double Long=34+10*Tier+6*FMath::Sin(K*2.4+i*2.1);Shard_(G,O,L+2,Core+FVector2D(FMath::Cos(Way),FMath::Sin(Way))*(40+Long*.5),Long,3,Way,Fade(C,(.10f+.05f*Tier+.5f*Blast)*A));}
+   for(int32 r=0;r<1+(Tier+1)/2;r++){const float Q=(K-.09f*r)/(.5f+.06f*Tier);if(Q>0&&Q<1){const float E=1-FMath::Cube(1-Q);Circle(G,O,L+3,Core,44+(230+80*Tier)*E,FMath::Max(1.f,9*(1-Q)),Fade(r?C:Hot,FMath::Square(1-Q)*A));}}
+   for(int32 i=0;i<22+14*Tier;i++){FRandomStream R(i*77+U->Toast*13);const float Way=R.FRandRange(0.f,2*PI),Speed=R.FRandRange(150.f,640.f+120*Tier),Life=R.FRandRange(.35f,1.f);if(K>Life)continue;const float Slow=(1-FMath::Exp(-3.2f*K))/3.2f;
+    const FVector2D V(FMath::Cos(Way)*Speed*FMath::Exp(-3.2f*K),FMath::Sin(Way)*Speed*FMath::Exp(-3.2f*K)+420*K);Shard_(G,O,L+3,Core+FVector2D(FMath::Cos(Way),FMath::Sin(Way))*Speed*Slow+FVector2D(0,210*K*K),5+V.Size()*.045,2.4,float(FMath::Atan2(V.Y,V.X)),Fade(i%3?C:Hot,(1-FMath::Square(K/Life))*A));}
+   const float Sweep=(K-.34f)/.5f;if(Sweep>0&&Sweep<1){const double X=Sweep*(S.X-90);Box(O,L+3,G,B.FadeRight,At+FVector2D(X,3),FVector2D(60,S.Y-6),Fade(Hot,.34f*FMath::Sin(Sweep*PI)*A));Box(O,L+3,G,B.FadeLeft,At+FVector2D(X+60,3),FVector2D(26,S.Y-6),Fade(Hot,.34f*FMath::Sin(Sweep*PI)*A));}
+  }
+  // The emblem is slammed down, overshoots a little and settles.
+  const float Down=FMath::Clamp(K/.2f,0.f,1.f),Pop=Still?1.f:1+1.5f*FMath::Square(1-Down)-.13f*FMath::Sin(FMath::Clamp((K-.17f)/.22f,0.f,1.f)*PI);const double E=96*Pop;Emblem(G,O,L+3,Core-FVector2D(E,E)*.5,E,U->Toast,true,A,Still?-1:(K-.4f)/.6f);
+  if(Blast>.02f){Box(O,L+4,G,B.White,At,S,Fade(FLinearColor::White,.75f*FMath::Exp(-K*13)*A));const double R=170+260*Blast;Box(O,L+4,G,B.Round,Core-FVector2D(R,R)*.5,FVector2D(R,R),Fade(Hot,.8f*FMath::Exp(-K*11)*A));}
+  if(Words_<=0)return;A*=Words_;const double X=126+(Still?0:26*FMath::Square(1-Words_));const auto Small=Font(EFace::Bold,15,90);
+  Write(O,L+3,G,FString(TEXT("ACHIEVEMENT   /   "))+TierName(F.Tier),Small,At+FVector2D(X,13),Fade(C,A));
+  // The points count up.
+  const int32 Full=FeatPoints(F.Tier);const FString Worth=FString::Printf(TEXT("+%d"),Still?Full:FMath::RoundToInt(Full*FMath::Clamp((K-.2f)/.5f,0.f,1.f)));const auto W=Font(EFace::Head,24);Write(O,L+3,G,Worth,W,At+FVector2D(ToastW-18-Measure(Worth,W).X,8),Fade(C,A));
+  Fit(G,O,L+3,F.Name,Font(EFace::Head,34,20),At+FVector2D(X,29),ToastW-X-18,Fade(FLinearColor::White,A));
+  Para(G,O,L+3,F.Line,17,At+FVector2D(X,70),ToastW-X-16,3,Fade(Soft(),A));});
 }
-// Two or three struck notes over a soft low knock. Better tiers climb higher.
-void Chime(AActor* Near,int32 Tier){
- if(!Near||!FApp::CanEverRenderAudio())return;const int32 Rate=32000,Count=Rate*19/10;Tier=FMath::Clamp(Tier,0,3);static TArray<int16> Made[4];auto& PCM=Made[Tier];
- if(PCM.IsEmpty()){
-  static const float Notes[]={293.66f,440.f,587.33f,698.46f,880.f};TArray<float> Mix_;Mix_.SetNumZeroed(Count);float Peak=.01f;const int32 Struck=2+(Tier>0)+(Tier>2);
-  for(int32 i=0;i<Count;i++){const float T_=float(i)/Rate;float V=.55f*FMath::Sin(2*PI*(62+38*FMath::Exp(-T_*26))*T_)*FMath::Exp(-T_*9);
-   for(int32 n=0;n<Struck;n++){const float At=T_-.105f*n;if(At<0)continue;const float F=Notes[FMath::Min(4,n+(Tier>1))],In=FMath::Min(1.f,At*220),Low=n==Struck-1?2.3f:3.6f;
-    V+=.34f*In*(FMath::Sin(2*PI*F*At)*FMath::Exp(-At*Low)+.5f*FMath::Sin(2*PI*F*1.0035f*At)*FMath::Exp(-At*Low*1.1f)+.24f*FMath::Sin(2*PI*F*2.756f*At)*FMath::Exp(-At*8)+.10f*FMath::Sin(2*PI*F*5.404f*At)*FMath::Exp(-At*17));}
-   Mix_[i]=V*FMath::Min(1.f,(1.9f-T_)*6);Peak=FMath::Max(Peak,FMath::Abs(Mix_[i]));}
-  PCM.SetNumUninitialized(Count);for(int32 i=0;i<Count;i++)PCM[i]=int16(Mix_[i]/Peak*.72f*32767);
- }
- auto Wave=NewObject<USoundWaveProcedural>(Near);Wave->SetSampleRate(Rate);Wave->NumChannels=1;Wave->Duration=float(Count)/Rate;Wave->bLooping=false;Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*sizeof(int16));
- const TWeakObjectPtr<UAudioComponent> Voice=UGameplayStatics::SpawnSound2D(Near,Wave,.42f);if(!Voice.IsValid())return;
- // A made-up wave plays silence for ever once it runs dry, so it is stopped.
- FTimerHandle Handle;Near->GetWorldTimerManager().SetTimer(Handle,FTimerDelegate::CreateLambda([Voice]{if(auto V=Voice.Get())V->Stop();}),Wave->Duration+.1f,false);
-}
+// It charges, lands and rings out; better tiers charge longer and land harder. Made by Pipeline/Guns/stings.py.
+void Chime(AActor* Near,int32 Tier){if(auto F=Near?AGunFX::Get(Near):nullptr)F->Cue(FString::Printf(TEXT("Feat%d"),FMath::Clamp(Tier,0,3)),.95f);}
 // The challenges still open, for the tablet. Broken ones sink to the end.
 static void DrawRuns(const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
  auto Runs=FeatRuns(Me());Runs.RemoveAll([](const FFeatRun& R){return !Feats().IsValidIndex(R.Feat);});Runs.StableSort([](const FFeatRun& X,const FFeatRun& Y){return !X.Broken&&Y.Broken;});const double W=G.GetLocalSize().X;const auto F=Font(EFace::Bold,19,10),N=Font(EFace::Body,18);

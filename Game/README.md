@@ -244,3 +244,21 @@ Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards and that the pla
 The body other players see is one of four survivors in /Game/Night/Survivors, chosen on the SURVIVOR page. Source/StayLit/Survivor.inl moves it: the legs follow the way the player moves, the chest and gun follow the way they look, and both hands are placed on the gun. Pipeline/Soldiers holds the scripts. soldiers.py runs in Blender and makes the game model and its textures from a dressed Grab3D model, clips.py adds the walk, run and still poses to Content/Ward/Mocap.bin, and import.py brings everything into Unreal.
 
 To see every pose on any map, run the packaged game with `-Arena=4 -LitTest -Vista -SurvivorStudy -Side=40`. It saves a picture of each one and closes. `-Look=0` to `-Look=3` picks a survivor for a test run.
+
+## Feel v0.27.0
+
+Red dot: reflex() in Pipeline/Guns/viewmodels.py builds the sight on the old scope and lens bones; DOT there must match Aim.Z of tool 5 in ArmSet (Arsenal.inl). STAYLIT_MESHES_ONLY=1 makes arsenal.py import only the meshes in its folder.
+
+Rewards: Pipeline/Guns/stings.py makes Feat0-3, Streak1-5, Pocket, Wreck and Hinge from scratch (numpy; Blender's Python has it). ChargeTime() in FeatScreens.inl must match the rise at the start of each Feat sound.
+
+View: ARunner::ViewFov() turns the setting into the camera's angle for hip and aim. The gun is scaled by the same amount, so it keeps its size on the screen. LightHands() looks at the lamps near the player five times a second and sets the two lights that only touch the gun; -GunGlow= sets the most they give.
+
+Bullets: colliders built while FMapBuilder::Seethrough is on carry the tag Thin, and Use_Implementation traces on through them. It costs no penetration and leaves no mark. Server and players need the same build.
+
+Knock.inl moves what is shot, for show only and separately on each machine. LooseKind() in Ward.cpp lists the props that can be knocked away; a model named <something>_door becomes a hinged door. The wrecked tablet (P_tablet) is thrown by AField::Fling().
+
+Tablet: ARunner::FetchTablet() lowers the gun and moves the left arm with a poseable copy of the first-person mesh, also while the match is paused; ULitUI::Wait holds the tablet back until then.
+
+## Starting pistols v0.27.0
+
+Pipeline/Guns/sidearms.py fits the models of Marksman, Snap and Night watch (slots 21 to 23) to the hands and motions of slot 2, and paints out the marks. ARunner::GunLook() says which model is in hand. quiet-shot.py makes the silenced shot.

@@ -50,7 +50,8 @@ public:
  float Age=0;              // seconds on this screen
  // Done with the tablet: seconds since it was put away, or -1. It is punched, breaks, and is thrown.
  float Toss=-1;
- static constexpr float Smash=.3f,Free=.98f,TossEnd=1.3f; // the fist lands; the gun is back; all gone
+ static constexpr float Smash=.46f,LetGo=.86f,Free=1.02f,TossEnd=1.3f; // the fist lands; it leaves the hand; the gun is back; all gone
+ float Wait=0;double Drew=0; // how long the hand is on its way to the pocket, and when it went there
  bool Handful() const {return Toss>=0&&Toss<Free;}
  double Entered=0;
  FString NewVersion;       // set only when a newer release exists
@@ -60,7 +61,7 @@ public:
  TWeakPtr<SLitHot> Focus() const {return Hot;}
  // A page with a scrolling list moves the highlight itself. False leaves it to the usual search.
  TFunction<bool(const TSharedPtr<SLitHot>&,int32,int32,TSharedPtr<SLitHot>&)> Route;
- static constexpr float ToastStay=5.2f;
+ static constexpr float ToastStay=5.9f;
  int32 Toast=-1;float ToastAge=0; // the achievement being announced
  TArray<int32> Earned;     // this match, oldest first
 private:

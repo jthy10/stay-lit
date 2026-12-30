@@ -16,6 +16,8 @@
   if(Blind||Baking()||Far(F.TransformPosition(P)))return;check(!Into);
   auto& S=Props.FindOrAdd(Name);S.At.Add(FTransform((FRotator(0,Yaw,0).Quaternion()*Lean.Quaternion()),P,FVector(Scale))*F);S.Tint.Add(FLinearColor(T));
  }
+ // The hose cabinet with its door as a part of its own, left ajar, which swings when it is shot.
+ void HoseBox(FVector P,float Yaw,FColor C){Model(TEXT("fire_hose"),P,Yaw,1,C);FTurn T(*this,P,Yaw);Model(TEXT("fire_hose_door"),FVector(-37,10.5f,0),0,1,C);}
  // A model with a collider of its own size. Tight < 1 leaves out handles and feet.
  void Prop(const TCHAR* Name,FVector P,float Yaw=0,float Scale=1,FColor T=FColor::White,const TCHAR* Surface=TEXT("Metal"),float Tight=.94f){
   const FVector S=PropSize(Name)*Scale;Model(Name,P,Yaw,Scale,T);Solid(P+FVector(0,0,S.Z*.5),FVector(FMath::Max(12.,S.X*Tight),FMath::Max(12.,S.Y*Tight),S.Z),Yaw,Surface);
@@ -282,13 +284,20 @@
   auto Look=[&](UMaterialInterface* M,bool Out)->UMaterialInterface*{if(!M)return M;auto& D=Looks.FindOrAdd(M->GetPathName()+(Out?TEXT("^"):TEXT("_")));if(!D){D=UMaterialInstanceDynamic::Create(M,Field);D->SetScalarParameterValue(TEXT("Snow"),Out?SnowOn:0);D->SetScalarParameterValue(TEXT("Soot"),SootOn*(Out?1.f:.6f));D->SetScalarParameterValue(TEXT("Wet"),Out?WetOn:0);D->SetScalarParameterValue(TEXT("Dirt"),Grubby);D->SetScalarParameterValue(TEXT("Rust"),Rusted);}return D;};
   for(auto& Pair:Props){
    const FString Path=FString::Printf(TEXT("/Game/Night/Props/P_%s.P_%s"),*Pair.Key,*Pair.Key);auto Mesh=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);if(!Mesh){UE_LOG(LogTemp,Error,TEXT("PROP missing %s"),*Pair.Key);continue;}
-   const FVector S=PropSize(*Pair.Key);const double Big=S.GetMax();UInstancedStaticMeshComponent* Sets[2]={};
+   const FVector S=PropSize(*Pair.Key);const double Big=S.GetMax();const int32 Moves=LooseKind(Pair.Key);
+   if(Pair.Key.EndsWith(TEXT("_door"))){
+    for(int i=0;i<Pair.Value.At.Num();i++){
+     AField::FSwing D;D.Hinge=Pair.Value.At[i]*Root->GetComponentTransform();D.Size=S;const FVector At=D.Hinge.GetLocation();D.Angle=.28f+.5f*FMath::Frac(float(FMath::Abs(At.X)*.013+FMath::Abs(At.Y)*.031));
+     auto C=SingleProp(Field,Mesh,Pair.Value.Tint[i],[&](int32 k){return Look(Mesh->GetMaterial(k),false);});C->SetCullDistances(3500,4200);C->SetWorldTransform(FTransform(FQuat(FVector::UpVector,D.Angle))*D.Hinge);D.Door=C;Field->Swings.Add(D);Count++;}
+    continue;
+   }UInstancedStaticMeshComponent* Sets[2]={};
    for(int i=0;i<Pair.Value.At.Num();i++){
     const FTransform& T=Pair.Value.At[i];FHitResult H;const FVector Top=T.TransformPosition(FVector(0,0,S.Z))+FVector(0,0,14);
     const int Out=Top.Z>-120&&!World->LineTraceSingleByObjectType(H,Top,Top+FVector(0,0,1500),Fixed);auto& C=Sets[Out];
     if(!C){C=NewObject<UInstancedStaticMeshComponent>(Field);C->SetupAttachment(Root);C->SetMobility(EComponentMobility::Movable);C->SetStaticMesh(Mesh);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->NumCustomDataFloats=3;C->ShadowCacheInvalidationBehavior=EShadowCacheInvalidationBehavior::Static;C->bAffectDistanceFieldLighting=false;
      for(int k=0;k<Mesh->GetStaticMaterials().Num();k++)C->SetMaterial(k,Look(Mesh->GetMaterial(k),Out!=0));if(Big<340){const int32 Far=Big<60?2600:Big<130?4200:6800;C->SetCullDistances(int32(Far*.85f),Far);}C->RegisterComponent();Kinds++;}
     const int32 Id=C->AddInstance(T);const FLinearColor& K=Pair.Value.Tint[i];const float Data[3]={K.R,K.G,K.B};C->SetCustomData(Id,MakeArrayView(Data,3),false);Count++;
+    if(Moves>=0){const FTransform W=T*Root->GetComponentTransform();AField::FLoose L;L.Set=C;L.Id=Id;L.Scale=float(W.GetScale3D().X);L.Size=S*L.Scale;L.Mid=FVector(0,0,S.Z*.5)*L.Scale;L.Q=W.GetRotation();L.P=W.GetLocation()+L.Q.RotateVector(L.Mid);L.Tint=K;L.Kind=uint8(Moves);Field->Loose.Add(L);}
    }
    for(auto C:Sets)if(C)C->MarkRenderStateDirty();
   }

@@ -71,6 +71,7 @@
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "Kismet/GameplayStatics.h"
@@ -481,6 +482,17 @@ static USoundBase* MapSound(const FString& Name);
 static const TCHAR* MapHas(const TCHAR* Name,const TCHAR* Else);
 #include "Baked.inl"
 #include "PropTable.inl"
+// Small things a shot can send flying: 0 metal, 2 soft or wooden, 3 an extinguisher. -1 stays where it is.
+static int32 LooseKind(const FString& Name){
+ static const TMap<FString,int32> Kinds={{TEXT("medkit"),0},{TEXT("extinguisher"),3},{TEXT("toolbox"),0},{TEXT("jerrycan"),0},{TEXT("jerrycan_red"),0},{TEXT("gas_small"),0},{TEXT("boombox"),0},{TEXT("candlestick"),0},{TEXT("pot"),0},{TEXT("suitcase"),2},{TEXT("suitcase_b"),2},{TEXT("crate_milk"),2},{TEXT("stool"),2},{TEXT("wetfloor"),2},{TEXT("tyre"),2},{TEXT("ammo_tin"),0},{TEXT("carton"),2}};
+ const auto K=Kinds.Find(Name);return K?*K:-1;
+}
+// One copy of a model that can move by itself, with the same paint and tint as the instanced ones.
+static UInstancedStaticMeshComponent* SingleProp(AActor* Owner,UStaticMesh* Mesh,const FLinearColor& Tint,TFunctionRef<UMaterialInterface*(int32)> Paint){
+ auto C=NewObject<UInstancedStaticMeshComponent>(Owner);C->SetupAttachment(Owner->GetRootComponent());C->SetUsingAbsoluteLocation(true);C->SetUsingAbsoluteRotation(true);C->SetUsingAbsoluteScale(true);C->SetMobility(EComponentMobility::Movable);C->SetStaticMesh(Mesh);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->NumCustomDataFloats=3;C->bAffectDistanceFieldLighting=false;
+ for(int32 k=0;k<Mesh->GetStaticMaterials().Num();k++)if(auto M=Paint(k))C->SetMaterial(k,M);
+ C->RegisterComponent();C->AddInstance(FTransform::Identity);const float Data[3]={Tint.R,Tint.G,Tint.B};C->SetCustomData(0,MakeArrayView(Data,3),true);return C;
+}
 #include "MapKit.inl"
 #include "BlackridgeTown.inl"
 #include "PinewoodCamp.inl"
@@ -684,6 +696,7 @@ void AField::CheckRoutes(){
 static void ClearDrops(AField* S);static void UpgradeLook(AGunFX* F,const FVector& Origin,uint8 Weapon,const TArray<FShotMark>& Marks); // Upgrades.inl
 #include "Hazards.inl"
 #include "Director.inl"
+#include "Knock.inl"
 #include "MiniMap.inl"
 #include "Feats.inl"
 #include "BossWave.inl"
@@ -695,7 +708,7 @@ void AField::Next(){
  Extra=0;DropsLeft=FMath::RandRange(3,4);BossDue=BossWave(Wave);BossIn=5;BossTries=ChiefHealth=0;HordeRemaining=HordeTarget();FeatWave(this,true);
 }
 void AField::Tick(float D){
- Super::Tick(D);
+ Super::Tick(D);if(!Hosting())StepLoose(D);
  if(Hosting()){
   Report(D);
   if(!Joined){for(TActorIterator<ARunner> R(GetWorld());R;++R)Joined=true;if(!Joined)return;} // the night waits for its first survivor
@@ -1221,6 +1234,8 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
   FVector RayEnd=j?Start+FMath::VRandCone(Direction,.052f)*6000:End;
   for(int32 Layer=0;Layer<(Core?6:Reach[Tool]);Layer++){
   bool Found=GetWorld()->LineTraceSingleByChannel(H,Start,RayEnd,ECC_Visibility,Through);
+  // Railings, fences and bars are mostly air: a bullet goes on through and loses nothing.
+  for(int32 k=0;k<16&&Found&&Ranged&&H.GetComponent()&&H.GetComponent()->ComponentHasTag(TEXT("Thin"));k++){Through.AddIgnoredComponent(H.GetComponent());Found=GetWorld()->LineTraceSingleByChannel(H,Start,RayEnd,ECC_Visibility,Through);}
   FShotMark& Seen=Marks.AddDefaulted_GetRef();Seen.Point=Found?H.ImpactPoint:RayEnd;Seen.Normal=Found?H.ImpactNormal:FVector::UpVector;Seen.Surface=uint8(Found?SurfaceOf(H):ESurface::None);
   if(!Found)break;
   if(auto Ally=Cast<ARunner>(H.GetActor())){Seen.Surface=uint8(ESurface::Flesh);if(S->FriendlyFire&&Ally!=this&&Ally->Life>0&&Ally->Immunity<=0&&(Ranged||Tool==0)){int Damage[]={20,0,12,6,14,12};Ally->Hurt(Damage[Tool],GetActorLocation());Nicked=true;}break;}
@@ -1351,6 +1366,8 @@ void ARunner::ApplyPresentation(){
  PP.DepthOfFieldFocalDistance=PostEffects&2?600.f:0.f;
  PP.bOverride_DepthOfFieldFstop=true;
  PP.DepthOfFieldFstop=5.6f;
+ // Only what is far away goes soft. The gun is a hand's width from the lens and would turn to fog.
+ PresentationCVar(TEXT("r.DOF.Kernel.MaxForegroundRadius"),0.f);
  PP.bOverride_MotionBlurAmount=true;
  // Per-pixel velocity, camera and objects alike, as from a 180 degree shutter at 30 frames.
  // The blur length follows real time, so it looks the same at any frame rate.
@@ -1381,13 +1398,80 @@ void ARunner::ApplyPresentation(){
  LensWarp=Lens&&LensMaterial?.24f:0;
  if(LensMaterial){
   LensMaterial->SetScalarParameterValue(TEXT("Lens"),LensWarp);
-  LensMaterial->SetScalarParameterValue(TEXT("Fringe"),Lens?.0042f:0);
+  LensMaterial->SetScalarParameterValue(TEXT("Fringe"),Lens?.0009f:0);
   LensMaterial->SetScalarParameterValue(TEXT("Shade"),Lens?.62f:0);
   LensMaterial->SetScalarParameterValue(TEXT("Sharp"),Lens?.55f:0);
   LensMaterial->SetScalarParameterValue(TEXT("Noise"),PostEffects&16?.052f:0);
  }
  LightPoll=0;
  UE_LOG(LogTemp,Display,TEXT("BLACKWOOD graphics preset %d, internal screen percentage %.0f, hardware ray tracing %d"),GraphicsPreset,IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat(),IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->GetInt());
+}
+float ARunner::ViewFov(float Raised) const{
+ // Aiming magnifies by the same amount whatever the setting, so a wide view stays wide down the sights.
+ const float Hip=FMath::Tan(FMath::DegreesToRadians(Lit::Prefs().Fov*.5f))*(LensWarp>0?1.f:.809f);
+ return 2*FMath::RadiansToDegrees(FMath::Atan(Hip*FMath::Lerp(1.f,.5676f,Raised)));
+}
+void ARunner::LightHands(float D){
+ if(HandGlow.Num()<2||!HandGlow[0]||!HandGlow[1])return;const auto S=GetWorld()->GetGameState<AField>();if(!S)return;
+ if((HandPoll-=D)<=0){
+  HandPoll=.2f;const FVector At=Eye->GetComponentLocation()+Eye->GetForwardVector()*30-FVector(0,0,12);
+  if(--HandSurvey<=0){
+   HandSurvey=6;NearLamps.Reset();TInlineComponentArray<UPointLightComponent*> All(S);
+   for(auto L:All)if(FVector::DistSquared(L->GetComponentLocation(),At)<FMath::Square(FMath::Min(double(L->AttenuationRadius)+300,3600.)))NearLamps.Add(L);
+  }
+  // What each lamp sends here, in the units of the light on the gun.
+  struct FGot {float E;UPointLightComponent* L;};TArray<FGot,TInlineAllocator<32>> Got;const float Unit=HandGlow[0]->ComputeLightBrightness()/FMath::Max(.01f,HandGlow[0]->Intensity);
+  for(auto& W:NearLamps)if(auto L=W.Get())if(L->IsVisible()&&L->Intensity>0&&!L->ComponentHasTag(TEXT("Hand"))){
+   const FVector Way=At-L->GetComponentLocation();const double Far=Way.Size(),Edge=1-FMath::Pow(Far/FMath::Max(1.f,L->AttenuationRadius),4.);if(Edge<=0)continue;
+   if(const auto Cone=Cast<USpotLightComponent>(L))if(FVector::DotProduct(Way.GetSafeNormal(),L->GetForwardVector())<FMath::Cos(FMath::DegreesToRadians(Cone->OuterConeAngle)))continue;
+   Got.Add({float(L->ComputeLightBrightness()/Unit*Edge*Edge/FMath::Max(Far*Far,6400.)),L});}
+  Got.Sort([](const FGot& A,const FGot& B){return A.E>B.E;});
+  float Sum=0;FLinearColor Hue(0,0,0);
+  for(int32 i=0;i<FMath::Min(6,Got.Num());i++){
+   const FVector To=Got[i].L->GetComponentLocation();const float Seen=GetWorld()->LineTraceTestByObjectType(At,To+(At-To).GetSafeNormal()*30,FCollisionObjectQueryParams(ECC_WorldStatic))?.1f:1.f;
+   const float E=Got[i].E*Seen;Sum+=E;Hue+=Got[i].L->GetLightColor()*E;}
+  // Enough to make out the gun in the dark, then up with the room. A lit flashlight throws a little back.
+  const float Room=Sum*3969*.55f,Dark=46+(Lamp->IsVisible()?18.f:0.f);HandWant=FMath::Min(HandMost,Dark+Room);
+  const FLinearColor Night_(.62f,.72f,1.f);const float Most=FMath::Max3(Hue.R,Hue.G,Hue.B);HandAim=FMath::Lerp(Night_,Most>0?Hue/Most:Night_,.8f*Room/(Room+Dark));
+  if(HandNow<=0){HandNow=HandWant;HandHue=HandAim;}
+ }
+ const float K=1-FMath::Exp(-5*D);HandNow+=(HandWant-HandNow)*K;HandHue=FMath::Lerp(HandHue,HandAim,K);
+ HandGlow[0]->SetIntensity(HandNow);HandGlow[1]->SetIntensity(HandNow*.4f);HandGlow[0]->SetLightColor(HandHue);HandGlow[1]->SetLightColor(FMath::Lerp(HandHue,FLinearColor(1,.72f,.45f),.35f));
+ if(WeaponFill)WeaponFill->SetIntensity(FMath::Clamp(HandNow*.6f,40.f,170.f));
+}
+// He holds the gun, lets go of it with one hand, and that hand goes for the pocket as the gun sinks away.
+// The match may be paused, so nothing here waits for the world's own clock.
+void ARunner::FetchTablet(float D){
+ const auto Part_=[](float X,float A,float B){X=FMath::Clamp((X-A)/(B-A),0.f,1.f);return X*X*(3-2*X);};
+ if(Fetch==0){
+  FetchAt=View->GetRelativeTransform();FetchArm.Reset();
+  if(Arms&&Arms->GetSkeletalMeshAsset()){
+   Ghost=NewObject<UPoseableMeshComponent>(this);Ghost->SetupAttachment(View);Ghost->SetRelativeTransform(Arms->GetRelativeTransform());Ghost->SetSkinnedAssetAndUpdate(Arms->GetSkeletalMeshAsset());Ghost->SetCollisionEnabled(ECollisionEnabled::NoCollision);Ghost->SetBoundsScale(4);Ghost->SetCastShadow(Arms->CastShadow);Ghost->SetLightingChannels(true,true,false);
+   for(int32 i=0;i<Arms->GetNumMaterials();i++)Ghost->SetMaterial(i,Arms->GetMaterial(i));
+   Ghost->RegisterComponent();Ghost->CopyPoseFromSkeletalComponent(Arms);
+   if(Tool==3)Ghost->SetBoneScaleByName(TEXT("slug"),FVector(.001),EBoneSpaces::ComponentSpace);if(StockAway)Ghost->SetBoneScaleByName(TEXT("stock"),FVector(.001),EBoneSpaces::ComponentSpace);
+   Ghost->RefreshBoneTransforms();
+   // The skeleton is flat, so the arm is every bone on the left hand's side.
+   FVector Left=FVector::ZeroVector,Right=FVector::ZeroVector;TArray<FName> Names;Ghost->GetBoneNames(Names);
+   for(FName N:Names){const FString T=N.ToString();if(T.StartsWith(TEXT("L_wrist")))Left=Ghost->GetBoneLocationByName(N,EBoneSpaces::ComponentSpace);if(T.StartsWith(TEXT("R_wrist")))Right=Ghost->GetBoneLocationByName(N,EBoneSpaces::ComponentSpace);}
+   for(FName N:Names){const FString T=N.ToString();const FTransform At=Ghost->GetBoneTransformByName(N,EBoneSpaces::ComponentSpace);if(T.StartsWith(TEXT("L_"))||(T.StartsWith(TEXT("Joint"))&&FVector::DistSquared(At.GetLocation(),Left)<FVector::DistSquared(At.GetLocation(),Right)))FetchArm.Add({N,At});}
+   Arms->SetVisibility(false);
+  }
+ }
+ const float Was=Fetch;Fetch+=FMath::Clamp(D,.0001f,.05f);
+ if(Was<.1f&&Fetch>=.1f)if(auto F=AGunFX::Get(this))F->Cue(TEXT("Pocket"),1.1f);
+ if(Fetch>=.62f){if(View->GetVisibleFlag())View->SetVisibility(false,true);if(Ghost){Ghost->DestroyComponent();Ghost=nullptr;}return;}
+ const float Give=Part_(Fetch,0,.2f),Sink=Part_(Fetch,.2f,.62f);
+ View->SetRelativeLocation(FetchAt.GetLocation()+FVector(-1.2f*Give-3*Sink,1.1f*Give+2.5f*Sink,-.9f*Give-19*Sink));
+ View->SetRelativeRotation(FetchAt.GetRotation()*FRotator(-3*Give-20*Sink,3*Give-6*Sink,9*Give+8*Sink).Quaternion());
+ if(Ghost){
+  const FVector Move=FVector(1,-3,2.4f)*Part_(Fetch,.02f,.15f)+FVector(-36,-9,-44)*Part_(Fetch,.13f,.48f);
+  for(auto& B:FetchArm){FTransform T=B.Value;T.AddToTranslation(Move);Ghost->SetBoneTransformByName(B.Key,T,EBoneSpaces::ComponentSpace);}
+  Ghost->RefreshBoneTransforms();
+ }
+}
+void ARunner::FetchEnd(){
+ Fetch=-1;if(Ghost){Ghost->DestroyComponent();Ghost=nullptr;}if(Arms)Arms->SetVisibility(View->GetVisibleFlag());
 }
 void ARunner::Tick(float Dt){
  Super::Tick(Dt);ShowHeat(Dt);CareerStep(Dt);if(Shaken>0){Shaken-=Dt;ApplyGait(GaitMode);if(Shaken>0)GetCharacterMovement()->MaxWalkSpeed*=.55f;}
@@ -1430,8 +1514,9 @@ void ARunner::Tick(float Dt){
   BlackwoodPresentation=true;
   if(WeaponFill){WeaponFill->SetIntensity(170);WeaponFill->SetSourceRadius(34);}
   // Two soft lights that only touch what is in your hands, so the gun and gloves read at night and the street stays dark.
-  float Glow=420;FParse::Value(FCommandLine::Get(),TEXT("GunGlow="),Glow);
-  const auto Only=[&](FVector At,FColor Tint,float Power){auto L=Bulb(Eye,At,Tint,220,Power);L->SetLightingChannels(false,true,false);L->SetSourceRadius(9);L->SetVolumetricScatteringIntensity(0);L->SetIndirectLightingIntensity(0);};
+  // How bright they are follows the lamps nearby (LightHands); this is the most they ever give.
+  float Glow=420;FParse::Value(FCommandLine::Get(),TEXT("GunGlow="),Glow);HandMost=Glow;HandGlow.Reset();
+  const auto Only=[&](FVector At,FColor Tint,float Power){auto L=Bulb(Eye,At,Tint,220,Power);L->SetLightingChannels(false,true,false);L->SetSourceRadius(9);L->SetVolumetricScatteringIntensity(0);L->SetIndirectLightingIntensity(0);HandGlow.Add(L);};
   Only(FVector(-6,-34,34),FColor(206,220,255),Glow);Only(FVector(52,44,22),FColor(255,214,170),Glow*.4f);
   // Weapon-mounted light, already on when the night starts.
   Lamp->SetIntensity(15000);
@@ -1461,6 +1546,7 @@ void ARunner::Tick(float Dt){
   }
  }
  if(BlackwoodPresentation&&(LightPoll-=Dt)<=0){LightPoll=1.5f;ShadowLights();}
+ if(BlackwoodPresentation)LightHands(Dt);
  if(BlackwoodPresentation&&(AcousticPoll-=Dt)<=0){
   AcousticPoll=.24f;
   const int32 NextRoom=HearRoom();
@@ -1487,10 +1573,19 @@ void ARunner::Tick(float Dt){
  if(UI&&UI->Toss>=0)if(auto F=AGunFX::Get(this)){
   const float Now_=UI->Toss,Was=Now_-FMath::Min(Dt,.05f);
   if(Now_>=ULitUI::Smash&&Was<ULitUI::Smash){F->Cue(TEXT("HitGlass0"),1.3f,.92f);F->Cue(TEXT("HitMetal0"),.7f,.7f);Trauma=FMath::Min(1.f,Trauma+.3f);}
-  if(Now_>=1.2f&&Was<1.2f){F->Cue(TEXT("HitMetal1"),.4f,.6f);F->Cue(TEXT("CaseWood0"),.4f,.6f);}
+  if(Now_>=ULitUI::LetGo&&Was<ULitUI::LetGo&&S->District>=0){ // from here on the wreck is a real thing in the street
+   const FVector From=Eye->GetComponentLocation(),Out=Eye->GetForwardVector(),Side=Eye->GetRightVector(),Up=Eye->GetUpVector();FVector At=From+Out*62-Side*5+Up*3;
+   FHitResult H;if(GetWorld()->LineTraceSingleByObjectType(H,From,At+Out*14,FCollisionObjectQueryParams(ECC_WorldStatic)))At=From+Out*FMath::Max(8.f,H.Distance-16);
+   S->Fling(At,FQuat(Out,-.9f)*FRotationMatrix::MakeFromZX(-Out,Side).ToQuat(),Out*600-Side*110+FVector(0,0,190)+GetVelocity());F->Cue(TEXT("Draw"),.6f,1.3f);
+  }
  }
  // Both hands are on the tablet.
- if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12)&&View->GetVisibleFlag())View->SetVisibility(false,true);
+ if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12)){
+  if(Fetch<0)Fetch=Lit::Calm()||!View->GetVisibleFlag()?9.f:0.f;
+  if(Fetch<9)FetchTablet(Dt);else if(View->GetVisibleFlag())View->SetVisibility(false,true);
+  // The setting shows at once, behind the tablet, and the sights come down.
+  Zoom=FMath::FInterpTo(Zoom,0,Dt,9);Eye->SetFieldOfView(ViewFov(Zoom));if(GetWorld()->IsPaused()&&PC->PlayerCameraManager)PC->PlayerCameraManager->UpdateCamera(Dt);
+ }else if(Fetch>=0)FetchEnd();
  FeatStep(Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);if(FParse::Param(FCommandLine::Get(),TEXT("UpgradeTest"))&&HasAuthority()&&S->District>=0&&!Frozen&&GetWorld()->GetTimeSeconds()>3)UpgradeTest(this,S,Dt);if(FParse::Param(FCommandLine::Get(),TEXT("TestNew"))&&IsLocallyControlled()&&S->District>=0)CoopTest(this,S,Dt);
  if(FParse::Param(FCommandLine::Get(),TEXT("SpecialTest"))&&HasAuthority()&&IsLocallyControlled()&&S->District>=0&&S->TownNav.IsValid()&&GetWorld()->GetTimeSeconds()>3)S->SpecialTest(this,Dt);
  if(S->District>=0&&UI)Sheet().Step(S,FeetOf(this),Frozen||GetCharacterMovement()->IsMovingOnGround(),Dt);
@@ -1790,8 +1885,9 @@ void ARunner::Tick(float Dt){
  FVector P=FMath::Lerp(FVector(53,17.2,-24.9),FVector(43.5,0,-13.5),Zoom);
  if(Tool==2)P=FMath::Lerp(FVector(43,13,-16),FVector(41,0,-6.3),Zoom);
  if(Tool==5)P=FMath::Lerp(FVector(44,15,-19),FVector(35,0,-13.5),Zoom);
- // The gun is drawn through its own, longer lens, so it keeps its proportions whatever the field of view.
- float Wide=1,Own=1;if(Arms){const auto& Set=ArmSet(GunLook());const float Seen=92-28*Zoom+(Lit::Prefs().Fov-104)*(1-Zoom);Wide=FMath::Tan(FMath::DegreesToRadians(Seen*.5f))/FMath::Tan(FMath::DegreesToRadians(Tool<2?Set.Wide:FMath::Lerp(Set.Wide,55.f,Zoom))*.5f);P=FMath::Lerp(Set.Hip,Set.Aim,Zoom)*FVector(1,Wide,Wide);Own=Tool<2?1:.5f;}
+ // The gun is drawn through its own, longer lens, so it keeps its size and proportions
+ // on the screen whatever the field of view: the setting only changes how much of the world is around it.
+ float Wide=1,Own=1;if(Arms){const auto& Set=ArmSet(GunLook());const float Seen=92-28*Zoom;Wide=FMath::Tan(FMath::DegreesToRadians(Lit::Prefs().Fov*.5f))/1.27994f*FMath::Tan(FMath::DegreesToRadians(Seen*.5f))/FMath::Tan(FMath::DegreesToRadians(Tool<2?Set.Wide:FMath::Lerp(Set.Wide,55.f,Zoom))*.5f);P=FMath::Lerp(Set.Hip,Set.Aim,Zoom)*FVector(1,Wide,Wide);Own=Tool<2?1:.5f;}
  PoseArms(T,Dt);
  // The pickaxe goes up a little, comes down hard and is drawn back.
  float Wind=0,Chop=0;if(Tool==0&&LocalDelay>0){const float Q=1-LocalDelay/Rate[0];const auto Glide=[Q](float A,float B){const float V=FMath::Clamp((Q-A)/(B-A),0.f,1.f);return V*V*(3-2*V);};Wind=Glide(0,.13f)-Glide(.13f,.3f);Chop=Glide(.13f,.32f)-Glide(.42f,1);P+=FVector(10*Chop-5*Wind,-9*Chop,5*Wind-Chop);}
@@ -1840,7 +1936,7 @@ void ARunner::Tick(float Dt){
  View->SetRelativeRotation(ToAim*Hold.Quaternion());
  Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50,9*Loose,-11)));
  Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting,0).Quaternion());
- Eye->SetFieldOfView((LensWarp>0?104-32*Zoom:92-28*Zoom)+(Lit::Prefs().Fov-104)*(1-Zoom)-Zap.At);
+ Eye->SetFieldOfView(ViewFov(Zoom)-Zap.At);Eye->PostProcessSettings.MotionBlurAmount=PostEffects&4?.6f*(1-Zoom):0; // nothing smears down the sights
  // Hot barrels keep smoking for a moment.
  Smoulder=FMath::Max(0.f,Smoulder-Dt*.75f);if(Gun&&Tool!=4&&SinceShot>.1f&&Smoulder>.08f&&(Wisp-=Dt)<=0){Wisp=.055f;if(auto F=AGunFX::Get(this))F->Wisp(Muzzle(),Smoulder);}
  if(Rehearse){
@@ -2203,7 +2299,10 @@ void ALitHUD::DrawHUD(){
   if(P->XpSum)Pop(FString::Printf(TEXT("+%d"),P->XpSum),.425f,2.5f,Now-P->XpAt,1.7f,Yellow);
   const int32 Lines=Now<BannerUntil?0:P->Medals.Num();
   for(int32 i=0;i<Lines;i++)Pop(P->Medals[i].Name,.38f-.034f*i,1.5f,Now-P->Medals[i].At,2.f,Paper);
-  if(P->Life>0)Lit::DrawCallout(Canvas,Plain.Get(),W,H);
+  if(P->Life>0){
+   static double Heard=0;const auto Said=Lit::LastCallout();if(Said.At!=Heard){Heard=Said.At;if(FPlatformTime::Seconds()-Said.At<.5&&!Said.Text.IsEmpty())if(auto Speaker=AGunFX::Get(P))Speaker->Cue(FString::Printf(TEXT("Streak%d"),FMath::Clamp(Said.Level,1,5)),.8f);}
+   Lit::DrawCallout(Canvas,Plain.Get(),W,H);
+  }
   // Each of these draws only when it has something to show.
   DrawBossHud(P,S,W,H,F,Text,Centered,Rect);DrawUpgradeHud(P,S,W,H,F,Text,Centered,Rect);DrawCareerHud(P,S,W,H,F,Text,Centered,Rect);
  }

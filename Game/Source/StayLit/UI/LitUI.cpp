@@ -5,6 +5,7 @@
 #include "MenuStage.h"
 #include "../Ward.h"
 #include "../LobbyLink.h"
+#include "Components/SceneComponent.h"
 #include "EngineUtils.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameViewportClient.h"
@@ -71,7 +72,7 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(Screen==Results&&Next!=Results)Earned.Reset();
  if(Toss>=0){Toss+=FMath::Min(D,.05f);if(Next!=None||P->Life<=0||Toss>TossEnd){Toss=-1;Dirty=true;}}
  // The page stays where it is, so the fist goes through whatever was on the screen.
- if(Next==None&&Screen!=None&&Root->Held&&S->District>=0&&P->Life>0&&!Calm()){
+ if(Next==None&&Screen!=None&&Root->Held&&S->District>=0&&P->Life>0&&!Calm()&&FPlatformTime::Seconds()-Drew>Wait+.42){
   Toss=0;Screen=None;Age=0;Dirty=false;Steer=false;Root->Held=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;Hot.Reset();Route=nullptr;
   Root->Body->SetVisibility(EVisibility::HitTestInvisible);
  }
@@ -235,7 +236,9 @@ void SLitRoot::Construct(const FArguments&){
   +SOverlay::Slot()[SAssignNew(Drop,SBox).Visibility(EVisibility::SelfHitTestInvisible)]]];
 }
 void SLitRoot::Page(TSharedRef<SWidget> W,ULitUI::EScreen S,bool OnTablet){
- const bool Fresh=!Held;Held=OnTablet;Body->SetVisibility(EVisibility::SelfHitTestInvisible);
+ const bool Fresh=!Held;Held=OnTablet;
+ if(OnTablet&&Fresh)if(auto U=ULitUI::Get()){const auto P=U->Me.Get();U->Wait=Calm()||!P||!P->View->GetVisibleFlag()?0.f:.36f;U->Drew=FPlatformTime::Seconds();} // one hand has to let go of the gun first
+ Body->SetVisibility(EVisibility::SelfHitTestInvisible);
  if(S==ULitUI::None){Body->SetContent(SNew(SBox).Visibility(EVisibility::Collapsed));return;}
  if(OnTablet){Body->SetContent(Tablet(W,Fresh));return;}
  // The invisible sheet keeps clicks between buttons away from the game.

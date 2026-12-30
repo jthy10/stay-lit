@@ -28,7 +28,7 @@ void FPrefs::Load(){
  Int(TEXT("District"),Map,3,6);
  Look=-1;Int(TEXT("Survivor"),Look,-1,3);if(Look<0){Look=FPlatformTime::Cycles()/7%4;GConfig->SetInt(Section,TEXT("Survivor"),Look,GGameUserSettingsIni);}
  FParse::Value(FCommandLine::Get(),TEXT("Look="),Look);Look=FMath::Clamp(Look,0,3);
- Int(TEXT("Master"),Master,0,100);Int(TEXT("Effects"),Effects,0,100);Int(TEXT("FieldOfView"),Fov,80,120);
+ Int(TEXT("Master"),Master,0,100);Int(TEXT("Effects"),Effects,0,100);Int(TEXT("FieldOfView"),Fov,60,130);
  Int(TEXT("FrameLimit"),FrameLimit,0,240);Int(TEXT("TextSize"),TextSize,90,130);Int(TEXT("ColorSet"),Colors,0,2);
  GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++){FString Name;if(GConfig->GetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),Name,GGameUserSettingsIni)){const FKey K(*Name);if(K.IsValid()&&Bindable(K))Keys[i]=K;}}

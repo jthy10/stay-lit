@@ -219,7 +219,7 @@ struct FMetroDress:FMetroHalls {
   Routes(FVector(-1232,W+1,150),180);Routes(FVector(2460,W+1,150),180);Missing(FVector(1664,W+1,190),180,2);
   // Seats and machines along the wall; Seat has its back to -Y already.
   for(float X:{-2820.f,-560.f,820.f,2820.f})Seat(FVector(X,W+36,0),0,X>2000);Vend(FVector(-2452,W+42,0),0,FColor(52,86,104),TEXT("CRISPS"));Vend(FVector(1106,W+48,0),-3,FColor(146,44,36),TEXT("POLLY POP"));
-  Thing(TEXT("payphone_wall"),FVector(-1961,W+20,PropSizes().Contains(TEXT("payphone_wall"))?98:96),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("payphone"),FVector::ZeroVector,0,1,Worn());});Thing(TEXT("fire_hose"),FVector(-280,W+(PropSizes().Contains(TEXT("fire_hose"))?44:14),PropSizes().Contains(TEXT("fire_hose"))?92:0),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("extinguisher"),FVector::ZeroVector,0,1,Worn());});
+  Thing(TEXT("payphone_wall"),FVector(-1961,W+20,PropSizes().Contains(TEXT("payphone_wall"))?98:96),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("payphone"),FVector::ZeroVector,0,1,Worn());});{FTurn T(*this,FVector(-267.5f,W+10.4f,92),0);FOwn Own(*this,FVector::ZeroVector);HoseBox(FVector::ZeroVector,0,Worn());}
   Litterbin(FVector(-3020,W+40,0));Litterbin(FVector(960,W+44,0),true);Litterbin(FVector(2560,W+40,0));
   // Families waited here for the all clear: beds along the tiles, a washing line, a name for every place.
   Bed_(FVector(-1960,W+106,0),0,0);Bed_(FVector(-1860,W+106,0),2,1);Bed_(FVector(-1640,W+106,0),-3,2);Bed_(FVector(-1540,W+106,0),4,3);Bags(FVector(-1740,W+60,0),0,1);Lantern(FVector(-1750,W+130,0));

@@ -13,6 +13,19 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Survivors, pistols and feel · v0.27.0
+
+- **Four new survivors.** Two men and two women replace the old multiplayer body. Pick yours on the new SURVIVOR page or in the lobby, and everyone in the match sees it. They aim where you look, hold what you hold and drop to their knees when they go down.
+- **Every starting pistol has its own model.** Marksman is a heavy magnum, Snap is a small subcompact, and Night watch carries a silencer, with a quiet shot and hardly any flash.
+- **Rewards that hit.** Achievements charge up, burst and slam onto the screen, and kill streaks land with rings and sparks. Each tier and each streak has its own new sound.
+- **A small red dot.** The rifle's big tube sight is gone. In its place is a small open sight with a thin arched hood and one dot in it, so you can see what you shoot at.
+- **A sharp gun.** The rifle no longer blurs when you aim, and the edges of the picture are clear.
+- **Hands that belong in the scene.** Light on your gloves and gun follows the lamps around you, in strength and color.
+- **Field of view that works.** The setting now runs from 60 to 130, changes how much of the world you see, also while aiming, and leaves your gun the same size.
+- **Shots go through railings,** fences, bars and barbed wire, on every map.
+- **Things react.** Hose cabinet doors swing when you shoot them and come off in the end. Medkits, toolboxes, fuel cans, cartons, stools and more get knocked away, and extinguishers spray.
+- **A better tablet.** You let go of the gun, reach into your pocket and bring the tablet up. When you resume, you back it away, punch it and throw it out in front of you, where it stays on the ground.
+
 ## Train horn · v0.26.2
 
 - **A train horn opens every round at Harrow Street:** loud, far down the line and echoing through the tunnels, over the rumble of the train that was already there.
