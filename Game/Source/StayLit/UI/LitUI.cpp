@@ -1,11 +1,15 @@
 #include "LitUI.h"
 #include "LitBridge.h"
 #include "LitFeats.h"
+#include "LitStats.h"
 #include "LitParts.h"
 #include "MenuStage.h"
 #include "../Ward.h"
 #include "../LobbyLink.h"
 #include "Components/SceneComponent.h"
+#include "AudioDevice.h"
+#include "AudioThread.h"
+#include "UObject/UObjectGlobals.h"
 #include "EngineUtils.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameViewportClient.h"
@@ -26,11 +30,18 @@
 #include "Widgets/SOverlay.h"
 using namespace Lit;
 static TWeakObjectPtr<ULitUI> One;
+// Only the sound thread may read the current volume, so the comparison runs there.
+static void KeepVolume(UWorld* W){
+ const float Want=Prefs().Master*.01f;auto Device=W?W->GetAudioDeviceRaw():nullptr;if(!Device)return;
+ FAudioThread::RunCommandOnAudioThread([Device,Want]{const float Is=Device->GetTransientPrimaryVolume();if(FMath::IsNearlyEqual(Is,Want,.001f))return;UE_LOG(LogTemp,Display,TEXT("VOLUME %.2f back to %.2f"),Is,Want);Device->SetTransientPrimaryVolume(Want);});
+}
 // Null for the lobby server's headless matches and for tests without a picture.
 ULitUI* ULitUI::Get(){return FApp::CanEverRender()&&FSlateApplication::IsInitialized()?One.Get():nullptr;}
 ULitUI* ULitUI::Get(const UObject*){return Hosted()?nullptr:Get();}
-void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);One=this;Entered=FPlatformTime::Seconds();}
+// The engine puts the overall volume back to full with every level it loads, so the player's own is set again at once.
+void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);One=this;Entered=FPlatformTime::Seconds();Arrived=FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W){if(W&&!IsRunningDedicatedServer())KeepVolume(W);});}
 void ULitUI::Deinitialize(){
+ FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(Arrived);
  if(Root.IsValid()&&GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef());
  Root.Reset();if(One.Get()==this)One=nullptr;Super::Deinitialize();
 }
@@ -50,23 +61,24 @@ ULitUI::EScreen ULitUI::Pick(ARunner* P,AField* S) const{
  if(S->District<0){
   if(Link&&Link->Travelled)return Loading;
   if(P->GetNetMode()==NM_Client||P->Menu==6)return Room;
-  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;case 13:return Survivor;}
+  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;case 13:return Survivor;case 14:return Statistics;}
   return Main;
  }
  if(S->Phase>=3)return Results;
- switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;case 11:return Awards;case 12:return Career;}
+ switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;case 11:return Awards;case 12:return Career;case 14:return Statistics;}
  return None;
 }
 void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(!GEngine||!GEngine->GameViewport)return;
  Me=P;Field=S;const auto PC=Cast<APlayerController>(P->GetController());
  if(!Applied){Applied=true;Prefs().Apply(P->GetWorld());}
+ KeepVolume(P->GetWorld());
  if(!Asked)AskForUpdate();
  if(!Root.IsValid())SAssignNew(Root,SLitRoot);
  if(!Root->GetParentWidget().IsValid()){GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(),50);Prefs().Apply(P->GetWorld());Dirty=true;}
  const auto Link=ULobbyLink::Get(P);
  if(S->District<0&&Link&&Link->Travelled&&LoadMap!=Link->Lobby&&Link->Lobby){LoadMap=Link->Lobby;LoadDifficulty=Link->Difficulty;const auto R=Link->Room(LoadMap);LoadEndless=!R||R->Endless;Dirty=true;}
- const EScreen Next=Pick(P,S);
+ const EScreen Next=Pick(P,S),Was=Screen;
  if(Next==Settings&&Screen!=Settings)Tab=P->Menu==7?2:P->Menu==5?1:0;
  if((Next==Awards||Next==CrateShop)&&Screen!=Next)Tab=0;
  if(Screen==Results&&Next!=Results)Earned.Reset();
@@ -79,8 +91,9 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(Next!=Screen||(Dirty&&Toss<0)){
   if(Next!=Screen){Age=0;Entered=FPlatformTime::Seconds();DrawnFrames=0;Steer=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;}
   if(Next==Loading&&Screen!=Loading&&!Departing()){TipIndex=FMath::Rand();Part=ShownPart=0;}
-  Hot.Reset();Route=nullptr;Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen,S->District>=0&&(Screen==Pause||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career));
+  Hot.Reset();Route=nullptr;Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen,S->District>=0&&(Screen==Pause||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career||Screen==Statistics));
  }
+ if(Screen==Career)CaseStep(P,D);else if(Was==Career)CaseClose();
  Announce(P,S,D);
  Age+=D;if(Screen==Loading)DrawnFrames++;ShownPart=FMath::FInterpTo(ShownPart,Part,D,9);
  // Live player counts on the map cards: listen in quietly while choosing.
@@ -123,7 +136,7 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(auto Now=Stage.Get()){
   if(PC->GetViewTarget()!=Now)PC->SetViewTarget(Now);
-  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Survivor?AMenuStage::Mirror:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career?AMenuStage::Clear:AMenuStage::Camp);
+  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Survivor?AMenuStage::Mirror:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career||Screen==Statistics?AMenuStage::Clear:AMenuStage::Camp);
   if(Screen==Loadout)Now->Exhibit(Item);
   TArray<AMenuStage::FMate> Who;
   if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready,Link->Seats.IsValidIndex(i)&&Link->Seats[i].You?Prefs().Look:-1});

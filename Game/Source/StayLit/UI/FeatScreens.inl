@@ -65,7 +65,7 @@ static TSharedRef<SLitHot> FeatCard(int32 i){
    Fit(G,O,L+3,Hide?FString(TEXT("SECRET")):F.Name,Font(EFace::Head,28,20),FVector2D(126,10),S.X-126-34-M.X,Fade(Done?FLinearColor::White:Hide?Dim():Mix(Soft(),Cream(),Heat),A));
    Para(G,O,L+3,Hide?FString(TEXT("Keep playing. You will know it when it happens.")):F.Line,18,FVector2D(126,45),S.X-126-18,3,Fade(Done?Cream():Soft(),(Done?1.f:.88f)*A));
    const auto Small=Font(EFace::Bold,15,50);const double Y=S.Y-27;
-   if(Done){const FDateTime When_=FeatWhen(i);const FString D=FString(TierName(F.Tier))+(When_.GetYear()>2000?TEXT("   /   ")+When_.ToString(TEXT("%d %b %Y")).ToUpper():FString());Box(O,L+3,G,Icon(TEXT("check")),FVector2D(126,Y+3),FVector2D(14,14),Fade(C,A));Write(O,L+3,G,D,Small,FVector2D(148,Y),Fade(C,.95f*A));}
+   if(Done){const FDateTime When_=FeatWhen(i);const FString D=FString(TierName(F.Tier))+(When_.GetYear()>2000?TEXT("   /   ")+ShortDate(When_).ToUpper():FString());Box(O,L+3,G,Icon(TEXT("check")),FVector2D(126,Y+3),FVector2D(14,14),Fade(C,A));Write(O,L+3,G,D,Small,FVector2D(148,Y),Fade(C,.95f*A));}
    else if(F.Goal>1&&!Hide){const int32 N=FeatCount(i);const FString D=Number(N)+TEXT(" / ")+Number(F.Goal);const FVector2D Q=Measure(D,Small);Write(O,L+3,G,D,Small,FVector2D(S.X-20-Q.X,Y),Fade(Soft(),A));Meter(G,O,L+3,FVector2D(126,Y+7),FVector2D(S.X-126-20-FMath::Max(Q.X,80.)-16,5),float(N)/F.Goal,Mix(Soft(),C,.6f),A);}
    else Write(O,L+3,G,TierName(F.Tier),Small,FVector2D(126,Y),Fade(Dim(),.8f*A));})]);
  return Hot;

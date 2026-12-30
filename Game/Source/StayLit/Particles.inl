@@ -26,21 +26,21 @@ static void FireColumn(USceneComponent* Root,FVector P,float Size=1){
 }
 struct FAirborne {
  TWeakObjectPtr<UProceduralMeshComponent> Dust,Mist;TWeakObjectPtr<UMaterialInstanceDynamic> DustLook,MistLook;TWeakObjectPtr<UStaticMeshComponent> Bank;
- float Shown=-1;
+ float Shown=-1;bool Storming=false; // sheets of rain blow through instead of mist drifting
  void Make(USceneComponent* Root,int Map){
-  UMaterialInstanceDynamic* D=nullptr;
+  UMaterialInstanceDynamic* D=nullptr;Storming=Map==6;
   if(auto M=Sprites(Root,TEXT("M_Motes"),Map==3?900:1500,1200,51,&D)){
    Dust=M;DustLook=D;D->SetVectorParameterValue(TEXT("Box"),FLinearColor(900,900,520));D->SetVectorParameterValue(TEXT("Drift"),Map==5?FLinearColor(16,9,-5):Map==4?FLinearColor(9,2,-4):FLinearColor(7,3,-1.5f));D->SetScalarParameterValue(TEXT("Size"),Map==5?.42f:Map==4?.36f:.32f);
    D->SetVectorParameterValue(TEXT("Tint"),Map==5?FLinearColor(.62,.56,.50):Map==3?FLinearColor(.82,.88,.95):Map==4?FLinearColor(.78,.75,.64):FLinearColor(.74,.72,.68));
   }
   if(auto M=Sprites(Root,TEXT("M_Wisp"),Map==3?46:34,3600,52,&D)){
-   Mist=M;MistLook=D;D->SetVectorParameterValue(TEXT("Box"),FLinearColor(4600,4600,Map==3?900:640));D->SetVectorParameterValue(TEXT("Drift"),Map==3?FLinearColor(150,46,0):Map==5?FLinearColor(34,20,4):FLinearColor(22,9,0));D->SetScalarParameterValue(TEXT("Size"),Map==3?260:220);D->SetScalarParameterValue(TEXT("Reach"),2200);D->SetScalarParameterValue(TEXT("Sway"),40);
+   Mist=M;MistLook=D;D->SetVectorParameterValue(TEXT("Box"),FLinearColor(4600,4600,Map==3?900:640));D->SetVectorParameterValue(TEXT("Drift"),Map==3?FLinearColor(150,46,0):Map==6?FLinearColor(260,112,0):Map==5?FLinearColor(34,20,4):FLinearColor(22,9,0));D->SetScalarParameterValue(TEXT("Size"),Map==3?260:220);D->SetScalarParameterValue(TEXT("Reach"),2200);D->SetScalarParameterValue(TEXT("Sway"),40);
    D->SetVectorParameterValue(TEXT("Tint"),Map==3?FLinearColor(.74,.82,.90):Map==5?FLinearColor(.40,.31,.25):Map==4?FLinearColor(.44,.45,.38):FLinearColor(.50,.57,.66));
   }
   auto Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));auto Thick=AirLook(TEXT("M_Bank"));
   if(Cube&&Thick){
    auto C=Part<UStaticMeshComponent>(Root);C->SetStaticMesh(Cube);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCastShadow(false);C->SetVisibleInRayTracing(false);C->bAffectDynamicIndirectLighting=false;C->SetWorldScale3D(FVector(120,120,16));
-   auto L=UMaterialInstanceDynamic::Create(Thick,C);L->SetVectorParameterValue(TEXT("Tint"),Map==5?FLinearColor(.80,.66,.54):Map==4?FLinearColor(.80,.82,.70):FLinearColor(.80,.87,.94));L->SetScalarParameterValue(TEXT("Thick"),Tune(TEXT("BankLevel="),Map==3?.00080f:Map==5?.00095f:Map==4?.00055f:.00125f));C->SetMaterial(0,L);Bank=C;
+   auto L=UMaterialInstanceDynamic::Create(Thick,C);L->SetVectorParameterValue(TEXT("Tint"),Map==5?FLinearColor(.80,.66,.54):Map==4?FLinearColor(.80,.82,.70):FLinearColor(.80,.87,.94));L->SetScalarParameterValue(TEXT("Thick"),Tune(TEXT("BankLevel="),Map==3?.00080f:Map==5?.00095f:Map==4?.00055f:Map==6?.0021f:.00125f));C->SetMaterial(0,L);Bank=C;
   }
  }
  void Tick(const FVector& Eye,float Feet,float Cover,bool Below){
@@ -49,6 +49,6 @@ struct FAirborne {
   // Rooms are dusty; mist stays outside, and hangs again in the tunnels.
   if(FMath::IsNearlyEqual(Shown,Cover+Below*2,.02f))return;Shown=Cover+Below*2;
   if(DustLook.IsValid())DustLook->SetScalarParameterValue(TEXT("Amount"),FMath::Lerp(.45f,1.f,Cover));
-  if(MistLook.IsValid())MistLook->SetScalarParameterValue(TEXT("Amount"),(Below?.16f:.20f*(1-Cover))*Tune(TEXT("WispLevel="),1));
+  if(MistLook.IsValid())MistLook->SetScalarParameterValue(TEXT("Amount"),(Below?.16f:(Storming?.34f:.20f)*(1-Cover))*Tune(TEXT("WispLevel="),1));
  }
 };

@@ -11,7 +11,7 @@ UCLASS()
 class ULitUI : public UGameInstanceSubsystem {
  GENERATED_BODY()
 public:
- enum EScreen:uint8 {None,Main,MapSelect,Loadout,Guide,Settings,Online,Crew,Room,Pause,CrateShop,Results,Loading,Awards,Career,Survivor};
+ enum EScreen:uint8 {None,Main,MapSelect,Loadout,Guide,Settings,Online,Crew,Room,Pause,CrateShop,Results,Loading,Awards,Career,Survivor,Statistics};
  static ULitUI* Get();
  static ULitUI* Get(const UObject* Owner);
  virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -74,7 +74,7 @@ private:
  TArray<int32> Waiting;
  TSharedPtr<SLitRoot> Root;
  TWeakPtr<SLitHot> Hot;
- bool Steer=false,Dirty=false,Applied=false,Asked=false,Popup=false,List=false;
+ FDelegateHandle Arrived;bool Steer=false,Dirty=false,Applied=false,Asked=false,Popup=false,List=false;
  int32 Pending=0,Going=-1,DrawnFrames=0,WantMap=-1,PassiveLink=0;float LoadedAt=-1,Listened=0,WantFor=0,Repeat=0;double LoadStart=0;
  UPROPERTY() TWeakObjectPtr<AMenuStage> Stage;
 };

@@ -3,6 +3,7 @@
 #include "LitBridge.h"
 #include "LitFeats.h"
 #include "LitCareer.h"
+#include "LitStats.h"
 #include "LitParts.h"
 #include "MenuStage.h"
 #include "../Ward.h"
@@ -54,6 +55,8 @@ static double Now(){return FPlatformTime::Seconds();}
 static float Since(){auto U=UI();return U?float(Now()-U->Entered):0;}
 static bool Playing(){auto S=Field();return S&&S->District>=0;}
 static FString Number(int32 N){return FText::AsNumber(N).ToString();}
+// The engine has no code for a month by name.
+static FString ShortDate(const FDateTime& D){static const TCHAR* M[]={TEXT("Jan"),TEXT("Feb"),TEXT("Mar"),TEXT("Apr"),TEXT("May"),TEXT("Jun"),TEXT("Jul"),TEXT("Aug"),TEXT("Sep"),TEXT("Oct"),TEXT("Nov"),TEXT("Dec")};return FString::Printf(TEXT("%d %s %d"),D.GetDay(),M[FMath::Clamp(D.GetMonth()-1,0,11)],D.GetYear());}
 static TSharedRef<SWidget> Head(const FString& S,float Size){return Text(T(S),EFace::Head,Size,FSlateColor(Cream()),20);}
 static TSharedRef<SWidget> Label(const FString& S){return Text(T(S),EFace::Bold,17,FSlateColor(Dim()),90);}
 static TSharedRef<SWidget> Words(FText_ S,float Size=21,float Wrap=0,FLinearColor C=Soft()){return Text(S,EFace::Body,Size,FSlateColor(C),0,Wrap);}
@@ -83,7 +86,7 @@ public:
   float Whole=0,LeftSide=0,Bottom=0,Top=Title?.75f:0,Bite=.55f,Smoke=.10f;
   switch(Scr){
   case E::Main:LeftSide=.55f;Bottom=.62f;break;case E::Survivor:LeftSide=.85f;Top=.75f;Bottom=.3f;break;case E::Loadout:LeftSide=.55f;Bottom=.4f;Whole=.10f;break;
-  case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:case E::Awards:case E::Career:Whole=Scr==E::Awards||Scr==E::Career?.68f:.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
+  case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:case E::Awards:case E::Career:case E::Statistics:Whole=Scr==E::Awards||Scr==E::Career||Scr==E::Statistics?.68f:.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
   case E::Crew:case E::Room:Bottom=.72f;LeftSide=Scr==E::Room?.75f:.30f;break;
   case E::CrateShop:Bottom=1;Whole=.10f;Bite=.2f;break;
   case E::Results:{const float K=FMath::Clamp(Since()/.8f,0.f,1.f);Whole=.66f*K;LeftSide=.5f*K;break;}default:Smoke=0;}
@@ -106,7 +109,7 @@ private:
 };
 TSharedRef<SWidget> Backdrop(){
  return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
- +OS[SNew(SBackgroundBlur).BlurStrength_Lambda([]{auto U=UI();const auto S=U?U->Screen:ULitUI::None;return S==ULitUI::Settings||S==ULitUI::Guide||S==ULitUI::Awards||S==ULitUI::Career?9.f:S==ULitUI::Results?FMath::Min(6.f,Since()*6):S==ULitUI::MapSelect||S==ULitUI::Online?5.f:0.f;})]
+ +OS[SNew(SBackgroundBlur).BlurStrength_Lambda([]{auto U=UI();const auto S=U?U->Screen:ULitUI::None;return S==ULitUI::Settings||S==ULitUI::Guide||S==ULitUI::Awards||S==ULitUI::Career||S==ULitUI::Statistics?9.f:S==ULitUI::Results?FMath::Min(6.f,Since()*6):S==ULitUI::MapSelect||S==ULitUI::Online?5.f:0.f;})]
  +OS[SNew(SLitAir)];
 }
 TSharedRef<SWidget> Sparks(){return SNew(SLitAir).Front(true);}
@@ -128,7 +131,7 @@ static TSharedRef<SWidget> TopBar(){
  const auto At=[](ULitUI::EScreen S){return [S]{return UI()->Screen==S;};};
  auto Tabs=HB
  +HS[Tab(TEXT("PLAY"),0,[]{return UI()->Screen==ULitUI::Main||UI()->Screen==ULitUI::MapSelect||UI()->Screen==ULitUI::Online;})]
- +HS.Padding(6,0,0,0)[Tab(TEXT("SURVIVOR"),13,At(ULitUI::Survivor))]+HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("CAREER"),12,At(ULitUI::Career))]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
+ +HS.Padding(6,0,0,0)[Tab(TEXT("SURVIVOR"),13,At(ULitUI::Survivor))]+HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("CAREER"),12,At(ULitUI::Career))]+HS.Padding(6,0,0,0)[Tab(TEXT("STATS"),14,At(ULitUI::Statistics))]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
  auto Name=Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Quiet,24,FMargin(14,10),nullptr,true,FText_(),false,TEXT("player"));
  return SNew(SBox).VAlign(VAlign_Top).Padding(72,34,60,0)[HB
   +HS.VAlign(VAlign_Center)[Logo(62)]
@@ -579,6 +582,7 @@ static void DrawChart(const FGeometry& G,FSlateWindowElementList& O,int32 L,floa
 static float Rise(float Start,float Length=.8f){if(Calm())return 1;const float K=FMath::Clamp((Since()-Start)/Length,0.f,1.f);return 1-FMath::Pow(1-K,3.f);}
 #include "FeatScreens.inl"
 #include "CareerScreens.inl"
+#include "StatsScreen.inl"
 #include "SurvivorScreen.inl"
 static TSharedRef<SWidget> PausePage(){
  const auto Half=[](TSharedRef<SWidget> B){return SNew(SBox).WidthOverride(255)[B];};
@@ -594,7 +598,7 @@ static TSharedRef<SWidget> PausePage(){
   +VS[SNew(SBox).WidthOverride(520)[Button(9,T(TEXT("RESUME")),ELook::Primary,48,FMargin(26,13))]]
   +VS.Padding(0,12,0,0)[HB+HS[Half(Button(8,T(TEXT("SETTINGS")),ELook::Plain,30,FMargin(22,14)))]+HS.Padding(10,0,0,0)[Half(Button(0,T(TEXT("ACHIEVEMENTS")),ELook::Plain,30,FMargin(22,14),[]{Turn(11);}))]]
   +VS.Padding(0,9,0,0)[HB+HS[Half(Button(75,T(TEXT("HOW TO PLAY")),ELook::Plain,30,FMargin(22,14)))]+HS.Padding(10,0,0,0)[Half(Button(10,Live([]{return FString(Me()->Invite.IsEmpty()?TEXT("CONTROLS"):TEXT("COPY INVITE"));}),ELook::Plain,30,FMargin(22,14)))]]
-  +VS.Padding(0,9,0,0)[HB+HS[Half(Button(0,T(TEXT("CAREER")),ELook::Plain,30,FMargin(22,14),[]{Turn(12);}))]+HS.Padding(10,0,0,0)[Half(Button(20,T(TEXT("LEAVE MATCH")),ELook::Danger,30,FMargin(22,14)))]]
+  +VS.Padding(0,9,0,0)[HB+HS[Half(HB+SHorizontalBox::Slot().FillWidth(1.2f)[Button(0,T(TEXT("CAREER")),ELook::Plain,30,FMargin(18,14),[]{Turn(12);})]+SHorizontalBox::Slot().FillWidth(1).Padding(8,0,0,0)[Button(0,T(TEXT("STATS")),ELook::Plain,30,FMargin(18,14),[]{Turn(14);})])]+HS.Padding(10,0,0,0)[Half(Button(20,T(TEXT("LEAVE MATCH")),ELook::Danger,30,FMargin(22,14)))]]
   +VS.Padding(0,24,0,0)[SNew(SLitDraw).Size(FVector2D(520,216)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawRuns(G,O,L,A);})]]
  +OS.HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,46,84,0)[SNew(SBox).WidthOverride(940).HeightOverride(940)[SNew(SLitDraw).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawChart(G,O,L,A);})]]
  +OS[Notice()];
@@ -697,7 +701,7 @@ void AskInvite(){
 TSharedRef<SWidget> Build(ULitUI::EScreen S){
  switch(S){
  case ULitUI::Main:return MainPage();case ULitUI::MapSelect:return MapPage();case ULitUI::Loadout:return LoadoutPage();case ULitUI::Guide:return GuidePage();case ULitUI::Settings:return SettingsPage();
- case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();case ULitUI::Career:return CareerPage();case ULitUI::Survivor:return SurvivorPage();default:return SNew(SBox);
+ case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();case ULitUI::Career:return CareerPage();case ULitUI::Statistics:return StatsPage();case ULitUI::Survivor:return SurvivorPage();default:return SNew(SBox);
  }
 }
 }

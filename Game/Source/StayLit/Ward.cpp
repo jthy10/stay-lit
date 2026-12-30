@@ -296,9 +296,15 @@ struct FAtmosphere {
  // Moving parts of a set piece, run every frame on machines that draw.
  TArray<TUniqueFunction<void(AField*,const FVector&,float)>> Live;
  TWeakObjectPtr<UMaterialInstanceDynamic> Dome;TWeakObjectPtr<USceneComponent> Squall;
+ // The storm over Blackridge: strokes of the strike in progress (when, how bright), the channel it left, and what the sky goes back to.
+ TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Falls;TArray<FVector2f> Strokes;TWeakObjectPtr<UProceduralMeshComponent> Trace;TWeakObjectPtr<UMaterialInstanceDynamic> TraceLook;
+ float StrokeClock=0,LitWas=0,SkyPower=.3f;FLinearColor FogTint=FLinearColor::White;
+ void Strike(AField* Field,const FVector& Eye,bool Near,float Loud);void Thunderstorm(AField* Field,const FVector& Eye,float D,float Loud);
  float Whiteout=0,Warned=0,FogSeen=-1; // 0 calm, 1 the thick of a blizzard
  struct FLamp {TWeakObjectPtr<UPointLightComponent> C;float Full,Last;};TArray<FLamp> Lamps;float Dip=0,Shed=0; // seconds left of a failing supply, and the lamps it takes down
  float FillPower=1,ScatterPower=0,MoonPower=1,FogPower=.04f,Poll=0,Cover=0,CoverGoal=0,Storm=14,Flash=0,Event=9,Clock=0;bool Below=false;
+ TSet<FIntPoint> Shelter; // half-metre squares under the roofs of the old town houses, which are drawn but not solid
+ static FIntPoint Square(double X,double Y){return FIntPoint(FMath::FloorToInt32(X/50),FMath::FloorToInt32(Y/50));}
  TOptional<FVector> Watch; // a fixed place to look from, instead of the viewer
  void Tick(AField* Field,APawn* Viewer,float D);
  static USoundAttenuation* Spatial(UObject* Owner,float Range);
@@ -323,24 +329,25 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  auto Cold=Arctic?LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Props/M_ArcticSky.M_ArcticSky"),nullptr,LOAD_NoWarn):nullptr;
  const float SkyAngle=Arctic?-16.f:209.2f;
  // Each district has its own: rain cloud, smoke lit by the fire line, or a clear polar night.
- const FString Hour=Burnt?TEXT("T_sky_smoke"):White?TEXT("T_sky_polar"):TEXT("T_sky_night");
+ const FString Hour=Burnt?TEXT("T_sky_smoke"):White?TEXT("T_sky_polar"):Blackwood?TEXT("T_sky_storm"):TEXT("T_sky_night"); // the storm has closed over the moon
  auto Night=Arctic?Arctic:LoadObject<UTextureCube>(nullptr,*FString::Printf(TEXT("/Game/Night/Surface/%s.%s"),*Hour,*Hour),nullptr,LOAD_NoWarn);
  if(!Night)Night=LoadObject<UTextureCube>(nullptr,TEXT("/Game/Night/Render/T_night.T_night"));
  if(auto Weather=LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Night/Surface/Weather.Weather"),nullptr,LOAD_NoWarn))if(auto Now=Parent->GetWorld()->GetParameterCollectionInstance(Weather))Now->SetScalarParameterValue(TEXT("Rain"),Blackwood?1:0);
  if(Mood)Mood->Airborne.Make(Parent,Map);
  auto Dome=UMaterialInstanceDynamic::Create(Cold?Cold:static_cast<UMaterialInterface*>(Finish(5)),Parent);if(Mood)Mood->Dome=Dome;
  Dome->SetScalarParameterValue(TEXT("Angle"),SkyAngle);if(!Cold)Dome->SetTextureParameterValue(TEXT("Picture"),Night);
- Dome->SetScalarParameterValue(TEXT("Level"),Tune(TEXT("SkyLevel="),Blackwood?.46f:Burnt?.30f:.34f));
+ {const float Level=Tune(TEXT("SkyLevel="),Blackwood?.013f:Burnt?.30f:.34f);Dome->SetScalarParameterValue(TEXT("Level"),Level);if(Mood)Mood->SkyPower=Level;}
  // Harrow Street is all under the ground: no sky, no moon, nothing from outside. What the lamps miss is black.
  if(!Buried){
  B.Draw(Parent,5,FVector::ZeroVector,0,false,Dome);
  auto Moon=Part<UDirectionalLightComponent>(Parent);
- Moon->SetRelativeRotation(FRotator(White?-24:-31,142,0));Moon->SetIntensity(Blackwood?1.7f:Burnt?1.25f:1.5f);Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?2.2f:3.4f);ContactShadow(Moon,28);
+ Moon->SetRelativeRotation(FRotator(White?-24:-31,142,0));const float Shine=Blackwood?Tune(TEXT("MoonLevel="),.17f):Burnt?1.25f:1.5f;Moon->SetIntensity(Shine);if(Mood)Mood->MoonPower=Shine;Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?2.2f:3.4f);if(Blackwood)Moon->SetVolumetricScatteringIntensity(Tune(TEXT("MoonHaze="),.22f)); // the haze must not give away where it stands
+ ContactShadow(Moon,28);
  if(Mood)Mood->Moon=Moon;
  {
   // Moonlight scattered by low cloud keeps the shaded side of every street readable.
   // Over Pinewood it is the glow of the fire line; on the plateau, light off the snow.
-  auto Scatter=Part<UDirectionalLightComponent>(Parent);const float Soft=Blackwood?.42f:Burnt?.34f:.42f;
+  auto Scatter=Part<UDirectionalLightComponent>(Parent);const float Soft=Blackwood?Tune(TEXT("SoftLevel="),.12f):Burnt?.34f:.42f;
   Scatter->SetRelativeRotation(FRotator(-48,-52,0));Scatter->SetIntensity(Soft);Scatter->SetLightColor(Blackwood?FLinearColor(.40,.55,1):Burnt?FLinearColor(1,.44,.20):FLinearColor(.62,.84,1));
   if(Mood){Mood->Scatter=Scatter;Mood->ScatterPower=Soft;}
   Scatter->SetCastShadows(false);Scatter->SetSpecularScale(.15f);Scatter->SetVolumetricScatteringIntensity(0);Scatter->SetForwardShadingPriority(-1);
@@ -349,14 +356,14 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  auto Fog=Part<UExponentialHeightFogComponent>(Parent);
  Fog->SetFogDensity(.041f);Fog->SetFogHeightFalloff(.36f);Fog->SetVolumetricFog(true);Fog->SetVolumetricFogDistance(8200);Fog->SetVolumetricFogScatteringDistribution(.48f);Fog->SetStartDistance(440);Fog->SetFogInscatteringColor(FLinearColor(.075,.122,.215));
  if(Blackwood){
-  Fog->SetFogDensity(.062f);
-  Fog->SetFogHeightFalloff(.22f);
-  Fog->SetStartDistance(100);
-  Fog->SetVolumetricFogDistance(8500);
+  Fog->SetFogDensity(Tune(TEXT("FogThick="),.38f)); // a street's length and no more: past that it is lamps in the rain
+  Fog->SetFogHeightFalloff(.10f);
+  Fog->SetStartDistance(60);
+  Fog->SetVolumetricFogDistance(6500);
   Fog->SetVolumetricFogScatteringDistribution(.63f);
   Fog->SetVolumetricFogAlbedo(FColor(185,203,221));
-  Fog->SetVolumetricFogExtinctionScale(1.2f);
-  Fog->SetFogInscatteringColor(FLinearColor(.025,.043,.069));
+  Fog->SetVolumetricFogExtinctionScale(Tune(TEXT("FogSoak="),1.5f));
+  Fog->SetFogInscatteringColor(FLinearColor(.012,.019,.030));
  }
  if(Burnt){ // smoke: thick, brown, lit from below by whatever is still burning
   Fog->SetFogDensity(.075f);Fog->SetFogHeightFalloff(.12f);Fog->SetStartDistance(160);Fog->SetVolumetricFogDistance(9000);Fog->SetVolumetricFogScatteringDistribution(.55f);Fog->SetVolumetricFogAlbedo(FColor(222,186,152));Fog->SetVolumetricFogExtinctionScale(1.1f);Fog->SetFogInscatteringColor(FLinearColor(.085,.040,.019));
@@ -370,7 +377,7 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  // Distance takes its colour from the HDRI, so far streets sink into the sky behind them.
  // A second, low layer lies as mist along the ground.
  if(!Buried)Fog->SetInscatteringColorCubemap(Night);Fog->SetInscatteringColorCubemapAngle(SkyAngle);
- Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):Buried?FLinearColor(1,1,.86f):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.26f:Burnt?.42f:Buried?.05f:.60f));
+ const FLinearColor Tint=(Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):Buried?FLinearColor(1,1,.86f):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.10f:Burnt?.42f:Buried?.05f:.60f);Fog->SetInscatteringTextureTint(Tint);if(Mood)Mood->FogTint=Tint;
  Fog->SetFullyDirectionalInscatteringColorDistance(24000);Fog->SetNonDirectionalInscatteringColorDistance(1500);
  Fog->SetSecondFogHeightFalloff(2);Fog->SetSecondFogDensity(Tune(TEXT("MistLevel="),.02f));
  if(Mood){Mood->Fog=Fog;Mood->FogPower=Fog->FogDensity;}
@@ -383,7 +390,7 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  }
  auto Fill=Part<USkyLightComponent>(Parent);
  Fill->SourceType=SLS_SpecifiedCubemap;Fill->CubemapResolution=256;Fill->SourceCubemapAngle=SkyAngle;
- const float FillLevel=Tune(TEXT("SkyFill="),Blackwood?.62f:Burnt?.50f:Buried?.9f:.58f);if(Mood){Mood->Fill=Fill;Mood->FillPower=FillLevel;}
+ const float FillLevel=Tune(TEXT("SkyFill="),Blackwood?.24f:Burnt?.50f:Buried?.9f:.58f);if(Mood){Mood->Fill=Fill;Mood->FillPower=FillLevel;}
  if(Buried)Fill->SetLightColor(FLinearColor(1,.74f,.42f)); // takes the night blue out of it: old lamplight, bounced too often
  Fill->SetIntensity(FillLevel);Fill->SetCubemap(Night);Fill->RecaptureSky();
 }
@@ -439,6 +446,10 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
     if(A==D||D==E||A==E)continue;
     if(FVector::DotProduct(FVector::CrossProduct(B.P[Start+D]-B.P[Start+A],B.P[Start+E]-B.P[Start+A]),B.N[Start+A])>0)Swap(D,E);
     B.I.Append({Start+A,Start+D,Start+E});
+    if(Name==TEXT("Map6")&&L!=9&&Field&&Field->Air){ // what keeps the rain off
+     const FVector X=B.P[Start+A],U=B.P[Start+D]-X,V=B.P[Start+E]-X,Up=FVector::CrossProduct(U,V);const double High=X.Z+(U.Z+V.Z)/3;
+     if(High>230&&High<700&&FMath::Abs(Up.Z)>.5*Up.Size()&&FMath::Abs(Up.Z)>1200){const int N=FMath::Clamp(int(FMath::Max(U.Size2D(),V.Size2D())/40)+1,1,60);for(int a=0;a<=N;a++)for(int b=0;a+b<=N;b++){const FVector At=X+U*a/N+V*b/N;Field->Air->Shelter.Add(FAtmosphere::Square(At.X,At.Y));}}
+    }
    }
    if(!Keep){B.P.SetNum(Start);B.N.SetNum(Start);B.UV.SetNum(Start);B.C.SetNum(Start);}
   }else if(Op==2){
@@ -499,6 +510,7 @@ static UInstancedStaticMeshComponent* SingleProp(AActor* Owner,UStaticMesh* Mesh
 #include "SkybreakStation.inl"
 #include "MetroTerminal.inl"
 #include "DistrictDetail.inl"
+#include "Storm.inl"
 #include "Atmosphere.inl"
 
 static USoundBase* CombatRecording(const FString& Name){
@@ -646,7 +658,7 @@ void AField::BeginPlay(){
  }
 }
 // Everything that is only for looking at and listening to.
-static void Overcast(AField* S){const auto Root=S->GetRootComponent();const int D=S->District;Sky(Root,D,S->Air.Get());if(D==4)return;S->Air->Falling=D==6?Drizzle(Root):D==5?Flurry(Root,TEXT("AshFall"),2600,2.1f):Flurry(Root,TEXT("SnowFall"),11000,2.5f);if(D==3){S->Air->Squall=Flurry(Root,TEXT("SnowFall"),16000,3.6f);if(S->Air->Squall.IsValid())S->Air->Squall->SetVisibility(false);}}
+static void Overcast(AField* S){const auto Root=S->GetRootComponent();const int D=S->District;Sky(Root,D,S->Air.Get());if(D==4)return;S->Air->Falling=D==6?Downpour(Root,S->Air.Get()):D==5?Flurry(Root,TEXT("AshFall"),2600,2.1f):Flurry(Root,TEXT("SnowFall"),11000,2.5f);if(D==3){S->Air->Squall=Flurry(Root,TEXT("SnowFall"),16000,3.6f);if(S->Air->Squall.IsValid())S->Air->Squall->SetVisibility(false);}}
 void AField::Scenery(){
  Constructed=District;SetActorHiddenInGame(false);Air=MakeShared<FAtmosphere>();if(District==6)BlackwoodPines(RootComponent,BlackwoodPineMeshes());DressDistrict(this);Overcast(this);
 }
@@ -654,7 +666,7 @@ void AField::BeginNight(int Which){District=IsPlayableDistrict(Which)?Which:6;Ma
 void AField::OnDistrict(){
  if(Stage||District<0||Constructed==District)return;
  Constructed=District;SetActorHiddenInGame(false);
- Air=MakeShared<FAtmosphere>();Hops.Reset();Ladders.Reset();Caches.Reset();Entries.Reset();Checks.Reset();Stashes.Reset();Depot=Lever=FVector::ZeroVector;
+ Air=MakeShared<FAtmosphere>();Hops.Reset();Ladders.Reset();Ducks.Reset();Caches.Reset();Entries.Reset();Checks.Reset();Stashes.Reset();Depot=Lever=FVector::ZeroVector;
 #if WITH_EDITOR
  if(FParse::Param(FCommandLine::Get(),TEXT("TrimMachines"))){TrimMachines();return;}
 #endif
@@ -702,6 +714,7 @@ static void ClearDrops(AField* S);static void UpgradeLook(AGunFX* F,const FVecto
 #include "BossWave.inl"
 #include "Upgrades.inl"
 #include "Career.inl"
+#include "Stats.inl"
 void AField::Next(){
  if(!HasAuthority()||Phase!=0||(!Marathon&&Wave>=5))return;
  Wave++;Clock=1;Phase=1;Reinforce=.4f;Seed=0;PulseLeft=0;Relax=0;
@@ -1002,7 +1015,7 @@ void ARunner::LeaveMatch(){
  Leaving=true;if(auto Link=ULobbyLink::Get(this))if(Link->Travelled&&Link->Go)Link->Leave();
  StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));
 }
-void ARunner::EndPlay(const EEndPlayReason::Type Reason){ FeatSave();CareerSave(this);if(NameEditor.IsValid())CloseNameEditor(false);
+void ARunner::EndPlay(const EEndPlayReason::Type Reason){ FeatSave();CareerSave(this);StatSave(this);if(NameEditor.IsValid())CloseNameEditor(false);
  if(BlackwoodPresentation){
   PresentationCVar(TEXT("r.DynamicRes.OperationMode"),0);
   PresentationCVar(TEXT("r.Lumen.HardwareRayTracing"),0);
@@ -1432,10 +1445,12 @@ void ARunner::LightHands(float D){
    const float E=Got[i].E*Seen;Sum+=E;Hue+=Got[i].L->GetLightColor()*E;}
   // Enough to make out the gun in the dark, then up with the room. A lit flashlight throws a little back.
   const float Room=Sum*3969*.55f,Dark=140+(Lamp->IsVisible()?18.f:0.f);HandWant=FMath::Min(HandMost,Dark+Room);
+  // Under a roof, or in the storm where no moon gets through, only the lamps count. Elsewhere it has to be darker still.
+  Murk=Room<(S->District==4||S->District==6||Indoors()?16.f:2.5f);
   const FLinearColor Night_(.62f,.72f,1.f);const float Most=FMath::Max3(Hue.R,Hue.G,Hue.B);HandAim=FMath::Lerp(Night_,Most>0?Hue/Most:Night_,.8f*Room/(Room+Dark));
   if(HandNow<=0){HandNow=HandWant;HandHue=HandAim;}
  }
- const float K=1-FMath::Exp(-5*D);HandNow+=(HandWant-HandNow)*K;HandHue=FMath::Lerp(HandHue,HandAim,K);
+ Gloom=FMath::FInterpConstantTo(Gloom,Murk?1.f:0.f,D,Murk?.7f:2.f);const float K=1-FMath::Exp(-5*D);HandNow+=(HandWant-HandNow)*K;HandHue=FMath::Lerp(HandHue,HandAim,K);
  HandGlow[0]->SetIntensity(HandNow);HandGlow[1]->SetIntensity(HandNow*.4f);HandGlow[0]->SetLightColor(HandHue);HandGlow[1]->SetLightColor(FMath::Lerp(HandHue,FLinearColor(1,.72f,.45f),.35f));
  if(WeaponFill)WeaponFill->SetIntensity(FMath::Clamp(HandNow*.6f,40.f,170.f));
 }
@@ -1526,7 +1541,7 @@ void ARunner::Tick(float Dt){
   Lamp->SetSourceRadius(3.5f);
   ContactShadow(Lamp,10);
   if(auto Beam=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Bodycam/M_Beam.M_Beam"),nullptr,LOAD_NoWarn))Lamp->SetLightFunctionMaterial(Beam);
-  Lamp->SetVisibility(!FParse::Param(FCommandLine::Get(),TEXT("NoLamp")));
+  if(FParse::Param(FCommandLine::Get(),TEXT("Lamp"))){Lamp->SetVisibility(true);Use(62,GetControlRotation());} // the night starts with it off
   int32 PreviewPreset=GraphicsPreset;
   if(FParse::Value(FCommandLine::Get(),TEXT("BlackwoodPreset="),PreviewPreset))GraphicsPreset=FMath::Clamp(PreviewPreset,0,3);
   FParse::Value(FCommandLine::Get(),TEXT("PostEffects="),PostEffects);
@@ -1566,7 +1581,7 @@ void ARunner::Tick(float Dt){
  FrameSeconds=FMath::FInterpTo(FrameSeconds,Dt,Dt,3);
  // Alone, the whole match stops while the tablet is out: infected, waves, timers and weather.
  if(GetNetMode()==NM_Standalone&&S->District>=0){
-  const bool Stop=S->Phase<3&&((UI&&UI->Toss>=0&&UI->Toss<ULitUI::Smash)||Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12);
+  const bool Stop=S->Phase<3&&((UI&&UI->Toss>=0&&UI->Toss<ULitUI::Smash)||Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12||Menu==14);
   if(Stop!=Frozen){SetTickableWhenPaused(true);UGameplayStatics::SetGamePaused(this,Stop);UE_LOG(LogTemp,Display,TEXT("PAUSE %s at %.2f"),GetWorld()->IsPaused()?TEXT("on"):TEXT("off"),GetWorld()->GetTimeSeconds());}
  }
  // The fist goes through the screen as the match starts again; a moment later the wreck lands somewhere.
@@ -1580,13 +1595,13 @@ void ARunner::Tick(float Dt){
   }
  }
  // Both hands are on the tablet.
- if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12)){
+ if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12||Menu==14)){
   if(Fetch<0)Fetch=Lit::Calm()||!View->GetVisibleFlag()?9.f:0.f;
   if(Fetch<9)FetchTablet(Dt);else if(View->GetVisibleFlag())View->SetVisibility(false,true);
   // The setting shows at once, behind the tablet, and the sights come down.
   Zoom=FMath::FInterpTo(Zoom,0,Dt,9);Eye->SetFieldOfView(ViewFov(Zoom));if(GetWorld()->IsPaused()&&PC->PlayerCameraManager)PC->PlayerCameraManager->UpdateCamera(Dt);
  }else if(Fetch>=0)FetchEnd();
- FeatStep(Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);if(FParse::Param(FCommandLine::Get(),TEXT("UpgradeTest"))&&HasAuthority()&&S->District>=0&&!Frozen&&GetWorld()->GetTimeSeconds()>3)UpgradeTest(this,S,Dt);if(FParse::Param(FCommandLine::Get(),TEXT("TestNew"))&&IsLocallyControlled()&&S->District>=0)CoopTest(this,S,Dt);
+ FeatStep(Frozen?0:Dt);if(IsLocallyControlled()&&!Hosting())Lit::StatStep(this,S,Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);if(FParse::Param(FCommandLine::Get(),TEXT("UpgradeTest"))&&HasAuthority()&&S->District>=0&&!Frozen&&GetWorld()->GetTimeSeconds()>3)UpgradeTest(this,S,Dt);if(FParse::Param(FCommandLine::Get(),TEXT("TestNew"))&&IsLocallyControlled()&&S->District>=0)CoopTest(this,S,Dt);
  if(FParse::Param(FCommandLine::Get(),TEXT("SpecialTest"))&&HasAuthority()&&IsLocallyControlled()&&S->District>=0&&S->TownNav.IsValid()&&GetWorld()->GetTimeSeconds()>3)S->SpecialTest(this,Dt);
  if(S->District>=0&&UI)Sheet().Step(S,FeetOf(this),Frozen||GetCharacterMovement()->IsMovingOnGround(),Dt);
  bool Visible=S->District<0||Menu!=0||S->Phase>=3;
@@ -1621,7 +1636,7 @@ void ARunner::Tick(float Dt){
     if((Click>=41&&Click<=48)||Click==50){Options(this,true);ApplyPresentation();}
    }
    if(Menu==4&&Click==49){Menu=7;return;}
-   if(Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12||Menu==13){
+   if(Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12||Menu==13||Menu==14){
     if(Click==9||Press(EKeys::Escape)||Enter){if(Menu==8)Lit::SeenGuide();Menu=S->District<0?0:2;return;}
     if(Menu==4){
      if(Click==31)Sensitivity-=25;
@@ -1798,7 +1813,10 @@ void ARunner::Tick(float Dt){
  AddMovementInput(Flat.Vector(),Forward);
  AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y),Right);
  {
-  const bool Sprint=(Held(Lit::Key(Lit::Sprint))||(Rehearse&&Clock>4.5f&&Clock<7))&&Forward>0&&Zoom<.3f;
+  // Pulling the trigger breaks the run: the gun comes up, fires, and the run goes on as soon as the trigger is let go.
+  const bool Gun=Tool>=2&&Tool<6,Fire=Gun&&!Handful&&(Held(Lit::Key(Lit::Fire))||AutoFire);if(Gun&&!Handful&&Brought<.8f&&GetVelocity().Size2D()>500&&Press(Lit::Key(Lit::Fire)))Wish=.3f;else Wish=FMath::Max(0.f,Wish-Dt);
+  const bool Shooting=Gun&&(Fire||Wish>0||SinceShot<.16f)&&ReloadTime<=0;Brought=FMath::FInterpConstantTo(Brought,Shooting?1.f:0.f,Dt,Shooting?9.f:7.f);
+  const bool Sprint=(Held(Lit::Key(Lit::Sprint))||(Rehearse&&Clock>4.5f&&Clock<7))&&Forward>0&&Zoom<.3f&&!Shooting;
   const uint8 Want=Sprint?1:Zoom>.5f?2:Forward<0?3:0;
   if(Want!=GaitMode){ApplyGait(Want);if(!HasAuthority())SetGait(Want);}
  }
@@ -1816,10 +1834,11 @@ void ARunner::Tick(float Dt){
  float Rate[]={.44f,.39f,.18f,.87f,.137f,.112f};
  LocalDelay-=Dt;SinceShot+=Dt;HitFlash=FMath::Max(0.f,HitFlash-Dt);
  if(HasAuthority()||ReloadTime>0||SinceShot>.45f)Predicted=Clip;
- const bool Trigger=!Handful&&(Held(Lit::Key(Lit::Fire))||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11));
+ const bool Ready=Tool<2||Tool>5||Rehearse||FMath::Clamp((float(GetVelocity().Size2D())-470)/200.f,0.f,1.f)*(1-Brought)<.3f; // not while the gun is still down at the hip
+ const bool Trigger=!Handful&&Ready&&(Held(Lit::Key(Lit::Fire))||Wish>0||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11));
  if(LocalDelay<=0&&(ReloadTime<=0||(Tool==3&&Clip>0))&&(Tool!=4||(Burnt<=0&&HotSeen<.999f))&&Trigger){
   const bool Armed=Tool>=2&&Tool<6,Live=Armed&&Predicted>0;auto F=AGunFX::Get(this);
-  Use(1,Aim);LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool]*SidearmPace(this);
+  Use(1,Aim);Wish=0;LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool]*SidearmPace(this);
   if(Live){
    if(!HasAuthority())Predicted--;if(Tool==4)HotSeen=FMath::Max(HotSeen+(HasAuthority()?0.f:HeatShot),Heat);
    if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors(),Tool==2?int32(Sidearm):0);if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(ArmSet(GunLook()).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(ArmSet(5).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());}
@@ -1927,7 +1946,7 @@ void ARunner::Tick(float Dt){
  // Pull the gun up when a wall leaves no room for it.
  FHitResult Near;const bool Tight=Gun&&GetWorld()->LineTraceSingleByObjectType(Near,Eye->GetComponentLocation(),Eye->GetComponentLocation()+Aim.Vector()*82,FCollisionObjectQueryParams(ECC_WorldStatic));
  Blocked=FMath::FInterpTo(Blocked,Tight?FMath::Clamp(1.25f-float(Near.Distance)/82,0.f,1.f):0,Dt,11);
- const float Loose=1-Zoom,Sprinting=FMath::Clamp((Rapid-470)/200.f,0.f,1.f)*Loose;
+ const float Loose=1-Zoom,Sprinting=FMath::Clamp((Rapid-470)/200.f,0.f,1.f)*Loose*(1-FMath::SmoothStep(0.f,1.f,Brought));
  P+=FVector(-13*Blocked-3*Sprinting,-1.3f*FMath::Sin(Gait+.6f)*StrideAmount*Loose-4*Sprinting,-4*Blocked-3.4f*Sprinting-1.5f*FMath::Abs(FMath::Sin(Gait+.5f))*StrideAmount*Loose+Dip*.25f*Loose);
  const float Scale=Arms?.5f:Tool==2?.85f:Tool==5?.65f:.51f;
  const FRotator Hold(4*Loose+Rise.At*(Arms&&Gun?.7f:1.f)+(Tool==1||Tool>5?6*Kick:0)+10*Wind-20*Chop+(Detailed?10:Tube?13:18)*Arc-4*Seat+42*Blocked-9*Sprinting,-11*Loose+Twist.At-16*Chop+(Tube?20:15)*Arc-15*Sprinting,(Tube?-34:-31)*Arc-1.2*SwayX*Loose+Roll.At+3.2f*FMath::Sin(Gait)*StrideAmount*Loose-10*Sprinting);
@@ -2155,6 +2174,7 @@ static const TCHAR* DifficultyDescription(int32 Difficulty){
 #include "UI/LitBridge.inl"
 #include "UI/FeatHud.inl"
 #include "UI/MenuStage.inl"
+#include "UI/Showcase.inl"
 void ALitHUD::DrawHUD(){
  Super::DrawHUD();
  auto P=Cast<ARunner>(GetOwningPawn());auto S=GetWorld()->GetGameState<AField>();if(!Canvas||!P||!S)return;
@@ -2280,6 +2300,12 @@ void ALitHUD::DrawHUD(){
  if(P->Tool==4&&P->Burnt>0)Text(TEXT("OVERHEATED"),.808,.937,1.02,FLinearColor(1,.26f,.10f));
  else if(P->ReloadTime>0)Text(P->Tool==3?TEXT("LOADING SHELLS"):TEXT("RELOADING"),.808,.937,1.02,Gold);
  else if(const int32* Stock=P->Spare(P->Tool)){if(P->Clip==0&&*Stock==0)Text(TEXT("NO AMMO"),.808,.937,1.02,Gold);else Text(FString::Printf(TEXT("%d SPARE"),*Stock),.909,.937,1.02,Muted*1.7f);}
+ // A quiet word about the flashlight while it is off. Where it is really dark the words glow, slowly, until it is on.
+ if(P->Life>0&&!P->Lamp->IsVisible()){
+  const FString Hint=Lit::KeyName(Lit::Torch)+TEXT("  FLASHLIGHT");const float Glow=P->Gloom*(Lit::Calm()?.7f:.5f+.5f*FMath::Sin(Now*3.2f)),Y=P->Tool==4?.948f:.9f+.066f;
+  if(Glow>.02f)for(int32 i=0;i<2;i++){FCanvasTextItem Item(FVector2D(.808f*W,Y*H),FText::FromString(Hint),Face(.98f),FLinearColor(1,.80f,.42f,.0f));Item.Font=Plain.Get();Item.BlendMode=SE_BLEND_Translucent;Item.EnableShadow(FLinearColor(1,.55f,.16f,.30f*Glow),FVector2D(i?1.4:-1.4,i?1:-1)*F);Canvas->DrawItem(Item);}
+  Text(Hint,.808,Y,.98f,Lit::Mix(Muted*1.45f,FLinearColor(1,.86f,.56f),Glow).CopyWithNewOpacity(.72f+.28f*Glow));
+ }
  if(S->Phase==0)Text((S->Public&&S->Calls?FString::Printf(TEXT("%s  start wave (%d want it)"),*WaveKey,S->Calls):WaveKey+TEXT("  start wave"))+TEXT("    ")+OpenKey+TEXT("  supply crate    ")+Lit::KeyName(Lit::Slot1)+TEXT("-")+Lit::KeyName(Lit::Slot5)+TEXT("  weapons    ESC  menu"),.335,.937,1.09,Paper);
  // The dot follows the weapon, which leads the camera, and so does the hit marker.
  FVector2D Dot(W*.5,H*.5);const FVector Eyes=P->Eye->GetComponentLocation();

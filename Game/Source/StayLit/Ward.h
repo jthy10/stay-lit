@@ -141,6 +141,7 @@ public:
  // stashes, holes the infected crawl out of, and floors that must stay reachable.
  TArray<Night::FHop> Hops;
  TArray<Night::FLadder> Ladders;
+ TArray<FVector> Ducks; // pipes at head height: players crouch under them, the infected bend
  TArray<FVector> Caches,Entries,Checks;
  // Stashes refill when a wave is cleared; one bit of Looted for each that has been emptied.
  TArray<Night::FStash> Stashes;
@@ -235,7 +236,7 @@ public:
  UPROPERTY(Replicated) int32 Shells=0;
  UPROPERTY(Replicated) int32 Carbine=0;
  UPROPERTY(Replicated) int32 Cells=0;
- UPROPERTY(Replicated) bool LampOn=true;
+ UPROPERTY(Replicated) bool LampOn=false;
  int32* Spare(int32 Which) {return Which==3?&Shells:Which==5?&Carbine:Which==4?&Cells:nullptr;}
  static int32 Capacity(int32 Which) {static const int32 Size[]={0,0,12,6,40,30,0,0,0};return Size[Which];}
  void BeginReload();
@@ -291,7 +292,9 @@ public:
  float ViewFov(float Raised) const;
  // The light on your hands and gun follows the lamps around you.
  UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> HandGlow;
- TArray<TWeakObjectPtr<class UPointLightComponent>> NearLamps;float HandPoll=0,HandWant=0,HandNow=0,HandMost=420,HandFill=0;int32 HandSurvey=0;FLinearColor HandHue=FLinearColor::White,HandAim=FLinearColor::White;
+ TArray<TWeakObjectPtr<class UPointLightComponent>> NearLamps;float HandPoll=0,HandWant=0,HandNow=0,HandMost=420,HandFill=0;int32 HandSurvey=0;float Gloom=0;bool Murk=false; // how dark it is here, for the reminder about the flashlight
+ float Brought=0,Wish=0;                   // the gun coming up out of a sprint, and a shot asked for while it does
+FLinearColor HandHue=FLinearColor::White,HandAim=FLinearColor::White;
  void LightHands(float D);
  // Letting go of the gun to fetch the tablet. Fetch counts seconds, or is -1.
  UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Ghost;
