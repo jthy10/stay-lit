@@ -233,8 +233,8 @@ struct FMetroTunnels:FMetroTrain {
  }
  void Service(){ // between the tunnels: a corridor with the crew room, signal cabin, relays and batteries off it
   FSkin S;S.Out=TPlaster;S.To=FColor(150,156,140);S.Age=.7f;
-  Mouths={{East-5,212,East+30,388},{4050,-300,4500,-270}};
-  Burrow({{3330,200,4570,400},{3330,-270,3960,176},{3984,-270,4570,176},{3330,424,4180,720},{4204,424,4570,720},{3560,176,3736,200},{4180,176,4356,200},{3700,400,3876,424},{4300,400,4476,424},{4570,212,4600,388},{4570,-138,4600,38},{3472,720,3648,750}},0,300,S,TConcrete,FColor(104,100,92));Mouths.Reset();Roof({3300,-300,4600,750},320);
+  Mouths={{East-5,212,East+30,388},{4050,-300,4500,-270},{4600,212,4640,388},{4600,-138,4640,38},{3472,750,3648,790}}; // the last three: the far side of each way out, or a wall closes it
+  Burrow({{3330,200,4570,400},{3330,-270,3960,176},{3984,-270,4570,176},{3330,424,4180,720},{4204,424,4570,720},{3560,176,3736,200},{4180,176,4356,200},{3700,400,3876,424},{4300,400,4476,424},{4570,212,4600,388},{4570,-138,4600,38},{3472,720,3648,750}},0,300,S,TConcrete,FColor(104,100,92));Mouths.Reset();for(int i=0;i<18;i++)R.FRand();Roof({3300,-300,4600,750},320); // the dice those three walls used to take, so nothing after them moves
   Doorway(FVector(3648,188,0),0,24,0,300,TEXT("CREW ROOM"));Doorway(FVector(4268,188,0),0,24,0,300,TEXT("SIGNAL CABIN"),FColor(205,200,182),Oxblood);Doorway(FVector(3788,412,0),180,24,0,300,TEXT("RELAY ROOM"));Doorway(FVector(4388,412,0),180,24,0,300,TEXT("BATTERIES"),FColor(24,22,18),Mustard);
   Doorway(FVector(4585,300,0),90,30,Bed,Bed+Cave,TEXT("JUNCTION"));Doorway(FVector(4585,-50,0),90,30,Bed,Bed+Cave,TEXT("SIGNAL CABIN"));Doorway(FVector(3560,735,0),0,30,Bed,Bed+Bore,TEXT("TUNNEL B"));
   // Corridor

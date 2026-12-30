@@ -113,8 +113,8 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("boss3"),TEXT("DEAD AIR"),TEXT("Help bring down the Operator in Skybreak."),G::Killing,T::Gold,1,TEXT("snow"));
   Add(TEXT("boss4"),TEXT("END OF SERVICE"),TEXT("Help bring down the Motorman in Harrow Street."),G::Killing,T::Gold,1,TEXT("train"));
   Add(TEXT("bossclean"),TEXT("STILL STANDING"),TEXT("Bring down a boss without going down during the wave."),G::Survival,T::Silver,1,TEXT("shield"));
-  Add(TEXT("sorts3"),TEXT("SPECIAL TREATMENT"),TEXT("Kill a spitter, a screamer and a bloater in one match."),G::Killing,T::Silver,3,TEXT("skull"));
-  Add(TEXT("specials25"),TEXT("PEST CONTROL"),TEXT("Kill 25 spitters, screamers or bloaters."),G::Killing,T::Silver,25,TEXT("skull"));
+  Add(TEXT("sorts3"),TEXT("SPECIAL TREATMENT"),TEXT("Kill a brute, a screamer and a bloater in one match."),G::Killing,T::Silver,3,TEXT("skull"));
+  Add(TEXT("specials25"),TEXT("PEST CONTROL"),TEXT("Kill 25 screamers or bloaters."),G::Killing,T::Silver,25,TEXT("skull"));
   // Standing back while the team does the work does not count, and the card says so.
   for(auto& F:L)for(const auto& O:Oaths)if(F.Id==FName(O.Id))F.Line+=FString::Printf(TEXT(" Needs %d kills of your own%s."),O.Kills,F.Goal>1?TEXT(" each wave"):TEXT(""));
   return L;}();
@@ -275,11 +275,11 @@ void ARunner::FeatBuy(int32 Which){
  using namespace Lit;const bool Gun=Which==3&&!(Owned&16);FeatMark(MSpent|(Which==0||Which==6?MHeal:0)|(Which>=4?MUpgrade:0));Feat(NBuy,Which,(AtCrate()==2?1:0)|(Gun?2:0));
 }
 // Every kill from one shot, told in one message.
-struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0,Sorts=0,Specials=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();if(Z->Kind>=Spitter&&Z->Kind<=Bloater){Specials++;Sorts|=1<<(Z->Kind-Spitter);}Far=FMath::Max(Far,Distance);}};
+struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0,Sorts=0,Specials=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();if(Z->Kind==Brute)Sorts|=1;if(Z->Kind==Screamer||Z->Kind==Bloater){Specials++;Sorts|=Z->Kind==Screamer?2:4;}Far=FMath::Max(Far,Distance);}};
 static void FeatShot(ARunner* P,const FFeatShot& T,int32 Tool,bool Last){
  P->FeatMark((1<<Tool)|(T.Heads<T.Kills?Lit::MBody:0));if(!T.Kills||!P->GetController())return;P->FeatKills+=T.Kills;
  const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60||(P->GetWorld()->GetGameState<AField>()&&P->GetWorld()->GetGameState<AField>()->District==4)?4:0);
- P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Specials)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);
+ P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Sorts)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);
 }
 // Kills made by a blast that a survivor set off. No gun gets the credit, and it spoils no rule about guns or head shots.
 static void FeatBlast(ARunner* P,int32 Kills,int32 Heavies,double Far){

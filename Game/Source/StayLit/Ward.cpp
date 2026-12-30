@@ -301,7 +301,7 @@ struct FAtmosphere {
  float StrokeClock=0,LitWas=0,SkyPower=.3f;FLinearColor FogTint=FLinearColor::White;
  void Strike(AField* Field,const FVector& Eye,bool Near,float Loud);void Thunderstorm(AField* Field,const FVector& Eye,float D,float Loud);
  float Whiteout=0,Warned=0,FogSeen=-1; // 0 calm, 1 the thick of a blizzard
- struct FLamp {TWeakObjectPtr<UPointLightComponent> C;float Full,Last;};TArray<FLamp> Lamps;float Dip=0,Shed=0; // seconds left of a failing supply, and the lamps it takes down
+ struct FLamp {TWeakObjectPtr<UPointLightComponent> C;float Full,Last;};TArray<FLamp> Lamps;float Dip=0,Shed=0,Dark=0,Quieter=1; // seconds left of a failing supply, and the lamps it takes down
  float FillPower=1,ScatterPower=0,MoonPower=1,FogPower=.04f,Poll=0,Cover=0,CoverGoal=0,Storm=14,Flash=0,Event=9,Clock=0;bool Below=false;
  TSet<FIntPoint> Shelter; // half-metre squares under the roofs of the old town houses, which are drawn but not solid
  static FIntPoint Square(double X,double Y){return FIntPoint(FMath::FloorToInt32(X/50),FMath::FloorToInt32(Y/50));}
@@ -512,6 +512,7 @@ static UInstancedStaticMeshComponent* SingleProp(AActor* Owner,UStaticMesh* Mesh
 #include "DistrictDetail.inl"
 #include "Storm.inl"
 #include "Atmosphere.inl"
+#include "Tension.inl"
 
 static USoundBase* CombatRecording(const FString& Name){
  return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/CombatAudio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);
@@ -666,7 +667,7 @@ void AField::BeginNight(int Which){District=IsPlayableDistrict(Which)?Which:6;Ma
 void AField::OnDistrict(){
  if(Stage||District<0||Constructed==District)return;
  Constructed=District;SetActorHiddenInGame(false);
- Air=MakeShared<FAtmosphere>();Hops.Reset();Ladders.Reset();Ducks.Reset();Caches.Reset();Entries.Reset();Checks.Reset();Stashes.Reset();Depot=Lever=FVector::ZeroVector;
+ Air=MakeShared<FAtmosphere>();Hops.Reset();Ladders.Reset();Ducks.Reset();Lows.Reset();Caches.Reset();Entries.Reset();Checks.Reset();Stashes.Reset();Depot=Lever=FVector::ZeroVector;
 #if WITH_EDITOR
  if(FParse::Param(FCommandLine::Get(),TEXT("TrimMachines"))){TrimMachines();return;}
 #endif
@@ -729,7 +730,7 @@ void AField::Tick(float D){
  if(District<0||Phase>=3){
   ScorePhase=-1;if(HasAuthority()&&Phase>=3)ClearDrops(this);
   if(IsValid(ScoreMusic))ScoreMusic->Stop();
-  if(Air.IsValid())Air->Hush();if(Phase>=3)if(auto F=AGunFX::Get(this))F->Hush();
+  if(Air.IsValid())Air->Hush();if(!Hosting())Dread().Hush();if(Phase>=3)if(auto F=AGunFX::Get(this))F->Hush();
   if(IsValid(BackgroundAmbience))BackgroundAmbience->Stop();
   if(!Hosting()&&District<0){
    if(!IsValid(MenuMusic)||!MenuMusic->IsPlaying()){
@@ -745,16 +746,16 @@ void AField::Tick(float D){
   if(District==6&&(!IsValid(BackgroundAmbience)||!BackgroundAmbience->IsPlaying())){
    if(auto Bed=BlackwoodSound(TEXT("Ambience")))BackgroundAmbience=Score(this,Bed,.18f);
   }
-  if(District==6&&IsValid(BackgroundAmbience))if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))BackgroundAmbience->SetVolumeMultiplier(P->MusicLevel*.003f);
+  if(District==6&&IsValid(BackgroundAmbience))if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))BackgroundAmbience->SetVolumeMultiplier(P->MusicLevel*.003f*Dread().Room());
   int Mode=Phase==1?1:0;
   if((ScoreTimer-=D)<=0||ScorePhase!=Mode){
    if(IsValid(ScoreMusic))ScoreMusic->FadeOut(.5f,0);
    ScorePhase=Mode;ScoreTimer=15.5f;
    ScoreMusic=Score(this,CreateAtmosphere(this,Mode),.25f);
   }
-  if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))if(IsValid(ScoreMusic))ScoreMusic->SetVolumeMultiplier(P->MusicLevel*.006f);
+  if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))if(IsValid(ScoreMusic))ScoreMusic->SetVolumeMultiplier(P->MusicLevel*.006f*Dread().Room());
  }
- if(!Hosting()&&Air.IsValid())if(auto PC=GetWorld()->GetFirstPlayerController())if(auto Pawn=PC->GetPawn())Air->Tick(this,Pawn,D);
+ if(!Hosting()&&Air.IsValid())if(auto PC=GetWorld()->GetFirstPlayerController())if(auto Pawn=PC->GetPawn();!Pawn)Dread().Hush();else{if(auto Me=Cast<ARunner>(Pawn))Dread().Tick(this,Me,D);else Dread().Hush();Air->Quieter=Dread().Room();Air->Tick(this,Pawn,D);}
  // Thunder announces every wave, on each player's own machine: a close crack over a long roll.
  if(Wave==0)HeardWave=0;
  if(Phase==1&&Wave!=HeardWave){
@@ -1933,12 +1934,12 @@ void ARunner::Tick(float Dt){
   Trauma=FMath::Max(0.f,Trauma-Step30*2.9f);
   const float Half=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
   EyeHeight=FMath::FInterpTo(EyeHeight,Half+72,Step30,8);
-  const float Swing=FMath::Sin(Gait),Lift=FMath::Abs(Swing)-.5f,A=StrideAmount*Weight,Breath=GetWorld()->GetTimeSeconds();
+  const float Swing=FMath::Sin(Gait),Lift=FMath::Abs(Swing)-.5f,A=StrideAmount*Weight,Breath=GetWorld()->GetTimeSeconds(),Shaky=Lit::Calm()?1.f:1+1.8f*FMath::Max(Dread().Fear-.35f,0.f)*(1-.6f*Zoom);
   auto Noise=[&](float Channel){return FMath::PerlinNoise1D(Breath*19+Channel*37.3f)*Trauma*Trauma*Weight;};
   Eye->SetRelativeLocation(FVector(0,Swing*3.1f*A,EyeHeight-Half+Lift*(2.6f+5.2f*A)*A+Dip*Weight+.35f*FMath::Sin(Breath*1.6f)*Weight));
   FRotator Look(Aim.Pitch-LeadPitch,Aim.Yaw-LeadYaw,0);
-  Look.Pitch+=-Lift*1.5f*A+Dip*.22f*Weight-Surge*Weight+.22f*FMath::Sin(Breath*1.6f+.8f)*Weight+Noise(1)*2.6f+Rise.At*.07f*Weight;
-  Look.Yaw+=Swing*.85f*A+.16f*FMath::Sin(Breath*.9f)*Weight+Noise(2)*2.2f;
+  Look.Pitch+=-Lift*1.5f*A+Dip*.22f*Weight-Surge*Weight+.22f*FMath::Sin(Breath*1.6f+.8f)*Weight*Shaky+Noise(1)*2.6f+Rise.At*.07f*Weight;
+  Look.Yaw+=Swing*.85f*A+.16f*FMath::Sin(Breath*.9f)*Weight*Shaky+Noise(2)*2.2f;
   Look.Roll=Swing*1.55f*A+Lean*Weight+.25f*FMath::Sin(Breath*.7f)*Weight+Noise(3)*3.4f;
   Look.Pitch=FMath::Clamp(Look.Pitch,-89.,89.);
   Eye->SetWorldRotation(Look);
@@ -1958,7 +1959,8 @@ void ARunner::Tick(float Dt){
  const float Flick=Gun?1.f:.4f,Swap=ReloadTime>0?FMath::Sin(FMath::Clamp(T,0.f,1.f)*PI):0;
  Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50-FMath::Clamp(Back.At,-4.f,14.f)*Own*Flick,9*Loose-SwayX*Loose,-11-SwayY*Loose+Rise.At*.12f*Flick)));
  Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting+Rise.At*.6f*Flick-SwayY*.9f*Loose-9*Swap+7*Blocked,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting+Twist.At*.9f*Flick-SwayX*1.1f*Loose+6*Swap,Roll.At*Flick).Quaternion());
- Eye->SetFieldOfView(ViewFov(Zoom)-Zap.At);Eye->PostProcessSettings.MotionBlurAmount=PostEffects&4?.6f*(1-Zoom):0; // nothing smears down the sights
+ Eye->SetFieldOfView(ViewFov(Zoom)-Zap.At-(FullMotion&&!Lit::Calm()?(1-Zoom)*(2.2f*Dread().Fear+1.1f*Dread().Beat):0)); // the walls close in a little, and jump with the heart
+ Eye->PostProcessSettings.MotionBlurAmount=PostEffects&4?.6f*(1-Zoom):0; // nothing smears down the sights
  // Hot barrels keep smoking for a moment.
  Smoulder=FMath::Max(0.f,Smoulder-Dt*.75f);if(Gun&&Tool!=4&&SinceShot>.1f&&Smoulder>.08f&&(Wisp-=Dt)<=0){Wisp=.055f;if(auto F=AGunFX::Get(this))F->Wisp(Muzzle(),Smoulder);}
  if(Rehearse){
@@ -2189,6 +2191,10 @@ void ALitHUD::DrawHUD(){
  auto Rect=[&](float X,float Y,float Width,float Height,FLinearColor Color){DrawRect(Color,W*X,H*Y,W*Width,H*Height);};
  auto Centered=[&](const FString& A,float X,float Y,float Scale,FLinearColor C){Text(A,X-float(Lit::Measure(A,Face(Scale)).X)/W*.5f,Y,Scale,C);};
  if(S->District<0||S->Phase>=3)return;
+ if(const auto& Mine=Dread();Mine.Fear>.45f){ // the edges darken as it gets worse, and take on blood with each heartbeat
+  const bool Still=Lit::Calm();const float Deep=FMath::SmoothStep(.45f,1.f,Mine.Fear),Red=(Still?.35f:Mine.Beat)*FMath::Max(Deep,Mine.Low);
+  for(int i=0;i<16;i++){const FLinearColor Edge(.17f*Red,.001f,.001f,(16-i)*.0021f*Deep*(1+.7f*Red));const float A=.011f*i+.012f;DrawRect(Edge,0,0,W,H*A);DrawRect(Edge,0,H-H*A,W,H*A);DrawRect(Edge,0,0,W*A*.72f,H);DrawRect(Edge,W-W*A*.72f,0,W*A*.72f,H);}
+ }
  if(P->DamageTime>0){
   for(int i=0;i<20;i++){
    float A=(20-i)*.002f*P->DamageTime;

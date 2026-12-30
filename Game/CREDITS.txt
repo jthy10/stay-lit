@@ -306,6 +306,14 @@ SIG P320 (v0.27.1): SIG Sauer Handgun by Michael Egorov (Lagsalot)    https://sk
 The silenced shot is original synthesis. Marksman and Snap shots are layered from the recordings credited
 under Infected and Gunplay, with original synthesis.
 
+FEAR AND THE MOTORMAN    /    v0.29.0
+
+Crowds, heartbeat, drums, strings, stings and the Motorman's sounds are built from recordings already
+credited here: the infected and guns under Infected and Gunplay, the weather under Recorded Weather,
+and the train horns and tunnel echoes under Harrow Street Train Horn.
+Changes: cut, layered, lowered, stretched, distorted and joined into loops. Pipeline/Maps/dread_sounds.py
+names the source of each one.
+
 RECORDED WEATHER    /    v0.23.0
 
 Rain, wind, blizzard and thunder: Sonniss GameAudioGDC bundles (2015, 2016, 2018, 2019, 2020),

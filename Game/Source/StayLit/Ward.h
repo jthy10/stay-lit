@@ -141,7 +141,7 @@ public:
  // stashes, holes the infected crawl out of, and floors that must stay reachable.
  TArray<Night::FHop> Hops;
  TArray<Night::FLadder> Ladders;
- TArray<FVector> Ducks; // pipes at head height: players crouch under them, the infected bend
+ TArray<FVector> Ducks; /* pipes at head height: players crouch under them, the infected bend */ struct FLow {FBox2D Area;double Floor=0,Top=0;};TArray<FLow> Lows; // ceilings that are drawn but not solid, for anyone too tall to stand under them
  TArray<FVector> Caches,Entries,Checks;
  // Stashes refill when a wave is cleared; one bit of Looted for each that has been emptied.
  TArray<Night::FStash> Stashes;

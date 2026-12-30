@@ -74,6 +74,7 @@ USoundBase* AGunFX::Sound(const FString& Name){
  if(auto Found=Library.Find(Name))return *Found;
  auto S=Name.StartsWith(TEXT("Zombie"))?nullptr:LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/Audio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);
  if(!S)S=LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/CombatAudio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);
+ if(!S)S=LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);
  if(!S)UE_LOG(LogTemp,Error,TEXT("GUNFX missing sound %s"),*Name);
  Library.Add(Name,S);return S;
 }
@@ -238,13 +239,9 @@ void AGunFX::DrawSheet(int32 K,const FVector& Eye,const FRotator& Facing){
 // ---- hazards: acid, bursts, screams and the like (Night::EEffect)
 void AGunFX::Glimmer(const FVector& P,const FLinearColor& C,float Watts,float Radius){if(Asks.Num()<48){FGlow G;G.P=P;G.C=C;G.Watts=Watts;G.Radius=Radius;Asks.Add(G);}}
 void AGunFX::Flare(const FVector& P,const FLinearColor& C,float Watts,float Radius,float Life){if(Glows.Num()>23)Glows.RemoveAt(0);FGlow G;G.P=P;G.C=C;G.Watts=Watts;G.Radius=Radius;G.Life=Life;Glows.Add(G);}
-void AGunFX::Drool(const FVector& Mouth,float Strength){
- FMote M;M.P=Mouth+FMath::VRand()*3;M.V=FMath::VRand()*14;M.Life=Any(.4f,.7f);M.Size=Any(.4f,.9f);M.Fall=700;M.C=FColor(70,220,20,240);Emit(Drop,M);
- M.V=FMath::VRand()*10+FVector(0,0,16);M.Fall=-20;M.Size=2;M.Grow=Any(6,13);M.Drag=1.5f;M.Turn=Any(0,360);M.Seed=Any(0,1);M.C=FColor(70,150,24,uint8(40+70*Strength));Emit(Smoke,M);
-}
 void AGunFX::Hush(){
  for(const auto& V:Vats)if(MarkState.IsValidIndex(V.Mark))MarkState[V.Mark].Age=FMath::Max(MarkState[V.Mark].Age,80.f);
- Arcs.Reset();Vats.Reset();Glows.Reset();Asks.Reset();
+ Arcs.Reset();Omens.Reset();Vats.Reset();Glows.Reset();Asks.Reset();
 }
 void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
  using namespace Night;const bool Hot=Size<0&&(Kind==FxLob||Kind==FxSplash||Kind==FxPool);if(Hot)Size=-Size; // fire instead of acid
@@ -273,10 +270,29 @@ void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
  case FxShock:Sparks(24,A,900,.25f,FColor(110,210,255,255));for(int32 i=0;i<5;i++)Trace(A,A+FMath::VRand()*FMath::Max(260.f,Size),7);Flare(A,FLinearColor(.25f,.7f,1),6000,FMath::Max(500.f,Size*2),.3f);At(Vary(TEXT("RayShot"),4),A,1.2f,.7f,2);break;
  case FxChiefIn:Ring(20,Low,700,1.6f,30,120,FColor(70,66,64,150));Flare(A+FVector(0,0,150),FLinearColor(1,.12f,.05f),9000,1400,1.4f);Cue(TEXT("HordeCall"),1.4f,.55f);break;
  case FxChiefDown:Drops(50,A,760,3,FColor(70,6,3,250));Smokes(14,A,240,220,34,150,2.2f,FColor(80,30,26,160));Ring(24,Low,900,1.4f,30,130,FColor(110,100,92,130));Flare(A+FVector(0,0,80),FLinearColor(1,.6f,.25f),16000,1500,1.f);At(TEXT("Death0"),A,2,.5f,2);At(TEXT("HordeCall"),A,1.3f,.42f,2);break;
+ case FxMark:{FOmen O;O.P=A+FVector(0,0,5);O.Life=FMath::Max(.1f,float(B.Z-A.Z)*.01f);O.Radius=Size;O.Roof=Overhead(A);if(Omens.Num()<96)Omens.Add(O);At(TEXT("MotorCharge"),A,Size>200?1.f:.7f,FMath::Clamp(1.25f/O.Life,.8f,2.f),1);break;}
+ case FxStrike:{ // down out of the roof in one stroke, and out along the floor
+  const FVector Roof=Overhead(A);for(int32 i=0;i<4;i++)Jolt(Roof+FVector(Any(-60,60),Any(-60,60),0),Low+FVector(Any(-24,24),Any(-24,24),0));Trace(Roof,Low,7);
+  for(int32 i=0;i<9;i++){const float T=2*PI*(i+Any(0,.8f))/9;Jolt(Low,Low+FVector(FMath::Cos(T),FMath::Sin(T),0)*Size*Any(.6f,1));}
+  Sparks(26,Low,820,.4f,FColor(120,215,255,255));Ring(12,Low,Size*2.f,.7f,12,60,FColor(96,98,104,90));Flare(A+FVector(0,0,110),FLinearColor(.45f,.75f,1),26000,1100,.32f);At(Vary(TEXT("MotorStrike"),3),A,1.5f,Any(.94f,1.06f),2);break;}
+ case FxBlink:{
+  for(int32 k=0;k<2;k++){const FVector& P=k?B:A;for(int32 i=0;i<7;i++)Jolt(P+FVector(0,0,Any(-80,90)),P+FVector(Any(-150,150),Any(-150,150),Any(-85,130)));Sparks(18,P,700,.35f,FColor(120,215,255,255));Flare(P,FLinearColor(.4f,.72f,1),14000,900,.35f);}
+  Trace(A,B,7);At(Vary(TEXT("MotorBlink"),2),B,1.6f,1,2);break;}
  case FxPickup:Sparks(22,A,420,.5f,FColor(130,255,190,240));Flare(A,FLinearColor(.35f,1,.6f),2600,520,.4f);At(TEXT("Draw"),A,1.1f,1.25f);At(TEXT("RayCell"),A,.9f,1.4f);break;
  }
 }
+// The ceiling above a spot, or as high as the current is drawn from when there is none.
+FVector AGunFX::Overhead(const FVector& P) const{FHitResult H;const FVector From=P+FVector(0,0,40);return GetWorld()->LineTraceSingleByObjectType(H,From,From+FVector(0,0,560),FCollisionObjectQueryParams(ECC_WorldStatic))?H.ImpactPoint:From+FVector(0,0,420);}
 void AGunFX::StepHazards(float D,const FVector& Eye){
+ // Where current is about to come down: a steady ring on the floor, a second one closing in on the middle, threads from above.
+ for(int32 i=Omens.Num()-1;i>=0;i--){
+  FOmen& O=Omens[i];O.Age+=D;if(O.Age>=O.Life){Omens.RemoveAtSwap(i);continue;}const float K=O.Age/O.Life;Glimmer(O.P+FVector(0,0,30),FLinearColor(.35f,.68f,1),500+3600*K*K,O.Radius*2.2f);
+  if((O.Next-=D)>0)continue;O.Next=.04f;const double Off=FVector::Dist(Eye,O.P);if(Off>(Omens.Num()>10?1900:4500))continue;const bool Few=Omens.Num()<=4;
+  const auto Hoop=[&](float R,int32 N,float Wide,const FColor& C){for(int32 k=0;k<N;k++){const float A=2*PI*k/N,B=2*PI*(k+1)/N;const FVector P=O.P+FVector(FMath::Cos(A),FMath::Sin(A),0)*R,Q=O.P+FVector(FMath::Cos(B),FMath::Sin(B),0)*R;FMote M;M.P=(P+Q)*.5;M.V=(Q-P).GetSafeNormal()*.01;M.Life=.055f;M.Size=Wide;M.Grow=float((Q-P).Size())*.5f;M.Streak=true;M.C=C;Emit(Spark,M);}};
+  Hoop(O.Radius,Few?20:14,1.5f,FColor(110,205,255,255));Hoop(FMath::Max(8.f,O.Radius*(1-K)),Few?14:8,1.f,FColor(215,245,255,230));
+  if(FMath::FRand()<.25f+.7f*K){const float A=Any(0,2*PI),R=O.Radius*Any(0,.8f);const FVector P=O.P+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,0);Jolt(P,P+FVector(Any(-20,20),Any(-20,20),Any(50,60+170*K)));}
+  if(FMath::FRand()<.5f*K)Jolt(O.Roof,FMath::Lerp(O.Roof,O.P,double(Any(.2f,.3f+.6f*K))));
+ }
  for(int32 i=Arcs.Num()-1;i>=0;i--){
   FArc& Q=Arcs[i];const FVector Was=LobPoint(Q.From,Q.To,Q.Age/Q.Flight);Q.Age+=D;const FVector P=LobPoint(Q.From,Q.To,FMath::Min(1.f,Q.Age/Q.Flight));FHitResult H;
   if(Q.Age>=Q.Flight||GetWorld()->LineTraceSingleByObjectType(H,Was,P,FCollisionObjectQueryParams(ECC_WorldStatic))){Arcs.RemoveAtSwap(i);continue;}

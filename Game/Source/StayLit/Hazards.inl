@@ -7,7 +7,7 @@
 // - Lob: a direct hit does Harm at the middle of Radius and 35% at its edge. With Pool it leaves acid of the same
 //   radius for 7 s that does 30% of Harm twice a second. Overlapping pools do not add up. It bursts on the first wall it meets.
 //   The game draws the lob, the splash and the pool itself, so do not call Effect for those.
-// - Blast only hurts; call Effect for what it looks like. A spitter uses 170 cm and 16, a bloater 420 cm, 45 and 190.
+// - Blast only hurts; call Effect for what it looks like. Patient Zero's acid is 165 cm and 15, a bloater 420 cm, 45 and 190.
 // - Summon returns how many it could place: at most 38 alive, and 6+2*Wave (30 at most) called in each wave.
 // - Effect: FxFire, FxSlam, FxShock and FxScream take a radius in Size and may be repeated about four times a second.
 static constexpr float AcidStay=7;static constexpr int32 AcidMost=14;
@@ -17,10 +17,10 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  if(Hosting()||Phase>=3)return;auto F=AGunFX::Get(this);if(!F)return;F->Show(Kind,At,To,Size);
  const auto Play=[&](const TCHAR* Name,float Volume,float Pitch,float Range){if(auto W=MapSound(Name))UGameplayStatics::PlaySoundAtLocation(this,W,At,FRotator::ZeroRotator,Volume,Pitch,0,FAtmosphere::Spatial(this,Range));};
  const auto Flat=[&](const TCHAR* Name,float Volume,float Pitch){if(auto W=MapSound(Name))UGameplayStatics::PlaySound2D(this,W,Volume,Pitch);};
- const auto Shake=[&](double Range,float Most){if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+Most*FMath::Clamp(float(1.3-FVector::Dist(P->GetActorLocation(),At)/Range),0.f,1.f));};
+ const auto Shake=[&](double Range,float Most){if(!Lit::Calm())if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+Most*FMath::Clamp(float(1.3-FVector::Dist(P->GetActorLocation(),At)/Range),0.f,1.f));};
  // The Motorman blows his whistle before he calls. Nobody else has one.
  if(Kind==FxScream&&District==4&&IsValid(Chief)&&FVector::Dist2D(Chief->GetActorLocation(),At)<200)Play(TEXT("MotorWhistle"),2.f,1.f,9000);
- if(Kind==FxShock&&District==4)Play(TEXT("RailArc"),1.6f,1.f,4000);
+ if(Kind==FxShock&&District==4){Play(TEXT("RailArc"),1.6f,1.f,4000);if(Size>1000)Play(TEXT("MotorRing"),1.7f,FMath::FRandRange(.96f,1.04f),4500);}
  switch(Kind){
  case FxSplash:if(Size>0)Play(TEXT("StepWater1"),1.6f,.62f,2600);break;
  case FxBurst:Play(TEXT("StepWater3"),2.f,.45f,4000);Play(TEXT("Thunder0"),1.1f,1.5f,5000);Shake(1500,.7f);break;
@@ -28,6 +28,9 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  case FxSlam:Play(TEXT("Thunder0"),1.6f,.8f,6000);Shake(FMath::Max(1800.,Size*3.),.95f);break;
  case FxNuke:if(Air.IsValid())Air->Flash=1;Flat(TEXT("Thunder0"),3.f,.7f);Flat(TEXT("Thunder1"),3.f,.8f);Shake(1e6,1);break;
  case FxShock:Shake(1200,.4f);break;
+ case FxStrike:Shake(900,.75f);break;
+ case FxBlink:Shake(1100,.4f);break;
+ case FxDark:if(Air.IsValid()){Air->Flash=1;Air->Dark=Size;}Flat(TEXT("Blackout"),1.5f,1.f);break; // To the last lamp, for Size seconds
  case FxChiefIn:if(Air.IsValid())Air->Flash=1;Flat(TEXT("Thunder1"),3.f,.7f);Flat(TEXT("Klaxon"),.55f,.6f);Shake(1e6,.35f);break;
  case FxChiefDown:Flat(TEXT("Thunder1"),2.4f,1.f);Play(TEXT("TreeFall"),2.f,.7f,9000);Shake(4000,.9f);break;
  }
@@ -117,7 +120,7 @@ void AField::SpecialTest(ARunner* P,float D){
   if(Acids.Num()){Check(TEXT("a lob lands and harms"),P->Life<100);P->Life=100;Time=0;Turn=2;}else if(Time>2){Check(TEXT("a lob leaves a pool"),false);Next();Turn=3;}break;
  case 2:if(!Seen&&Time>1.2f){Seen=true;Check(TEXT("the pool harms"),P->Life<100&&P->Life>60);}P->Life=FMath::Max(P->Life,50);
   if(Acids.IsEmpty()&&!Had){Had=1;P->Life=100;Mark=int32(Time*10);}if(Had&&Time*10>Mark+10){Check(TEXT("the pool runs out"),P->Life==100);Had=0;Next();}else if(Time>11){Check(TEXT("the pool runs out"),false);Had=0;Next();}break;
- case 3:if(First)Put(Place(800),Spitter);if(Lobs.Num())Seen=true;if(Seen&&P->Life<100){Check(TEXT("a spitter hits from a distance"),Mine[0].IsValid()&&FVector::Dist(Mine[0]->GetActorLocation(),P->GetActorLocation())>250);Next();}else if(Time>8){Check(Seen?TEXT("a spitter's acid harms"):TEXT("a spitter spits"),false);Next();}break;
+ case 3:Next();break;
  case 4:if(First){Put(Place(900),Screamer);}if(Count()>1){Check(TEXT("a scream calls more in"),true);Next();}else if(Time>7){Check(TEXT("a scream calls more in"),false);Next();}break;
  case 5:if(First)Put(Place(900),Screamer);
   if(!Seen&&Mine.Num()&&Mine[0].IsValid()&&Mine[0]->Trick==Calling){Seen=true;Time=1;Mine[0]->Hit(60,FVector::ForwardVector);}

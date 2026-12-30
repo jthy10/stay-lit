@@ -219,7 +219,7 @@ The whole map is under the ground, so it has no moon and no weather. Bake it wit
 
 ## Bosses, specials, perks and career v0.25.0
 
-Specials.inl has the spitter, screamer and bloater, Hazards.inl acid, blasts and calls for more infected. Bosses.inl moves the three bosses (one kind, Titan, whose Variation is its district) and BossWave.inl decides when one comes and what it pays. Upgrades.inl has perks, gun upgrades and what drops do; Drops.cpp is the drop itself. Career.inl counts XP on the player's own PC (Saved/Career.txt) and tells the server only the level, title, finish and pistol; the server checks each against the level.
+Specials.inl has the screamer and bloater, Hazards.inl acid, blasts and calls for more infected. Bosses.inl moves the three bosses (one kind, Titan, whose Variation is its district) and BossWave.inl decides when one comes and what it pays. Upgrades.inl has perks, gun upgrades and what drops do; Drops.cpp is the drop itself. Career.inl counts XP on the player's own PC (Saved/Career.txt) and tells the server only the level, title, finish and pistol; the server checks each against the level.
 
 Self-tests, alone in a district with -NullRHI: -SpecialTest, -BossTest, -UpgradeTest and -CareerTest with a -userdir of its own. -TestNew runs on a host (with -LitLocalHost) and a guest together. In -LitRun, "open", "pose kind distance [move]", "give perks mods cash", "gun slot" and "drop kind distance" set up a scene for a picture; see StageCue() in UpgradeTest.inl. None of them write to a real save.
 
@@ -282,3 +282,11 @@ Joints: where a tunnel meets a cellar with a higher roof, Structure() closes the
 Stats: Stats.inl counts and saves lifetime numbers in Saved/Stats.txt; UI/StatsScreen.inl shows them. Totals from before v0.28.0 come from the achievements and stay out of the averages. The gun in Career is a scene capture (UI/Showcase.inl) far above the map; -CaseBias= sets its exposure.
 
 Volume: the engine resets the master volume to full on every map load, so ULitUI::KeepVolume() puts the setting back. Only the audio thread may read the current volume. Tests with -nosound never reach that code, so run at least one with sound.
+
+## Current and dread v0.29.0
+
+Motorman: Bosses.inl has his five moves. BossMove() gives the order, and ArcTime() and RingTime() are the clocks that the damage on the server and the picture on each client share. Strikes from above are held in AHollow::Embers with the time each one lands; AField::Effect sends FxMark first and FxStrike when it hits. -BossTest with -Arena=4 runs every move and checks that each way out works.
+
+Low ceilings: AHollow::Duck() looks up a few times a second and sets Crouch for anything Heavy: the torso bends, the hips come down over planted feet and the head comes up. AField::Lows lists ceilings that are drawn but not solid, such as the one over the train roofs. Route finding is unchanged.
+
+Dread: Tension.inl works out how much trouble the local player is in and runs the beds, heartbeat, breath and stings from it. Pipeline/Maps/dread_sounds.py builds the sounds from recordings, sounds_only.py imports them. -DreadLog writes its numbers once a second, and the test cue "fear 1" holds it at the top.

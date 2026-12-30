@@ -3,6 +3,7 @@
 #include "Mocap.h"
 #include "GunFX.h"
 #include "TownNav.h"
+#include "UI/LitTheme.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -18,9 +19,9 @@
 using namespace Night;
 // Clip numbers in Mocap.bin, grouped by what they are for.
 static constexpr int32 CrawlClip=20,HookClip=28,RiseClip=31,FeedClip=33;
-static const TArray<int32> Travels[KindCount]={{0,1,2,3},{4,5,6,7},{8,10,11,12},{14,15,16},{12},{17,18,19},{CrawlClip},{8,10,11},{8,10,11,12},{0,1,2,3},{12}};
+static const TArray<int32> Travels[KindCount]={{0,1,2,3},{4,5,6,7},{8,10,11,12},{14,15,16},{12},{17,18,19},{CrawlClip},{8,10,11,12},{0,1,2,3},{12}};
 static const TArray<int32> Strolls={0,1,3,8,10,11};
-static const float Targets[KindCount]={62,80,122,248,112,430,64,150,135,95,150};
+static const float Targets[KindCount]={62,80,122,248,112,430,64,135,95,150};
 static const TCHAR* Bodies[]={TEXT("Delivery_Male_01"),TEXT("Male_Adult_08"),TEXT("Female_Adult_01"),TEXT("Male_Adult_14"),TEXT("Medical_Female_01"),TEXT("Business_Male_06"),TEXT("Female_Adult_08"),TEXT("Male_Adult_18"),TEXT("Police_Male_06"),TEXT("Construction_Male_04")};
 static USkeletalMesh* BodyMesh(int32 i){return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/%s.%s"),Bodies[i],Bodies[i]));}
 static UTexture* BodyTexture(int32 i,const TCHAR* Part){const FString N=FString::Printf(TEXT("T_%s_%s"),Bodies[i],Part);return LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Night/Infected/Textures/%s.%s"),*N,*N),nullptr,LOAD_NoWarn);}
@@ -130,7 +131,7 @@ FVector AHollow::SkullPoint() const{
 float AHollow::Natural(int32 Clip) const{const FClip& C=Clips()[Clip];return FMath::Max(5.f,C.Distance*Leg*30/C.Frames);}
 int32 AHollow::PickClip(float Speed) const{
  if(Kind==Crawler||Limbs&Legless)return CrawlClip;
- if(Speed<7)return Gait[2];if(Kind==Titan&&Trick==Charging)return 17;
+ if(Speed<7)return Gait[2];if(Kind==Titan&&Trick==Charging&&!Motorman())return 17;
  if(Limbs&(LeftLeg|RightLeg))return (Limbs&LeftLeg?4:5)+(Variation&1?2:0);
  return Mood==Roaming||(Mood==Searching&&!Loud)?Gait[0]:Gait[1];
 }
@@ -399,13 +400,13 @@ void AHollow::Act(float D,AField* S){
    Heading=(Heading+FVector::CrossProduct(FVector::UpVector,Heading)*(Ledge?0:Weave)+Apart.GetClampedToMaxSize(Ledge?.25:.9)).GetSafeNormal2D();
   }
   // Turning costs speed, so they swing wide instead of pivoting on the spot.
-  Turn(Heading,Kind==Sprinter?6.f:Kind==Jogger?5.f:3.6f);const float Facing=float(GetActorForwardVector()|Heading);
+  Turn(Heading,Kind==Sprinter||Motorman()?6.f:Kind==Jogger?5.f:3.6f);const float Facing=float(GetActorForwardVector()|Heading);
   Way=(GetActorForwardVector()*.65+Heading*.35).GetSafeNormal2D();Speed*=FMath::GetMappedRangeValueClamped(FVector2f(-.2f,.8f),FVector2f(.15f,1.f),Facing);
   if(Ledge&&FVector::Dist2D(Landing,Pos)<20&&Hanging())Speed=0;
   if(Speed<=0)Turn(Diff,6);
   break;}
  case Striking:{
-  const float Rate=Kind==Sprinter?1.55f:Heavy()?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
+  const float Rate=Kind==Sprinter?1.55f:Motorman()?1.3f:Heavy()?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
   if(!Struck&&Still==0)Hold=Length;Still+=D;Turn((Hunted?Hunted->GetActorLocation():Mark)-Pos,Still<Length*.4f?7.f:1.5f);
   const FVector To=(Hunted?Hunted->GetActorLocation():Mark)-Pos;
   if(Still<Length*.45f&&To.Size2D()>85*Reach){Way=GetActorForwardVector();Speed=FMath::Min(150.f,Swift(false)*.75f);}
@@ -413,12 +414,12 @@ void AHollow::Act(float D,AField* S){
    Struck=true;
    if(Hunted){
     if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&Hunted->Immunity<=0&&Hunted->Life>0){
-     static const int32 Bites[KindCount]={14,13,16,14,36,13,11,12,12,14,42};const float Skill[]={.7f,1,1.25f,1.55f};
+     static const int32 Bites[KindCount]={14,13,16,14,36,13,11,12,14,42};const float Skill[]={.7f,1,1.25f,1.55f};
      Hunted->Hurt(FMath::RoundToInt(Bites[Kind]*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);
     }
    }
   }
-  if(Hold<=0){Cool=Heavy()?1.1f:FMath::FRandRange(.15f,.7f);Become(Hunting);}
+  if(Hold<=0){Cool=Motorman()?.45f:Heavy()?1.1f:FMath::FRandRange(.15f,.7f);Become(Hunting);}
   break;}
  }
  if(Mood<Alert&&Speed==0&&Fall==0&&Push.IsZero()&&Age>1)return;
@@ -426,6 +427,7 @@ void AHollow::Act(float D,AField* S){
 }
 void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
  if(Health<=0||!HasAuthority())return;
+ if(Motorman()&&Mood==Staggered)Damage=Damage*8/5; // shorted out: the moment to pour it on
  Health-=Damage;Shock+=Damage;Notice=1;Loud=true;
  auto S=GetWorld()->GetGameState<AField>();
  if(Health<=0){
@@ -433,7 +435,7 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
   if(S)S->Killed(this);if(Special()&&S)SpecialDeath(S);
   SetReplicateMovement(false);SetLifeSpan(26);ForceNetUpdate();Collapse();return;
  }
- const float Limit=Kind==Titan?(Trick?1e9f:1100.f):Heavy()?170:Kind==Bloater?95:Kind==Sprinter?38:46;
+ const float Limit=Kind==Titan?(Trick?1e9f:Motorman()?1700.f:1100.f):Heavy()?170:Kind==Bloater?95:Kind==Sprinter?38:46;
  if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
   Push+=Way.GetSafeNormal2D()*FMath::Min(330.f,90+Shock*1.6f);Shock*=.3f;Become(Staggered,FMath::FRandRange(.5f,.85f));
  }else if(Mood<Alert)Rouse(GetActorLocation()-Way*900,true);
@@ -478,11 +480,25 @@ void AHollow::Flinch_Implementation(uint8 Part,FVector_NetQuantizeNormal Way,uin
 void AHollow::Speak(float D){
  auto F=AGunFX::Get(this);auto PC=GetWorld()->GetFirstPlayerController();if(!F||!PC||!PC->PlayerCameraManager)return;
  Voice-=D;if(Voice>0||FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation())>FMath::Square(3600.))return;
- const float Pitch=(Heavy()?.72f:Kind==Bloater?.64f:Kind==Screamer?1.42f:Kind==Spitter?.86f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
+ const float Pitch=(Heavy()?.72f:Kind==Bloater?.64f:Kind==Screamer?1.42f:1.f)*(1-.09f*Bias);const FVector Mouth=GetActorLocation()+FVector(0,0,70);
  if(Mood==Lying){Voice=8;return;}
  if(Mood==Feeding){Voice=FMath::FRandRange(2.2f,3.6f);F->At(F->Vary(TEXT("Feed"),3),Mouth-FVector(0,0,60),.6f,Pitch);return;}
  if(Mood>=Hunting&&FMath::FRand()<.6f){Voice=FMath::FRandRange(3.5f,9.f);F->At(F->Vary(TEXT("ZombieGroan"),4),Mouth,.5f,Pitch);}
  else{Voice=FMath::FRandRange(5.f,14.f);F->At(F->Vary(TEXT("Idle"),4),Mouth,Mood>=Hunting?.7f:.5f,Pitch);}
+}
+// The big ones are taller than some ceilings: over the train, inside the cars, under stairs and in low doorways. They look up a few
+// times a second, a step ahead as well, and go down as far as they have to. Bodies only: the way they take is the same as ever.
+void AHollow::Duck(float D,bool Up,bool Near){
+ const float Tall=(Kind==Titan?186:182)*Reach;
+ if((RoomPoll-=D)<=0){
+  RoomPoll=Near?.07f:.3f;Room=9999;const FVector Sole=Seen-FVector(0,0,Hull->GetScaledCapsuleHalfHeight()),Ahead=GetActorForwardVector();FHitResult H;const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+  if(Up)for(const double Way:{0.,55.,105.,-45.}){ // a wall in front is not a ceiling
+   const FVector P=Sole+Ahead*Way+FVector(0,0,95);if(Way!=0&&GetWorld()->LineTraceSingleByObjectType(H,Sole+FVector(0,0,95),P,Solid))continue;
+   if(GetWorld()->LineTraceSingleByObjectType(H,P,P+FVector(0,0,Tall-80),Solid)&&!H.bStartPenetrating&&H.ImpactNormal.Z<-.3)Room=FMath::Min(Room,float(95+H.Distance));}
+  if(Up)if(const auto S=GetWorld()->GetGameState<AField>())for(const auto& L:S->Lows)if(FMath::Abs(Sole.Z-L.Floor)<70&&L.Area.IsInside(FVector2D(Sole)))Room=FMath::Min(Room,float(L.Top-Sole.Z));
+ }
+ // Bent double and on its knees it is a little over half as tall.
+ const float Aim=Room>=Tall+4?0.f:FMath::Clamp((Tall+10-Room)/(Tall*.44f),.12f,1.f);Crouch=D<=0?Aim:FMath::FInterpTo(Crouch,Aim,D,Aim>Crouch?11.f:5.f);
 }
 void AHollow::Animate(float D){
  auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance());if(!A)return;FInfectedPose& W=A->Want;const auto& All=Clips();
@@ -507,7 +523,7 @@ void AHollow::Animate(float D){
  else Clip=PickClip(LastTravel);
  if(Low&&Mood!=Lying)Clip=CrawlClip;
  if(Shown!=Mood){
-  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Heavy()?.74f:Kind==Bloater?.64f:Kind==Screamer?1.42f:Kind==Spitter?.86f:1.f)*(1-.08f*Bias);
+  auto F=AGunFX::Get(this);const FVector Mouth=Truth+FVector(0,0,70);const float Pitch=(Heavy()?.74f:Kind==Bloater?.64f:Kind==Screamer?1.42f:1.f)*(1-.08f*Bias);
   if(Shown!=255&&F){
    if(Mood==Alert||(Mood==Rising)){F->At(F->Vary(TEXT("Alert"),4),Mouth,.85f,Pitch);Voice=4;}
    else if(Mood==Striking){F->At(F->Vary(TEXT("ZombieAttack"),4),Mouth,.8f,Pitch);Voice=3;}
@@ -529,14 +545,14 @@ void AHollow::Animate(float D){
  if(!Timed&&W.Frame>=C.Frames)W.Frame=FMath::Fmod(W.Frame,float(C.Frames));
  // The gait being left behind keeps moving, so blends never freeze a leg.
  if(W.Fade<1&&All.IsValidIndex(W.Old)&&All[W.Old].Distance>0)W.OldFrame+=Travelled/(All[W.Old].Distance*Leg)*All[W.Old].Frames;
- const float Swing=Kind==Sprinter?1.55f:Heavy()?.95f:1.25f;
+ const float Swing=Kind==Sprinter?1.55f:Motorman()?1.3f:Heavy()?.95f:1.25f;
  if(W.Upper>=0){W.UpperFrame+=D*30*Swing;const float End=All[W.Upper].Frames;const bool Done=Mood!=Striking||W.UpperFrame>=End-6;W.UpperWeight=FMath::FInterpConstantTo(W.UpperWeight,Done?0.f:Low?.55f:1.f,D,Done?4.5f:8.f);if(Done&&W.UpperWeight<=0)W.Upper=-1;}
  Torso.Run(FMath::Min(D,.033f),150,13);Skull.Run(FMath::Min(D,.033f),190,14);
  const float T=GetWorld()->GetTimeSeconds()+Twitch,Jerk=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*.83f)),24.f)*FMath::Sin(T*31)*9;
  const bool Up=Mood!=Lying&&Mood!=Rising&&Mood!=Feeding&&!Low;
- {float Bend=0;if(const auto S=GetWorld()->GetGameState<AField>())for(const FVector& P:S->Ducks)if(FMath::Abs(P.Z-Seen.Z)<160)Bend=FMath::Max(Bend,1-FMath::SmoothStep(70.f,170.f,float(FVector::Dist2D(P,Seen))));Stoop=FMath::FInterpTo(Stoop,Up?Bend:0.f,D,9);}
- W.Torso=FRotator3f(Torso.At.X-(Up?Lean:0)-Stoop*(Heavy()?66:52),Torso.At.Y+(Up?Bias*6:0),Torso.At.Z+(Up?Bias*5:0)).Quaternion();
- FRotator3f Gaze(Skull.At.X+(Up?Lean*.7f:0)-Jerk*.4f,Skull.At.Y+Jerk,Skull.At.Z+Bias*15);
+ {float Bend=0;if(const auto S=GetWorld()->GetGameState<AField>())for(const FVector& P:S->Ducks)if(FMath::Abs(P.Z-Seen.Z)<160)Bend=FMath::Max(Bend,1-FMath::SmoothStep(70.f,170.f,float(FVector::Dist2D(P,Seen))));if(Heavy()){Duck(D,Up,D<=0||HasAuthority()||Mesh->WasRecentlyRendered(.3f));Bend=FMath::Max(Bend,FMath::Min(1.f,Crouch*1.55f));}Stoop=FMath::FInterpTo(Stoop,Up?Bend:0.f,D,9);}
+ W.Torso=FRotator3f(Torso.At.X-(Up?Lean*(1-Stoop):0)-Stoop*(Heavy()?66:52),Torso.At.Y+(Up?Bias*6:0),Torso.At.Z+(Up?Bias*5:0)).Quaternion();
+ FRotator3f Gaze(Skull.At.X+(Up?Lean*.7f:0)-Jerk*.4f+Crouch*(Heavy()?44:0),Skull.At.Y+Jerk,Skull.At.Z+Bias*15);
  if(Mood>=Alert&&Mood!=Rising){
   // Eyes stay on the nearest survivor while the body catches up.
   double Near=2200;FVector To=FVector::ZeroVector;for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->Life>0){const double G=FVector::Dist(It->GetActorLocation(),Truth);if(G<Near){Near=G;To=It->GetActorLocation()+FVector(0,0,55)-(Truth+FVector(0,0,Low?-10:75));}}
@@ -545,7 +561,7 @@ void AHollow::Animate(float D){
  W.Skull=FQuat4f::Slerp(W.Skull,Gaze.Quaternion(),D>0?1-FMath::Exp(-(Skull.Speed.SizeSquared()>900?40.f:7.f)*D):1.f);
  W.Jaw=FMath::FInterpTo(W.Jaw,Mood==Striking?1.1f:Mood==Alert?.9f:.15f+.35f*FMath::Abs(Bias)+.1f*FMath::Sin(T*1.7f),D,6);
  auto PC=GetWorld()->GetFirstPlayerController();const bool View=PC&&PC->PlayerCameraManager;const double Far=View?FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),Seen):9999;
- W.Plant=Up&&Far<1900;
+ W.Plant=Up&&Far<(Crouch>.02f?4200:1900);W.Drop=W.Plant&&Rig?Crouch*.46f*Rig->Leg:0; // down on bent knees, with both feet still on the floor
  // Far ones, and those nobody can see, need fewer poses. Anything close stays at full rate.
  const bool Hidden=View&&Far>500&&!Mesh->WasRecentlyRendered(.3f);
  Mesh->SetComponentTickInterval(Hidden?.12f:Far>4200?.066f:Far>2400?.033f:0);

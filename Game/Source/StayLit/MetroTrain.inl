@@ -248,6 +248,7 @@ struct FMetroTrain:FMetroShell {
   // One floor that also bridges the slots along both platform edges, one solid block under it, one roof.
   Deck(FVector(Mid,(SouthEdge+IsleS)*.5f,-10),FVector(Long,IsleS-SouthEdge,20),TEXT("Metal"));Solid(FVector(Mid,(SouthEdge+IsleS)*.5f,-70),FVector(Long,IsleS-SouthEdge,100),0,TEXT("Metal"));
   Deck(FVector(Mid,TrackA,CarTop-15),FVector(Long,CarW,30),TEXT("Metal"));
+  {const FVector Lo_=At(FVector(Mid-Long*.5f-60,TrackA-CarW*.5f-60,CarTop)),Hi_=At(FVector(Mid+Long*.5f+60,TrackA+CarW*.5f+60,CarTop));AField::FLow L;L.Area=FBox2D(FVector2D(FMath::Min(Lo_.X,Hi_.X),FMath::Min(Lo_.Y,Hi_.Y)),FVector2D(FMath::Max(Lo_.X,Hi_.X),FMath::Max(Lo_.Y,Hi_.Y)));L.Floor=Lo_.Z;L.Top=Lo_.Z-CarTop+Lid-12;Field->Lows.Add(L);} // the ceiling over the roofs is only drawn
   for(int i=0;i<Cars;i++){FTurn T(*this,FVector(CarX(i),TrackA,0),0);Hard(i);
    for(int e:{-1,1})Deck(FVector(e*395,0,262),FVector(250,150,14),TEXT("Metal"));
    Draw(i);Life(i);Check(FVector(0,0,0));Check(FVector(0,0,CarTop));

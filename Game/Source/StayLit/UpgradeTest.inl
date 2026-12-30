@@ -62,7 +62,7 @@ static void UpgradeTest(ARunner* P,AField* S,float D){
  case 3:{
   Ok(TEXT("walking over a drop takes it"),!Left.IsValid()&&S->Fury>20);S->Fury=0;
   // ---- a nuke
-  static const int32 Kinds[]={Walker,Jogger,Crawler,Bloater,Spitter};for(int32 i=0;i<5;i++)Spawn(500,(i-2)*110,Kinds[i],100);Spawn(330,0,Brute,2000);P->Cash=0;S->Bonus=0;S->DropsLeft=4;S->Kills=0;P->Life=100;Money=P->Eliminations;Give(Nuke);Wait=1.5f;break;}
+  static const int32 Kinds[]={Walker,Jogger,Crawler,Bloater,Screamer};for(int32 i=0;i<5;i++)Spawn(500,(i-2)*110,Kinds[i],100);Spawn(330,0,Brute,2000);P->Cash=0;S->Bonus=0;S->DropsLeft=4;S->Kills=0;P->Life=100;Money=P->Eliminations;Give(Nuke);Wait=1.5f;break;}
  case 4:{
   int32 Alive=0;for(int32 i=0;i<5;i++)Alive+=Herd[i].IsValid()&&Herd[i]->Health>0;Check(TEXT("a nuke leaves nobody"),Alive,0);Check(TEXT("a nuke hurts a heavy"),Herd[5].IsValid()?Herd[5]->Health:0,1400);Check(TEXT("a nuke pays once"),P->Cash,400);Check(TEXT("a nuke credits nobody"),P->Eliminations-Money,0);Check(TEXT("a nuke hurts no survivor"),P->Life,100);
   int32 N=0;for(TActorIterator<ADrop> X(S->GetWorld());X;++X)N++;Check(TEXT("a nuke leaves no drops"),N,0);Clear();
@@ -125,6 +125,8 @@ static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Val
  // "hold W" and "free W" press real keys; "where" writes down position, speed, stance and how far the gun is up.
  if(Verb==TEXT("hold")||Verb==TEXT("free")){if(auto PC=Cast<APlayerController>(P->GetController())){const bool Down=Verb==TEXT("hold");PC->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*Value),Down?IE_Pressed:IE_Released,Down?1.f:0.f));}return true;}
  if(Verb==TEXT("where")){const FVector Q=P->GetActorLocation();UE_LOG(LogTemp,Display,TEXT("STAGE where %s at %.0f %.0f feet %.0f speed %.0f crouched %d gun up %.2f clip %d since shot %.2f, cover %.1f rain %d"),*Value,Q.X,Q.Y,Q.Z-P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),P->GetVelocity().Size2D(),P->bIsCrouched?1:0,P->Brought,P->Clip,P->SinceShot,S->Air?S->Air->CoverGoal:0.f,S->Air&&S->Air->Falling.IsValid()&&S->Air->Falling->IsVisible()?1:0);return true;}
+ if(Verb==TEXT("fear")){Dread().Forced=N(0);return true;} // -1 gives it back
+ if(Verb==TEXT("hurt")){P->Hurt(N(0),P->GetActorLocation()+FVector(300,0,0));return true;}
  if(Verb==TEXT("fury")){S->Fury=N(0);return true;}
  if(Verb==TEXT("fire")){P->AutoFire=N(0)!=0;return true;}
  if(Verb==TEXT("crate")){P->SetActorLocation(P->GetActorLocation()+(Bench-P->GetActorLocation()).GetClampedToMaxSize2D(140)*FVector(1,1,0),false,nullptr,ETeleportType::TeleportPhysics);return true;}
