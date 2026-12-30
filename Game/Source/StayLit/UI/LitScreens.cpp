@@ -82,7 +82,7 @@ public:
   // Shade only where words sit, and let the scene show everywhere else.
   float Whole=0,LeftSide=0,Bottom=0,Top=Title?.75f:0,Bite=.55f,Smoke=.10f;
   switch(Scr){
-  case E::Main:LeftSide=.55f;Bottom=.62f;break;case E::Loadout:LeftSide=.55f;Bottom=.4f;Whole=.10f;break;
+  case E::Main:LeftSide=.55f;Bottom=.62f;break;case E::Survivor:LeftSide=.85f;Top=.75f;Bottom=.3f;break;case E::Loadout:LeftSide=.55f;Bottom=.4f;Whole=.10f;break;
   case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:case E::Awards:case E::Career:Whole=Scr==E::Awards||Scr==E::Career?.68f:.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
   case E::Crew:case E::Room:Bottom=.72f;LeftSide=Scr==E::Room?.75f:.30f;break;
   case E::CrateShop:Bottom=1;Whole=.10f;Bite=.2f;break;
@@ -128,7 +128,7 @@ static TSharedRef<SWidget> TopBar(){
  const auto At=[](ULitUI::EScreen S){return [S]{return UI()->Screen==S;};};
  auto Tabs=HB
  +HS[Tab(TEXT("PLAY"),0,[]{return UI()->Screen==ULitUI::Main||UI()->Screen==ULitUI::MapSelect||UI()->Screen==ULitUI::Online;})]
- +HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("CAREER"),12,At(ULitUI::Career))]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
+ +HS.Padding(6,0,0,0)[Tab(TEXT("SURVIVOR"),13,At(ULitUI::Survivor))]+HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("CAREER"),12,At(ULitUI::Career))]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
  auto Name=Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Quiet,24,FMargin(14,10),nullptr,true,FText_(),false,TEXT("player"));
  return SNew(SBox).VAlign(VAlign_Top).Padding(72,34,60,0)[HB
   +HS.VAlign(VAlign_Center)[Logo(62)]
@@ -211,6 +211,7 @@ static TSharedRef<SWidget> MapPage(){
  +OS[Notice(16)];
 }
 
+static TSharedRef<SWidget> SurvivorButton(float Size);
 // ---- multiplayer
 static TSharedRef<SWidget> OnlinePage(){
  const auto Up=[]{const auto L=Link();return L&&L->Online;};const auto Full=[]{const auto L=Link();const auto R=L?L->Room(MapAt(Me()->PreviewChoice)):nullptr;return R&&R->Players>=L->Max;};
@@ -260,7 +261,7 @@ static TSharedRef<SWidget> CrewPage(){
   +VS.HAlign(HAlign_Center)[SNew(SBox).WidthOverride(520).HeightOverride(112)[SNew(SOverlay)
    +OS[SNew(SBox).Visibility(Seen([]{return Link()&&!Link()->Ready;}))[Button(80,T(TEXT("READY")),ELook::Primary,72,FMargin(0),nullptr,When(Open),FText_(),false,nullptr,HAlign_Center)]]
    +OS[SNew(SBox).Visibility(Seen([]{return Link()&&Link()->Ready;}))[Button(80,Live([Count]{return FString(Count()?TEXT("CANCEL"):TEXT("READY"));}),ELook::Ready,72,FMargin(0),nullptr,When(Open),FText_(),false,TEXT("check"),HAlign_Center)]]]],.1f,FVector2D(0,30))]
- +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[Button(81,T(TEXT("LEAVE LOBBY")),ELook::Danger,28,FMargin(26,16))]
+ +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[VB+VS.HAlign(HAlign_Left).Padding(0,0,0,12)[SurvivorButton(25)]+VS.HAlign(HAlign_Left)[Button(81,T(TEXT("LEAVE LOBBY")),ELook::Danger,28,FMargin(26,16))]]
  +OS[Notice(10)];
 }
 static TSharedRef<SWidget> StepLine(int32 N,FText_ Head_,FText_ Line,TFunction<bool()> Done){
@@ -293,7 +294,7 @@ static TSharedRef<SWidget> RoomPage(){
    if(All.IsValidIndex(i)){P.Taken=P.Ready=true;P.You=All[i]==Me();P.Name=P.You?Me()->LocalDisplayName:All[i]->DisplayName;P.State=FString::Printf(TEXT("%s, LEVEL %d"),P.You?TEXT("YOU"):TEXT("HERE"),P.You?CareerLevel():All[i]->Level);}else P.State=TEXT("WAITING FOR A FRIEND");return P;})]
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(72,110)[Reveal(Left,0)]
  +OS.HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0,0,72,56)[Reveal(Rules,.1f,FVector2D(28,0))]
- +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[HB+HS[Button(9,T(Guest?TEXT("LEAVE LOBBY"):TEXT("CLOSE LOBBY")),ELook::Danger,28,FMargin(26,16))]+HS.Padding(14,0,0,0)[Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Plain,28,FMargin(24,16),nullptr,true,FText_(),false,TEXT("player"))]]
+ +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[VB+VS.HAlign(HAlign_Left).Padding(0,0,0,12)[SurvivorButton(25)]+VS[HB+HS[Button(9,T(Guest?TEXT("LEAVE LOBBY"):TEXT("CLOSE LOBBY")),ELook::Danger,28,FMargin(26,16))]+HS.Padding(14,0,0,0)[Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Plain,28,FMargin(24,16),nullptr,true,FText_(),false,TEXT("player"))]]]
  +OS[Notice()];
 }
 
@@ -575,6 +576,7 @@ static void DrawChart(const FGeometry& G,FSlateWindowElementList& O,int32 L,floa
 static float Rise(float Start,float Length=.8f){if(Calm())return 1;const float K=FMath::Clamp((Since()-Start)/Length,0.f,1.f);return 1-FMath::Pow(1-K,3.f);}
 #include "FeatScreens.inl"
 #include "CareerScreens.inl"
+#include "SurvivorScreen.inl"
 static TSharedRef<SWidget> PausePage(){
  const auto Half=[](TSharedRef<SWidget> B){return SNew(SBox).WidthOverride(255)[B];};
  const auto Stat=[](const TCHAR* Name,TFunction<FString()> V,TFunction<FLinearColor()> C){return SNew(SBox).WidthOverride(168)[VB+VS[Label(Name)]+VS[Text(Live(V),EFace::Head,40,Hue(C))]];};const auto Plain=[]{return Cream();};
@@ -692,7 +694,7 @@ void AskInvite(){
 TSharedRef<SWidget> Build(ULitUI::EScreen S){
  switch(S){
  case ULitUI::Main:return MainPage();case ULitUI::MapSelect:return MapPage();case ULitUI::Loadout:return LoadoutPage();case ULitUI::Guide:return GuidePage();case ULitUI::Settings:return SettingsPage();
- case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();case ULitUI::Career:return CareerPage();default:return SNew(SBox);
+ case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();case ULitUI::Career:return CareerPage();case ULitUI::Survivor:return SurvivorPage();default:return SNew(SBox);
  }
 }
 }

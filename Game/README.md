@@ -238,3 +238,9 @@ Feats.inl holds the list and the rules, UI/LitFeats.h what the screens may read,
 ARunner::Use() awards experience: 10 for each infected hit, 30 instead for a head shot, and 50 more when one bullet kills two or more. Pistol, shotgun and rifle bullets pass through bodies and lose force in each; a brute stops them. ARunner::Award() sends the result to the shooter, which shows the hit marker and the numbers.
 
 Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards and that the player and the team score the same for a kill, saves screenshots, measures the climb of a full magazine and quits. Look for GUN TEST PASS lines in the log.
+
+## Survivors
+
+The body other players see is one of four survivors in /Game/Night/Survivors, chosen on the SURVIVOR page. Source/StayLit/Survivor.inl moves it: the legs follow the way the player moves, the chest and gun follow the way they look, and both hands are placed on the gun. Pipeline/Soldiers holds the scripts. soldiers.py runs in Blender and makes the game model and its textures from a dressed Grab3D model, clips.py adds the walk, run and still poses to Content/Ward/Mocap.bin, and import.py brings everything into Unreal.
+
+To see every pose on any map, run the packaged game with `-Arena=4 -LitTest -Vista -SurvivorStudy -Side=40`. It saves a picture of each one and closes. `-Look=0` to `-Look=3` picks a survivor for a test run.

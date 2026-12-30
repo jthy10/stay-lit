@@ -9,6 +9,7 @@ enum EAct:int32 {Forward,Backward,StepLeft,StepRight,Sprint,Crouching,Jumping,Fi
 enum EColors:int32 {Standard,RedGreen,BlueYellow};
 struct FPrefs {
  int32 Map=6;               // last district chosen
+ int32 Look=0;              // which survivor you are, see LookName; picked at random the first time
  int32 Master=100,Effects=100;
  int32 Fov=104;             // hip view with the body camera lens
  int32 FrameLimit=90;       // 0 is unlimited

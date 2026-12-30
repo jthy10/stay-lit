@@ -59,6 +59,10 @@ TSharedPtr<FRig> FRig::For(USkeletalMesh* Mesh){
   const FVector Out(0,Side?1:-1,0);const int32 A=Side?SArmR:SArmL,L=Side?SThighR:SThighL;
   Match(A,At(A+1),Out);Match(A+1,At(A+2),Out);
   R->Align[A+2]=Knuckle[Side]>=0?FQuat::FindBetweenNormals(R->Face.UnrotateVector((R->Rest[Knuckle[Side]].GetLocation()-At(A+2)).GetSafeNormal()),Out):R->Align[A+1];
+  if(const int32 Palm=Find(Side?TEXT("RPalm"):TEXT("LPalm"));Palm>=0&&Knuckle[Side]>=0){
+   const FVector X=R->Face.UnrotateVector(R->Rest[Knuckle[Side]].GetLocation()-At(A+2)),Z=R->Face.UnrotateVector(R->Rest[Palm].GetLocation()-At(A+2));
+   R->Align[A+2]=FRotationMatrix::MakeFromXZ(Out,FVector(0,0,-1)).ToQuat()*FRotationMatrix::MakeFromXZ(X,Z).ToQuat().Inverse();R->Palms=true;
+  }
   Match(L,At(L+1),FVector(0,0,-1));Match(L+1,At(L+2),FVector(0,0,-1));
  }
  R->Thigh=FVector::Dist(At(SThighL),At(SCalfL));R->Calf=FVector::Dist(At(SCalfL),At(SFootL));R->Leg=R->Thigh+R->Calf;R->Ankle=(At(SFootL).Z+At(SFootR).Z)*.5;
@@ -79,7 +83,7 @@ TSharedPtr<FRig> FRig::For(USkeletalMesh* Mesh){
 using namespace Night;
 struct FInfectedProxy : public FAnimInstanceProxy {
  FInfectedPose Want;TSharedPtr<FRig> Rig;
- FVector Planted[2],Drift[2]={FVector::ZeroVector,FVector::ZeroVector};bool Held[2]={false,false};
+ FVector Planted[2],Drift[2]={FVector::ZeroVector,FVector::ZeroVector};bool Held[2]={false,false};int32 Stepping=-1;
  FInfectedProxy(UAnimInstance* I):FAnimInstanceProxy(I){}
  virtual void Initialize(UAnimInstance* I) override{FAnimInstanceProxy::Initialize(I);if(auto C=I->GetSkelMeshComponent())Rig=FRig::For(C->GetSkeletalMeshAsset());}
  virtual void PreUpdate(UAnimInstance* I,float D) override{FAnimInstanceProxy::PreUpdate(I,D);Want=CastChecked<UInfectedAnim>(I)->Want;Want.Step=D;}
@@ -108,14 +112,14 @@ struct FInfectedProxy : public FAnimInstanceProxy {
   for(int32 i=0;i<N;i++){
    const int32 P=R.Parent[i],S=R.Slot[i];if(P<0){C[i]=R.Local[i];continue;}
    FVector L=C[P].TransformPosition(R.Local[i].GetLocation());FQuat Q=S>=0?R.Face*FQuat(D[S])*R.Align[S]*Back*R.Rest[i].GetRotation():C[P].GetRotation()*R.Local[i].GetRotation();
-   if(S==SPelvis)L=R.Face.RotateVector(FVector(Hip)*R.Leg);
+   if(S==SPelvis)L=R.Face.RotateVector(FVector(Hip)*R.Leg)-FVector(0,0,Want.Drop);
    if(i==R.Jaw)Q=R.Face*FQuat(FVector::RightVector,Want.Jaw*.55f)*Back*Q;
    Q.Normalize();
    // Biped bones run along X, so thickness is Y and Z.
    const float G=S==SSpine||S==SSpine1?Want.Girth:S==SPelvis||S==SSpine2?FMath::Lerp(1.f,Want.Girth,.55f):S==SThighL||S==SThighR||S==SCalfL||S==SCalfR||S==SArmL||S==SArmR||S==SForearmL||S==SForearmR?Want.Limbs:1.f;
    C[i]=FTransform(Q,L,FVector(1,G,G));
   }
-  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*FQuat(D[SSpine2]));
+  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*(Want.Steady?Want.Aim:FQuat(D[SSpine2])));
   const FBoneContainer& Bones=Out.Pose.GetBoneContainer();
   for(FCompactPoseBoneIndex i:Out.Pose.ForEachBoneIndex()){
    const int32 M=Bones.MakeMeshPoseIndex(i).GetInt(),P=R.Parent[M];FTransform T=P<0?C[M]:C[M].GetRelativeTransform(C[P]);T.NormalizeRotation();Out.Pose[i]=T;
@@ -133,12 +137,16 @@ struct FInfectedProxy : public FAnimInstanceProxy {
    C[T].SetRotation(FQuat::FindBetweenNormals((Elbow-Top).GetSafeNormal(),(Joint-Top).GetSafeNormal())*C[T].GetRotation());
    C[K].SetRotation(FQuat::FindBetweenNormals((Wrist-Elbow).GetSafeNormal(),(Aim-Joint).GetSafeNormal())*C[K].GetRotation());C[K].SetLocation(Joint);
    C[H].SetLocation(Aim);C[H].SetRotation((Chest*Want.Palm[s]*R.Align[s?SHandR:SHandL]*Back*R.Rest[H].GetRotation()).GetNormalized());
+   if(R.Palms){ // half of a turned wrist is really the forearm turning
+    const FQuat Twist=C[H].GetRotation()*(C[K].GetRotation()*Was[K].GetRotation().Inverse()*Was[H].GetRotation()).Inverse();const FVector Axis=(Aim-Joint).GetSafeNormal();
+    C[K].SetRotation(FQuat(Axis,.5*FRotator::NormalizeAxis(FMath::RadiansToDegrees(Twist.GetTwistAngle(Axis)))*UE_PI/180)*C[K].GetRotation());
+   }
    TArray<bool,TInlineAllocator<128>> Mine;Mine.Init(false,R.Parent.Num());Mine[T]=true;for(int32 i=T+1;i<R.Parent.Num();i++){const int32 P=R.Parent[i];if(P<0||!Mine[P])continue;Mine[i]=true;if(i!=K&&i!=H)C[i]=Was[i].GetRelativeTransform(Was[P])*C[P];}
   }
  }
  // Two bone IK: a planted foot keeps its place in the world and never sinks into the ground.
  void Feet(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const bool* Contact){
-  if(!Want.Plant){Held[0]=Held[1]=false;Drift[0]=Drift[1]=FVector::ZeroVector;return;}
+  if(!Want.Plant){Stepping=-1;Held[0]=Held[1]=false;Drift[0]=Drift[1]=FVector::ZeroVector;return;}
   const FTransform& World=GetComponentTransform();
   for(int32 s=0;s<2;s++){
    const int32 T=R.Bone[s?SThighR:SThighL],K=R.Bone[s?SCalfR:SCalfL],F=R.Bone[s?SFootR:SFootL];
@@ -146,13 +154,18 @@ struct FInfectedProxy : public FAnimInstanceProxy {
    if(Contact[s]){
     if(!Held[s]){Held[s]=true;Planted[s]=Now+Drift[s];}
     FVector Off=Planted[s]-Now;Off.Z=0;if(Off.SizeSquared()>18*18){Off=Off.GetClampedToMaxSize(18);Planted[s]=Now+Off;}
+    if(Want.Steady&&Clips()[Want.Clip].Distance<=0){ // standing: a foot left in a bad place steps back under the body, one at a time
+     if(Stepping<0&&Off.SizeSquared()>5*5)Stepping=s;if(Stepping==s){Off*=FMath::Exp(-9*Want.Step);Planted[s]=Now+Off;if(Off.SizeSquared()<1)Stepping=-1;}
+    }else Stepping=-1;
     Drift[s]=Off;
    }else{Held[s]=false;Drift[s]*=FMath::Exp(-13*Want.Step);}
-   FVector Aim=Foot+World.InverseTransformVector(Drift[s]);
+   FVector Aim=Foot+World.InverseTransformVector(Drift[s])+FVector(0,0,Want.Drop);const double Lift=Stepping==s?FMath::Min(5.,Drift[s].Size()*.4):0;
    if(Aim.Z<R.Ankle)Aim.Z=R.Ankle;else if(Contact[s]&&Aim.Z>R.Ankle+5)Aim.Z=FMath::Lerp(Aim.Z,double(R.Ankle+5),.6);
+   Aim.Z+=Lift;
    if(FVector::DistSquared(Aim,Foot)<.04)continue;
    const double A=FVector::Dist(Hip,Knee),B=FVector::Dist(Knee,Foot);FVector Way=Aim-Hip;const double Span=FMath::Clamp(Way.Size(),8.,A+B-.3);Way.Normalize();Aim=Hip+Way*Span;
-   FVector Bend=(Knee-Hip)-Way*((Knee-Hip)|Way);if(!Bend.Normalize(1e-4))Bend=R.Face.RotateVector(FVector::ForwardVector);
+   FVector Bend=Knee-Hip;if(Want.Steady){const FVector Leg=(Foot-Hip).GetSafeNormal();Bend=Bend-Leg*(Bend|Leg)+R.Face.RotateVector(FVector::ForwardVector)*7;} // a straight leg has no say in where its knee goes
+   Bend-=Way*(Bend|Way);if(!Bend.Normalize(1e-4))Bend=R.Face.RotateVector(FVector::ForwardVector);
    const double Along=(A*A-B*B+Span*Span)/(2*Span);const FVector Joint=Hip+Way*Along+Bend*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
    const FQuat Sole=C[F].GetRotation();
    C[T].SetRotation(FQuat::FindBetweenNormals((Knee-Hip).GetSafeNormal(),(Joint-Hip).GetSafeNormal())*C[T].GetRotation());

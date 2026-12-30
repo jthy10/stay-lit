@@ -301,3 +301,11 @@ licensed for use in games. Contributors: Soundopolis, GainWalkers, 2496 Sound Ef
 Machina, Ivo Vicic, Pole Position Production, Hzandbits, Borys Peter and Soundrangers.
 Changes: cut, filtered, evened out, layered and joined into loops. Every source file is listed in
 Pipeline/Maps/weather-sources.txt. https://sonniss.com/gameaudiogdc/
+
+THE SURVIVORS
+
+The four playable survivors: Soldier and Female Soldier by Grab3D, under CC0.
+https://grab3d.com/models/characters/soldier/
+https://grab3d.com/models/characters/female-soldier/
+Changes: hands closed around a grip, fewer triangles, repainted clothing, dirt and wear, original
+scarves, hats and face covers, baked textures, and their walk and run fitted to the game's skeleton.

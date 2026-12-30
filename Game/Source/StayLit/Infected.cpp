@@ -41,6 +41,16 @@ bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Clot
  }
  return true;
 }
+static USkeletalMesh* SurvivorMesh(int32 Look){
+ static const TCHAR* Names[LookCount]={TEXT("Man1"),TEXT("Man2"),TEXT("Woman1"),TEXT("Woman2")};
+ const TCHAR* Name=Names[FMath::Clamp(Look,0,LookCount-1)];return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Survivors/SK_%s.SK_%s"),Name,Name));
+}
+bool MakeSurvivor(USkeletalMeshComponent* Mesh,int32 Look){
+ auto Asset=SurvivorMesh(Look);if(!Asset||Clips().IsEmpty()||!FRig::For(Asset))return false;
+ if(Mesh->GetSkeletalMeshAsset()!=Asset)Mesh->SetSkeletalMeshAsset(Asset);
+ Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());Mesh->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+ Mesh->bReceivesDecals=false;Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);Mesh->SetGenerateOverlapEvents(false);Mesh->SetBoundsScale(1.6f);return true;
+}
 FTransform ChestOf(const USkeletalMeshComponent* Mesh){
  const auto Rig=Mesh?FRig::For(Mesh->GetSkeletalMeshAsset()):nullptr;if(!Rig)return Mesh?Mesh->GetComponentTransform():FTransform::Identity;
  const int32 B=Rig->Bone[SSpine2];const FTransform T=Mesh->GetBoneTransform(B);
@@ -50,6 +60,7 @@ FTransform ChestOf(const USkeletalMeshComponent* Mesh){
 void AHollow::Preload(UObject* Owner,TArray<TObjectPtr<UObject>>& Keep){
  if(Keep.Num())return;Clips();
  for(int32 i=0;i<UE_ARRAY_COUNT(Bodies);i++){auto M=BodyMesh(i);Keep.Add(M);FRig::For(M);for(auto P:{TEXT("body_D"),TEXT("body_N"),TEXT("head_D"),TEXT("head_N"),TEXT("opacity_D")})Keep.Add(BodyTexture(i,P));}
+ for(int32 i=0;i<LookCount;i++)if(auto M=SurvivorMesh(i)){Keep.Add(M);FRig::For(M);}
 }
 AHollow::AHollow(){
  PrimaryActorTick.bCanEverTick=true;bReplicates=true;SetReplicateMovement(true);

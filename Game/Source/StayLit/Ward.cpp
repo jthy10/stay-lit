@@ -22,6 +22,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -812,7 +813,7 @@ ARunner::ARunner(const FObjectInitializer& Init):Super(Init.SetDefaultSubobjectC
 }
 void ARunner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
- DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Heat);DOREPLIFETIME(ARunner,Burnt);DOREPLIFETIME(ARunner,Cash);DOREPLIFETIME(ARunner,XP);DOREPLIFETIME(ARunner,Perks);DOREPLIFETIME(ARunner,Mods);DOREPLIFETIME(ARunner,Level);DOREPLIFETIME(ARunner,Title);DOREPLIFETIME(ARunner,Wrap);DOREPLIFETIME(ARunner,Sidearm);DOREPLIFETIME(ARunner,LampOn);
+ DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Heat);DOREPLIFETIME(ARunner,Burnt);DOREPLIFETIME(ARunner,Cash);DOREPLIFETIME(ARunner,XP);DOREPLIFETIME(ARunner,Perks);DOREPLIFETIME(ARunner,Mods);DOREPLIFETIME(ARunner,Level);DOREPLIFETIME(ARunner,Title);DOREPLIFETIME(ARunner,Wrap);DOREPLIFETIME(ARunner,Sidearm);DOREPLIFETIME(ARunner,Figure);DOREPLIFETIME(ARunner,LampOn);
 }
 void ARunner::ApplyGait(uint8 Mode){
  static const float Speeds[]={430,700,250,300};
@@ -852,11 +853,11 @@ void ARunner::BeginPlay(){
  auto Bounce=Bulb(Eye,FVector(-68,-66,59),FColor(238,241,255),685,3360);
  Bounce->SetSourceRadius(43);Bounce->SetVolumetricScatteringIntensity(.1);WeaponFill=Bounce;
  Body->SetRelativeLocation(FVector(0,0,-90));
- Read(TEXT("Responder"),Body,&Bones);
- TArray<USceneComponent*> Outfit;Body->GetChildrenComponents(true,Outfit);
- for(auto PartMesh:Outfit)if(auto C=Cast<UPrimitiveComponent>(PartMesh)){C->SetOwnerNoSee(true);C->SetCastHiddenShadow(true);} UE_LOG(LogTemp,Display,TEXT("Player joined %s"),*GetName());
+ UE_LOG(LogTemp,Display,TEXT("Player joined %s"),*GetName());
 }
 #include "Arsenal.inl"
+#include "Survivor.inl"
+#include "SurvivorStudy.inl"
 void ARunner::BuildWeapon(){
  Shown=Tool;TArray<USceneComponent*> C;View->GetChildrenComponents(true,C);
  for(auto M:C)M->DestroyComponent();
@@ -1390,54 +1391,7 @@ void ARunner::ApplyPresentation(){
 }
 void ARunner::Tick(float Dt){
  Super::Tick(Dt);ShowHeat(Dt);CareerStep(Dt);if(Shaken>0){Shaken-=Dt;ApplyGait(GaitMode);if(Shaken>0)GetCharacterMovement()->MaxWalkSpeed*=.55f;}
- if(Bones.Num()==11){
-  float Speed=GetVelocity().Size2D();
-  Pace+=Dt*Speed*.024f;
-  float Swing=FMath::Clamp(Speed/450.f,0.f,1.f);
-  Body->SetRelativeLocation(FVector(0,0,-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+Swing*2*FMath::Cos(2*Pace)));
-  float Bend=Life<=0?1.f:bIsCrouched?.55f:0.f;
-  Body->SetRelativeLocation(FVector(0,0,-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-Bend*43+Swing*2*FMath::Cos(2*Pace)));
-  float Tilt=FMath::Clamp(float(FRotator::NormalizeAxis(GetBaseAimRotation().Pitch)),-48.f,52.f);
-  float Load=ReloadTime>0?(Tool==3?.7f:FMath::Sin(PI*FMath::Clamp(ReloadTime/ReloadLength,0.f,1.f))):0;
-  if(!IsLocallyControlled())ReloadCues(ReloadTime>0?FMath::Clamp(1-ReloadTime/ReloadLength,.001f,1.f):0,false);
-  if(!IsLocallyControlled()&&RemoteTool!=Tool){
-   if(Carry){TArray<USceneComponent*> Old;Carry->GetChildrenComponents(true,Old);for(auto PartMesh:Old)PartMesh->DestroyComponent();Carry->DestroyComponent();}
-   if(RemoteTool<0){auto Soft=Bulb(Bones[1],FVector(66,-24,85),FColor(200,220,239),155,9);Soft->SetVolumetricScatteringIntensity(0);}
-   RemoteTool=Tool;Carry=Part<USceneComponent>(Bones[1]);
-   Read(FString::Printf(TEXT("Carry%d"),Tool),Carry);
-   TArray<USceneComponent*> Pieces;Carry->GetChildrenComponents(true,Pieces);CarryTubes=nullptr;
-   if(Tool==4&&!Hosting())for(auto Child:Pieces)if(auto Solid=Cast<UStaticMeshComponent>(Child))CarryTubes=Solid->CreateDynamicMaterialInstance(0);
-   for(auto Child:Pieces)if(auto Prim=Cast<UPrimitiveComponent>(Child))Prim->SetOwnerNoSee(true);
-   UE_LOG(LogTemp,Display,TEXT("Partner gear %d parts %d"),Tool,Pieces.Num());
-  }
-  if(Carry){
-   Carry->SetRelativeLocation(FVector(Tool==3?27:Tool==5?29:43,Tool==3||Tool==5?8:5,41-10*Load));
-   Carry->SetRelativeRotation(FRotator(9+Tilt*.63+12*Load,-5,-21*Load));
-   Carry->SetVisibility(Life>0,true);
-  }
-  Bones[1]->SetRelativeRotation(FRotator(-9-4*Swing+Tilt*.37-24*Bend,2*Swing*FMath::Sin(Pace),0));
-  Bones[2]->SetRelativeRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(GetBaseAimRotation().Pitch),-50.,50.)+7,0,0));
-  for(int n=0;n<2;n++){
-   float D=n?-1:1;
-   Bones[3+4*n]->SetRelativeRotation(FRotator(Bend*68+Swing*(10+34*D*FMath::Sin(Pace)),0,0));
-   Bones[4+4*n]->SetRelativeRotation(FRotator(-Bend*126-42*Swing*FMath::Max(0.f,D*FMath::Cos(Pace)),0,0));
-   Bones[5+4*n]->SetRelativeRotation(FRotator((n?24:43)+Tilt*.26-12*Load,n?-19:24,0));
-   Bones[6+4*n]->SetRelativeRotation(FRotator((n?74:49)+Tilt*.42,25*D,0));
-   if(Carry&&Life>0){
-    auto Upper=Bones[5+n*4];auto Lower=Bones[6+n*4];
-    FVector Start=Upper->GetComponentLocation();
-    FVector Grip=Carry->GetComponentTransform().TransformPosition(Tool==0?FVector(0,n?2:-3,n?-4:-13):n?FVector(-2.5,1.6,-3.6):Tool==3?FVector(31,-2,-1.6):Tool==5?FVector(23,-2.4,1):FVector(-.5,-2.6,-5.2));
-    FVector Axis=(Grip-Start).GetSafeNormal();
-    FVector Out=Body->GetComponentTransform().TransformVectorNoScale(FVector(-.2,n?.55:-.55,-1));
-    FVector Side=(Out-Axis*FVector::DotProduct(Out,Axis)).GetSafeNormal();
-    float Distance=FMath::Clamp(float((Grip-Start).Size()),5.f,60.f);
-    FVector Elbow=Start+Axis*Distance*.5+Side*FMath::Sqrt(FMath::Max(0.f,930.f-Distance*Distance*.25f));
-    Upper->SetWorldRotation(FQuat::FindBetweenNormals(FVector::DownVector,(Elbow-Start).GetSafeNormal()));
-    Lower->SetWorldLocation(Elbow);
-    Lower->SetWorldRotation(FQuat::FindBetweenNormals(FVector::DownVector,(Grip-Elbow).GetSafeNormal()));
-   }
-  }
- }
+ Embody(Dt);
  const bool Frozen=GetWorld()->IsPaused(); // a solo pause: only the menus and this survivor still tick
  // Both sides follow the perk by themselves, so buying or losing it never needs a message.
  if(!FMath::IsNearlyEqual(GetCharacterMovement()->MaxWalkSpeedCrouched,205*Quick(this)))ApplyGait(GaitMode);
@@ -1572,7 +1526,7 @@ void ARunner::Tick(float Dt){
     if((Click>=41&&Click<=48)||Click==50){Options(this,true);ApplyPresentation();}
    }
    if(Menu==4&&Click==49){Menu=7;return;}
-   if(Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12){
+   if(Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12||Menu==13){
     if(Click==9||Press(EKeys::Escape)||Enter){if(Menu==8)Lit::SeenGuide();Menu=S->District<0?0:2;return;}
     if(Menu==4){
      if(Click==31)Sensitivity-=25;
@@ -2020,6 +1974,7 @@ void ARunner::Tick(float Dt){
    if(FParse::Param(FCommandLine::Get(),TEXT("Cabin")))SetActorLocation(FVector(-637,-790,103),false,nullptr,ETeleportType::TeleportPhysics);
    if(FParse::Param(FCommandLine::Get(),TEXT("Grove")))SetActorLocation(FVector(-1110,1710,101),false,nullptr,ETeleportType::TeleportPhysics);
   }
+  if(FParse::Param(FCommandLine::Get(),TEXT("SurvivorStudy")))SurvivorStudy(Time);
   if(FParse::Param(FCommandLine::Get(),TEXT("TestWalk"))){static float Turn=0,Slow=0;Slow=Life>0&&GetVelocity().Size2D()<60?Slow+Dt:0;if(Slow>.5f){Turn+=70;Slow=0;}AddMovementInput(FRotator(0,20*Time+Turn,0).Vector(),1);} // turns away from whatever it walks into
   if(Time<1.25&&!FParse::Param(FCommandLine::Get(),TEXT("Vista")))AddMovementInput(FVector::ForwardVector,1);
   if(Time>1.5&&Choice==0){Choice++;UE_LOG(LogTemp,Display,TEXT("LIT WALK %s connected %d"),*GetActorLocation().ToString(),int(GetNetMode()));Use(20,Aim);}

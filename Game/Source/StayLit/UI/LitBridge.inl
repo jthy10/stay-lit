@@ -35,11 +35,13 @@ FGun Gun(int32 i){
  if(S>2){G.Price=ListPrice(S==3?1:S==5?2:3);G.Refill=S==3?16:S==5?90:80;auto P=GetMutableDefault<ARunner>();const int32 Was=P->Owned;P->Owned|=1<<S;G.RefillPrice=ListPrice(S==3?1:S==5?2:3);P->Owned=Was;}
  return G;
 }
+FString LookName(int32 Look){return Look%2?TEXT("LAST WATCH"):TEXT("SCAVENGER");}
+FString LookNote(int32 Look){return Look%2?TEXT("Wool hat, covered face, dark clothes."):TEXT("Helmet, tan scarf, patched-up gear.");}
 void Commit(ARunner* P){Options(P,true);P->ApplyPresentation();}
 void SaveMatchRules(ARunner* P){Options(P,true);}
 void ResetSettings(ARunner* P){
  const ARunner* New=GetDefault<ARunner>();P->MusicLevel=New->MusicLevel;P->RainLevel=New->RainLevel;P->Sensitivity=New->Sensitivity;P->AimPercent=New->AimPercent;P->Invert=false;P->FullMotion=New->FullMotion;P->ShowFPS=New->ShowFPS;P->PostEffects=New->PostEffects;
- FPrefs Fresh;Fresh.Map=Prefs().Map;for(int32 i=0;i<Acts;i++)Fresh.Keys[i]=Prefs().Keys[i];Prefs()=Fresh;Prefs().Save();Prefs().Apply(P->GetWorld());Commit(P);
+ FPrefs Fresh;Fresh.Map=Prefs().Map;Fresh.Look=Prefs().Look;for(int32 i=0;i<Acts;i++)Fresh.Keys[i]=Prefs().Keys[i];Prefs()=Fresh;Prefs().Save();Prefs().Apply(P->GetWorld());Commit(P);
 }
 void SeenGuide(){GConfig->SetBool(TEXT("NightShift"),TEXT("GuideSeen"),true,GGameUserSettingsIni);GConfig->Flush(false,GGameUserSettingsIni);}
 void Leave(ARunner* P,int32 To){
