@@ -85,12 +85,12 @@ struct FMetroShell:FMetroBase {
  // The edge of a platform: worn stone, the yellow strip, and refuges for anyone caught on the track.
  void Edge(int Way,float Y,float X0,float X1,bool Refuges){
   const int In=Way==ToNorth?-1:1;
-  for(float X=X0;X<X1-1;X+=61){const float N=FMath::Min(X1,X+61);const float K=R.FRand();if(K<.035f)continue;const float Lo=Y+In*20,Hi=Y+In*81;Quad(TConcrete,FVector(X+.5,FMath::Min(Lo,Hi),.7),FVector(N-.5,FMath::Min(Lo,Hi),.7),FVector(N-.5,FMath::Max(Lo,Hi),.7),FVector(X+.5,FMath::Max(Lo,Hi),.7),K<.2f?Shade(Mix(Tactile,.62f)):Shade(Tactile,.8f,1.02f),60);}
+  for(float X=X0;X<X1-1;X+=61){const float N=FMath::Min(X1,X+61);const float K=R.FRand();if(K<.035f)continue;const float Lo=Y+In*2,Hi=Y+In*63;Quad(TConcrete,FVector(X+.5,FMath::Min(Lo,Hi),.7),FVector(N-.5,FMath::Min(Lo,Hi),.7),FVector(N-.5,FMath::Max(Lo,Hi),.7),FVector(X+.5,FMath::Max(Lo,Hi),.7),K<.2f?Shade(Mix(Tactile,.62f)):Shade(Tactile,.8f,1.02f),60);}
   FTurn T(*this,FVector(0,Y,0),FacingYaw(Way));const float A=FMath::Min(Along(Way,X0),Along(Way,X1)),B=FMath::Max(Along(Way,X0),Along(Way,X1));
   for(float X=A;X<B-1;X+=250){const float N=FMath::Min(B,X+250),M=(X+N)*.5f;
-   Box(TConcrete,FVector(M,6,-9),FVector(N-X-1,26,19),Shade(FColor(150,142,126),.86f),160,FRotator::ZeroRotator,8);
+   Box(TConcrete,FVector(M,10,-9),FVector(N-X-1,20,19),Shade(FColor(150,142,126),.86f),160,FRotator::ZeroRotator,8);
    const auto Face=[&](float P,float Q,float Lo,float Hi,FColor C){if(Q-P>1)Quad(TConcrete,FVector(P,0,Lo),FVector(Q,0,Lo),FVector(Q,0,Hi),FVector(P,0,Hi),C,220);};
-   const FColor C=Shade(Damp,.85f);if(!Refuges||N-X<200){Face(X,N,Bed,-18,C);continue;}
+   const FColor C=Refuges?Shade(Damp,.85f):Shade(FColor(20,18,17),.85f);if(!Refuges||N-X<200){Face(X,N,Bed,-18,C);continue;}
    Face(X,M-44,Bed,-18,C);Face(M+44,N,Bed,-18,C);Face(M-44,M+44,-34,-18,C);
    Quad(TConcrete,FVector(M-44,62,Bed),FVector(M+44,62,Bed),FVector(M+44,62,-34),FVector(M-44,62,-34),FColor(24,22,20),200);
    Quad(TConcrete,FVector(M-44,0,Bed),FVector(M-44,62,Bed),FVector(M-44,62,-34),FVector(M-44,0,-34),Mix(C,.6f),200);Quad(TConcrete,FVector(M+44,62,Bed),FVector(M+44,0,Bed),FVector(M+44,0,-34),FVector(M+44,62,-34),Mix(C,.6f),200);
@@ -111,14 +111,13 @@ struct FMetroShell:FMetroBase {
   for(double X=A.X0;X<A.X1-1;X+=600)for(double Y=A.Y0;Y<A.Y1-1;Y+=425){const double W=FMath::Min(600.,A.X1-X),D=FMath::Min(425.,A.Y1-Y);
    Drape(TBallast,12,9,[&](int i,int j){const double U=X+W*i/12,V=Y+D*j/9;const double Gutter=FMath::Max(0.,1-FMath::Abs(V-MidWall)/70);return FVector(U,V,Bed+1.5+4.5*Rough(U,V,90)+3*Rough(V,U,31)-Gutter*5);},Shade(FColor(110,104,96),.9f),200);}
  }
- // A short flight out of the pit, knocked together from sleepers, with a landing at the top.
- void Steps(float X,float Y,float Yaw){
-  FTurn T(*this,FVector(X,Y,Bed),Yaw);const float Run=RunOf(-Bed);Flight(FVector::ZeroVector,0,-Bed,160,TWood,FColor(118,98,74),0,false);
-  Deck(FVector(Run+24,0,-Bed*.5f),FVector(66,160,-Bed),TEXT("Wood"));for(int i=0;i<4;i++)Box(TWood,FVector(Run-1+i*16.4f,0,-Bed-2.5f),FVector(15.6,166,5),Shade(FColor(118,98,74),.75f),150);
-  for(int i=0;i<4;i++)Box(TWood,FVector(Run+24,-81,14+i*29),FVector(66,5,27),Shade(FColor(92,76,58),.7f),150);for(int i=0;i<4;i++)Box(TWood,FVector(Run+57,0,14+i*29),FVector(5,160,27),Shade(FColor(92,76,58),.7f),150);
-  Fill(-Bed,160,4);for(int e:{-1,1})Tri(-Bed,e*79.f,e,TWood,FColor(70,58,44),FColor(70,58,44));
-  Tube(TRust,FVector(10,-74,0),FVector(10,-74,96),2.6f,2.6f,6,Rusty);Tube(TRust,FVector(Run,-74,120),FVector(Run,-74,212),2.6f,2.6f,6,Rusty);Tube(TRust,FVector(10,-74,94),FVector(Run,-74,210),2.6f,2.6f,6,Tactile);
- }
+ // Ways out of the pit. Nothing stands where a train would run: rungs bolted to the platform wall,
+ // and places where infected pull themselves over the edge (players jump it). Way: the platform is towards +Y or -Y.
+ void Rungs(FVector P,float Yaw){P.Z=Bed;Ladder(P,Yaw,-Bed,false,-6);}
+ void Scramble(float X,float Edge_,int Way){Field->Hops.Add({At(FVector(X,Edge_-Way*75,Bed)),At(FVector(X,Edge_+Way*25,0)),0,false});}
+ // Draws the numbers a removed piece used to take, so everything built after it stays where it was.
+ void Burn(int N){while(N-->0)R.FRand();}
+ void BurnFlight(){Burn(6);if(R.FRand()<.4f){R.RandRange(0,255);R.FRand();}}
  // ---- stairs ---------------------------------------------------------------------------------
  // No crawl space under a stair: steps of collision follow the ramp up from below.
  void Fill(float Rise,float Wide,int N){const float Run=RunOf(Rise);for(int k=1;k<N;k++){const float H=Rise*k/N-22;if(H>8)Solid(FVector(Run*(k+.5f)/N-2,0,H*.5f),FVector(Run/N,Wide-4,H),0,TEXT("Stone"));}}
@@ -226,28 +225,8 @@ struct FMetroShell:FMetroBase {
   {const float A=-3130,B=MezzW-30;Solid(FVector((A+B)*.5f,580,MezzLid+15),FVector(B-A+60,400,30),0,TEXT("Stone"));Side(ToEast,A,410,750,Lid,MezzLid,{},Green,true);Side(ToNorth,410,A-30,B,Lid,MezzLid,{},Green,true);Side(ToSouth,750,A-30,B,Lid,MezzLid,{},Green,true);Panels(Span(A,410,B,750),MezzLid,{},TPeel,FColor(140,132,114),500,425,true);}
   // Rails. The gaps over the train are where they gave way.
   Guard(WellA,2|8);for(const auto& P:{FVector2D(-1000,-300),FVector2D(-100,900)})Guard(Span(P.X,WellA.Y1,P.Y,WellA.Y1+1),1);for(const auto& P:{FVector2D(-1000,400),FVector2D(580,900)})Guard(Span(P.X,WellA.Y0,P.Y,WellA.Y0+1),1);
-  Guard(WellB,1|4|8);Guard(Span(WellB.X1,1100,WellB.X1+1,WellB.Y1),8);
+  Guard(WellB,1|4|8);for(const auto& P:{FVector2D(WellB.Y0,1080),FVector2D(1270,WellB.Y1)})Guard(Span(WellB.X1,P.X,WellB.X1+1,P.Y),8);
   Guard(Voids[2],1|4|8);Guard(Voids[3],1|4|2);Guard(Voids[4],4|8);Guard(Voids[5],1|2);
- }
- // Where the slab over the crosstown tracks has folded down: one more way up, and a landmark.
- void Fold(){
-  const float X0=312,X1=WellB.X1,Y0=WellB.Y0,W=250,Yc=Y0+W*.5f;Ramp(FVector(X0,Yc,Bed),FVector(X1,Yc,Mezz),W);
-  const float Rise=Mezz-Bed,Run=X1-X0;for(int k=1;k<14;k++){const float H=Rise*k/14-26;Solid(FVector(X0+Run*(k+.5f)/14,Yc,Bed+H*.5f),FVector(Run/14,W-6,H),0,TEXT("Stone"));}
-  Deck(FVector(695,800,Bed*.5f),FVector(810,100,-Bed)); // fallen in against the platform, level with it
-  {FOwn Own(*this,FVector(X0,Yc,0));const float Pitch=FMath::RadiansToDegrees(FMath::Atan2(Rise,Run));const FVector Up=FRotator(Pitch,0,0).RotateVector(FVector(0,0,1));
-   const auto On=[&](float K){return FMath::Lerp(FVector(X0,Yc,Bed),FVector(X1,Yc,Mezz),double(K));};const float L=FMath::Sqrt(Rise*Rise+Run*Run);
-   const float Cut[]={0,.31f,.66f,1};for(int i=0;i<3;i++){const float M=(Cut[i]+Cut[i+1])*.5f,S=(Cut[i+1]-Cut[i])*L;Box(TConcrete,On(M)-Up*(19+i%2*1.5f),FVector(S-5,W+(i==1?14:-6),38),Shade(Dry,.8f),220,FRotator(Pitch+(i==1?.5f:-.3f),i==1?.8f:-.6f,i==1?.7f:-.5f));
-    Quad(TTile,On(Cut[i])+Up*.8f+FVector(6,-W*.5+8,0),On(Cut[i+1])+Up*.8f+FVector(-8,-W*.5+8,0),On(Cut[i+1])+Up*.8f+FVector(-8,W*.5-8,0),On(Cut[i])+Up*.8f+FVector(6,W*.5-8,0),Shade(FColor(104,96,80),.8f),170);
-    if(i)for(int b=0;b<11;b++){const FVector P=On(Cut[i])-Up*R.FRandRange(6,26)+FVector(-4,b*23-115,0);Tube(TRust,P+FVector(-16,0,-10),P+FVector(R.FRandRange(14,30),R.FRandRange(-8,8),R.FRandRange(14,40)),1.2f,1.2f,5,Rusty,false);}}
-   for(int k=0;k<9;k++){const float K=.08f+k*.1f;const FVector P=On(K)+Up*1.6f+FVector(0,R.FRandRange(-60,60),0),A=FRotator(Pitch,0,0).RotateVector(FVector(R.FRandRange(60,120),0,0)),D(0,R.FRandRange(50,100),0);TGuardValue<int> G(Band,2);const int Kind=k%3==0?GCrack:k%3==1?GDirt:GMold;FColor T=k%3==0?FColor(24,20,17):k%3==1?FColor(52,46,38):Mould;T.A=uint8(R.RandRange(0,255));Sheet(TGrime,P-A-D,P+A-D,P+A+D,P-A+D,T,FVector2D(Kind+.004,Kind+.996));if(k%2)for(int q=0;q<5;q++)Drop(LRubble,On(K+R.FRandRange(-.04f,.04f))+FVector(0,R.FRandRange(-110,110),1),.8f);}
-   for(int b=0;b<12;b++){const FVector P(X1+4,Y0+10+b*21,Mezz-R.FRandRange(6,32));Tube(TRust,P,P+FVector(-R.FRandRange(18,46),R.FRandRange(-8,8),-R.FRandRange(4,30)),1.2f,1.2f,5,Rusty,false);}
-   // What holds it up: slabs on edge, beams and everything that came down with them.
-   for(int k=0;k<20;k++){const float K=R.FRandRange(.12f,.96f);const FVector P=On(K);const float H=(P.Z-Bed)*R.FRandRange(.35f,.85f);const int e=R.FRand()<.35f?-1:1;Box(TConcrete,FVector(P.X,Yc+e*(W*.5f-14),Bed+H*.5f),FVector(R.FRandRange(60,150),R.FRandRange(18,34),H),Shade(Dry,.6f),200,FRotator(R.FRandRange(-16,16),R.FRandRange(-8,8),e*R.FRandRange(-9,3)));}
-   for(int k=0;k<16;k++){const float K=k/16.f;const FVector P=On(K);for(int e:{-1,1}){Quad(TConcrete,FVector(P.X,Yc+e*(W*.5f-20),Bed),FVector(P.X+Run/16,Yc+e*(W*.5f-20),Bed),On(K+1/16.f)+FVector(0,e*(W*.5f-20),-30),P+FVector(0,e*(W*.5f-20),-30),FColor(58,54,48),240);if(e>0)Quad(TConcrete,FVector(P.X+Run/16,Yc+W*.5f-20,Bed),FVector(P.X,Yc+W*.5f-20,Bed),P+FVector(0,W*.5f-20,-30),On(K+1/16.f)+FVector(0,W*.5f-20,-30),FColor(58,54,48),240);}}
-   Panels(Span(290,750,1100,850),0,{},TConcrete,FColor(104,98,88),160,100);Quad(TConcrete,FVector(290,850,Bed),FVector(290,750,Bed),FVector(290,750,0),FVector(290,850,0),Damp,200);
-   Heap(FVector(420,801,0),200,60,14,TConcrete,Dry);Heap(FVector(820,800,0),420,70,26,TConcrete,Dry);Heap(FVector(700,1140,Bed),620,70,60,TConcrete,Dry);Heap(FVector(330,1010,Bed),150,220,30,TConcrete,Dry);
-   Box(TMetal,FVector(560,1128,-10),FVector(520,24,24),FColor(74,64,54),200,FRotator(18,4,12));Strew(Span(250,860,1150,1480),Bed+4,60,{LRubble,LRubble,LSplinter,LShard});Strew(Span(340,900,900,1060),40,10,{LRubble});
-   Stain(GDirt,FVector(480,1200,Bed+5),420,260,20,FColor(120,114,102));Stain(GDirt,FVector(260,560,.6),520,300,8,FColor(150,144,132));}
  }
  // ---- all of it -------------------------------------------------------------------------------
  void Shell(){
@@ -257,7 +236,7 @@ struct FMetroShell:FMetroBase {
   // Platforms and track beds; each floor runs on under the walls it meets.
   Platform(Span(West-30,South-30,East+30,SouthEdge),Floor_);Platform(Span(West-30,IsleS,East+30,IsleN),Floor_);Platform(Span(West-30,NorthEdge,East+30,North+30),Floor_);
   Deck(FVector((West+East)*.5,(IsleN+NorthEdge)*.5,Bed-10),FVector(East-West+60,NorthEdge-IsleN,20),TEXT("Dirt"));Deck(FVector(105,(SouthEdge+IsleS)*.5,Bed-10),FVector(6450,IsleS-SouthEdge,20),TEXT("Dirt"));
-  Bedding(Span(West-30,IsleN,East+30,NorthEdge));Bedding(Span(3080,SouthEdge,East+30,IsleS));Quad(TConcrete,FVector(-3120,SouthEdge,Bed+1),FVector(3080,SouthEdge,Bed+1),FVector(3080,IsleS,Bed+1),FVector(-3120,IsleS,Bed+1),FColor(50,46,42),240);
+  Bedding(Span(West-30,IsleN,East+30,NorthEdge));Bedding(Span(3080,SouthEdge,East+30,IsleS));Quad(TConcrete,FVector(-3120,SouthEdge,Bed+1),FVector(3080,SouthEdge,Bed+1),FVector(3080,IsleS,Bed+1),FVector(-3120,IsleS,Bed+1),FColor(9,8,8),240);
   Rails(TrackB,West-30,East+30,1);Rails(TrackC,West-30,East+30,-1);Rails(TrackA,2900,East+30,0);
   {TArray<FTransform> At_;for(float Y:{TrackB,TrackC})for(float X=West-10;X<East+30;X+=66)At_.Add(FTransform(FRotator(R.FRandRange(-.6f,.6f),R.FRandRange(-3,3),R.FRandRange(-.8f,.8f)),FVector(X,Y+R.FRandRange(-9,9),-122)));for(float X=3160;X<East+30;X+=66)At_.Add(FTransform(FVector(X,TrackA,-122)));Crowd(At_,5200,false,[&]{Box(TWood,FVector(0,0,3),FVector(25,252,10),FColor(84,68,54),150);for(int s:{-1,1})Box(TRust,FVector(0,s*75,8),FVector(20,34,2),Rusty,60);});}
   for(float X:{-2900.f,-2050.f,-1150.f,1400.f,2450.f}){const float L=R.FRandRange(260,620);Quad(TWater,FVector(X-L*.5,1130,Bed+.5),FVector(X+L*.5,1130,Bed+.5),FVector(X+L*.5,1220,Bed+.5),FVector(X-L*.5,1220,Bed+.5),Stale,240);Stain(GPuddle,FVector(X+60,1300,Bed+5),380,240,R.FRandRange(0,360),FColor(18,18,15));}
@@ -268,7 +247,7 @@ struct FMetroShell:FMetroBase {
   for(int e:{-1,1})for(int i=0;i<5;i++)Box(TConcrete,FVector(-3124,TrackA+e*(20+i*30),-20),FVector(3,30,26),i%2?FColor(176,34,26):White,60);
   // Its east end lets down to the track.
   Deck(FVector(3131,TrackA,Bed*.5),FVector(38,IsleS-SouthEdge,-Bed),TEXT("Wood"));for(int i=0;i<3;i++)Box(TWood,FVector(3119+i*12.4f,TrackA,-2),FVector(11.6,IsleS-SouthEdge-2,4),Shade(FColor(126,106,80),.7f),160);for(int i=0;i<4;i++)Box(TWood,FVector(3151,TrackA,-104+i*28),FVector(3,IsleS-SouthEdge-2,26),Shade(FColor(92,76,58),.7f),160);
-  Flight(FVector(3302,-431,Bed),180,-Bed,160,TWood,FColor(118,98,74),0,false);{FTurn T(*this,FVector(3302,-431,Bed),180);Fill(-Bed,160,4);for(int e:{-1,1})Tri(-Bed,e*79.f,e,TWood,FColor(70,58,44),FColor(70,58,44));}
+  Rungs(FVector(3225,IsleS-3,0),0);Scramble(3225,SouthEdge,-1);Scramble(3275,IsleS,1);
   // Outer walls
   const float D=88;Side(ToNorth,South,West,East,0,Lid,{Span(-2300,0,-2000,280),Span(200,0,500,280),Span(-1000-D,0,-1000+D,226)},Oxblood);
   Side(ToSouth,North,West,East,0,Lid,{Span(-2400-D,0,-2400+D,226),Span(2000-D,0,2000+D,226)},Navy);
@@ -282,8 +261,9 @@ struct FMetroShell:FMetroBase {
     Box(TConcrete,FVector(West-15,Y,388),FVector(50,84,18),Mix(Buff,.9f),120);}
    for(int e:{-1,1})Box(TSubway,FVector(West-15+e*17,(South+IsleN)*.5f,420),FVector(4,IsleN-South,36),Green,90);}
   Escalators();Stairs(FVector(1150,200,0),0,300,3,Green);Stairs(FVector(-1550,200,0),180,300,3,Green);Stairs(FVector(1700,-1136,0),0,260,2,Oxblood);Stairs(FVector(-900,2010,0),180,260,2,Navy);
-  Steps(-1276,831,0);Steps(1724,831,0);Steps(524,1519,180);Steps(-2676,1519,0);Steps(2824,1519,0);
-  Steel();Ceiling();Mezzanine();Fold();
+  for(float X:{-1170.f,1830.f})Rungs(FVector(X,IsleN+3,0),180);for(float X:{-2580.f,670.f,2920.f})Rungs(FVector(X,NorthEdge-3,0),0); // between the refuges
+  for(int k=-5;k<=5;k++){if(k>-5)Scramble(k*600+25,IsleN,-1);if(k!=3)Scramble(k*600+25,NorthEdge,1);} // a seat stands by the first, the flat wagon by the other
+  Steel();Ceiling();Mezzanine();
   for(const FVector& P:{FVector(-1400,-1100,0),FVector(1000,-1100,0),FVector(-2400,-200,0),FVector(2500,200,0),FVector(-2000,1800,0),FVector(1200,1900,0),FVector(-2200,950,Bed),FVector(2300,1400,Bed),FVector(3240,-600,Bed),FVector(-2400,-900,Mezz),FVector(2300,900,Mezz),FVector(0,600,Mezz),FVector(0,1800,Mezz)})Check(P);
  }
 };

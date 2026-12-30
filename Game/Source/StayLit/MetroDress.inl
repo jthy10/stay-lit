@@ -213,16 +213,17 @@ struct FMetroDress:FMetroHalls {
  void One(){ // platform 1, Harbor Line
   const float W=South;
   Hang(FVector(-2700,-960,338),90,TEXT("PLATFORM 1"),TEXT("GULL ISLAND  VIA FISH MARKET"),{Harbor()});Hang(FVector(-1190,-960,338),90,TEXT("PLATFORM 1"),TEXT("NAVY YARD  VIA CUSTOMS"),{Harbor()},11);Hang(FVector(720,-960,338),90,TEXT("PLATFORM 1"),TEXT("GULL ISLAND  VIA FISH MARKET"),{Harbor()});Hang(FVector(1560,-1010,336),90,TEXT("TICKETS UPSTAIRS"),TEXT("PLATFORMS 2, 3 AND 4"),{Cross(),NorthL()});
-  int K=0;for(float X:{-3165.f,-3022.f,-112.f,38.f,3196.f}){Poster(FVector(X,W+1,152),180,(K*3+1)%8+(K%4==2?8:0));K++;}
-  for(float X:{-2650.f,-1500.f,-650.f,850.f,1350.f,2850.f}){FTurn T(*this,FVector(X,W,0),180);FOwn Own(*this,FVector::ZeroVector);Tablet(0,172,Oxblood,TEXT("HARROW ST"));}
-  Routes(FVector(-1230,W+1,150),180);Routes(FVector(2460,W+1,150),180);Missing(FVector(1590,W+7,190),180,5);
+  // Pilasters stand at 100+500k along both walls. Whatever is flat on the tiles goes between them.
+  int K=0;for(float X:{-3165.f,-3022.f,-160.f,-10.f,3198.f}){Poster(FVector(X,W+1,152),180,(K*3+1)%8+(K%4==2?8:0));K++;}
+  for(float X:{-2650.f,-1650.f,-650.f,850.f,1350.f,2850.f}){FTurn T(*this,FVector(X,W,0),180);FOwn Own(*this,FVector::ZeroVector);Tablet(0,172,Oxblood,TEXT("HARROW ST"));}
+  Routes(FVector(-1232,W+1,150),180);Routes(FVector(2460,W+1,150),180);Missing(FVector(1664,W+1,190),180,2);
   // Seats and machines along the wall; Seat has its back to -Y already.
   for(float X:{-2820.f,-560.f,820.f,2820.f})Seat(FVector(X,W+36,0),0,X>2000);Vend(FVector(-2452,W+42,0),0,FColor(52,86,104),TEXT("CRISPS"));Vend(FVector(1106,W+48,0),-3,FColor(146,44,36),TEXT("POLLY POP"));
-  Thing(TEXT("payphone_wall"),FVector(-1770,W+20,PropSizes().Contains(TEXT("payphone_wall"))?98:96),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("payphone"),FVector::ZeroVector,0,1,Worn());});Thing(TEXT("fire_hose"),FVector(-280,W+(PropSizes().Contains(TEXT("fire_hose"))?44:14),PropSizes().Contains(TEXT("fire_hose"))?92:0),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("extinguisher"),FVector::ZeroVector,0,1,Worn());});
+  Thing(TEXT("payphone_wall"),FVector(-1961,W+20,PropSizes().Contains(TEXT("payphone_wall"))?98:96),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("payphone"),FVector::ZeroVector,0,1,Worn());});Thing(TEXT("fire_hose"),FVector(-280,W+(PropSizes().Contains(TEXT("fire_hose"))?44:14),PropSizes().Contains(TEXT("fire_hose"))?92:0),0,FVector(0,0,0),nullptr,[&](){Model(TEXT("extinguisher"),FVector::ZeroVector,0,1,Worn());});
   Litterbin(FVector(-3020,W+40,0));Litterbin(FVector(960,W+44,0),true);Litterbin(FVector(2560,W+40,0));
   // Families waited here for the all clear: beds along the tiles, a washing line, a name for every place.
   Bed_(FVector(-1960,W+106,0),0,0);Bed_(FVector(-1860,W+106,0),2,1);Bed_(FVector(-1640,W+106,0),-3,2);Bed_(FVector(-1540,W+106,0),4,3);Bags(FVector(-1740,W+60,0),0,1);Lantern(FVector(-1750,W+130,0));
-  Wreckline(-1250,W+10,-1010,1);{FTurn T(*this,FVector(-1590,W,0),180);Grime(GArt+ATally,0,176,170,110,FColor(34,32,30),5);}
+  Wreckline(-1250,W+10,-1010,1);{FTurn T(*this,FVector(-1590,W,0),180);Grime(GArt+ATally,0,62,170,100,FColor(34,32,30),5);}
   Festoon(FVector(-1900,-880,360),FVector(-1420,-880,352),FColor(255,186,106),9,false);
   for(int k=0;k<4;k++){const float X=-1840+k*96;Drape(TCloth,5,6,[&](int i,int j){return FVector(X+i*13,-880+FMath::Sin(i*.9+k)*3+j*.6,316-j*11);},k%2?FColor(120,112,96):FColor(84,92,110),120);Drape(TCloth,5,6,[&](int i,int j){return FVector(X+65-i*13,-880.6+FMath::Sin((5-i)*.9+k)*3+j*.6,316-j*11);},k%2?FColor(120,112,96):FColor(84,92,110),120);}
   // The stair at 1700 was the way out until the street came down.
@@ -237,9 +238,9 @@ struct FMetroDress:FMetroHalls {
  void Four(){ // platform 4, North Line
   const float W=North;
   Hang(FVector(-2900,1900,338),90,TEXT("PLATFORM 4"),TEXT("BLACKRIDGE  VIA RESERVOIR"),{NorthL()});Hang(FVector(-820,1800,336),90,TEXT("TICKETS UPSTAIRS"),TEXT("PLATFORMS 1, 2 AND 3"),{Harbor(),Cross()});Hang(FVector(560,1900,338),90,TEXT("PLATFORM 4"),TEXT("BLACKRIDGE  VIA RESERVOIR"),{NorthL()},12);Hang(FVector(1700,1900,338),90,TEXT("PLATFORM 4"),TEXT("BLACKRIDGE  VIA RESERVOIR"),{NorthL()});
-  int K=0;for(float X:{-3180.f,-3035.f,-2055.f,-262.f,-116.f,694.f,838.f,1826.f,2196.f,2340.f}){Poster(FVector(X,W-1,152),0,(K*5+2)%8+(K%3==1?8:0));K++;}
-  for(float X:{-2850.f,-650.f,350.f,1350.f,2850.f}){FTurn T(*this,FVector(X,W,0),0);FOwn Own(*this,FVector::ZeroVector);Tablet(0,172,Navy,TEXT("HARROW ST"));}
-  Routes(FVector(30,W-1,150),0);Routes(FVector(1690,W-1,150),0);Missing(FVector(-412,W-7,190),0,4);
+  int K=0;for(float X:{-3180.f,-3035.f,-2055.f,-298.f,-155.f,700.f,844.f,1836.f,2200.f,2343.f}){Poster(FVector(X,W-1,152),0,(K*5+2)%8+(K%3==1?8:0));K++;}
+  for(float X:{-2680.f,-650.f,350.f,1350.f,2850.f}){FTurn T(*this,FVector(X,W,0),0);FOwn Own(*this,FVector::ZeroVector);Tablet(0,172,Navy,TEXT("HARROW ST"));}
+  Routes(FVector(-10,W-1,150),0);Routes(FVector(1697,W-1,150),0);Missing(FVector(-1790,W-1,190),0,4);
   Seat(FVector(-2960,W-36,0),180);Seat(FVector(-1880,W-36,0),180,true);Seat(FVector(560,W-36,0),180);Vend(FVector(-2180,W-42,0),180,FColor(52,86,104),TEXT("CRISPS"));Vend(FVector(1560,W-42,0),177,FColor(146,44,36),TEXT("POLLY POP"));Litterbin(FVector(-2740,W-40,0));Litterbin(FVector(1690,W-44,0),true);Litterbin(FVector(-600,W-40,0));
   // The dressing station: this platform took the wounded. The far beds are the ones under sheets.
   {TGuardValue<int> G(Band,1);for(int k=0;k<3;k++){const float X=-40+k*150;Model(TEXT("gurney"),FVector(X,W-106,0),90+k*3,1,Worn());Solid(FVector(X,W-106,46),FVector(66,188,92),0,TEXT("Metal"));Stain(GBlood,FVector(X+20,W-230,0),130,120,k*50,Gore);}
@@ -249,7 +250,7 @@ struct FMetroDress:FMetroHalls {
   for(int s:{-1,1})Drape(TCloth,14,7,[&](int i,int j){const double U=(s>0?i:14-i)/14.;return FVector(-132+FMath::Sin(U*19)*7+(s>0?.4:0),1890+U*230,408-j*50-(i%3)*4);},FColor(58,56,46),140);Tube(TRust,FVector(-132,1880,410),FVector(-132,2148,410),1.6f,1.6f,6,Rusty,false);
   // Two lines across: the first held, the second did not.
   Wreckline(1330,1890,W-10,5);Wreckline(-1660,1900,W-10,0);BurnBarrel(FVector(1180,2070,0),false);Sandbags(FVector(860,1880,0),90,200);Bed_(FVector(960,W-106,0),180,1);Bed_(FVector(1070,W-106,0),183,2);
-  {FTurn T(*this,FVector(1000,W,0),0);Grime(GArt+AStayLit,0,190,180,110,FColor(214,150,60),1.8f);}{FTurn T(*this,FVector(-1800,W,0),0);Grime(GArt+AHelp,0,372,200,116,Gore,5);}
+  {FTurn T(*this,FVector(1000,W,0),0);Grime(GArt+AStayLit,0,190,180,110,FColor(214,150,60),1.8f);}{FTurn T(*this,FVector(-1760,W,0),0);Grime(GArt+AHelp,0,372,200,116,Gore,5);}
   // The depot, and the lamp over it that shows from down the platform whether it is open.
   Depot(FVector(2790,1930,0),0,TEXT("HARROW STREET"));{const FVector P(2790,1900,400);Tube(TMetal,P+FVector(0,0,8),FVector(P.X,P.Y,Lid),2,2,6,Enamel,false);Tube(TRust,P,P+FVector(0,0,10),9,6,10,FColor(60,60,54));Tube(TGlass,P-FVector(0,0,14),P,5,8,10,FColor(80,90,80));
    auto L=Light(P-FVector(0,0,30),FColor(255,40,24),1500,2400,1.2f);if(!Blind&&!Baking()&&Air.IsValid()){L->SetMobility(EComponentMobility::Movable);TWeakObjectPtr<UPointLightComponent> Wl(L);Air->Live.Add([Wl](AField* S,const FVector&,float){if(!Wl.IsValid())return;const bool Open=S->DepotOpen();Wl->SetLightColor(Open?FLinearColor(.1f,1,.3f):FLinearColor(1,.08f,.03f));Wl->SetIntensity((Open?7600.f:2200.f)*(.35f+.65f*FMath::Pow(FMath::Max(0.f,FMath::Sin(S->GetWorld()->GetTimeSeconds()*2.4f)),2.f)));});}}
@@ -264,14 +265,15 @@ struct FMetroDress:FMetroHalls {
  void Rails_(){
   const float Z=Bed;FTurn T(*this,FVector(0,0,Z),0);
   // A flat wagon of sleepers and rail that the night gang never finished unloading.
-  {FTurn W(*this,FVector(1860,TrackC,0),0);Solid(FVector(0,0,82),FVector(640,216,164),0,TEXT("Metal"));TGuardValue<int> G(Band,1);FOwn Own(*this,FVector::ZeroVector);Box(TRust,FVector(0,0,74),FVector(640,216,14),FColor(86,66,46),170);for(int s:{-1,1})Box(TRust,FVector(0,s*96,60),FVector(640,12,26),FColor(70,54,40),170);
+  {FTurn W(*this,FVector(1860,TrackC,0),0);Deck(FVector(0,0,40.5f),FVector(640,216,81),TEXT("Metal"));Solid(FVector(-37,-1,115),FVector(250,196,68),0,TEXT("Wood"));
+   // Up on to the bed at both ends and from the clear track.
+   for(const auto& P:{FVector4(-395,0,-285,0),FVector4(395,0,265,0),FVector4(115,-175,115,-75)})Field->Hops.Add({At(FVector(P.X,P.Y,0)),At(FVector(P.Z,P.W,81)),0,false});TGuardValue<int> G(Band,1);FOwn Own(*this,FVector::ZeroVector);Box(TRust,FVector(0,0,74),FVector(640,216,14),FColor(86,66,46),170);for(int s:{-1,1})Box(TRust,FVector(0,s*96,60),FVector(640,12,26),FColor(70,54,40),170);
    for(int a:{-1,1})for(int e:{-1,1}){const FVector Q(a*215+e*52,0,41);Tube(TMetal,Q-FVector(0,84,0),Q+FVector(0,84,0),6,6,8,FColor(60,56,50),false);for(int s:{-1,1}){Tube(TRust,Q+FVector(0,s*66,0),Q+FVector(0,s*76,0),27,27,20,FColor(84,70,58));Tube(TRust,Q+FVector(0,s*76,0),Q+FVector(0,s*66,0),27,27,20,FColor(60,50,42));}}
    for(int r=0;r<4;r++)for(int k=0;k<8-r;k++)Box(TWood,FVector(-40+(r%2)*6,-88+r*11+k*25,90+r*17),FVector(R.FRandRange(236,256),22,15),Shade(FColor(74,62,50),.6f),150,FRotator(0,R.FRandRange(-2,2),0));
    for(int k=0;k<5;k++)Box(TRust,FVector(196,-70+k*30,88),FVector(230,7,13),Shade(FColor(120,78,52),.7f),150,FRotator(0,R.FRandRange(-1,1),0));for(int e:{-1,1})Tube(TRust,FVector(e*320,0,66),FVector(e*346,0,66),9,12,10,FColor(60,52,44));
-   Model(TEXT("toolbox"),FVector(-240,40,81),20,1,Worn());Model(TEXT("sledge"),FVector(-230,-40,86),30,1,Worn(),FRotator(90,0,0));Model(TEXT("crate_a"),FVector(-230,-70,81),80,1,Worn());}
+   Model(TEXT("toolbox"),FVector(-240,40,81),20,1,Worn());Model(TEXT("sledge"),FVector(-230,-40,86),30,1,Worn(),FRotator(90,0,0));Prop(TEXT("crate_a"),FVector(-230,-70,81),80,1,Worn(),TEXT("Wood"));}
   Lantern(FVector(1470,1400,0),true,2600);
-  // Trolley run into the posts, sleepers thrown across track 3 and, further on, track 2.
-  Prop(TEXT("minecart"),FVector(-420,TrackC+30,0),8,1.1f,Worn());Stain(GRust,FVector(-420,TrackC,0),260,180,0,Rusty);
+  // Sleepers thrown across track 3 and, further on, track 2.
   const auto Stack=[&](FVector P,float Yaw,int N){Solid(P+FVector(0,0,N*8.5f),FVector(250,128,N*17),Yaw,TEXT("Wood"));FTurn S(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);for(int r=0;r<N;r++)for(int k=0;k<5;k++)if(r%2)Box(TWood,FVector(-100+k*50,0,8+r*17),FVector(24,128,15),Shade(FColor(74,62,50),.6f),150,FRotator(0,R.FRandRange(-3,3),0));else Box(TWood,FVector(0,-52+k*26,8+r*17),FVector(250,22,15),Shade(FColor(74,62,50),.6f),150,FRotator(0,R.FRandRange(-2,2),0));};
   Stack(FVector(-1950,TrackC+40,0),4,6);Stack(FVector(-2850,TrackB-20,0),-5,5);Stack(FVector(1180,TrackC+30,0),82,6);Stack(FVector(2830,TrackB,0),12,7);
   for(int k=0;k<4;k++){FOwn Own(*this,FVector(-1700+k*60,0,0));Box(TWood,FVector(-1720+k*66,TrackB+R.FRandRange(-50,50),12+k*3),FVector(250,22,15),Shade(FColor(74,62,50),.6f),150,FRotator(R.FRandRange(-3,3),60+R.FRandRange(-30,30),0));}

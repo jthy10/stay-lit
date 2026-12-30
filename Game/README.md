@@ -211,6 +211,8 @@ MetroTerminal.inl puts district 4 together and holds the sizes its parts share: 
 
 The kit has three more surfaces for it: TSubway (glazed brick tile), TSteel (ribbed train steel) and TBallast (track bed), from Content/Night/Metro. Without those materials it uses TTile, TMetal and TYard. `Pipeline/Props/metro.py` makes its models and `Pipeline/Props/metro-surfaces.py` those materials.
 
+Nothing stands on the rails. The way up from a track bed is a ladder (Rungs) or a jump at the edge, and Scramble() in MetroShell.inl marks where the infected climb. Pilasters stand every 500 along the platform walls from X 100, so keep signs, posters and names between them.
+
 The whole map is under the ground, so it has no moon and no weather. Bake it with -Arena=4 -BakeTown like the others. The lobby server needs a lobby with ID 4: update its software before publishing a release with this map.
 
 ## Bosses, specials, perks and career v0.25.0
