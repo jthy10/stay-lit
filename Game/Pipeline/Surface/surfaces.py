@@ -133,7 +133,9 @@ TABLE = [  # material, detail map, tile in cm, relief, roughness, cavity, tone, 
     ("Maps/M_Ash", "Soil", 128, .60, .10, .70, .36, .22), ("Maps/M_Char", W, 92, .60, .20, .65, .40),
     ("M_Foundry", M, 90, .26, .2, .35, .12), ("M_Oxide", W, 110, .26, .14, .45, .2), ("M_Frontage", G, 90, .22, .12, .4, .14), ("M_Steel", M, 80, .24, .2, .3, .1), ("M_Base", G, 60, .20, .14, .35, .10),
     ("M_Granite", G, 90, .5, .14, .6, .26), ("M_Barrier", G, 70, .4, .14, .5, .2), ("M_Stump", W, 80, .4, .12, .5, .24), ("M_Tyre", G, 40, .24, .12, .4, .12), ("M_Ammo", M, 70, .22, .18, .3, .1)]
-for row in TABLE: save(dress(*row))
+# The subway's own surfaces, made by Pipeline/Props/metro-surfaces.py, which reads this list too.
+METRO = [("Metro/M_SubwayTile", M, 80, .08, .06, .18, .05, .12), ("Metro/M_TrainSteel", M, 92, .22, .20, .25, .08, .10), ("Metro/M_Ballast", G, 74, .55, .12, .60, .28, .20)]
+for row in TABLE + METRO: save(dress(*row))
 save(dress("Town/M_Yard", "Soil", 122, .72, .14, .75, .42, .26, YARD))
 FLOOR = dict(YARD); FLOOR["colour"] = YARD["colour"].replace("float3(.46,.43,.38),float3(.62,.57,.49)", "float3(.34,.31,.27),float3(.52,.46,.38)")
 save(dress("NextIteration/M_forrest_ground_03", "Soil", 122, .80, .14, .80, .50, .30, FLOOR))

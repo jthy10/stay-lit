@@ -18,6 +18,9 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  const auto Play=[&](const TCHAR* Name,float Volume,float Pitch,float Range){if(auto W=MapSound(Name))UGameplayStatics::PlaySoundAtLocation(this,W,At,FRotator::ZeroRotator,Volume,Pitch,0,FAtmosphere::Spatial(this,Range));};
  const auto Flat=[&](const TCHAR* Name,float Volume,float Pitch){if(auto W=MapSound(Name))UGameplayStatics::PlaySound2D(this,W,Volume,Pitch);};
  const auto Shake=[&](double Range,float Most){if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+Most*FMath::Clamp(float(1.3-FVector::Dist(P->GetActorLocation(),At)/Range),0.f,1.f));};
+ // The Motorman blows his whistle before he calls. Nobody else has one.
+ if(Kind==FxScream&&District==4&&IsValid(Chief)&&FVector::Dist2D(Chief->GetActorLocation(),At)<200)Play(TEXT("MotorWhistle"),2.f,1.f,9000);
+ if(Kind==FxShock&&District==4)Play(TEXT("RailArc"),1.6f,1.f,4000);
  switch(Kind){
  case FxSplash:if(Size>0)Play(TEXT("StepWater1"),1.6f,.62f,2600);break;
  case FxBurst:Play(TEXT("StepWater3"),2.f,.45f,4000);Play(TEXT("Thunder0"),1.1f,1.5f,5000);Shake(1500,.7f);break;
@@ -78,9 +81,20 @@ int32 AField::Summon(const FVector& Near,int32 Count){
  int32 Alive=0,Made=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Alive+=Z->Health>0;
  ARunner* Target=nullptr;double Best=1e18;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()&&R->Life>0){const double G=FVector::DistSquared(R->GetActorLocation(),Near);if(G<Best){Best=G;Target=*R;}}
  if(!Target)return 0;const int32 Most=FMath::Min(30,6+2*Wave);const FVector To=Near-Target->GetActorLocation();const float Side=FMath::Atan2(float(To.Y),float(To.X));
+ // The Motorman's whistle carries down the line: his come running out of the tunnels, wherever one is hidden enough.
+ const bool Whistle=District==4&&IsValid(Chief)&&Chief->Trick==Calling;TArray<FVector> Line;
+ if(Whistle)for(const auto& E:Entries)if(E.Z<60&&(E.X>3300||E.X<-3300&&E.Y>750||E.X>800&&E.Y<-2600)&&FVector::Dist2D(E,Target->GetActorLocation())<5200)Line.Add(E);
+ const auto Down=[&](FVector& P){
+  const auto& Cost=TownNav->Route(Target,Target->GetActorLocation()-FVector(0,0,90),GetWorld()->GetTimeSeconds());
+  for(int32 Try=0;Try<8&&Line.Num();Try++){
+   const int32 C=TownNav->Find(Line[FMath::RandHelper(Line.Num())]+FVector(FMath::FRandRange(-160.f,160.f),FMath::FRandRange(-120.f,120.f),0),2,80);if(C<0||Cost[C]==FTownNav::Far)continue;
+   const FVector At=TownNav->Point(C);FHitResult H;if(!GetWorld()->LineTraceSingleByObjectType(H,At+FVector(0,0,60),At-FVector(0,0,60),FCollisionObjectQueryParams(ECC_WorldStatic))||H.ImpactNormal.Z<.65||H.bStartPenetrating)continue;
+   if(GetWorld()->OverlapBlockingTestByChannel(H.ImpactPoint+FVector(0,0,95),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87))||!Unseen(H.ImpactPoint,Closest()))continue;P=H.ImpactPoint;return true;}
+  return false;};
  for(int32 i=0;i<Count&&Alive<38&&Extra<Most;i++){
-  FVector P;bool Found=false;for(int32 Try=0;Try<4&&!Found;Try++)Found=FindSpawn(Target->GetActorLocation(),Closest(),Closest()*1.8,Try<2?Side:-1.f,P);if(!Found)continue;
-  const float Roll=FMath::FRand();if(auto Z=Spawn(P,Roll<.45f?Jogger:Roll<.7f&&Wave>=2?Sprinter:Walker,Hunting,true)){Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());Alive++;Made++;Extra++;}
+  FVector P;bool Found=Whistle&&Down(P);if(Whistle)UE_LOG(LogTemp,Display,TEXT("BOSS whistle: %s %s, %d mouths near"),Found?TEXT("tunnel"):TEXT("elsewhere"),Found?*P.ToCompactString():TEXT(""),Line.Num());
+  for(int32 Try=0;Try<4&&!Found;Try++)Found=FindSpawn(Target->GetActorLocation(),Closest(),Closest()*1.8,Try<2?Side:-1.f,P);if(!Found)continue;
+  const float Roll=FMath::FRand()+(Whistle?.3f:0);if(auto Z=Spawn(P,Roll<.45f?Jogger:(Roll<.7f||Whistle)&&Wave>=2?Sprinter:Walker,Hunting,true)){Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());Alive++;Made++;Extra++;}
  }
  if(Made)Howl(Near);return Made;
 }

@@ -88,12 +88,15 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("tour3"),TEXT("SKYBREAK LOCAL"),TEXT("Visit every named area in Skybreak."),G::Places,T::Silver,Count(3),TEXT("snow"));
   Add(TEXT("tour5"),TEXT("PINEWOOD LOCAL"),TEXT("Visit every named area in Pinewood."),G::Places,T::Silver,Count(5),TEXT("tree"));
   Add(TEXT("tour6"),TEXT("BLACKRIDGE LOCAL"),TEXT("Visit every named area in Blackridge."),G::Places,T::Silver,Count(6),TEXT("town"));
+  Add(TEXT("tour4"),TEXT("END OF THE LINE"),TEXT("Visit every named area in Harrow Street."),G::Places,T::Silver,Count(4),TEXT("train"));
   Add(TEXT("ten3"),TEXT("COLD FRONT"),TEXT("Clear 10 waves in one match in Skybreak."),G::Places,T::Gold,10,TEXT("snow"));
   Add(TEXT("ten5"),TEXT("ASHES TO ASHES"),TEXT("Clear 10 waves in one match in Pinewood."),G::Places,T::Gold,10,TEXT("tree"));
   Add(TEXT("ten6"),TEXT("LAST TOWN STANDING"),TEXT("Clear 10 waves in one match in Blackridge."),G::Places,T::Gold,10,TEXT("town"));
+  Add(TEXT("ten4"),TEXT("SERVICE SUSPENDED"),TEXT("Clear 10 waves in one match in Harrow Street."),G::Places,T::Gold,10,TEXT("train"));
   Add(TEXT("under50"),TEXT("SIX FEET UNDER"),TEXT("Kill 50 infected while you are below ground."),G::Places,T::Silver,50,TEXT("down"));
   Add(TEXT("exit3"),TEXT("OUT OF THE COLD"),TEXT("Escape from Skybreak."),G::Places,T::Silver,1,TEXT("exit"));
   Add(TEXT("exit5"),TEXT("OUT OF THE FIRE"),TEXT("Escape from Pinewood."),G::Places,T::Silver,1,TEXT("exit"));
+  Add(TEXT("exit4"),TEXT("LAST TRAIN OUT"),TEXT("Escape from Harrow Street."),G::Places,T::Silver,1,TEXT("exit"));
   Add(TEXT("exitlate"),TEXT("CUTTING IT CLOSE"),TEXT("Escape with 5 seconds or less on the clock."),G::Places,T::Gold,1,TEXT("clock"));
   Add(TEXT("exitbare"),TEXT("NOTHING TO DECLARE"),TEXT("Clear all 5 waves and escape without buying anything."),G::Places,T::Gold,1,TEXT("exit"));
   // ---- team
@@ -108,6 +111,7 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("boss6"),TEXT("TIME OF DEATH"),TEXT("Help bring down Patient Zero in Blackridge."),G::Killing,T::Gold,1,TEXT("town"));
   Add(TEXT("boss5"),TEXT("PUT HIM OUT"),TEXT("Help bring down the Foreman in Pinewood."),G::Killing,T::Gold,1,TEXT("flame"));
   Add(TEXT("boss3"),TEXT("DEAD AIR"),TEXT("Help bring down the Operator in Skybreak."),G::Killing,T::Gold,1,TEXT("snow"));
+  Add(TEXT("boss4"),TEXT("END OF SERVICE"),TEXT("Help bring down the Motorman in Harrow Street."),G::Killing,T::Gold,1,TEXT("train"));
   Add(TEXT("bossclean"),TEXT("STILL STANDING"),TEXT("Bring down a boss without going down during the wave."),G::Survival,T::Silver,1,TEXT("shield"));
   Add(TEXT("sorts3"),TEXT("SPECIAL TREATMENT"),TEXT("Kill a spitter, a screamer and a bloater in one match."),G::Killing,T::Silver,3,TEXT("skull"));
   Add(TEXT("specials25"),TEXT("PEST CONTROL"),TEXT("Kill 25 spitters, screamers or bloaters."),G::Killing,T::Silver,25,TEXT("skull"));
@@ -273,7 +277,7 @@ void ARunner::FeatBuy(int32 Which){
 struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0,Sorts=0,Specials=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();if(Z->Kind>=Spitter&&Z->Kind<=Bloater){Specials++;Sorts|=1<<(Z->Kind-Spitter);}Far=FMath::Max(Far,Distance);}};
 static void FeatShot(ARunner* P,const FFeatShot& T,int32 Tool,bool Last){
  P->FeatMark((1<<Tool)|(T.Heads<T.Kills?Lit::MBody:0));if(!T.Kills||!P->GetController())return;P->FeatKills+=T.Kills;
- const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60?4:0);
+ const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60||(P->GetWorld()->GetGameState<AField>()&&P->GetWorld()->GetGameState<AField>()->District==4)?4:0);
  P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Specials)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);
 }
 // Kills made by a blast that a survivor set off. No gun gets the credit, and it spoils no rule about guns or head shots.

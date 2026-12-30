@@ -1,11 +1,13 @@
 // The living part of a district: weather that follows whoever is watching, lights that fail,
 // things that swing, and a soundscape of beds, sources and distant events.
 static USoundBase* MapSound(const FString& Name){return LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Night/Maps/Audio/%s.%s"),*Name,*Name),nullptr,LOAD_NoWarn);}
+// The first of two recordings that is there, asked for once.
+static const TCHAR* MapHas(const TCHAR* Name,const TCHAR* Else){static TMap<FName,bool> Known;const FName Key(Name);const bool* Was=Known.Find(Key);if(Was)return *Was?Name:Else;const bool There=MapSound(Name)!=nullptr;Known.Add(Key,There);UE_LOG(LogTemp,Display,TEXT("MAP sound %s: %s"),Name,There?TEXT("there"):Else);return There?Name:Else;}
 void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  auto World=Field->GetWorld();Clock+=D;const int Map=Field->District;const FVector Eye=Watch.Get(Viewer->GetPawnViewLocation()),Feet=Watch.IsSet()?Eye-FVector(0,0,140):Viewer->GetActorLocation()-FVector(0,0,90);
  const auto Runner=Cast<ARunner>(Viewer);const float Loud=Runner?Runner->RainLevel/50.f:1.f;
  if((Poll-=D)<=0){
-  Poll=.2f;Below=Feet.Z<-140;FCollisionQueryParams Skip(NAME_None,false,Viewer);FHitResult H;int Hits=0;bool Roof=false;
+  Poll=.2f;Below=Feet.Z<-140||Map==4;FCollisionQueryParams Skip(NAME_None,false,Viewer);FHitResult H;int Hits=0;bool Roof=false;
   for(int i=0;i<5;i++){const FVector Way=i?FVector(i==1?.8:i==2?-.8:0,i==3?.8:i==4?-.8:0,1):FVector(0,0,1);if(World->LineTraceSingleByObjectType(H,Eye,Eye+Way*650,FCollisionObjectQueryParams(ECC_WorldStatic),Skip)){Hits++;Roof|=!i;}}
   CoverGoal=Below?1:Hits/5.f;
   if(Falling.IsValid()){
@@ -26,9 +28,10 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   // Something far off, now and then.
   if((Event-=.2f)<=0&&Loud>0){
    Event=FMath::FRandRange(11.f,27.f);TArray<FString> Pool;
-   if(CoverGoal>.7f)Pool={TEXT("Creak0"),TEXT("Creak1"),TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),Below?TEXT("Drip2"):TEXT("Creak2")};
+   if(Map==4)Pool={MapHas(TEXT("MetalGroan0"),TEXT("Creak0")),MapHas(TEXT("MetalGroan1"),TEXT("Creak1")),MapHas(TEXT("MetalGroan2"),TEXT("Creak2")),MapHas(TEXT("RailScreech1"),TEXT("Ping0")),MapHas(TEXT("PAVoice0"),TEXT("Radio0")),MapHas(TEXT("PAVoice1"),TEXT("Radio1")),MapHas(TEXT("PAChime"),TEXT("Ping1")),MapHas(TEXT("DoorHiss"),TEXT("Drip2"))};
+   else if(CoverGoal>.7f)Pool={TEXT("Creak0"),TEXT("Creak1"),TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),Below?TEXT("Drip2"):TEXT("Creak2")};
    else if(Map==6)Pool={TEXT("Siren"),TEXT("Creak1"),TEXT("Wood1"),TEXT("Bell")};else if(Map==5)Pool={TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),TEXT("Creak0")};else Pool={TEXT("Ping0"),TEXT("Ping1"),TEXT("Creak0"),TEXT("Creak2"),TEXT("Radio1")};
-   const float A=FMath::FRandRange(0.f,2*PI),R=CoverGoal>.7f?700:2600;if(auto Wave=MapSound(Pool[FMath::RandHelper(Pool.Num())]))UGameplayStatics::SpawnSoundAtLocation(Field,Wave,Eye+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,CoverGoal>.7f?180:300),FRotator::ZeroRotator,.5f*FMath::Min(Loud,1.5f),FMath::FRandRange(.86f,1.04f),0,Spatial(Field,5200));
+   const float A=FMath::FRandRange(0.f,2*PI),R=Map==4?1500:CoverGoal>.7f?700:2600;if(auto Wave=MapSound(Pool[FMath::RandHelper(Pool.Num())]))UGameplayStatics::SpawnSoundAtLocation(Field,Wave,Eye+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,CoverGoal>.7f?180:300),FRotator::ZeroRotator,.5f*FMath::Min(Loud,1.5f),FMath::FRandRange(.86f,1.04f),0,Spatial(Field,5200));
   }
  }
  Cover=FMath::FInterpTo(Cover,CoverGoal,D,2.4f);
@@ -51,6 +54,17 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   Flash=FMath::Max(0.f,Flash-D*2.3f);const float Bolt=Flash>.72f||(Flash>.3f&&Flash<.5f)?Flash:0;
   Scatter->SetIntensity(ScatterPower*(1-(Below?1.f:.8f)*Cover)+Bolt*(Below?0.f:FMath::Lerp(5.5f,.8f,Cover)));
  }
+ // Under Harrow Street a flash is the supply failing: the lamps drop, catch, sag and come back, and dust shakes loose.
+ float Grid=1;
+ if(Map==4){
+  if(Flash>=1&&Dip<=0){Dip=2.8f;Lamps.Reset();TSet<UPointLightComponent*> Own;for(auto& L:Flickers)Own.Add(L.L.Get());TInlineComponentArray<UPointLightComponent*> All(Field);for(auto L:All)if(!Own.Contains(L))Lamps.Add({L,L->Intensity,L->Intensity});}
+  Flash=0;
+  if(Dip>0){
+   Dip=FMath::Max(0.f,Dip-D);const float T=2.8f-Dip;Grid=FMath::Lerp(1.f,.10f,FMath::SmoothStep(0.f,.18f,T));Grid=FMath::Max(Grid,.55f*FMath::SmoothStep(.45f,.6f,T)*(1-FMath::SmoothStep(.75f,.95f,T)));Grid=FMath::Lerp(Grid,1.f,FMath::SmoothStep(1.7f,2.8f,T));
+   for(auto& L:Lamps)if(auto C=L.C.Get();C&&C->Intensity==L.Last){L.Last=L.Full*(Dip>0?Grid:1);C->SetIntensity(L.Last);}else L.C.Reset();Shed=9; // one that something else runs is left to it
+  }
+  if(Shed>0){Shed=FMath::Max(0.f,Shed-D);if(Airborne.DustLook.IsValid())Airborne.DustLook->SetScalarParameterValue(TEXT("Amount"),1+2.2f*Shed/9);}
+ }
  for(auto& L:Flickers){
   auto C=L.L.Get();if(!C||FVector::DistSquared(C->GetComponentLocation(),Eye)>FMath::Square(5600.))continue;const float T=Clock+L.Seed;float K=1;
   switch(L.Mode){
@@ -60,7 +74,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
    case 4:K=1+.13f*FMath::Sin(T*13)+.09f*FMath::Sin(T*29.7f)+.2f*FMath::PerlinNoise1D(T*4);break;                          // flame
    default:K=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*2.1f)),4.f);                                                          // beacon
   }
-  C->SetIntensity(L.Power*FMath::Max(0.f,K));
+  C->SetIntensity(L.Power*Grid*FMath::Max(0.f,K));
  }
  const float Wind=(Map==3?1.3f+1.4f*Whiteout:1.f)*FMath::Lerp(1.f,.45f,Cover)*(1+.6f*FMath::PerlinNoise1D(Clock*.23f));
  for(auto& S:Swings){
@@ -84,7 +98,9 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  const float In=Below?1.f:FMath::SmoothStep(.2f,1.f,Cover),Through=20000*FMath::Pow(Below?.012f:.035f,In); // down to 700 Hz behind walls, 240 Hz under the street
  // Two slow drifts that never line up make the gusts; one swell every ten seconds or so.
  const float Gust=FMath::Clamp(.5f+1.1f*FMath::PerlinNoise1D(Clock*.17f)+.5f*FMath::PerlinNoise1D(Clock*.43f+31),0.f,1.f);
- if(Map==6){
+ if(Map==4){ // air moving through miles of tunnel, and the hum of what is still live
+  Bed(Outside,MapHas(TEXT("TunnelWind"),TEXT("Wind")),Loud*(.12f+.13f*Gust));Bed(Under,MapHas(TEXT("TunnelDrip"),TEXT("Below")),Loud*.26f);
+ }else if(Map==6){
   const float Out=Below?.05f:FMath::Lerp(1.f,.40f,In);
   Layer(TEXT("RainFar"),.19f*Out,Through);Layer(TEXT("RainNear"),(.24f+.09f*Gust)*Out,Through);
   Layer(TEXT("RainRoof"),(Below?.04f:.24f)*In);Layer(TEXT("WindTown"),(.05f+.18f*Gust*Gust)*(Below?.1f:FMath::Lerp(1.f,.6f,In)),Through);

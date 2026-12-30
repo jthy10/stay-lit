@@ -91,9 +91,9 @@ namespace Night {
 static FVector Gen(0,0,100), Bench(-200,400,100);
 // Weapon slots in the order of the number keys: pickaxe, pistol, shotgun, rifle, ray gun.
 static constexpr int32 Slots5[]={0,2,3,5,4};
-static const TCHAR* Maps[]={TEXT(""),TEXT(""),TEXT(""),TEXT("SKYBREAK RELAY"),TEXT(""),TEXT("PINEWOOD"),TEXT("BLACKRIDGE")};
-static constexpr int32 MapChoices[]={3,5,6};
-static bool IsPlayableDistrict(int32 District){return District==3||District==5||District==6;}
+static const TCHAR* Maps[]={TEXT(""),TEXT(""),TEXT(""),TEXT("SKYBREAK RELAY"),TEXT("HARROW STREET"),TEXT("PINEWOOD"),TEXT("BLACKRIDGE")};
+static constexpr int32 MapChoices[]={3,5,6,4};
+static bool IsPlayableDistrict(int32 District){return District>=3&&District<=6;}
 static const TCHAR* DifficultyNames[]={TEXT("RECRUIT"),TEXT("NORMAL"),TEXT("HARDENED"),TEXT("NIGHTMARE")};
 static const TCHAR* Weapons[]={TEXT("PICKAXE"),TEXT("WRENCH"),TEXT("CZ P-07"),TEXT("SHOTGUN"),TEXT("RAY GUN"),TEXT("ASSAULT RIFLE")};
 template<class T> T* Part(USceneComponent* Parent,FVector Pos=FVector::ZeroVector,FName Name=NAME_None){
@@ -295,6 +295,7 @@ struct FAtmosphere {
  TArray<TUniqueFunction<void(AField*,const FVector&,float)>> Live;
  TWeakObjectPtr<UMaterialInstanceDynamic> Dome;TWeakObjectPtr<USceneComponent> Squall;
  float Whiteout=0,Warned=0,FogSeen=-1; // 0 calm, 1 the thick of a blizzard
+ struct FLamp {TWeakObjectPtr<UPointLightComponent> C;float Full,Last;};TArray<FLamp> Lamps;float Dip=0,Shed=0; // seconds left of a failing supply, and the lamps it takes down
  float FillPower=1,ScatterPower=0,MoonPower=1,FogPower=.04f,Poll=0,Cover=0,CoverGoal=0,Storm=14,Flash=0,Event=9,Clock=0;bool Below=false;
  TOptional<FVector> Watch; // a fixed place to look from, instead of the viewer
  void Tick(AField* Field,APawn* Viewer,float D);
@@ -312,7 +313,7 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
   B.P.Add(n*90000);B.N.Add(-n);B.C.Add(FColor::White);B.UV.Add(FVector2D(u,v));
   if(x&&y){int j=y*65+x;B.I.Append({j-66,j-65,j,j-66,j,j-1});}
  }
- const bool Blackwood=Map==6,Burnt=Map==5,White=Map==3;
+ const bool Blackwood=Map==6,Burnt=Map==5,White=Map==3,Buried=Map==4;
  // One night HDRI drives everything: the visible sky, image-based light, reflections and
  // the colour of the distance. The angle puts its moon where the moonlight comes from.
  // The plateau has a sky of its own: a low arctic moon, racing cloud and an aurora in the gaps.
@@ -328,6 +329,8 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  auto Dome=UMaterialInstanceDynamic::Create(Cold?Cold:static_cast<UMaterialInterface*>(Finish(5)),Parent);if(Mood)Mood->Dome=Dome;
  Dome->SetScalarParameterValue(TEXT("Angle"),SkyAngle);if(!Cold)Dome->SetTextureParameterValue(TEXT("Picture"),Night);
  Dome->SetScalarParameterValue(TEXT("Level"),Tune(TEXT("SkyLevel="),Blackwood?.46f:Burnt?.30f:.34f));
+ // Harrow Street is all under the ground: no sky, no moon, nothing from outside. What the lamps miss is black.
+ if(!Buried){
  B.Draw(Parent,5,FVector::ZeroVector,0,false,Dome);
  auto Moon=Part<UDirectionalLightComponent>(Parent);
  Moon->SetRelativeRotation(FRotator(White?-24:-31,142,0));Moon->SetIntensity(Blackwood?1.7f:Burnt?1.25f:1.5f);Moon->SetLightColor(Blackwood?FLinearColor(.47,.62,1):Burnt?FLinearColor(1,.58,.34):FLinearColor(.60,.82,1));Moon->SetLightSourceAngle(Blackwood?2.2f:3.4f);ContactShadow(Moon,28);
@@ -339,6 +342,7 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
   Scatter->SetRelativeRotation(FRotator(-48,-52,0));Scatter->SetIntensity(Soft);Scatter->SetLightColor(Blackwood?FLinearColor(.40,.55,1):Burnt?FLinearColor(1,.44,.20):FLinearColor(.62,.84,1));
   if(Mood){Mood->Scatter=Scatter;Mood->ScatterPower=Soft;}
   Scatter->SetCastShadows(false);Scatter->SetSpecularScale(.15f);Scatter->SetVolumetricScatteringIntensity(0);Scatter->SetForwardShadingPriority(-1);
+ }
  }
  auto Fog=Part<UExponentialHeightFogComponent>(Parent);
  Fog->SetFogDensity(.041f);Fog->SetFogHeightFalloff(.36f);Fog->SetVolumetricFog(true);Fog->SetVolumetricFogDistance(8200);Fog->SetVolumetricFogScatteringDistribution(.48f);Fog->SetStartDistance(440);Fog->SetFogInscatteringColor(FLinearColor(.075,.122,.215));
@@ -358,10 +362,13 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  if(White){ // blowing snow: the far side of the station comes and goes
   Fog->SetFogDensity(.13f);Fog->SetFogHeightFalloff(.07f);Fog->SetStartDistance(240);Fog->SetVolumetricFogDistance(9000);Fog->SetVolumetricFogScatteringDistribution(.35f);Fog->SetVolumetricFogAlbedo(FColor(214,230,242));Fog->SetVolumetricFogExtinctionScale(.9f);Fog->SetFogInscatteringColor(FLinearColor(.062,.092,.118));
  }
+ if(Buried){ // years of dust that never settled, the same on every level, with a little more lying in the track beds
+  Fog->SetFogDensity(.05f);Fog->SetFogHeightFalloff(.02f);Fog->SetStartDistance(180);Fog->SetVolumetricFogDistance(8000);Fog->SetVolumetricFogScatteringDistribution(.42f);Fog->SetVolumetricFogAlbedo(FColor(208,206,190));Fog->SetVolumetricFogExtinctionScale(.9f);Fog->SetFogInscatteringColor(FLinearColor(.012f,.015f,.013f));
+ }
  // Distance takes its colour from the HDRI, so far streets sink into the sky behind them.
  // A second, low layer lies as mist along the ground.
- Fog->SetInscatteringColorCubemap(Night);Fog->SetInscatteringColorCubemapAngle(SkyAngle);
- Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.26f:Burnt?.42f:.60f));
+ if(!Buried)Fog->SetInscatteringColorCubemap(Night);Fog->SetInscatteringColorCubemapAngle(SkyAngle);
+ Fog->SetInscatteringTextureTint((Burnt?FLinearColor(1,.50,.24):White?FLinearColor(.86,1,1.08):Buried?FLinearColor(1,1,.86f):FLinearColor(.80,.92,1))*Tune(TEXT("FogLevel="),Blackwood?.26f:Burnt?.42f:Buried?.05f:.60f));
  Fog->SetFullyDirectionalInscatteringColorDistance(24000);Fog->SetNonDirectionalInscatteringColorDistance(1500);
  Fog->SetSecondFogHeightFalloff(2);Fog->SetSecondFogDensity(Tune(TEXT("MistLevel="),.02f));
  if(Mood){Mood->Fog=Fog;Mood->FogPower=Fog->FogDensity;}
@@ -374,7 +381,8 @@ static void Sky(USceneComponent* Parent,int Map,FAtmosphere* Mood){
  }
  auto Fill=Part<USkyLightComponent>(Parent);
  Fill->SourceType=SLS_SpecifiedCubemap;Fill->CubemapResolution=256;Fill->SourceCubemapAngle=SkyAngle;
- const float FillLevel=Tune(TEXT("SkyFill="),Blackwood?.62f:Burnt?.50f:.58f);if(Mood){Mood->Fill=Fill;Mood->FillPower=FillLevel;}
+ const float FillLevel=Tune(TEXT("SkyFill="),Blackwood?.62f:Burnt?.50f:Buried?.9f:.58f);if(Mood){Mood->Fill=Fill;Mood->FillPower=FillLevel;}
+ if(Buried)Fill->SetLightColor(FLinearColor(1,.74f,.42f)); // takes the night blue out of it: old lamplight, bounced too often
  Fill->SetIntensity(FillLevel);Fill->SetCubemap(Night);Fill->RecaptureSky();
 }
 static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USceneComponent>>* Joints=nullptr){
@@ -469,12 +477,14 @@ static void Read(const FString& Name,USceneComponent* Root,TArray<TObjectPtr<USc
  }
 }
 static USoundBase* MapSound(const FString& Name);
+static const TCHAR* MapHas(const TCHAR* Name,const TCHAR* Else);
 #include "Baked.inl"
 #include "PropTable.inl"
 #include "MapKit.inl"
 #include "BlackridgeTown.inl"
 #include "PinewoodCamp.inl"
 #include "SkybreakStation.inl"
+#include "MetroTerminal.inl"
 #include "DistrictDetail.inl"
 #include "Atmosphere.inl"
 
@@ -623,7 +633,7 @@ void AField::BeginPlay(){
  }
 }
 // Everything that is only for looking at and listening to.
-static void Overcast(AField* S){const auto Root=S->GetRootComponent();const int D=S->District;Sky(Root,D,S->Air.Get());S->Air->Falling=D==6?Drizzle(Root):D==5?Flurry(Root,TEXT("AshFall"),2600,2.1f):Flurry(Root,TEXT("SnowFall"),11000,2.5f);if(D==3){S->Air->Squall=Flurry(Root,TEXT("SnowFall"),16000,3.6f);if(S->Air->Squall.IsValid())S->Air->Squall->SetVisibility(false);}}
+static void Overcast(AField* S){const auto Root=S->GetRootComponent();const int D=S->District;Sky(Root,D,S->Air.Get());if(D==4)return;S->Air->Falling=D==6?Drizzle(Root):D==5?Flurry(Root,TEXT("AshFall"),2600,2.1f):Flurry(Root,TEXT("SnowFall"),11000,2.5f);if(D==3){S->Air->Squall=Flurry(Root,TEXT("SnowFall"),16000,3.6f);if(S->Air->Squall.IsValid())S->Air->Squall->SetVisibility(false);}}
 void AField::Scenery(){
  Constructed=District;SetActorHiddenInGame(false);Air=MakeShared<FAtmosphere>();if(District==6)BlackwoodPines(RootComponent,BlackwoodPineMeshes());DressDistrict(this);Overcast(this);
 }
@@ -722,7 +732,14 @@ void AField::Tick(float D){
  if(Wave==0)HeardWave=0;
  if(Phase==1&&Wave!=HeardWave){
   HeardWave=Wave;UE_LOG(LogTemp,Display,TEXT("WAVE %d thunder"),Wave);
-  if(!Hosting()){
+  if(!Hosting()&&District==4){
+   // Down here it is a train that should not be running: a long roll through the walls, the lamps sag and dust comes down.
+   if(Air.IsValid())Air->Flash=1;
+   const bool Own=MapSound(TEXT("TrainRumble"))!=nullptr;
+   if(auto Roll=MapSound(Own?TEXT("TrainRumble"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(this,Roll,3.f,Own?1.f:.55f);
+   if(auto Rail=MapSound(Own?*FString::Printf(TEXT("RailScreech%d"),Wave%2):TEXT("Winch")))UGameplayStatics::PlaySound2D(this,Rail,Own?.8f:.5f,Own?.9f:.6f);
+   if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+.3f);
+  }else if(!Hosting()){
    if(Air.IsValid())Air->Flash=1;
    if(auto Crack=MapSound(TEXT("Thunder0")))UGameplayStatics::PlaySound2D(this,Crack,3.f,1.4f);
    if(auto Roll=MapSound(TEXT("Thunder1")))UGameplayStatics::PlaySound2D(this,Roll,3.f,.95f);
@@ -1076,7 +1093,8 @@ int32 ARunner::HearRoom() const{
  const double High=H.Distance;int32 Metal=FCString::Strcmp(SurfaceTag(H.GetComponent()),TEXT("Metal"))==0,Walls=0;double Sum=0,Long=0,Short=1e9;
  for(int32 i=0;i<8;i++){const FVector D=FRotator(4,i*45.f+GetActorRotation().Yaw,0).Vector();double L=2600;if(GetWorld()->LineTraceSingleByObjectType(H,Ear,Ear+D*L,Fixed,Skip)){L=H.Distance;Walls++;Metal+=FCString::Strcmp(SurfaceTag(H.GetComponent()),TEXT("Metal"))==0;}Sum+=L/8;Long=FMath::Max(Long,L);Short=FMath::Min(Short,L);}
  if(Walls<5)return 0; // a porch or a canopy
- const bool Deep=Ear.Z<-60;if(High>650&&Sum>300||Deep&&Sum>520)return Deep?6:3;
+ const auto Place=GetWorld()->GetGameState<AField>();const bool Metro=Place&&Place->District==4; // its tunnels are level with the platforms
+ const bool Deep=Ear.Z<-60||(Metro&&(FMath::Abs(Ear.X)>3300||Ear.Y<-1900)&&!(Ear.X<-3300&&Ear.Y<750));if(High>650&&Sum>300||Deep&&Sum>520)return Deep?6:3;
  if(Metal>=5&&Sum<420)return 5;if(Deep&&Long>Short*4)return 4;if(Sum>620||High>420)return 3;
  return FCString::Strcmp(Underfoot(this),TEXT("Wood"))==0?1:2;
 }
@@ -1340,15 +1358,16 @@ void ARunner::ApplyPresentation(){
  PresentationCVar(TEXT("r.MotionBlurQuality"),PostEffects&4?(GraphicsPreset==0?2:GraphicsPreset==3?4:3):0);
  // Each district has its own grade: shadows lean one way, lamps and fire the other, and black is black.
  // Blackridge: teal shade against sodium light. Pinewood: slate shade against fire. Skybreak: clean, cold blue.
- const auto Place=GetWorld()->GetGameState<AField>();const int32 Where=!Graded||!Place?-1:Place->District<0?Lit::Prefs().Map:Place->District;const bool Town=Where==6,Forest=Where==5,Snow=Where==3;
+ // Harrow Street: the green of old tubes in the shade against tungsten.
+ const auto Place=GetWorld()->GetGameState<AField>();const int32 Where=!Graded||!Place?-1:Place->District<0?Lit::Prefs().Map:Place->District;const bool Town=Where==6,Forest=Where==5,Snow=Where==3,Metro=Where==4;
  const FVector4 Even(1,1,1,1);
- PP.ColorSaturation=Graded?FVector4(1,1,1,Forest?.88:Snow?.90:1.04):Even;
- PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,Snow?1.10:Town?1.20:1.12):Even;
+ PP.ColorSaturation=Graded?FVector4(1,1,1,Forest?.88:Snow?.90:Metro?.94:1.04):Even;
+ PP.bOverride_ColorContrast=true;PP.ColorContrast=Graded?FVector4(1,1,1,Snow?1.10:Town?1.20:Metro?1.14:1.12):Even;
  PP.bOverride_ColorOffset=true;PP.ColorOffset=FVector4(0,0,0,0);
  PP.bOverride_ColorSaturationShadows=true;PP.ColorSaturationShadows=Graded?FVector4(1,1,1,.86):Even;
- PP.bOverride_ColorGainShadows=true;PP.ColorGainShadows=Town?FVector4(.80,1.02,1.12,.96):Forest?FVector4(.95,1.0,1.06,1):Snow?FVector4(.90,1.0,1.12,1):Even;
- PP.bOverride_ColorGainMidtones=true;PP.ColorGainMidtones=Town?FVector4(1.0,1.0,.99,1.02):Forest?FVector4(1.03,.99,.95,1.02):Snow?FVector4(.98,1.0,1.03,1.02):Even;
- PP.bOverride_ColorGainHighlights=true;PP.ColorGainHighlights=Town?FVector4(1.12,1.0,.86,1.06):Forest?FVector4(1.09,.99,.87,1):Snow?FVector4(1.02,1.0,.98,1):Even;
+ PP.bOverride_ColorGainShadows=true;PP.ColorGainShadows=Town?FVector4(.80,1.02,1.12,.96):Forest?FVector4(.95,1.0,1.06,1):Snow?FVector4(.90,1.0,1.12,1):Metro?FVector4(.90,1.04,1.0,1):Even;
+ PP.bOverride_ColorGainMidtones=true;PP.ColorGainMidtones=Town?FVector4(1.0,1.0,.99,1.02):Forest?FVector4(1.03,.99,.95,1.02):Snow?FVector4(.98,1.0,1.03,1.02):Metro?FVector4(1.0,1.01,.97,1.02):Even;
+ PP.bOverride_ColorGainHighlights=true;PP.ColorGainHighlights=Town?FVector4(1.12,1.0,.86,1.06):Forest?FVector4(1.09,.99,.87,1):Snow?FVector4(1.02,1.0,.98,1):Metro?FVector4(1.07,1.0,.90,1.02):Even;
  PP.bOverride_ColorCorrectionShadowsMax=true;PP.ColorCorrectionShadowsMax=.10f;PP.bOverride_ColorCorrectionHighlightsMin=true;PP.ColorCorrectionHighlightsMin=.45f;
  PP.bOverride_FilmToe=true;PP.FilmToe=Graded?.56f:.55f;
  PP.FilmShoulder=Graded?.20f:.26f;
@@ -1583,7 +1602,7 @@ void ARunner::Tick(float Dt){
   if(FParse::Param(FCommandLine::Get(),TEXT("LitMenuTest"))&&GetWorld()->GetTimeSeconds()>4&&Choice==0){
    Choice++;
    int32 PreviewIndex=0;
-   if(FParse::Value(FCommandLine::Get(),TEXT("LitMenuMap="),PreviewIndex)){Menu=1;PreviewChoice=FMath::Clamp(PreviewIndex,0,2);}
+   if(FParse::Value(FCommandLine::Get(),TEXT("LitMenuMap="),PreviewIndex)){Menu=1;PreviewChoice=FMath::Clamp(PreviewIndex,0,int32(UE_ARRAY_COUNT(MapChoices))-1);}
    FParse::Value(FCommandLine::Get(),TEXT("LitMenuPage="),Menu);
    if(FParse::Param(FCommandLine::Get(),TEXT("LitNameEditorTest")))OpenNameEditor();
    if(FParse::Param(FCommandLine::Get(),TEXT("LitNameSaveTest"))){OpenNameEditor();if(NameInput.IsValid()){NameInput->SetText(FText::FromString(TEXT("Raven Scout")));CloseNameEditor(true);UE_LOG(LogTemp,Display,TEXT("MENU name saved: %s"),*LocalDisplayName);}}
@@ -1597,7 +1616,7 @@ void ARunner::Tick(float Dt){
    if(!FPlatformProcess::IsProcRunning(Patch)){FPlatformProcess::CloseProc(Patch);Patch.Reset();IFileManager::Get().Delete(*(PatchPath/TEXT("StayUpdate.exe")));}return;
   }
   if(Click==74){OpenNameEditor();return;}
-  if(Click>=91&&Click<=93){PreviewChoice=Click-91;Lit::Prefs().Map=MapChoices[PreviewChoice];Lit::Prefs().Save();return;}
+  if(Click>=191&&Click<191+int32(UE_ARRAY_COUNT(MapChoices))){PreviewChoice=Click-191;Lit::Prefs().Map=MapChoices[PreviewChoice];Lit::Prefs().Save();return;}
   if(Click==89&&Menu!=6&&GetNetMode()==NM_Standalone){Lit::Leave(this,10);return;}
   auto Link=ULobbyLink::Get(this);if(Link&&Link->Travelled)return;
   // -LitLobby=6 joins that lobby and readies up by itself, for testing.
@@ -1615,7 +1634,10 @@ void ARunner::Tick(float Dt){
    if(Click==82){Status.Reset();Link->Open(LocalDisplayName);}
    if(Click==76){Link->Close();StopRoom();UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Night/DriveIn")),true,TEXT("listen?lobby"));return;}
    if(Click==77){Link->Close();Menu=0;StartRoom(false);return;}
-   if(Link->Online)for(int32 i=0;i<UE_ARRAY_COUNT(MapChoices);i++)if(Press(Keys[i])||Click==i+1){Status.Reset();Link->Join(MapChoices[i]);}
+   if(Link->Online)for(int32 i=0;i<UE_ARRAY_COUNT(MapChoices);i++)if(Press(Keys[i])||Click==i+1){
+    // A server that has not been brought up to date has no lobby for a new district.
+    if(Link->Rooms.Num()&&!Link->Room(MapChoices[i])){Status=FString::Printf(TEXT("%s is not on this server yet. Play it solo or in a private lobby."),Maps[MapChoices[i]]);continue;}
+    Status.Reset();Link->Join(MapChoices[i]);}
    return;
   }
   if(Press(EKeys::Escape)||Click==9){if(Menu==1&&GetNetMode()==NM_ListenServer){Menu=6;return;}if(GetNetMode()!=NM_Standalone){StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));return;}StopRoom();Menu=0;Status.Reset();return;}
@@ -2035,7 +2057,7 @@ void ARunner::Tick(float Dt){
    // Makes the whole Extraction run on foot at walking pace (-Jog for a sprint while the breath lasts), from the start and from each far corner.
    static TArray<FVector> From;static int32 Leg=-1;static TArray<uint16> Cost;static bool On=false;static float Began=0;static int32 Won=0;Immunity=2;Life=100;auto& Nav=*S->TownNav;static float Speed=430;
    if(Leg<0){if(FParse::Param(FCommandLine::Get(),TEXT("Jog")))Speed=560;From.Add(GetActorLocation()-FVector(0,0,90));TArray<uint16> Way;Nav.Search(Nav.Find(S->Lever-FVector(0,0,90),4,200),Way);TArray<FVector> Far=S->Checks;Far.Sort([&](const FVector& A,const FVector& B){const auto K=[&](const FVector& P){const int I=Nav.Find(P,3,90);return I<0||Way[I]==FTownNav::Far?0:int(Way[I]);};return K(A)>K(B);});for(int i=0;i<Far.Num()&&From.Num()<6;i+=6)From.Add(Far[i]);}
-   const bool Home=Leg>=0&&S->Primed&&FVector::Dist(GetActorLocation(),S->Exit)<330,Done=Home||(Leg>=0&&S->Clock<.3f);
+   const bool Home=Leg>=0&&S->Primed&&FVector::Dist(GetActorLocation(),S->Exit)<265,Done=Home||(Leg>=0&&S->Clock<.3f);
    if(Leg<0||Done){if(Leg>=0){Won+=Home;UE_LOG(LogTemp,Display,TEXT("ESCAPE TEST from %s: %s, %.1f s left"),*From[Leg].ToCompactString(),Home?TEXT("PASS"):S->Primed?TEXT("FAIL after the lever"):TEXT("FAIL before the lever"),S->Clock);}
     if(++Leg>=From.Num()){UE_LOG(LogTemp,Display,TEXT("ESCAPE TEST DONE district %d: %d of %d"),S->District,Won,From.Num());PC->ConsoleCommand(TEXT("quit"));Leg=0;}
     S->Marathon=false;S->Wave=5;S->Phase=2;S->Clock=60;S->Primed=false;On=false;Cost.Reset();Began=Time;SetActorLocation(From[Leg]+FVector(0,0,92),false,nullptr,ETeleportType::TeleportPhysics);SetActorEnableCollision(false);GetCharacterMovement()->SetMovementMode(MOVE_Flying);}

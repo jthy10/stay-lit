@@ -64,7 +64,7 @@ uses the same two-player Cloudflare relay protocol as Nightfall.
 
 ## Blackridge v0.13.0
 
-Playable district IDs are 3 (Skybreak Relay), 5 (Pinewood) and 6 (Blackridge).
+Playable district IDs are 3 (Skybreak Relay), 4 (Harrow Street), 5 (Pinewood) and 6 (Blackridge).
 The original IDs are retained for map geometry, replication and test tooling.
 The other four map binaries are removed from the active project. Runtime
 architecture and collision are authored in Source/StayLit/DistrictDetail.inl.
@@ -204,6 +204,14 @@ Arsenal.inl holds the first-person weapons. Each gun is one skinned mesh with bo
 MiniMap.inl draws one sheet for each floor from the walkable boxes on a worker thread; +Y is north and +X is west. Places.inl names the areas: the first box that holds a point wins, so small and underground places come first. The minimap, the tablet and the area name all read from there.
 
 Esc opens the tablet, drawn by Tablet() in LitScreens.cpp around UI/tablet.png. Pipeline/Menus/tablet.py renders that picture in Blender (scale 1.5); its Glass numbers must match GlassAt and GlassSize. With nobody else in the match (Lit::Solo) the world is really paused, and only the player still ticks, for the menu.
+
+## Harrow Street v0.26.0
+
+MetroTerminal.inl puts district 4 together and holds the sizes its parts share: X runs along the tracks, platform floors are at 0, track beds at -120 and the mezzanine at 500. Each part has a file of its own, a layer on top of the one before: MetroShell.inl (platforms, walls, columns, slabs, stairs), MetroTrain.inl, MetroTunnels.inl (tunnels, junction, service rooms), MetroVault.inl (the City Loop platform and staff rooms), MetroHalls.inl (mezzanine, ticket hall and buried street exits) and MetroDress.inl (signs, lights and stashes at platform level).
+
+The kit has three more surfaces for it: TSubway (glazed brick tile), TSteel (ribbed train steel) and TBallast (track bed), from Content/Night/Metro. Without those materials it uses TTile, TMetal and TYard. `Pipeline/Props/metro.py` makes its models and `Pipeline/Props/metro-surfaces.py` those materials.
+
+The whole map is under the ground, so it has no moon and no weather. Bake it with -Arena=4 -BakeTown like the others. The lobby server needs a lobby with ID 4: update its software before publishing a release with this map.
 
 ## Bosses, specials, perks and career v0.25.0
 

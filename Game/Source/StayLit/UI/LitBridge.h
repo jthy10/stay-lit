@@ -3,8 +3,8 @@
 class ARunner;class AField;
 // What the screens need to know from the game. Defined next to the game code in LitBridge.inl.
 namespace Lit {
-constexpr int32 Districts=3;
-int32 MapAt(int32 Choice);              // 0-2 to district number
+constexpr int32 Districts=4;
+int32 MapAt(int32 Choice);              // place in the row of cards to district number
 int32 ChoiceOf(int32 District);
 FString MapName(int32 District);
 FString MapStory(int32 District);

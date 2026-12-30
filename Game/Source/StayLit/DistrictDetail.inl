@@ -267,5 +267,5 @@ struct FDistrictDetail {
 };
 
 static void DressDistrict(AField* Field){
- if(Field->District==6)BuildTown(Field);else if(Field->District==5)BuildPinewood(Field);else BuildSkybreak(Field);
+ if(Field->District==6)BuildTown(Field);else if(Field->District==5)BuildPinewood(Field);else if(Field->District==4)BuildMetro(Field);else BuildSkybreak(Field);
 }

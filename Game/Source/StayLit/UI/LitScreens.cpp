@@ -174,12 +174,13 @@ static TSharedRef<SWidget> MainPage(){
 }
 
 // ---- district cards, shared by solo and online
+constexpr float CardGap=20,CardWide=(1776-CardGap*(Districts-1))/Districts; // the row is as wide as the page
 static TSharedRef<SWidget> MapCard(int32 Choice,bool Online){
  const int32 Map=MapAt(Choice);const auto Chosen=[Choice]{return Me()->PreviewChoice==Choice;};
- auto Hot=SNew(SLitHot).Look(ELook::Card).Id(91+Choice).On(true);const TWeakPtr<SLitHot> Weak=Hot;const auto Heat=[Weak]{auto H=Weak.Pin();return H?H->Heat:0.f;};
+ auto Hot=SNew(SLitHot).Look(ELook::Card).Id(191+Choice).On(true);const TWeakPtr<SLitHot> Weak=Hot;const auto Heat=[Weak]{auto H=Weak.Pin();return H?H->Heat:0.f;};
  const auto Room=[Map]{const auto L=Link();return L&&L->Online?L->Room(Map):nullptr;};
- const auto Count=[Room]{const auto L=Link();const auto R=Room();if(!L||!L->Active())return FString(TEXT("OFFLINE"));if(!R)return FString(TEXT("CONNECTING"));return R->Players?FString::Printf(TEXT("%d OF %d ONLINE"),R->Players,L->Max):FString(TEXT("NOBODY ONLINE"));};
- const auto State=[Room,Online]{const auto R=Room();if(!R||!Online)return FString();if(R->Phase==TEXT("playing"))return FString::Printf(TEXT("Match on wave %d. You drop straight in."),FMath::Max(1,R->Wave));if(R->Phase!=TEXT("waiting"))return FString(TEXT("Starting now. You go in with them."));return FString(R->Players?TEXT("Waiting in the lobby for everyone to ready up."):TEXT("Empty. Join and wait for another player."));};
+ const auto Count=[Room]{const auto L=Link();const auto R=Room();if(!L||!L->Active())return FString(TEXT("OFFLINE"));if(!R)return FString(L->Rooms.Num()?TEXT("SOLO OR PRIVATE"):TEXT("CONNECTING"));return R->Players?FString::Printf(TEXT("%d OF %d ONLINE"),R->Players,L->Max):FString(TEXT("NOBODY ONLINE"));};
+ const auto State=[Room,Online]{const auto R=Room();const auto L=Link();if(Online&&!R&&L&&L->Rooms.Num())return FString(TEXT("Not on this server yet."));if(!R||!Online)return FString();if(R->Phase==TEXT("playing"))return FString::Printf(TEXT("Match on wave %d. You drop straight in."),FMath::Max(1,R->Wave));if(R->Phase!=TEXT("waiting"))return FString(TEXT("Starting now. You go in with them."));return FString(R->Players?TEXT("Waiting in the lobby for everyone to ready up."):TEXT("Empty. Join and wait for another player."));};
  Hot->SetContentHere(SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
   +OS.Padding(-34)[SNew(SImage).Image(Brush().Glow).ColorAndOpacity(Hue([=]{return Fade(Ember(),Me()&&Chosen()?.42f*Flicker(4):.26f*Heat());}))]
   +OS[SNew(SLitPicture).Image(Picture(FString::Printf(TEXT("MenuPreviews/Map%d.png"),Map))).Zoom(TAttribute<float>::CreateLambda([Heat]{return 1.02f+.05f*Heat();})).Tint(TAttribute<FLinearColor>::CreateLambda([=]{const float K=Me()&&Chosen()?1.f:.50f+.32f*Heat();return FLinearColor(K,K,K,1);}))]
@@ -188,16 +189,15 @@ static TSharedRef<SWidget> MapCard(int32 Choice,bool Online){
   +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(22,20)[SNew(SBorder).BorderImage(Brush().Plate).BorderBackgroundColor(Fade(Ink(),.78f)).Padding(FMargin(14,8))[HB
    +HS.VAlign(VAlign_Center).Padding(0,0,10,0)[Image(Icon(MapWeatherIcon(Map)),FVector2D(22,22),FSlateColor(Cream()))]+HS.VAlign(VAlign_Center)[Text(T(MapWeather(Map)),EFace::Bold,17,FSlateColor(Cream()),30)]]]
   +OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(22,20)[SNew(SBox).Visibility(Seen([=]{return !Online&&Chosen();}))[Image(Icon(TEXT("check")),FVector2D(26,26),FSlateColor(Ember()))]]
-  +OS.VAlign(VAlign_Bottom).Padding(28,0,28,26)[VB
-   +VS[Text(T(MapName(Map)),EFace::Head,54,FSlateColor(Cream()),15)]
-   +VS.Padding(0,2,0,14)[Words(T(MapStory(Map)),20,500)]
-   +VS[HB+HS.VAlign(VAlign_Center)[Text(T(EndlessOnly(Map)?FString(TEXT("ENDLESS ONLY")):FString(TEXT("EXTRACTION OR ENDLESS"))),EFace::Bold,17,FSlateColor(Cream()),50)]
-    +SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]
-    +HS.VAlign(VAlign_Center)[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]]
-   +VS.Padding(0,8,0,0)[SNew(SBox).Visibility(Seen([State]{return !State().IsEmpty();}))[Text(Live(State),EFace::Body,18,FSlateColor(Soft()))]]]);
- return SNew(SBox).WidthOverride(576).HeightOverride(650)[Hot];
+  +OS.VAlign(VAlign_Bottom).Padding(24,0,24,24)[VB
+   +VS[Text(T(MapName(Map)),EFace::Head,46,FSlateColor(Cream()),15)]
+   +VS.Padding(0,2,0,14)[Words(T(MapStory(Map)),20,CardWide-48)]
+   +VS[HB+HS.VAlign(VAlign_Center)[Text(T(EndlessOnly(Map)?FString(TEXT("ENDLESS ONLY")):FString(TEXT("EXTRACTION OR ENDLESS"))),EFace::Bold,17,FSlateColor(Cream()),50)]]
+   +VS.Padding(0,5,0,0)[HB+HS.VAlign(VAlign_Center)[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]]
+   +VS.Padding(0,8,0,0)[SNew(SBox).Visibility(Seen([State]{return !State().IsEmpty();}))[Words(Live(State),18,CardWide-48)]]]);
+ return SNew(SBox).WidthOverride(CardWide).HeightOverride(650)[Hot];
 }
-static TSharedRef<SWidget> Cards(bool Online){auto Row=HB;for(int32 i=0;i<Districts;i++)Row->AddSlot().AutoWidth().Padding(i?24:0,0,0,0)[Reveal(MapCard(i,Online),.05f+.06f*i,FVector2D(0,40))];return Row;}
+static TSharedRef<SWidget> Cards(bool Online){auto Row=HB;for(int32 i=0;i<Districts;i++)Row->AddSlot().AutoWidth().Padding(i?CardGap:0,0,0,0)[Reveal(MapCard(i,Online),.05f+.06f*i,FVector2D(0,40))];return Row;}
 static TSharedRef<SWidget> MapPage(){
  auto Hard=HB;for(int32 i=0;i<4;i++)Hard->AddSlot().AutoWidth().Padding(i?8:0,0,0,0)[Button(0,T(DifficultyName(i)),ELook::Plain,25,FMargin(20,11),[i]{if(auto S=Field()){S->Difficulty=i;S->ForceNetUpdate();SaveMatchRules(Me());}},true,FText_(),When([i]{return Field()->Difficulty==i;}))];
  return SNew(SOverlay)+OS[TopBar()]+OS.HAlign(HAlign_Center).Padding(0,146,0,0)[VB
@@ -214,6 +214,7 @@ static TSharedRef<SWidget> MapPage(){
 // ---- multiplayer
 static TSharedRef<SWidget> OnlinePage(){
  const auto Up=[]{const auto L=Link();return L&&L->Online;};const auto Full=[]{const auto L=Link();const auto R=L?L->Room(MapAt(Me()->PreviewChoice)):nullptr;return R&&R->Players>=L->Max;};
+ const auto Gone=[]{const auto L=Link();return L&&L->Rooms.Num()&&!L->Room(MapAt(Me()->PreviewChoice));}; // a server older than the district
  return SNew(SOverlay)+OS[TopBar()]+OS.HAlign(HAlign_Center).Padding(0,146,0,0)[VB
   +VS.Padding(2,0,0,16)[HB+HS[Head(TEXT("MULTIPLAYER"),46)]+HS.VAlign(VAlign_Center).Padding(22,6,0,0)[Text(Live([Up]{const auto L=Link();return Up()?FString(TEXT("Pick a district and join its lobby.")):L&&L->Active()?FString(TEXT("Finding the server...")):L&&!L->Failure.IsEmpty()?L->Failure:FString(TEXT("The server cannot be reached."));}),EFace::Body,22,Hue([Up]{return Up()?Soft():Ember();}))]]
   +VS[Cards(true)]
@@ -223,7 +224,7 @@ static TSharedRef<SWidget> OnlinePage(){
    +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(14,0)[Words(T(TEXT("A private lobby is for you and one friend, by invite only.")),19,520)]
    +HS[SNew(SBox).Visibility(Seen([]{const auto L=Link();return L&&!L->Active();}))[Button(82,T(TEXT("TRY AGAIN")),ELook::Plain,30,FMargin(26,18))]]
    +HS.Padding(14,0,0,0)[Button(9,T(TEXT("BACK")),ELook::Plain,30,FMargin(30,18))]
-   +HS.Padding(14,0,0,0)[SNew(SBox).WidthOverride(330)[Button(0,Live([Full]{return FString(Full()?TEXT("LOBBY FULL"):TEXT("JOIN LOBBY"));}),ELook::Primary,46,FMargin(0,10),[]{if(auto P=Me())UI()->Click(P->PreviewChoice+1);},When([=]{return Up()&&!Full();}),FText_(),false,nullptr,HAlign_Center)]],.24f,FVector2D(0,26))]]
+   +HS.Padding(14,0,0,0)[SNew(SBox).WidthOverride(330)[Button(0,Live([Full,Gone]{return FString(Gone()?TEXT("NOT HERE YET"):Full()?TEXT("LOBBY FULL"):TEXT("JOIN LOBBY"));}),ELook::Primary,46,FMargin(0,10),[]{if(auto P=Me())UI()->Click(P->PreviewChoice+1);},When([=]{return Up()&&!Full()&&!Gone();}),FText_(),false,nullptr,HAlign_Center)]],.24f,FVector2D(0,26))]]
  +OS[Notice(14)];
 }
 // Name plates that follow the survivors standing in the scene.
