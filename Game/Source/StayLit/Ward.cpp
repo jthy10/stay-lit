@@ -969,7 +969,7 @@ void ARunner::LeaveMatch(){
  Leaving=true;if(auto Link=ULobbyLink::Get(this))if(Link->Travelled&&Link->Go)Link->Leave();
  StopRoom();UGameplayStatics::OpenLevel(this,TEXT("/Game/Night/DriveIn"));
 }
-void ARunner::EndPlay(const EEndPlayReason::Type Reason){ FeatSave();if(NameEditor.IsValid())CloseNameEditor(false);
+void ARunner::EndPlay(const EEndPlayReason::Type Reason){ FeatSave();CareerSave(this);if(NameEditor.IsValid())CloseNameEditor(false);
  if(BlackwoodPresentation){
   PresentationCVar(TEXT("r.DynamicRes.OperationMode"),0);
   PresentationCVar(TEXT("r.Lumen.HardwareRayTracing"),0);
@@ -1092,7 +1092,7 @@ static void HitTick(UObject* Owner){
 }
 void ARunner::Award_Implementation(int32 Amount,uint8 Heads,uint8 Collaterals){
  HitFlash=1;if(FApp::CanEverRenderAudio())HitTick(this);
- if(Amount<=0)return;
+ if(Amount<=0)return;CareerGain(Amount);
  // Quick hits add up into one number until it fades.
  const float Now=GetWorld()->GetTimeSeconds();XpSum=(Now-XpAt<1.2f?XpSum:0)+Amount;XpAt=Now;
  const auto Medal=[&](const TCHAR* Name,int32 Count,int32 Each){if(Count)Medals.Insert(FMedal{Count>1?FString::Printf(TEXT("%s x%d  +%d"),Name,Count,Count*Each):FString::Printf(TEXT("%s  +%d"),Name,Each),Now},0);};
@@ -1185,8 +1185,8 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  bool Ranged=Tool>=2&&Tool<=5;
  if(Ranged&&Clip<=0){BeginReload();return;}
  if(Ranged&&Act==2)return;
- if(Ranged){Clip--;Shots++;static const float Loud[]={0,0,2700,4300,2500,3700};S->Noise(GetActorLocation(),Loud[Tool]*(Indoors()?.75f:1.f));if(Tool==4)AddHeat();}bool ConnectedShot=false,HeadshotShot=false;
- float Rate[]={.42f,.38f,.17f,.86f,.13f,.105f};Cool=Tool==2&&Modded(2)?.12f:Rate[Tool];const float Power=Might(this,S);const bool Core=Tool==5&&Modded(5);
+ if(Ranged){Clip--;Shots++;static const float Loud[]={0,0,2700,4300,2500,3700};S->Noise(GetActorLocation(),Loud[Tool]*SidearmLoud(this)*(Indoors()?.75f:1.f));if(Tool==4)AddHeat();}bool ConnectedShot=false,HeadshotShot=false;
+ float Rate[]={.42f,.38f,.17f,.86f,.13f,.105f};Cool=Tool==2&&Modded(2)?.12f:Rate[Tool]*SidearmPace(this);const float Power=Might(this,S);const bool Core=Tool==5&&Modded(5);
  FCollisionQueryParams Params(SCENE_QUERY_STAT(Shot),false,this);
  FHitResult H;FVector End=Start+Direction*(Ranged?10000:Tool==0?235:500);
  int Traces=Tool==3?8:1;TArray<FShotMark> Marks;
@@ -1209,7 +1209,7 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
    const float Far=Tool==3?FMath::GetMappedRangeValueClamped(FVector2f(800,2400),FVector2f(1,.3f),H.Distance):Tool==2?FMath::GetMappedRangeValueClamped(FVector2f(2500,5000),FVector2f(1,.65f),H.Distance):1;
    if(Z->Health>0){
     bool Head=false;if(Ranged&&!ConnectedShot){Hits++;ConnectedShot=true;}
-    Z->Bane=this;Z->Shot(H,Direction,Tool,Damage[Tool]*(Tool==2&&Modded(2)?.8f:1.f)*Far*Force*Power,Head,H.Distance);if(Tool==3&&Modded(3))Ignite(S,Z,this);if(!Ranged)Head=false;Touch(Z,Head);Felled+=Z->Health<=0;
+    Z->Bane=this;Z->Shot(H,Direction,Tool,Damage[Tool]*(Tool==2&&Modded(2)?.8f:1.f)*SidearmPower(this)*Far*Force*Power,Head,H.Distance);if(Tool==3&&Modded(3))Ignite(S,Z,this);if(!Ranged)Head=false;Touch(Z,Head);Felled+=Z->Health<=0;
     if(Head&&!HeadshotShot){Headshots++;HeadshotShot=true;}Seen.Surface=uint8(Head?ESurface::Head:ESurface::Flesh);
     int Earn=(Head?40:10)*(S->Bonus>0?2:1);Personal+=Earn;S->Points+=Earn;
     // Shotgun pellets land together, so only the first one pays for the hit.
@@ -1368,7 +1368,7 @@ void ARunner::ApplyPresentation(){
  UE_LOG(LogTemp,Display,TEXT("BLACKWOOD graphics preset %d, internal screen percentage %.0f, hardware ray tracing %d"),GraphicsPreset,IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat(),IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->GetInt());
 }
 void ARunner::Tick(float Dt){
- Super::Tick(Dt);ShowHeat(Dt);if(Shaken>0){Shaken-=Dt;ApplyGait(GaitMode);if(Shaken>0)GetCharacterMovement()->MaxWalkSpeed*=.55f;}
+ Super::Tick(Dt);ShowHeat(Dt);CareerStep(Dt);if(Shaken>0){Shaken-=Dt;ApplyGait(GaitMode);if(Shaken>0)GetCharacterMovement()->MaxWalkSpeed*=.55f;}
  if(Bones.Num()==11){
   float Speed=GetVelocity().Size2D();
   Pace+=Dt*Speed*.024f;
@@ -1505,7 +1505,7 @@ void ARunner::Tick(float Dt){
  FrameSeconds=FMath::FInterpTo(FrameSeconds,Dt,Dt,3);
  // Alone, the whole match stops while the tablet is out: infected, waves, timers and weather.
  if(GetNetMode()==NM_Standalone&&S->District>=0){
-  const bool Stop=S->Phase<3&&((UI&&UI->Toss>=0&&UI->Toss<ULitUI::Smash)||Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11);
+  const bool Stop=S->Phase<3&&((UI&&UI->Toss>=0&&UI->Toss<ULitUI::Smash)||Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12);
   if(Stop!=Frozen){SetTickableWhenPaused(true);UGameplayStatics::SetGamePaused(this,Stop);UE_LOG(LogTemp,Display,TEXT("PAUSE %s at %.2f"),GetWorld()->IsPaused()?TEXT("on"):TEXT("off"),GetWorld()->GetTimeSeconds());}
  }
  // The fist goes through the screen as the match starts again; a moment later the wreck lands somewhere.
@@ -1515,7 +1515,7 @@ void ARunner::Tick(float Dt){
   if(Now_>=1.2f&&Was<1.2f){F->Cue(TEXT("HitMetal1"),.4f,.6f);F->Cue(TEXT("CaseWood0"),.4f,.6f);}
  }
  // Both hands are on the tablet.
- if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11)&&View->GetVisibleFlag())View->SetVisibility(false,true);
+ if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12)&&View->GetVisibleFlag())View->SetVisibility(false,true);
  FeatStep(Frozen?0:Dt);if(FParse::Param(FCommandLine::Get(),TEXT("FeatTest"))&&HasAuthority()&&GetNetMode()==NM_Standalone&&S->District>=0&&GetWorld()->GetTimeSeconds()>3)FeatTest(this,S);if(FParse::Param(FCommandLine::Get(),TEXT("UpgradeTest"))&&HasAuthority()&&S->District>=0&&!Frozen&&GetWorld()->GetTimeSeconds()>3)UpgradeTest(this,S,Dt);
  if(FParse::Param(FCommandLine::Get(),TEXT("SpecialTest"))&&HasAuthority()&&IsLocallyControlled()&&S->District>=0&&S->TownNav.IsValid()&&GetWorld()->GetTimeSeconds()>3)S->SpecialTest(this,Dt);
  if(S->District>=0&&UI)Sheet().Step(S,FeetOf(this),Frozen||GetCharacterMovement()->IsMovingOnGround(),Dt);
@@ -1551,7 +1551,7 @@ void ARunner::Tick(float Dt){
     if((Click>=41&&Click<=48)||Click==50){Options(this,true);ApplyPresentation();}
    }
    if(Menu==4&&Click==49){Menu=7;return;}
-   if(Menu==4||Menu==5||Menu==7||Menu==8||Menu==11){
+   if(Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12){
     if(Click==9||Press(EKeys::Escape)||Enter){if(Menu==8)Lit::SeenGuide();Menu=S->District<0?0:2;return;}
     if(Menu==4){
      if(Click==31)Sensitivity-=25;
@@ -1746,7 +1746,7 @@ void ARunner::Tick(float Dt){
  const bool Trigger=!Handful&&(Held(Lit::Key(Lit::Fire))||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11));
  if(LocalDelay<=0&&(ReloadTime<=0||(Tool==3&&Clip>0))&&(Tool!=4||(Burnt<=0&&HotSeen<.999f))&&Trigger){
   const bool Armed=Tool>=2&&Tool<6,Live=Armed&&Predicted>0;auto F=AGunFX::Get(this);
-  Use(1,Aim);LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool];
+  Use(1,Aim);LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool]*SidearmPace(this);
   if(Live){
    if(!HasAuthority())Predicted--;if(Tool==4)HotSeen=FMath::Max(HotSeen+(HasAuthority()?0.f:HeatShot),Heat);
    if(F){F->Fire(Tool,Muzzle(),Aim.Vector(),true,Indoors());if(AutoFire)UE_LOG(LogTemp,Display,TEXT("TRIGGER tool %d at %.2f"),Tool,GetWorld()->GetTimeSeconds());const FTransform At=View->GetComponentTransform();if(Tool==2)F->Eject(2,At.TransformPosition(ArmSet(2).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());if(Tool==5)F->Eject(5,At.TransformPosition(ArmSet(5).Port),At.GetUnitAxis(EAxis::Y),GetVelocity());}
@@ -2108,7 +2108,7 @@ void ALitHUD::DrawHUD(){
  if(P->Life<=0){if(P->Bleed>0||!S->Public)Centered(FString::Printf(TEXT("DOWN    %.0fs     /     REVIVE %.0f%%"),P->Bleed,P->Aid*40),.5,.61,1.65,Gold);else Centered(TEXT("YOU ARE BACK ONCE THIS WAVE IS CLEARED"),.5,.61,1.65,Gold);}
  int32 Mates=0,Fallen=0;
  for(TActorIterator<ARunner> Other(GetWorld());Other;++Other)if(*Other!=P){
-  if(Other->Life>0||(S->Public&&Other->Bleed<=0))Text(Other->Life>0?FString::Printf(TEXT("%s    %d HP"),*Other->DisplayName,Other->Life):FString::Printf(TEXT("%s    OUT THIS WAVE"),*Other->DisplayName),.033,.782-.028*Mates++,1.16,Other->Life>0?Mint:Muted);
+  if(Other->Life>0||(S->Public&&Other->Bleed<=0))Text(Other->Life>0?FString::Printf(TEXT("%s  LV %d    %d HP"),*Other->DisplayName,Other->Level,Other->Life):FString::Printf(TEXT("%s    OUT THIS WAVE"),*Other->DisplayName),.033,.782-.028*Mates++,1.16,Other->Life>0?Mint:Muted);
   else Centered(FString::Printf(TEXT("%s DOWN   %dm   /   Hold %s nearby   %.0f%%"),*Other->DisplayName,int(FVector::Dist(P->GetActorLocation(),Other->GetActorLocation())/100),*Lit::KeyName(Lit::Revive),Other->Aid*40),.5,.68-.036*Fallen++,1.48,Gold);
  }
  if(S->Phase==0)Centered(FString::Printf(TEXT("WAVE %d IN %d"),S->Wave+1,FMath::CeilToInt(S->Clock)),.5,.18,2.0,Gold);
@@ -2190,7 +2190,7 @@ void ALitHUD::DrawHUD(){
   DrawLine(X-R,Y,X,Y-R,ObjectiveColor,1.4*F);DrawLine(X,Y-R,X+R,Y,ObjectiveColor,1.4*F);
   DrawLine(X+R,Y,X,Y+R,ObjectiveColor,1.4*F);DrawLine(X,Y+R,X-R,Y,ObjectiveColor,1.4*F);
   Text(FString::Printf(TEXT("%s %dm"),*TargetName,int32(FMath::RoundToInt(To.Size2D()*.01))),X/W+.012,Y/H-.014,1.25,ObjectiveColor);
- } Text(Weapons[P->Tool],.808,.9,1.38,Paper);
+ } Text(P->Tool==2?FString(SidearmOf(P->Sidearm).Name).ToUpper():FString(Weapons[P->Tool]),.808,.9,1.38,Paper);
  if(P->Tool>=2){
   Line(.895,.89,.0015,.047,Gold);
   Text(FString::Printf(TEXT("%02d"),P->Clip),.909,.878,2.23,Paper);

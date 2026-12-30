@@ -48,11 +48,11 @@ ULitUI::EScreen ULitUI::Pick(ARunner* P,AField* S) const{
  if(S->District<0){
   if(Link&&Link->Travelled)return Loading;
   if(P->GetNetMode()==NM_Client||P->Menu==6)return Room;
-  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;}
+  switch(P->Menu){case 1:return MapSelect;case 4:case 5:case 7:return Settings;case 8:return Guide;case 9:return Link&&Link->Lobby?Crew:Online;case 10:return Loadout;case 11:return Awards;case 12:return Career;}
   return Main;
  }
  if(S->Phase>=3)return Results;
- switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;case 11:return Awards;}
+ switch(P->Menu){case 2:return Pause;case 3:return CrateShop;case 4:case 5:case 7:return Settings;case 8:return Guide;case 11:return Awards;case 12:return Career;}
  return None;
 }
 void ULitUI::Frame(ARunner* P,AField* S,float D){
@@ -77,7 +77,7 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(Next!=Screen||(Dirty&&Toss<0)){
   if(Next!=Screen){Age=0;Entered=FPlatformTime::Seconds();DrawnFrames=0;Steer=false;if(Popup||List){ClosePopup();CloseList();}Listening=Acts;}
   if(Next==Loading&&Screen!=Loading&&!Departing()){TipIndex=FMath::Rand();Part=ShownPart=0;}
-  Hot.Reset();Route=nullptr;Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen,S->District>=0&&(Screen==Pause||Screen==Settings||Screen==Guide||Screen==Awards));
+  Hot.Reset();Route=nullptr;Screen=Next;Dirty=false;Root->Page(Build(Screen),Screen,S->District>=0&&(Screen==Pause||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career));
  }
  Announce(P,S,D);
  Age+=D;if(Screen==Loading)DrawnFrames++;ShownPart=FMath::FInterpTo(ShownPart,Part,D,9);
@@ -119,7 +119,7 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(auto Now=Stage.Get()){
   if(PC->GetViewTarget()!=Now)PC->SetViewTarget(Now);
-  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards?AMenuStage::Clear:AMenuStage::Camp);
+  Now->Show(Screen==Loadout?AMenuStage::Bench:Screen==Crew||Screen==Room?AMenuStage::Squad:Screen==MapSelect||Screen==Online||Screen==Settings||Screen==Guide||Screen==Awards||Screen==Career?AMenuStage::Clear:AMenuStage::Camp);
   if(Screen==Loadout)Now->Exhibit(Item);
   TArray<AMenuStage::FMate> Who;
   if(Screen==Crew&&Link)for(int32 i=0;i<FMath::Clamp(Link->Max,1,8);i++)Who.Add({Link->Seats.IsValidIndex(i),Link->Seats.IsValidIndex(i)&&Link->Seats[i].Ready});

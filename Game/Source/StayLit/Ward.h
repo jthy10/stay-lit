@@ -187,7 +187,7 @@ public:
  UPROPERTY(Replicated) int32 Cash=0;
  UPROPERTY(Replicated) int32 Perks=0; // Night::EPerk
  UPROPERTY(Replicated) int32 Mods=0;  // one bit for each weapon slot whose special upgrade is owned
- int32 Holds(int32 Which) const {return Which==2&&(Mods&4)?18:Capacity(Which);}int32 Carries(int32 Which) const {const int32 N=Which==3?64:Which==5?300:Which==4?240:0;return Perks&Night::DeepPockets?N*3/2:N;} bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
+ int32 Holds(int32 Which) const {static const int32 Pistols[]={12,10,16,12};return Which!=2?Capacity(Which):Mods&4?18:Pistols[Sidearm<4?Sidearm:0];}int32 Carries(int32 Which) const {const int32 N=Which==3?64:Which==5?300:Which==4?240:0;return Perks&Night::DeepPockets?N*3/2:N;} bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
  void Credit(AHollow* Z,bool Head); // everything a kill pays the one who made it
  // Permanent progress (Career.inl). It is kept by the player's own game and only shown to others.
  UPROPERTY(Replicated) int32 Level=1;
@@ -195,7 +195,7 @@ public:
  UPROPERTY(Replicated) uint8 Wrap=0;  // gun finish
  UPROPERTY(Replicated) uint8 Sidearm=0; // which starting pistol
  UFUNCTION(Server,Reliable) void SetCareer(int32 InLevel,uint8 InTitle,uint8 InWrap,uint8 InSidearm);
- void CareerStep(float D);void CareerGain(int32 Amount);
+ void CareerStep(float D);void CareerGain(int32 Amount);void TakeSidearm();uint8 NextSidearm=0;bool SidearmSet=false;int32 SentSidearm=-1,Worn=0;float CareerAt=0;TWeakObjectPtr<USceneComponent> WornOn;
  // Told to one survivor: a drop was picked up, a perk saved them. Kind is Night::ENote.
  UFUNCTION(Client,Reliable) void Note(uint8 Kind,int32 A);
  // ----
