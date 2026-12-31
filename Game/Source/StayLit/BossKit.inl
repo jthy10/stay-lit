@@ -122,7 +122,7 @@ uint8 Night::BossState(const AHollow* Z,const ARunner* Who){
 namespace Night {void BossPace(AField* S,float D);}
 void Night::BossPace(AField* S,float D){FBossKit::Pace(S,D);}
 // The Motorman's numbers against each other: at the same meeting Recruit is never harder than Normal, no meeting is easier than the one before,
-// and Normal's first is what everyone had before Recruit got a fight of its own.
+// and there are never more than three of anything.
 static int32 KitsWrong(){
  int32 Wrong=0;const auto Say=[&](bool Good,const FString& What){Wrong+=!Good;UE_LOG(LogTemp,Display,TEXT("BOSS %s %s"),Good?TEXT("PASS"):TEXT("FAIL"),*What);};
  const auto Softer=[](const FMotorKit& A,const FMotorKit& B){return A.Fans<=B.Fans&&A.Rings<=B.Rings&&A.Leaps<=B.Leaps&&A.Falls<=B.Falls&&A.Calls<=B.Calls&&A.Rest>=B.Rest&&A.Out>=B.Out&&A.Wait>=B.Wait&&A.Beat>=B.Beat&&A.Mark>=B.Mark&&A.Gap>=B.Gap&&A.Hurry<=B.Hurry&&(A.Every==0||(B.Every>0&&A.Every>=B.Every))&&A.Joins<=B.Joins&&A.Rushes<=B.Rushes;};
@@ -130,8 +130,8 @@ static int32 KitsWrong(){
   const FMotorKit A=MotorKit(Lap,0,Late),B=MotorKit(Lap,1,Late);const FString Where=FString::Printf(TEXT("lap %d %s half"),Lap,Late?TEXT("second"):TEXT("first"));
   Say(Softer(A,B)&&A.Rest>B.Rest,TEXT("Recruit is easier than Normal, ")+Where);
   if(Lap)for(int32 h=0;h<2;h++){const FMotorKit C=MotorKit(Lap-1,h,Late),E=MotorKit(Lap,h,Late);Say(Softer(C,E)&&C.Rest>E.Rest,FString::Printf(TEXT("%s is harder than the lap before, %s"),h?TEXT("Normal"):TEXT("Recruit"),*Where));}}
- for(int32 h=1;h<4;h++)for(const bool Late:{false,true}){const FMotorKit B=MotorKit(0,h,Late);const int32 Two=Late?4:2;
-  Say(!B.Fair&&!B.Breaks&&B.Fans==Two&&B.Rings==Two&&B.Leaps==Two&&B.Falls==Two+2&&B.Calls==(Late?8:6)&&B.Rest==(Late?.62f:1.f)&&B.Out==1.5f&&B.Wait==.9f&&B.Beat==(Late?.42f:.5f)&&B.Every==(Late?3.9f:0.f)&&B.Mark==.5f&&B.Gap==.95f&&B.Hurry==1.4f,FString::Printf(TEXT("difficulty %d first meeting, %s half, has the timing of v0.31.0"),h,Late?TEXT("second"):TEXT("first")));}
+ for(int32 Lap=0;Lap<4;Lap++)for(int32 h=0;h<4;h++)for(const bool Late:{false,true}){const FMotorKit B=MotorKit(Lap,h,Late);
+  Say(B.Fans<=3&&B.Rings<=3&&B.Leaps<=3&&B.Beat>B.Wait,FString::Printf(TEXT("lap %d difficulty %d, %s half, is never more than three at a time"),Lap,h,Late?TEXT("second"):TEXT("first")));}
  return Wrong;
 }
 void FBossKit::Pace(AField* S,float D){

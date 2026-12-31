@@ -21,8 +21,8 @@ public:
  static constexpr int32 Cars=3;
  UPROPERTY(ReplicatedUsing=OnRun) uint8 Run=0;     // Night::ERun
  UPROPERTY(Replicated) double Since=0;             // server time this part began
- UPROPERTY(Replicated) uint8 From=4;               // the stop it stands at or has just left
- UPROPERTY(Replicated) uint8 To=6;                 // the next one
+ UPROPERTY(Replicated) uint8 From=6;               // the stop it stands at or has just left
+ UPROPERTY(Replicated) uint8 To=4;                 // the next one
  UPROPERTY(Replicated) int8 Way=1;                 // 1 away from Harrow Street, -1 back towards it
  UPROPERTY(Replicated) int32 Trips=0;              // rides finished
  UPROPERTY(Replicated) int32 Aboard=0;             // survivors inside while the doors are open

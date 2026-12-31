@@ -136,7 +136,7 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("loads4"),TEXT("PICK YOUR POISON"),TEXT("Load fire, shock, frost and blast rounds in one match."),G::Arsenal,T::Gold,4,TEXT("forge"));
   Add(TEXT("lap1"),TEXT("FULL CIRCLE"),TEXT("Finish a lap of the night line."),G::Survival,T::Gold,1,TEXT("lap"));
   Add(TEXT("lap3"),TEXT("NO LAST STOP"),TEXT("Finish 3 laps of the night line in one match."),G::Survival,T::Blackout,3,TEXT("lap"));
-  Add(TEXT("lastline"),TEXT("MORNING, FINALLY"),TEXT("Finish the night line: win the last stand at Harrow Street."),G::Survival,T::Blackout,1,TEXT("dawn"));
+  Add(TEXT("lastline"),TEXT("MORNING, FINALLY"),TEXT("Finish the night line: win the last stand in Blackridge."),G::Survival,T::Blackout,1,TEXT("dawn"));
   Add(TEXT("guard10"),TEXT("GUARDIAN"),TEXT("Kill 10 infected that were on top of a badly hurt teammate."),G::Team,T::Silver,10,TEXT("shield"));
   // Standing back while the team does the work does not count, and the card says so.
   for(auto& F:L)for(const auto& O:Oaths)if(F.Id==FName(O.Id))F.Line+=FString::Printf(TEXT(" Needs %d kills of your own%s."),O.Kills,F.Goal>1?TEXT(" each wave"):TEXT(""));

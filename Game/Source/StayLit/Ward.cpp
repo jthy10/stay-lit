@@ -814,7 +814,7 @@ void AField::Tick(float D){
    if(It->Bleed>0)for(TActorIterator<ARunner> J(GetWorld());J;++J)if(J->Life>0&&J->Helping&&FVector::Dist(J->GetActorLocation(),It->GetActorLocation())<220&&(!Friend||PerkRank(*J,4)>PerkRank(Friend,4)))Friend=*J;
    It->Aid=Friend?It->Aid+D*MedicPace(Friend):0;
    if(It->Aid>=2.5f){It->Stand(Friend->Has(FieldMedic)?MostLife(*It):65,3);Friend->Personal+=250;Friend->Earn(200);if(Friend->GetController())Friend->Feat(Lit::NRevive,Friend->Life,0);Points+=250;Alive++;}
-   else if(It->Bleed<=0){if(!Public){Phase=4;return;}It->Bleed=0;}
+   else if(It->Bleed<=0)It->Bleed=0; // out until the round is over or someone pays at the depot; the match ends only when nobody is left standing
   }
  }
  if(Players&&!Alive){Phase=4;return;}
@@ -831,7 +831,7 @@ void AField::Tick(float D){
   else if(Phase==1){
    FeatWave(this,false);Points+=500;Phase=!Marathon&&Wave==5?2:0;Clock=Phase==2?60:20;PulseLeft=0;Looted=0;Primed=false;
    for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())R->Earn(300+100*Wave);
-   if(Phase==0&&Public)ReturnFallen();if(Transit&&BossWave(Wave))LineCleared();
+   if(Phase==0)ReturnFallen();if(Transit&&BossWave(Wave))LineCleared();
   }
   else{Phase=4;return;}
  }
@@ -1262,12 +1262,14 @@ void ARunner::Buy(int32 Which){
 }
 #include "Transit.inl"
 #include "LongNight.inl"
+#include "BuyBack.inl"
 void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  auto S=GetWorld()->GetGameState<AField>();if(!S||S->District<0||S->Phase>=3||Aim.ContainsNaN())return;
  if(Act>=180&&Act<190){Built=Act-180;return;}
  if(Act==61){Helping=false;return;}
  if(Life<=0)return;
  if(Act==60){Helping=true;return;}
+ if(Act==BuyBackAct){BuyBack(this,S);return;}
  if(Act>=40&&Act<=55){if(AtCrate())Buy(Act-40);return;}
  if(Act>=170&&Act<180){if(AtCrate())LineBuy(this,Act-154);return;}
  if(Act>=190&&Act<=206){NightUse(this,S,Act);return;} // special rounds and luggage, boons, the vote: LongNight.inl
@@ -1876,7 +1878,7 @@ void ARunner::Tick(float Dt){
   return;
  }
  bool Assist=Life>0&&Menu==0&&Held(Lit::Key(Lit::Revive));
- if(Assist!=LastAssist){Use(Assist?60:61,FRotator::ZeroRotator);LastAssist=Assist;}
+ if(Assist!=LastAssist){Use(Assist?60:61,FRotator::ZeroRotator);LastAssist=Assist;if(Assist&&BuyBackReady(this,GetWorld()->GetGameState<AField>()))Use(BuyBackAct,FRotator::ZeroRotator);}
  if(Life<=0){
   Menu=0;if(View->GetVisibleFlag())View->SetVisibility(false,true);
   EyeHeight=FMath::FInterpTo(EyeHeight,26,Dt,5);Eye->SetRelativeLocation(FVector(0,0,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
@@ -2338,12 +2340,13 @@ void ALitHUD::DrawHUD(){
  Plated(FString::Printf(TEXT("%s   %d    /    YOU  %d    /    x%d"),S->Marathon?TEXT("ENDLESS"):TEXT("TEAM"),S->Points,P->Personal,FMath::Max(1,S->Combo)),.04+Low,1.23,Gold);
  int Place=1;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Rating()>P->Rating())Place++;Plated(FString::Printf(TEXT("#%d  |  %d%% ACC  |  %d KILLS  |  %d RATING"),Place,P->Accuracy(),P->Eliminations,P->Rating()),.077+Low,1.06,Mint);if(S->Bonus>0)Plated(FString::Printf(TEXT("DOUBLE CASH    %.0fs"),S->Bonus),Rail.On?.222:.111,1.28,Mint);
  if(P->Rank)Text(FString::Printf(TEXT("DAMAGE  +%d%%"),FMath::RoundToInt(100*RankGain(P->Rank)-100)),.817,.835,1.05,Mint);
- if(P->Life<=0){if(P->Bleed>0||!S->Public)Centered(FString::Printf(TEXT("DOWN    %.0fs     /     REVIVE %.0f%%"),P->Bleed,P->Aid*40),.5,.61,1.65,Gold);else Centered(TEXT("YOU ARE BACK ONCE THIS WAVE IS CLEARED"),.5,.61,1.65,Gold);}
+ if(P->Life<=0){if(P->Bleed>0)Centered(FString::Printf(TEXT("DOWN    %.0fs     /     REVIVE %.0f%%"),P->Bleed,P->Aid*40),.5,.61,1.65,Gold);else{Centered(TEXT("YOU ARE BACK ONCE THIS WAVE IS CLEARED"),.5,.61,1.65,Gold);if(!S->Depot.IsZero())Centered(FString::Printf(TEXT("A teammate can buy you back at the supply depot for $%d"),BackPrice(S)),.5,.65,1.25,Paper);}}
  int32 Mates=0,Fallen=0;
  for(TActorIterator<ARunner> Other(GetWorld());Other;++Other)if(*Other!=P){
-  if(Other->Life>0||(S->Public&&Other->Bleed<=0))Text(Other->Life>0?FString::Printf(TEXT("%s  LV %d    %d HP"),*Other->DisplayName,Other->Level,Other->Life):FString::Printf(TEXT("%s    OUT THIS WAVE"),*Other->DisplayName),.033,.782-.028*Mates++,1.16,Other->Life>0?Mint:Muted);
+  if(Other->Life>0||Other->Bleed<=0)Text(Other->Life>0?FString::Printf(TEXT("%s  LV %d    %d HP"),*Other->DisplayName,Other->Level,Other->Life):FString::Printf(TEXT("%s    OUT THIS WAVE"),*Other->DisplayName),.033,.782-.028*Mates++,1.16,Other->Life>0?Mint:Muted);
   else Centered(FString::Printf(TEXT("%s DOWN   %dm   /   Hold %s nearby   %.0f%%"),*Other->DisplayName,int(FVector::Dist(P->GetActorLocation(),Other->GetActorLocation())/100),*Lit::KeyName(Lit::Revive),Other->Aid*40),.5,.68-.036*Fallen++,1.48,Gold);
  }
+ if(const auto Mate=FallenMate(P,S);Mate&&!S->Depot.IsZero()&&!AtDepotDoor(P,S))Centered(FString::Printf(TEXT("BUY %s BACK AT THE DEPOT   $%d   /   "),*Mate->DisplayName,BackPrice(S))+Lit::WayTo(P,S->Depot),.5,.68-.036*Fallen,1.3,P->Cash>=BackPrice(S)?Gold:Muted*1.6f);
  if(S->Phase==0&&!Called&&MiddleFree(0))Centered(FString::Printf(TEXT("WAVE %d IN %d"),S->Wave+1,FMath::CeilToInt(S->Clock)),.5,.18,2.0,Gold);
  auto Line=[&](float X,float Y,float Width,float Height,FLinearColor C){DrawRect(C,W*X,H*Y,W*Width,H*Height);};
  Line(.031,.049,.0023,.055,Gold);
@@ -2411,7 +2414,9 @@ void ALitHUD::DrawHUD(){
   const auto Prompt=[&](const FString& Top,const FString& Below,FLinearColor C){Rect(.33,.765,.34,.09,FLinearColor(.005,.012,.017,.8));Centered(Top,.5,.773,1.35,C);Centered(Below,.5,.811,1.25,Paper);};
   const int32 Near=StashNear(S,P->GetActorLocation());const int32 Shop=P->AtCrate();bool Can=true;int32 Amount=0,Slot=0;
   if(P->LootFor>0)Centered(P->LootSaid,.5,.70,1.7f,Mint.CopyWithNewOpacity(FMath::Min(1.f,P->LootFor)));
-  if(Near>=0&&!(S->Looted&(1ull<<Near))){const FString What=StashHolds(P,S->Stashes[Near],Can,Amount,Slot);Prompt(Can?OpenKey+TEXT("  -  Take from the stash"):FString(TEXT("Stash")),What,Can?Gold:Muted*1.6f);}
+  if(const auto Mate=BuyBackReady(P,S)){
+   const int32 Cost=BackPrice(S);const bool Rich=P->Cash>=Cost;Prompt(Rich?Lit::KeyName(Lit::Revive)+FString::Printf(TEXT("  -  Buy %s back for $%d"),*Mate->DisplayName,Cost):FString::Printf(TEXT("Buy %s back for $%d"),*Mate->DisplayName,Cost),Rich?FString(TEXT("Back on their feet right here, at full health.")):FString::Printf(TEXT("You need $%d more."),Cost-P->Cash),Rich?Gold:Muted*1.6f);}
+  else if(Near>=0&&!(S->Looted&(1ull<<Near))){const FString What=StashHolds(P,S->Stashes[Near],Can,Amount,Slot);Prompt(Can?OpenKey+TEXT("  -  Take from the stash"):FString(TEXT("Stash")),What,Can?Gold:Muted*1.6f);}
   else if(Near>=0&&P->LootFor<=0)Prompt(TEXT("Empty stash"),TEXT("It refills when the wave is cleared."),Muted*1.6f);
   else if(Shop&&P->SinceShot>1.5f&&(!Called||(((Shop==2?S->Depot:Shop==3?S->Armory:Shop==4?S->Clinic:FVector(Bench))-P->GetActorLocation()).GetSafeNormal2D()|P->GetControlRotation().Vector())>.6))Prompt(OpenKey+(Shop==2?TEXT("  -  Open the supply depot"):Shop==3?TEXT("  -  Open the armory"):Shop==4?TEXT("  -  Open the clinic"):TEXT("  -  Open the supply crate")),Shop==2?TEXT("Everything is a quarter cheaper here."):Shop==3?TEXT("Every gun, rebuild and special round, 20% cheaper."):Shop==4?TEXT("Every perk, every rank and healing, 20% cheaper."):TEXT("Guns, ammo, upgrades and healing."),Gold);
   else if(!S->Depot.IsZero()&&S->Phase<2&&FVector::Dist2D(P->GetActorLocation(),S->Depot)<330&&FMath::Abs(P->GetActorLocation().Z-S->Depot.Z)<260)Prompt(TEXT("Supply depot closed"),TEXT("It opens on every other wave."),Muted*1.6f);

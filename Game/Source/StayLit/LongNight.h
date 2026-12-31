@@ -39,7 +39,7 @@ enum ENightNote:uint8 {NoteLuck=20,NoteFinale,NoteJob,NoteBank,NoteBoon};
 // What is in a lost suitcase.
 enum ELuck:uint8 {LuckRubbish,LuckCash,LuckRoll,LuckAmmo,LuckDamage,LuckDouble,LuckPerk,LuckForge,LuckLoad,LuckJackpot,LuckCount};
 inline int32 TwistPay(int32 Twist){static const int32 P[]={15,25,30,25,15,30,50};int32 Sum=0;for(int32 i=0;i<7;i++)if(Twist>>i&1)Sum+=P[i];return Sum;}
-constexpr int32 FinaleTowns=6; // stops behind you when the train is back at Harrow Street for the last stand
+constexpr int32 FinaleTowns=6; // stops behind you when the train is back at the first one for the last stand
 // The damage rank. Four big steps, and once the line has been won small ones without end, each 4% dearer: about one wave's pay at any time, so cash always has somewhere to go.
 constexpr float RankStep=.06f;
 inline float RankGain(int32 Rank){return 1+.25f*FMath::Min(Rank,4)+RankStep*FMath::Max(0,Rank-4);}

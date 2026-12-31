@@ -84,7 +84,7 @@ void AField::StepLine(float D){
  if(T.Part()==ERun::Open)Rushed=0;else if(Final&&T.Part()==ERun::Closing&&A>1.2f&&In)Rush(1,0);else if(T.Part()==ERun::Tunnel&&A>T.Wait-7&&Constructed==T.To)Rush(2,1);else if(T.Part()==ERun::Coming&&T.From!=T.To&&A>.6f)Rush(4,2);
  if(LineBusy())Clock=FMath::Max(Clock,20.f);
  switch(T.Part()){
- case ERun::Away:if(LineCue==1&&(LineSaid+=D)>Trickle){LineCue=2;Trickle=1;T.Call(District,District,T.Way);}break;
+ case ERun::Away:if(LineCue==1&&(LineSaid+=D)>Trickle){LineCue=2;Trickle=1;T.Call(District,District,int8(CallWay(District,Towns)));}break;
  case ERun::Coming:{const bool Riding=T.From!=T.To;if(A>(Riding?0:LineLead)+HaulTime(T.To,T.Way>0?-1:1)+.4f){T.From=T.To;T.Wait=Riding?RestFor:BoardFor;LineSaid=0;LineCue=Riding?0:2;T.Riders.Reset();T.Go(ERun::Open);}break;}
  case ERun::Open:
   T.Aboard=In;LineSaid=Final?(Up&&In==Up&&A>4?LineSaid+D:0):(!In&&A>5?LineSaid+D:0);

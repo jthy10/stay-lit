@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.32.1   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.32.2   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -38,7 +38,7 @@ already running you join it straight away. When it ends, everyone is back in the
 lobby. If your name is taken there, a number is added to it.
 The match runs on the server, not on a player's PC. More than half of the players
 have to press N to call a horde early. A player who bleeds out is back once that
-horde is beaten. Hordes grow with more than two players. Friendly fire is off.
+horde is beaten, or as soon as a teammate buys them back at the supply depot. Hordes grow with more than two players. Friendly fire is off.
 
 PRIVATE LOBBY FOR TWO
 Open Multiplayer, then Private lobby. The host chooses the district, mode,
@@ -50,8 +50,8 @@ Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave match closes it.
 
 TRANSIT
-Pick Transit instead of a district. The night starts at Harrow Street and the line
-runs to Blackridge, Pinewood and Skybreak, then back again.
+Pick Transit instead of a district. The night starts in Blackridge and the line
+runs to Harrow Street, Pinewood and Skybreak, then back again.
 At each stop you fight three rounds. The third brings a boss. Once it is down the
 conductor calls the train. Get to the station while it is on its way. Once it stands at
 the platform its doors stay open for 30 seconds, counted down for everyone, with an arrow
@@ -65,7 +65,7 @@ On every ride you pick one of three boons, and you can hold the same one more th
 Rounds can have a twist, such as fog or darkness, that pays more, and a job for extra cash.
 Some infected are elites: plated, blazing, charged or leech. They pay three times as much.
 Crates also sell more ranks of your perks, special rounds for your guns, and lost luggage
-to open. Wave 21 is the last stand at Harrow Street. Survive it and vote: go home and win,
+to open. Wave 21 is the last stand, back in Blackridge. Survive it and vote: go home and win,
 or ride on for better pay. From then on damage can be raised without limit.
 
 YOUR GOAL
@@ -128,6 +128,9 @@ to three more infected.
 A second crate, the SUPPLY DEPOT, stands deep in every map. Its shutters are open on
 every other wave and it charges a quarter less. Follow the signs. Its beacon is
 green when open and red when shut.
+Open or shut, it always does BUY-BACKS: when a teammate is down or out during a wave, go
+there and press V to bring them back beside you at full health. It costs $1,500 plus $250
+for each wave so far.
 
 At the far end of every map stands a shop that never closes and charges a fifth less. An
 ARMORY sells guns, rebuilds and special rounds, a CLINIC healing and perks. Blackridge has
@@ -157,8 +160,8 @@ you, keep running and lead it somewhere useless. When a wall of fire comes, use 
 Skybreak, THE OPERATOR: he has a machine gun. The laser shows where he will shoot: run
 across it or get behind something solid. He takes extra damage while he reloads.
 Harrow Street, THE MOTORMAN: he runs you down. Current fans out along the floor, and again
-through the gaps, so step twice. Jump his rings as they pass. Leave any ring marked on the
-ground before the strike lands, and expect him to vanish and come back beside you. After his
+through the gaps, so step twice. Jump his rings as they pass. He marks one spot for each
+of you, three at the most: leave it before the strike lands, and expect him to vanish and come back beside you. After his
 rings and leaps he shorts out for a moment and takes extra damage: shoot then.
 
 Bosses you meet again know something new, and later a second one can join in.
@@ -194,7 +197,8 @@ The shotgun loads one shell at a time and can fire before it is full. Recruit is
 easier, while Hardened and Nightmare increase pressure. Heavies join later waves.
 Each player starts at 100 HP, recovering after six seconds without a hit.
 Hold V within 2.2 metres for 2.5 seconds to revive your partner before they bleed
-out. If everyone is down, the run ends. Host can start another match together.
+out. After that they are out until the wave is cleared or you buy them back at the depot.
+If everyone is down, the run ends. Host can start another match together.
 Personal rating uses points, headshots and accuracy after at least five shots.
 An entire shotgun blast counts as one shot. The ranking resets each match.
 
