@@ -9,8 +9,8 @@
 // at which meeting is in MotorKit and the functions below it, and for the other two at the top of their own files.
 // The Motorman (4) has five: Raging, current in a fan along the floor, then again through the gaps. Slamming, rings to jump.
 // Charging, he turns to current and comes back right beside you. Volleying, strikes from above. Calling, the lights go and more come.
-// He runs, he hits fast, and below half health strikes follow you between his moves. Rings and leaps leave him shorted out for a moment, and
-// the first time he is met on Recruit so does everything else. On Recruit marks also never touch each other or come up right in front of a runner, see MarkFits.
+// He runs, and below half health a strike comes down between his moves. There are never more marks out than three, nor more than one for each survivor. They
+// never touch each other or come up right in front of a runner, see MarkFits. Rings and leaps leave him shorted out for a moment, and at the first meeting so does everything else.
 // Every one of them is shown before it lands, and every one can be stepped out of or jumped.
 // The Foreman (5) throws nothing and never charges. He is a fire you have to place yourself around.
 // Raging, the furnace: he plants himself and stokes for four seconds, then burns every survivor he can see. Get something solid in
@@ -69,25 +69,26 @@ struct FMotorKit { // the Motorman
  int32 Fans=2,Rings=2,Leaps=2,Falls=4,Calls=6; // Falls: rounds of strikes from above. Calls: how many infected he brings
  float Rest=1,Out=1.5f,Wait=.9f,Beat=.5f,Every=0,Mark=.5f,Gap=.95f,Hurry=1.4f; // Rest: a share of the pause after each attack. In seconds: shorted out, from a mark to its strike, between two rounds, between strikes while he runs (0: none), a leap is shown for, from leap to leap
  bool Quick=false,Cuts=false,Joins=false,Rushes=false; // the pairs come faster, strikes also wait ahead of a runner, a leap runs into rings, strikes run into a fan
- bool Fair=false,Breaks=false; // marks keep clear of each other and of a runner's way, and he waits until the last of them is down; every attack leaves him shorted out
+ bool Breaks=false; // every attack leaves him shorted out
 };
-static constexpr float MotorHarm[]={.5f,.7f,1.1f,1.55f}; // his own, a step below TitanHarm: he is the first boss anyone meets on the line. His health is in ChiefFullHealth
+static constexpr float MotorHarm[]={.45f,.6f,.9f,1.25f}; // his own, a step below TitanHarm. His health is in ChiefFullHealth
 static FMotorKit MotorKit(int32 Lap,int32 Hard,bool Late){
- const int32 n=FMath::Clamp(Lap,0,3);FMotorKit K;K.Fair=Hard<=0;
- if(K.Fair){ // Recruit has a gentler fight of its own, which at every meeting stays below what the others get
-  static const int32 Fans[][2]={{1,2},{2,3},{3,4},{3,4}},Rings[][2]={{1,2},{2,3},{2,4},{3,4}},Leaps[][2]={{1,2},{2,3},{2,4},{3,4}},Falls[][2]={{3,4},{4,5},{4,5},{4,6}},Calls[][2]={{3,4},{5,6},{6,7},{7,8}};
-  static const float Rest[]={1.7f,1.25f,1.05f,.88f},Out[]={2.1f,1.7f,1.5f,1.35f},Wait[]={1.3f,1.1f,1.f,.95f},Beat[]={1.f,.7f,.6f,.52f},Every[][2]={{0,7.5f},{7.5f,5.2f},{6.3f,4.6f},{5.5f,4.f}},Mark[]={.9f,.65f,.58f,.54f},Gap[]={1.6f,1.2f,1.08f,1.f},Hurry[]={1.12f,1.25f,1.33f,1.38f};
-  K.Fans=Fans[n][Late];K.Rings=Rings[n][Late];K.Leaps=Leaps[n][Late];K.Falls=Falls[n][Late];K.Calls=Calls[n][Late];K.Rest=Rest[n]*(Late?.8f:1.f);K.Out=Out[n];K.Wait=Wait[n];K.Beat=Beat[n]*(Late?.9f:1.f);K.Every=Every[n][Late];K.Mark=Mark[n];K.Gap=Gap[n];K.Hurry=Hurry[n];K.Cuts=n>0;K.Joins=n>2;K.Quick=Late&&n>2;K.Breaks=!n;return K;}
- // Normal and up: one fight, told apart by how hard he hits and how much he takes. Its first meeting is what Recruit was until v0.31.0.
- static const int32 Fans[][2]={{2,4},{2,4},{3,4},{4,4}},Rings[][2]={{2,4},{2,4},{3,4},{4,5}},Leaps[][2]={{2,4},{2,4},{3,4},{4,5}},Falls[][2]={{4,6},{4,6},{4,6},{5,7}},Calls[][2]={{6,8},{6,8},{7,9},{8,10}};
- static const float Rest[]={1,.92f,.8f,.66f},Out[]={1.5f,1.4f,1.25f,1.1f},Wait[]={.9f,.9f,.87f,.85f},Beat[][2]={{.5f,.42f},{.5f,.42f},{.47f,.4f},{.44f,.38f}},Every[][2]={{0,3.9f},{5.85f,3.7f},{5.f,3.3f},{4.2f,2.9f}};
- K.Fans=Fans[n][Late];K.Rings=Rings[n][Late];K.Leaps=Leaps[n][Late];K.Falls=Falls[n][Late];K.Calls=Calls[n][Late];K.Rest=Rest[n]*(Late?.62f:1.f);K.Out=Out[n];K.Wait=Wait[n];K.Beat=Beat[n][Late];K.Every=Every[n][Late];K.Quick=Late;K.Cuts=true;K.Joins=n>1;K.Rushes=n>2;return K;
+ // Three of anything at the most, one after the other. Nobody has to dodge two things at once.
+ const int32 n=FMath::Clamp(Lap,0,3);FMotorKit K;K.Cuts=n>0;K.Joins=n>2;K.Quick=Late&&n>2;K.Breaks=!n;
+ if(Hard<=0){ // Recruit has a gentler fight of its own, which at every meeting stays below what the others get
+  static const int32 Many[][2]={{1,1},{1,2},{2,2},{2,3}},Falls[][2]={{2,3},{3,3},{3,4},{4,4}},Calls[][2]={{2,3},{3,4},{4,5},{5,6}};
+  static const float Rest[]={2.f,1.75f,1.5f,1.3f},Out[]={2.3f,2.1f,1.9f,1.7f},Wait[]={1.4f,1.3f,1.2f,1.1f},Beat[]={1.6f,1.5f,1.35f,1.25f},Every[][2]={{0,8.5f},{8.5f,7.f},{7.5f,6.f},{6.5f,5.5f}},Mark[]={.95f,.8f,.7f,.6f},Gap[]={1.7f,1.4f,1.2f,1.1f},Hurry[]={1.1f,1.15f,1.2f,1.25f};
+  K.Fans=K.Rings=K.Leaps=Many[n][Late];K.Falls=Falls[n][Late];K.Calls=Calls[n][Late];K.Rest=Rest[n]*(Late?.8f:1.f);K.Out=Out[n];K.Wait=Wait[n];K.Beat=Beat[n];K.Every=Every[n][Late];K.Mark=Mark[n];K.Gap=Gap[n];K.Hurry=Hurry[n];return K;}
+ // Normal and up: one fight, told apart by how hard he hits and how much he takes.
+ static const int32 Many[][2]={{1,2},{2,2},{2,3},{3,3}},Falls[][2]={{3,3},{3,4},{4,4},{4,5}},Calls[][2]={{4,5},{5,6},{6,7},{7,8}};
+ static const float Rest[]={1.6f,1.4f,1.2f,1.05f},Out[]={2.f,1.8f,1.6f,1.4f},Wait[]={1.25f,1.15f,1.05f,1.f},Beat[]={1.4f,1.3f,1.2f,1.15f},Every[][2]={{0,6.5f},{6.5f,5.5f},{6.f,5.f},{5.5f,4.5f}},Mark[]={.8f,.65f,.58f,.54f},Gap[]={1.5f,1.25f,1.1f,1.f},Hurry[]={1.15f,1.2f,1.25f,1.3f};
+ K.Fans=K.Rings=K.Leaps=Many[n][Late];K.Falls=Falls[n][Late];K.Calls=Calls[n][Late];K.Rest=Rest[n]*(Late?.8f:1.f);K.Out=Out[n];K.Wait=Wait[n];K.Beat=Beat[n];K.Every=Every[n][Late];K.Mark=Mark[n];K.Gap=Gap[n];K.Hurry=Hurry[n];K.Rushes=n>2;return K;
 }
 static FMotorKit MotorKit(const AField* S,bool Late){return MotorKit(BossLap(S),S?S->Difficulty:1,Late);}
 // Met again, some of his rings run at chest height: those catch whoever stands or jumps, and pass over a slide or a crouch.
 static bool RingHigh(int32 Lap,bool Late,int32 k){return Lap>=3?k==1||k==2||k==4:Lap==2?k%2==1:Lap==1&&Late&&k==3;}
 static bool RingMissed(const ARunner* R,bool High){const bool Air=R->GetCharacterMovement()->IsFalling();return High?R->bIsCrouched&&!Air:Air;}
-static constexpr double MarkAhead=400,MarkLane=90; // on Recruit: no mark comes up nearer than this in front of someone running, and between any two there is room to run through
+static constexpr double MarkAhead=400,MarkLane=90; // no mark comes up nearer than this in front of someone running, and between any two there is room to run through
 // What the Foreman's pauses are multiplied by.
 static float BossEase(int32 Lap){return Lap>=3?.65f:Lap==2?.8f:1.f;}
 static int32 FireWalls(int32 Lap,bool Angry){return !Angry?1:Lap>=2?3:2;}
@@ -105,9 +106,7 @@ bool Night::BossHigh(const AField* S,const AHollow* Z,int32 k){const bool Late=Z
 void AHollow::CallDown(const FVector& At,float Wait,AField* S){
  FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,70),At-FVector(0,0,400),FCollisionObjectQueryParams(ECC_WorldStatic)))return;
  const FVector P=Floor.ImpactPoint;const float Lands=float(GetWorld()->GetTimeSeconds())+Wait;
- if(MotorKit(S,Health*2<Full).Fair){if(!FBossKit::MarkFits(this,P,StrikeWide))return;}
- // Survivors standing together share a mark instead of each bringing one down on all of them.
- else for(const auto& E:Embers)if(FMath::Abs(E.Value-Lands)<.3f&&FVector::DistSquared(E.Key,P)<FMath::Square(170.))return;
+ if(!FBossKit::MarkFits(this,P,StrikeWide))return;
  Embers.Add({P,Lands});S->Effect(FxMark,P,P+FVector(0,0,Wait*100),StrikeWide);
 }
 void AHollow::StepStrikes(AField* S){
@@ -126,14 +125,19 @@ bool AHollow::TitanStep(float D,AField* S){
  }
  const auto End=[&](float Rest){Trick=NoTrick;TrickFor=0;TrickStep=0;TrickCool=Rest*(Map==4?Kit.Rest:Ease*(Late?.62f:1.f));Struck=false;Stuck=0;Steer=0;}; // the Motorman's are shares of his own pause
  const auto Shorts=[&](float For){Shock=0;Become(Staggered,For);UE_LOG(LogTemp,Display,TEXT("BOSS shorts out"));ForceNetUpdate();};
- // A fair strike on someone: 0 where they are, 1 where they will be if they run straight on, 2 somewhere beside them.
- const auto Strike=[&](const ARunner* R,int32 How){
-  const FVector Q=FBossKit::Sole(R)+FVector(0,0,30),V=R->GetVelocity()*FVector(1,1,0);FVector P=Q;if(How==1){if(V.SizeSquared()<FMath::Square(300.))return false;P=Q+V*Kit.Wait;}
-  for(int32 i=0;i<(How==2?10:1);i++){if(How==2)P=Q+FRotator(0,FMath::FRandRange(0.f,360.f),0).Vector()*FMath::FRandRange(260.f,520.f);if(FBossKit::MarkFits(this,P,StrikeWide)){CallDown(P,Kit.Wait,S);return true;}}return false;};
- if(Map==4){ // angry, he brings it down on them while he is still running. The first time on Recruit it is only one of them, otherwise each
-  StepStrikes(S);if(Kit.Every>0&&Mood>=Hunting&&Mood!=Staggered&&(!Trick||(Lap>1&&Trick==Calling))&&(NextStrike-=D)<=0){
-   NextStrike=Kit.Every*FMath::FRandRange(.82f,1.18f);TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000)All.Add(*R);
-   if(Kit.Fair&&!Lap&&All.Num()>1){auto One=All[FMath::RandHelper(All.Num())];All.Reset();All.Add(One);}for(auto R:All)if(!Kit.Fair)CallDown(R->GetActorLocation()-FVector(0,0,60)+R->GetVelocity()*FVector(1,1,0)*.35,Kit.Wait,S);else if(!Kit.Cuts||FMath::RandBool()||!Strike(R,1))Strike(R,0);}
+ // A strike on someone: where they are, or where they will be if they run straight on. False if it would crowd another mark or a runner's way.
+ const auto Strike=[&](const ARunner* R,bool Lead){
+  const FVector V=R->GetVelocity()*FVector(1,1,0);FVector P=FBossKit::Sole(R)+FVector(0,0,30);if(Lead){if(V.SizeSquared()<FMath::Square(300.))return false;P+=V*Kit.Wait;}
+  if(!FBossKit::MarkFits(this,P,StrikeWide))return false;CallDown(P,Kit.Wait,S);return true;};
+ // One round of them: one mark for each survivor, three in all at the most, and none for anyone who still has one coming down. With more than
+ // three survivors, those who have gone longest without one are next.
+ const auto MarkRound=[&]{
+  static TMap<TWeakObjectPtr<const ARunner>,float> Told;const float Now=GetWorld()->GetTimeSeconds();const auto Last=[&](const ARunner* R){const float* At=Told.Find(TWeakObjectPtr<const ARunner>(R));return At?*At:-99.f;};
+  TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000)All.Add(*R);
+  All.Sort([&](const ARunner& A,const ARunner& B){return Last(&A)<Last(&B);});const int32 Most=FMath::Clamp(All.Num(),1,3);
+  for(auto R:All){if(Embers.Num()>=Most)break;if(Last(R)>Now)continue;if((Kit.Cuts&&FMath::RandBool()&&Strike(R,true))||Strike(R,false))Told.Add(TWeakObjectPtr<const ARunner>(R),Now+Kit.Wait);}};
+ if(Map==4){ // angry, he brings it down on them while he is still running
+  StepStrikes(S);if(Kit.Every>0&&Mood>=Hunting&&Mood!=Staggered&&(!Trick||(Lap>1&&Trick==Calling))&&(NextStrike-=D)<=0){NextStrike=Kit.Every*FMath::FRandRange(.82f,1.18f);MarkRound();}
  }
  const auto Flame=[&](const FVector& At,float Left,float Radius){AField::FAcid A;A.P=At;A.Left=Left;A.Radius=Radius;A.Harm=FMath::Max(1,FMath::RoundToInt(5*Skill));S->Acids.Add(A);S->Effect(FxFire,At,At+FVector(0,0,Left),Radius);};
  if(Map==5){ // the following fire goes on by itself. Burnt holds who it follows and until when, Embers each spot and when it goes up.
@@ -158,7 +162,7 @@ bool AHollow::TitanStep(float D,AField* S){
  }
  if(Climbing||Mood==Staggered||Mood==Rising){if(Trick)End(2);return false;}
  if(!Trick){
-  if((TrickCool-=D)>0||Mood!=Hunting||Fall!=0||Ledge||!Hunted||Hunted->Life<=0||(Map==4&&Kit.Fair&&Lap<3&&Embers.Num()))return false; // nothing new while the last of it is still coming down
+  if((TrickCool-=D)>0||Mood!=Hunting||Fall!=0||Ledge||!Hunted||Hunted->Life<=0||(Map==4&&Embers.Num()))return false; // nothing new while the last of it is still coming down
   const FVector To=Hunted->GetActorLocation()-Pos;const double Gap=To.Size2D(),High=FMath::Abs(To.Z);const bool View=Sees(Hunted);
   const auto Open=[&]{return View&&High<150&&(!S->TownNav.IsValid()||S->TownNav->Sight(Feet(),Hunted->GetActorLocation()-FVector(0,0,Hunted->GetCapsuleComponent()->GetScaledCapsuleHalfHeight())));};
   // Where the gaps in his walls go: beside the one he hunts, on floor they can run to. The second wall has its gap on their other side.
@@ -203,13 +207,9 @@ bool AHollow::TitanStep(float D,AField* S){
  const auto Sole=[](const ARunner* R){return R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());};
  switch(Trick){
  case Volleying:{
-  if(Map==4){ // it comes down on where each of them is going and on a way out besides, and he keeps walking. On Recruit it is one mark where they stand, and more only later on
+  if(Map==4){ // a few rounds of strikes, each one down before the next is marked, and he keeps walking
    Face(Mark_,6);const int32 Waves=Kit.Falls;const float Beat=Kit.Beat;
-   if(T>=Beat*TrickStep&&TrickStep<Waves){
-    for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000){
-     if(!Kit.Fair){const FVector Q=Sole(*R)+FVector(0,0,30),V=R->GetVelocity()*FVector(1,1,0);CallDown(Q+V*(TrickStep%2?.75:.3),Kit.Wait,S);const float A=FMath::FRandRange(0.f,2*PI);CallDown(Q+FVector(FMath::Cos(A),FMath::Sin(A),0)*FMath::FRandRange(260.f,430.f),Kit.Wait,S);continue;}
-     if(!Kit.Cuts){Strike(*R,0);continue;}if(TrickStep%2==0||!Strike(*R,1))Strike(*R,0);Strike(*R,2);}
-    TrickStep++;}
+   if(T>=Beat*TrickStep&&TrickStep<Waves){MarkRound();TrickStep++;}
    if(Hunted&&T>0&&FVector::Dist2D(Pos,Mark_)>260&&S->TownNav.IsValid()&&S->TownNav->Sight(Feet(),Sole(Hunted))){Way=(Mark_-Pos).GetSafeNormal2D();Speed=210;}
    if(T>Beat*Waves+.35f){
     if(Kit.Rushes&&Hunted&&Sees(Hunted)&&FVector::Dist2D(Pos,Mark_)<1500){Trick=Raging;TrickFor=0;TrickStep=0;UE_LOG(LogTemp,Display,TEXT("BOSS strikes run into a fan"));ForceNetUpdate();break;}
@@ -291,9 +291,9 @@ bool AHollow::TitanStep(float D,AField* S){
     // Floor close to them that he could walk to them from, and room to stand on it.
     int32 Best=-1,Seen_=0;auto Nav=S->TownNav.Get();FVector Under=Hunted?Sole(Hunted):Pos;FHitResult Hits; // jumping does not hide them
     if(Hunted&&GetWorld()->LineTraceSingleByObjectType(Hits,Under+FVector(0,0,60),Under-FVector(0,0,300),FCollisionObjectQueryParams(ECC_WorldStatic)))Under=Hits.ImpactPoint;
-    if(Nav&&Hunted&&Hunted->Life>0){const FVector To=Under+Hunted->GetVelocity()*FVector(1,1,0)*(Kit.Breaks?0.:.3);const double Least=Kit.Breaks?170:130,Wide=Kit.Fair?470:300;FCollisionQueryParams Mine(NAME_None,false,this);int32 Looks=0;
+    if(Nav&&Hunted&&Hunted->Life>0){const FVector To=Under+Hunted->GetVelocity()*FVector(1,1,0)*(Kit.Breaks?0.:.3);const double Least=Kit.Breaks?170:130,Wide=470;FCollisionQueryParams Mine(NAME_None,false,this);int32 Looks=0;
      const int32 Start=FMath::RandHelper(FMath::Max(1,Nav->Nodes.Num()));
-     for(int32 n=0;n<Nav->Nodes.Num()&&Looks<40&&Seen_<3;n++){const int32 i=(Start+n)%Nav->Nodes.Num();const FVector Q=Nav->Point(i);const double G=FVector::Dist2D(Q,To);if(G<Least||G>Wide||FMath::Abs(Q.Z-To.Z)>70||(Kit.Fair&&!FBossKit::MarkFits(this,Q,LeapWide)))continue;Looks++;
+     for(int32 n=0;n<Nav->Nodes.Num()&&Looks<40&&Seen_<3;n++){const int32 i=(Start+n)%Nav->Nodes.Num();const FVector Q=Nav->Point(i);const double G=FVector::Dist2D(Q,To);if(G<Least||G>Wide||FMath::Abs(Q.Z-To.Z)>70||!FBossKit::MarkFits(this,Q,LeapWide))continue;Looks++;
       if(!Nav->Sight(Q,Under)||GetWorld()->OverlapBlockingTestByChannel(Q+FVector(0,0,97),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87),Mine))continue;if(FMath::RandHelper(++Seen_)==0)Best=i;}}
     if(Best<0){TrickStep=Leaps*3;TrickFor=Warn+Leaps*Kit.Gap-.3f;break;} // nowhere to go: leave it at that
     TrickAt=S->TownNav->Point(Best);S->Effect(FxMark,TrickAt,TrickAt+FVector(0,0,(Kit.Mark+LeapHit)*100),LeapWide);TrickStep++;

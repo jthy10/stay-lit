@@ -27,7 +27,7 @@ constexpr int32 Deals=29; // 0-6 guns and health, 7-11 perks, 12-15 gun upgrades
 FDeal Deal(const ARunner* P,int32 Which);
 TArray<int32> Shelf(const ARunner* P,int32 Page); // what the crate shows on that page, in the order of the number keys
 TArray<int32>& ShelfShown();            // the same as the page was built with
-// ---- Transit. Stops are counted from Harrow Street, 0 to 3.
+// ---- Transit. Stops are counted in the order the train calls, 0 to 3.
 struct FLine {bool On=false,Cleared=false,Riding=false,Aboard=false,Arrived=false,Missed=false;int32 Here=0,Next=1,Round=1,Stops=0,Part=0,In=0,Up=0;float Left=0,Whole=0,Along=0,Eta=0;}; // Part: Night::ERun. Cleared: the train that takes everyone on is wanted or here. Eta: seconds until the train that was called is here. Arrived: it is only letting people off. In of Up survivors are aboard
 FLine LineOf(const ARunner* P);
 FString StopName(int32 Stop);

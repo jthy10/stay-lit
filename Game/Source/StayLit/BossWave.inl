@@ -23,7 +23,7 @@ static int32 ChiefFullHealth(const AField* S,int32 Map){
  // has less of it and is far harder to stay alive around. It follows what the crew can deal: later waves add to it, but never past what
  // their guns can keep up with, and rebuilt guns always gain on it a little.
  int32 Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)Crew+=R->GetController()!=nullptr;
- static const float Skill[]={.75f,1,1.25f,1.6f},Motor[]={.55f,.75f,1.15f,1.6f};const float Power=CrewPower(S),Wave=S->Transit?S->Wave<=3?.65f:FMath::Min(3.f,1+.3f*(S->Wave/3-2)):FMath::Min(3.f,1+.45f*FMath::Max(0,S->Wave/5-1));
+ static const float Skill[]={.75f,1,1.25f,1.6f},Motor[]={.55f,.75f,1.15f,1.6f};const float Power=CrewPower(S),Wave=S->Transit?S->Wave<=3?(Map==4?.65f:.5f):FMath::Min(3.f,1+.3f*(S->Wave/3-2)):FMath::Min(3.f,1+.45f*FMath::Max(0,S->Wave/5-1));
  const float Grown=FMath::Clamp(Wave,FMath::Min(Wave,1.f)*FMath::Max(1.f,Power*.9f),1.9f*Power),Hands=Crew<=1?1.f:Crew==2?1.6f:1.6f+.8f*(Crew-2);
  return FMath::RoundToInt((Map==4?6600:8800)*(Map==4?Motor:Skill)[FMath::Clamp(S->Difficulty,0,3)]*Grown*Hands); // Motor: see MotorHarm in Bosses.inl
 }

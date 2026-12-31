@@ -129,7 +129,7 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(Screen==Loading||!PC)return;
  const auto Link=ULobbyLink::Get(P);
- const int32 Asked_=Screen==Crew&&Link&&Link->Lobby?Link->Lobby:Screen==Online||Screen==MapSelect?MapAt(P->PreviewChoice):Prefs().Map,Map=WholeLine(Asked_)?Night::LineOrder[0]:Asked_; // the line starts on Harrow Street
+ const int32 Asked_=Screen==Crew&&Link&&Link->Lobby?Link->Lobby:Screen==Online||Screen==MapSelect?MapAt(P->PreviewChoice):Prefs().Map,Map=WholeLine(Asked_)?Night::LineOrder[0]:Asked_; // where the line starts
  if(Map!=WantMap){WantMap=Map;WantFor=0;}WantFor+=D;
  const bool Right=Stage.IsValid()&&Stage->District==Map;
  Curtain=FMath::FInterpConstantTo(Curtain,Right&&Stage->GetGameTimeSinceCreation()>.25f?0.f:1.f,D,Right?1.6f:Calm()?20.f:5.f);

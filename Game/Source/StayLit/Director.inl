@@ -13,7 +13,7 @@ static float MedicPace(const ARunner* P){static const float K[]={1,2,2.5f,3,3.5f
 // The rest of the long night, in LongNight.inl.
 static void NightFresh(AField* S);static void NightKilled(AField* S,AHollow* Z);static int32 NightKind(AField* S);static void NightSpawned(AField* S,AHollow* Z);
 static void NightCredit(ARunner* P,AField* S,AHollow* Z,bool Head);static float NightPay(const AField* S);static float BoonPower(const ARunner* P,const AField* S);static int32 NightHarm(ARunner* P,int32 Damage);static void NightHurt(ARunner* P);
-static bool LineEnd(const AField* S){return S->Transit&&S->District==4&&S->Towns>=FinaleTowns;}
+static bool LineEnd(const AField* S){return S->Transit&&S->District==LineOrder[0]&&S->Towns>=FinaleTowns;}
 static bool LastStand_(const AField* S){return S->Finale==1;}
 void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks){
  auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;if(Weapon>=8){UpgradeLook(F,Origin,Weapon,Marks);return;}
@@ -167,7 +167,7 @@ void AField::Siege(float D){
 }
 void AField::Fresh(){
  RollShop();NightFresh(this);
- if(Transit){LineCue=0;LineSaid=0;Towns=0;if(Train&&Train->Run)Train->Go(ERun::Away);if(District!=4){District=4;OnDistrict();}} // a new night starts at Harrow Street
+ if(Transit){LineCue=0;LineSaid=0;Towns=0;if(Train&&Train->Run)Train->Go(ERun::Away);if(District!=LineOrder[0]){District=LineOrder[0];OnDistrict();}} // a new night starts at the first stop
  StuckReport();Owed.Reset();ClearHazards();ClearDrops(this);Chief=nullptr;BossDue=false;BossIn=0;BossTries=ChiefHealth=ChiefFull=0;Extra=0;DropsLeft=0;Fury=0;
  TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();
  Wave=0;Clock=10;Phase=0;Points=0;Kills=0;Bonus=0;Combo=0;Chain=0;Seed=0;PulseLeft=0;Heat=0;Relax=0;Reinforce=0;HordeRemaining=0;Looted=0;Primed=false;

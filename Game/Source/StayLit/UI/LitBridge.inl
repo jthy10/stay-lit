@@ -38,9 +38,9 @@ FLine LineOf(const ARunner* P){
  L.Cleared=(Run==ERun::Coming&&Same)||((Run==ERun::Open||Run==ERun::Closing)&&Final)||(Run==ERun::Away&&S->Phase==0&&S->Wave>0&&S->Wave%LineRounds==0&&S->Finale!=2&&S->Clock>26);
  L.Here=LineIndex(L.Riding?T->From:S->District);
  // It turns back at both ends.
- int32 Way=T&&T->Way<0?-1:1;if(L.Here+Way<0||L.Here+Way>=LineStops)Way=-Way;L.Next=L.Riding?LineIndex(T->To):L.Here+Way;
+ L.Next=L.Riding?LineIndex(T->To):LineNext(S->District,S->Towns);
  L.Round=L.Cleared?LineRounds:S->Phase==1?(FMath::Max(1,S->Wave)-1)%LineRounds+1:S->Wave%LineRounds+1;
- if(L.Cleared&&Run<=ERun::Coming){const float Haul_=LineLead+HaulTime(S->District,S->District==4?1:S->District==3?-1:T&&T->Way>0?-1:1)+.4f;L.Eta=FMath::Max(0.f,Run==ERun::Coming?Haul_-T->Age():Haul_+S->Clock-CallHeld);}
+ if(L.Cleared&&Run<=ERun::Coming){const float Haul_=LineLead+HaulTime(S->District,-CallWay(S->District,S->Towns))+.4f;L.Eta=FMath::Max(0.f,Run==ERun::Coming?Haul_-T->Age():Haul_+S->Clock-CallHeld);}
  if(T){L.In=T->Aboard;if(Run==ERun::Open){L.Whole=T->Wait;L.Left=FMath::Max(0.f,T->Wait-T->Age());}
   if(L.Riding)L.Along=Run==ERun::Leaving?.04f:Run==ERun::Coming?.95f:FMath::Clamp(.07f+.85f*T->Age()/FMath::Max(10.f,T->Wait),0.f,.92f);}
  for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(R->Life>0&&(R->GetPlayerState()||*R==P))L.Up++;L.Up=FMath::Max(L.Up,L.In);

@@ -70,7 +70,7 @@ struct FNightCar:FMetroTunnels {
  // The line above every door: four stops and nothing else running.
  void Strip(){
   Box(TPlaster,FVector(0,-.6f,0),FVector(130,1,20),FColor(196,192,176),80);Box(TPlaster,FVector(0,-1.3f,-2),FVector(108,.6f,3),Oxblood,60);
-  static const TCHAR* const N[]={TEXT("HARROW ST"),TEXT("BLACKRIDGE"),TEXT("PINEWOOD"),TEXT("SKYBREAK")};
+  static const TCHAR* const N[]={TEXT("BLACKRIDGE"),TEXT("HARROW ST"),TEXT("PINEWOOD"),TEXT("SKYBREAK")};
   for(int i=0;i<4;i++){const float X=-52+i*34.7f;Tube(TPlaster,FVector(X,-1.4f,-2),FVector(X,-2.2f,-2),3.6f,3.6f,12,FColor(20,20,20));Tube(TPlaster,FVector(X,-2.2f,-2),FVector(X,-2.5f,-2),2.2f,2.2f,12,FColor(230,226,208));Words(FVector(X,-2.4f,5),N[i],4.2f,FColor(30,30,30),0,SFresh);}
   if(R.FRand()<.5f)Grime(GStreak,R.FRandRange(-30,30),0,60,20,Streak,2.7f);
  }
@@ -157,11 +157,11 @@ bool ATrain::Inside(const FVector& P,float Spare)const{
 }
 void ATrain::Go(ERun Next_){
  if(!HasAuthority())return;const auto S=GetWorld()->GetGameState<AField>();
- if(Next_==ERun::Leaving){Way=From==4?1:From==3?-1:Way;To=LineOrder[LineIndex(From)+Way];}
+ if(Next_==ERun::Leaving){To=uint8(LineOrder[LineNext(From,S?S->Towns:0)]);Way=int8(LineWay(From,To));}
  if(Next_==ERun::Tunnel)Wait=34;if(Next_==ERun::Away)Riders.Reset();
  Run=uint8(Next_);Since=Late=GetWorld()->GetTimeSeconds();ForceNetUpdate();UE_LOG(LogTemp,Display,TEXT("TRAIN part %d at %.1f, from %d to %d way %d, %d aboard, district %d"),Run,Since,From,To,Way,Riders.Num(),S?S->District:-1);
 }
-void ATrain::Call(int32 AtStop,int32 Next,int8 Way_){From=To=uint8(AtStop);Way=AtStop==4?-1:AtStop==3?1:Way_;Riders.Reset();Go(ERun::Coming);}
+void ATrain::Call(int32 AtStop,int32 Next,int8 Way_){From=To=uint8(AtStop);Way=Way_;Riders.Reset();Go(ERun::Coming);}
 // Where it is at a moment. An empty train waits three seconds behind the gate while that opens.
 static FTrainPlace TrainPlace(const ATrain* T){
  FTrainPlace P;const float A=T->Age();const int32 W=T->Way>0?1:-1;P.Key=T->Run==5?100:T->From;P.Frame=StopFrame(T->From);
@@ -179,7 +179,7 @@ void ATrain::Tick(float D){
  for(TActorIterator<ARunner> R(W);R;++R)if(!L.Known.Contains(*R)){L.Known.Add(*R);auto M=R->GetCharacterMovement();M->bFastAttachedMove=true;M->bImpartBaseVelocityX=M->bImpartBaseVelocityY=M->bImpartBaseVelocityZ=false;M->PrimaryComponentTick.AddPrerequisite(this,PrimaryActorTick);}
  const float A=Age();const FTrainPlace P=TrainPlace(this);const bool There=Run!=0;const auto Mine=[&](ARunner* R){return HasAuthority()||R->IsLocallyControlled();};
  // ---- doors, gates and what they stop
- const int32 Here=Run==5?0:Run==1?To:From;const auto& Stop=StopOf(Here?Here:S->District>2?S->District:4);
+ const int32 Here=Run==5||!Run?0:Run==1?To:From;const auto& Stop=StopOf(Here?Here:S->District>2?S->District:4);
  const float Want=Run==2&&A>.7f?1:Run==3?FMath::Clamp(1-(A-1.f)/1.1f,0.f,1.f):0;L.Door=Run==3?Want:FMath::FInterpConstantTo(L.Door,Want,D,.95f);
  for(int32 i=0;i<Doors.Num();i++){auto B=Doors[i].Get();bool Solid_;
   if(i>=Doors.Num()-2){const int32 e=i-(Doors.Num()-2);const float At=e?Stop.Ahead:Stop.Back;const bool Mouth=At>0&&S->District>2;Solid_=Mouth&&!(Run==1||Run==4||Run==5);if(Mouth){const FTransform G=StopFrame(S->District>2?S->District:4);const FVector Q=G.TransformPosition(FVector(e?At:-At,0,105));if(!Q.Equals(B->GetComponentLocation(),1))B->SetWorldLocationAndRotation(Q,G.GetRotation());}}

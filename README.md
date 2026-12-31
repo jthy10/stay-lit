@@ -13,6 +13,13 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Blackridge first · v0.32.2
+
+- **Transit starts in Blackridge** and goes on to Harrow Street, Pinewood and Skybreak, then all the way back. The last stand on wave 21 is in Blackridge too.
+- **A calmer Motorman.** He marks one spot for each player and never more than three at once, always apart from each other. His other attacks come at most three in a row, with more warning and longer pauses, and he hits less hard.
+- **Buy-backs.** When a teammate goes down in the middle of a wave, run to the supply depot and press V to pay for their return. It works in every wave, even when the depot is shut.
+- **Bleeding out no longer ends a private match** while someone is still standing.
+
 ## The slide · v0.32.0
 
 - **Slide.** Press Alt while you sprint: leg out, gun up, and you can shoot the whole way. You keep your speed, stairs down carry you further, and you come up running.
@@ -26,7 +33,7 @@ Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a 
 
 ## The long night · v0.31.0
 
-- **Transit has an ending.** Survive the last stand at Harrow Street on wave 21, then vote: go home, or ride on for better pay.
+- **Transit has an ending.** Survive the last stand on wave 21, then vote: go home, or ride on for better pay.
 - **Your cash always has a use.** Perks have ranks, guns can be rebuilt further, and there are special rounds and lost luggage to open. After the last stand, damage can be raised without limit.
 - **Every ride counts.** Pick one of three boons on the train. Take bonus jobs. Fight rounds with a twist, such as thick fog or no light. Elite infected are harder to kill and pay three times as much.
 - **Bigger crews meet a bigger night:** more infected, faster ones and more elites.
