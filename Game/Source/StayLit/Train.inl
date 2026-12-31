@@ -256,7 +256,7 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  for(int32 i=0;i<L.Beams.Num();i++)if(auto B=L.Beams[i].Get())B->SetVisibility(Run!=0&&(i==1)==(Way>0)&&!(Run==5&&Dark));
  // The change of towns takes a moment to load. Nobody should watch a frozen picture.
  const float Veil=In&&Run==5&&(S->Constructed!=S->District||(A>8.6f&&A<10.2f))?.94f:In&&((Run==5&&(A<.3f||A>Wait-.35f))||(Run==1&&From!=To&&A<.3f))?.86f:0;
- if(Veil!=L.Fade&&PC&&PC->PlayerCameraManager){L.Fade=Veil>L.Fade?Veil:FMath::FInterpConstantTo(L.Fade,Veil,D,3);if(L.Fade>.005f)PC->PlayerCameraManager->SetManualCameraFade(L.Fade,FLinearColor::Black,false);else{L.Fade=0;PC->PlayerCameraManager->StopCameraFade();}}
+ if(Veil!=L.Fade&&PC&&PC->PlayerCameraManager){L.Fade=Veil>L.Fade?Veil:FMath::FInterpConstantTo(L.Fade,Veil,D,3);if(L.Fade>.005f)Veiled(PC->PlayerCameraManager,L.Fade,FLinearColor::Black);else{L.Fade=0;Veiled(PC->PlayerCameraManager,0,FLinearColor::Black);}}
  // ---- the leaves of the doors, and the body rocking on its springs
  const int32 Side=StopOf(Here?Here:4).Side;for(auto& F:L.Leaves)if(auto C=F.C.Get()){const FVector Q=F.Home+FVector(F.Side==Side?F.Way*66*FMath::SmoothStep(0.f,1.f,L.Door):0,0,0);if(!C->GetRelativeLocation().Equals(Q,.05f))C->SetRelativeLocation(Q);}
  const float T=W->GetTimeSeconds(),Rock=FMath::Clamp(L.Rate/1900,0.f,1.f)*(Run==5||Run==1||Run==4?1.f:0.f);

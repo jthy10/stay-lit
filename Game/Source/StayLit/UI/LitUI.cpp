@@ -39,7 +39,7 @@ static void KeepVolume(UWorld* W){
 ULitUI* ULitUI::Get(){return FApp::CanEverRender()&&FSlateApplication::IsInitialized()?One.Get():nullptr;}
 ULitUI* ULitUI::Get(const UObject*){return Hosted()?nullptr:Get();}
 // The engine puts the overall volume back to full with every level it loads, so the player's own is set again at once.
-void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);One=this;Entered=FPlatformTime::Seconds();Arrived=FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W){if(W&&!IsRunningDedicatedServer())KeepVolume(W);});}
+void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);if(GEngine)GEngine->Exec(nullptr,TEXT("DisableAllScreenMessages")); /* the engine's red notices are not for players */ One=this;Entered=FPlatformTime::Seconds();Arrived=FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W){if(W&&!IsRunningDedicatedServer())KeepVolume(W);});}
 void ULitUI::Deinitialize(){
  FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(Arrived);
  if(Root.IsValid()&&GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef());

@@ -115,6 +115,8 @@ static UMaterialInterface* Finish(int i, bool Blackwood=false){
 static UMaterialInterface* Surface(const TCHAR* Name){
  return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Render/M_%s.M_%s"),Name,Name));
 }
+// Darkens the picture only. The engine's own camera fade also puts the sound back to full volume, whatever the player chose.
+static void Veiled(APlayerCameraManager* V,float Amount,FLinearColor Color){V->bEnableFading=Amount>0;V->bFadeAudio=false;V->FadeColor=Color;V->FadeAmount=Amount;V->FadeTimeRemaining=0;}
 static UPointLightComponent* Bulb(USceneComponent* Parent,FVector P,FColor Color,float Radius,float Watts){
  auto L=Part<UPointLightComponent>(Parent,P);L->SetCastShadows(false);L->SetLightColor(FLinearColor::FromSRGBColor(Color));L->SetAttenuationRadius(Radius);L->SetIntensity(Watts);L->SetSourceRadius(16);return L;
 }
