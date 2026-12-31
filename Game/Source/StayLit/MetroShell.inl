@@ -36,11 +36,16 @@ struct FMetroShell:FMetroBase {
  void Side(int Way,float At_,float A,float B,float Z0,float Z1,TArray<FTownRect> Open,FColor Stripe,bool Plain=false){
   FTurn T(*this,FacingAt(Way,At_),FacingYaw(Way));for(auto& O:Open)O=Span(Along(Way,O.X0),O.Y0,Along(Way,O.X1),O.Y1);
   const FTownRect All=Span(Along(Way,A),Z0,Along(Way,B),Z1);const float Foot=Z0<0?0:Z0;
+  // The concrete stops a little short of the room behind and of every opening. What lines those is built to the same planes,
+  // and two faces in one plane flicker as the camera moves.
+  constexpr float In=.8f;const auto Gap=[&](double X,double Z){for(const auto& O:Open)if(O.Has(X,Z,0))return true;return false;};
+  const auto End=[&](double X,const FTownRect& P,double Rim){return FMath::Abs(X-Rim)<.1?0.f:Gap(X,P.Y0+5)||Gap(X,(P.Y0+P.Y1)*.5)?In:-In;};
   for(const auto& P:Minus({All},Open)){
    Solid(FVector((P.X0+P.X1)*.5,15,(P.Y0+P.Y1)*.5),FVector(P.W(),30,P.D()),0,TEXT("Stone"));
    for(double X=P.X0;X<P.X1-1;){
     const double N=FMath::Min(P.X1,(FMath::FloorToDouble((X+.5)/500)+1)*500);
-    Box(TConcrete,FVector((X+N)*.5,15,(P.Y0+P.Y1)*.5),FVector(N-X,30,P.D()),Mix(Dry,.8f),260,FRotator::ZeroRotator,4);
+    const double Bx=X==P.X0?X+End(X-1,P,All.X0-1):X,Ex=N==P.X1?N-End(N+1,P,All.X1+1):N,Bz=Gap((X+N)*.5,P.Y0-1)?P.Y0+In:P.Y0,Ez=Gap((X+N)*.5,P.Y1+1)?P.Y1-In:P.Y1;
+    Box(TConcrete,FVector((Bx+Ex)*.5,(30-In)*.5f,(Bz+Ez)*.5),FVector(Ex-Bx,30-In,Ez-Bz),Mix(Dry,.8f),260,FRotator::ZeroRotator,4);
     const auto Zone=[&](float Lo,float Hi,int M,FColor C,float Tile){Lo=FMath::Max(double(Lo),P.Y0);Hi=FMath::Min(double(Hi),P.Y1);if(Hi-Lo>.5f)Quad(M,FVector(X,0,Lo),FVector(N,0,Lo),FVector(N,0,Hi),FVector(X,0,Hi),C,Tile);};
     if(Plain){Zone(Z0,Z1,TPlaster,Shade(Dry,.9f),300);X=N;continue;}
     const FColor W=Shade(FColor(205,200,182),.92f,1.04f);
@@ -93,8 +98,8 @@ struct FMetroShell:FMetroBase {
   for(float X=A;X<B-1;X+=250){const float N=FMath::Min(B,X+250),M=(X+N)*.5f;
    Box(TConcrete,FVector(M,10,-9),FVector(N-X-1,20,19),Shade(FColor(150,142,126),.86f),160,FRotator::ZeroRotator,8);
    const auto Face=[&](float P,float Q,float Lo,float Hi,FColor C){if(Q-P>1)Quad(TConcrete,FVector(P,0,Lo),FVector(Q,0,Lo),FVector(Q,0,Hi),FVector(P,0,Hi),C,220);};
-   const FColor C=Refuges?Shade(Damp,.85f):Shade(FColor(20,18,17),.85f);if(!Refuges||N-X<200){Face(X,N,Bed,-18,C);continue;}
-   Face(X,M-44,Bed,-18,C);Face(M+44,N,Bed,-18,C);Face(M-44,M+44,-34,-18,C);
+   const FColor C=Refuges?Shade(Damp,.85f):Shade(FColor(20,18,17),.85f);if(!Refuges||N-X<200){Face(X,N,Bed,-18.5f,C);continue;}
+   Face(X,M-44,Bed,-18.5f,C);Face(M+44,N,Bed,-18.5f,C);Face(M-44,M+44,-34,-18.5f,C);
    Quad(TConcrete,FVector(M-44,62,Bed),FVector(M+44,62,Bed),FVector(M+44,62,-34),FVector(M-44,62,-34),FColor(24,22,20),200);
    Quad(TConcrete,FVector(M-44,0,Bed),FVector(M-44,62,Bed),FVector(M-44,62,-34),FVector(M-44,0,-34),Mix(C,.6f),200);Quad(TConcrete,FVector(M+44,62,Bed),FVector(M+44,0,Bed),FVector(M+44,0,-34),FVector(M+44,62,-34),Mix(C,.6f),200);
    Quad(TBallast,FVector(M-44,0,Bed+2),FVector(M+44,0,Bed+2),FVector(M+44,62,Bed+2),FVector(M-44,62,Bed+2),FColor(64,59,53),200);
@@ -150,7 +155,8 @@ struct FMetroShell:FMetroBase {
    Zone(0,16,TConcrete,Mix(Damp,.75f));Zone(16,66,TSubway,Mix(White,.66f));Zone(66,252,TSubway,White);Zone(252,292,TSubway,Stripe);Zone(292,Lid,TPeel,FColor(150,142,122));Box(TSubway,FVector(0,-1.5,294),FVector(Wide,3,7),Buff,60);
    Grime(GStreak,20,250,Wide*.7f,330,Mix(Streak,1.3f),1.2f);Grime(GMold,-20,60,Wide*.9f,140,Mould);Bald(R.FRandRange(-90,30),110,40);Tablet(0,196,Stripe,TEXT("HARROW ST"),FMath::Min(200.f,Wide-70));}
   // Worn brass nosings.
-  const int N=FMath::RoundToInt(Mezz/18.5f);for(int i=0;i<N;i++)Box(TMetal,FVector(Run/N*i-1,0,Mezz/N*(i+1)-1.2f),FVector(4,Wide-14,2.6),FColor(122,104,66),60);
+  const int N=FMath::RoundToInt(Mezz/18.5f);for(int i=0;i<N;i++)Box(TMetal,FVector(Run/N*i-1.7f,0,Mezz/N*(i+1)-.7f),FVector(4,Wide-14,2.6),FColor(122,104,66),60); // proud of the tread on both sides
+  Box(TConcrete,FVector(Run-4.7f,0,Mezz-.3f),FVector(14,Wide,2),Mix(FColor(140,132,118),.8f),160,FRotator::ZeroRotator,16); // a sill where the top step and the floor meet at one height
  }
  void Escalators(){
   const FVector Foot(-3335,580,0);const float Run=RunOf(Mezz),L=FMath::Sqrt(Run*Run+Mezz*Mezz),Wide=320;FTurn T(*this,Foot,0);const FRotator Q(FMath::RadiansToDegrees(FMath::Atan2(Mezz,Run)),0,0);
@@ -190,7 +196,7 @@ struct FMetroShell:FMetroBase {
   // through, so nothing hangs over them.
   TArray<FTownRect> Out=Voids;Out.Add(Span(West-40,WellA.Y0,East+40,WellA.Y1));
   const auto Beam=[&](FTownRect A,FColor C){for(const auto& P:Minus({A},Out)){const bool X=P.W()>P.D();if(FMath::Max(P.W(),P.D())<60)continue;for(double U=X?P.X0:P.Y0;U<(X?P.X1:P.Y1)-1;U+=1000){const double E=FMath::Min(U+1000,X?P.X1:P.Y1),M=(U+E)*.5,L=E-U;const FVector Q=X?FVector(M,(P.Y0+P.Y1)*.5,0):FVector((P.X0+P.X1)*.5,M,0);
-    const FColor T=Shade(C,.85f);Box(TMetal,Q+FVector(0,0,425),X?FVector(L,26,3):FVector(26,L,3),T,200);Box(TMetal,Q+FVector(0,0,443),X?FVector(L,3,34):FVector(3,L,34),Mix(T,.85f),200);
+    const FColor T=Shade(C,.85f);Box(TMetal,Q+FVector(0,0,X?425.8f:425),X?FVector(L,26,3):FVector(26,L,3),T,200);Box(TMetal,Q+FVector(0,0,443),X?FVector(L,3,34):FVector(3,L,34),Mix(T,.85f),200);
     if(R.FRand()<.7f)Over(GRust,Q+FVector(0,0,423.2),X?R.FRandRange(150,400):40,X?40:R.FRandRange(150,400),FColor(88,48,24));}}};
   for(int k=-6;k<=6;k++){const float X=100+500*k;Beam(Span(X-13,South,X+13,North),k>1&&k<4?FColor(74,64,54):Coal);}
   for(float Y:{-860.f,-130.f,530.f,MidWall,1740.f})Beam(Span(West,Y-13,East,Y+13),Coal);
@@ -219,7 +225,8 @@ struct FMetroShell:FMetroBase {
  }
  // ---- the mezzanine ---------------------------------------------------------------------------
  void Guard(const FTownRect& A,int Sides){ // 1 -Y, 2 +X, 4 +Y, 8 -X
-  const auto L=[&](FVector P,FVector Q){Rail(P,Q,Shade(Mix(Post,1.1f),.8f),TMetal,104);Box(TConcrete,(P+Q)*.5+FVector(0,0,5),FVector(FMath::Abs(P.X-Q.X)+10,FMath::Abs(P.Y-Q.Y)+10,10),Mix(Dry,.8f),120);};const float Z=Mezz;
+  const auto L=[&](FVector P,FVector Q){Burn(1);Rail(P,Q,Mix(Post,1.05f),TMetal,104); // one colour: rails share their corner posts
+   Box(TConcrete,(P+Q)*.5+FVector(0,0,5),FVector(FMath::Abs(P.X-Q.X)+10,FMath::Abs(P.Y-Q.Y)+10,10),Mix(Dry,.8f),120);};const float Z=Mezz;
   if(Sides&1)L(FVector(A.X0,A.Y0,Z),FVector(A.X1,A.Y0,Z));if(Sides&2)L(FVector(A.X1,A.Y0,Z),FVector(A.X1,A.Y1,Z));if(Sides&4)L(FVector(A.X0,A.Y1,Z),FVector(A.X1,A.Y1,Z));if(Sides&8)L(FVector(A.X0,A.Y0,Z),FVector(A.X0,A.Y1,Z));
  }
  void Mezzanine(){
@@ -229,7 +236,7 @@ struct FMetroShell:FMetroBase {
   Panels(Floor_,Mezz,Voids,TTile,FColor(104,96,80),250,283,false,170);
   Panels(Span(West,WellA.Y0,East,WellA.Y1),Lid,Voids,TPeel,FColor(120,112,98),500,400,true);
   for(const auto& V:Voids){ // the cut edges of the slab, with a steel angle under the lip
-   const double Zm=(Lid+Mezz)*.5-6;for(int s=0;s<4;s++){FTurn T(*this,FVector((V.X0+V.X1)*.5,(V.Y0+V.Y1)*.5,0),FaceYaw(s));const double W=s%2?V.D():V.W(),D=s%2?V.W():V.D();for(double X=-W*.5;X<W*.5-1;X+=600){const double N=FMath::Min(W*.5,X+600);Box(TConcrete,FVector((X+N)*.5,-D*.5-6,Zm),FVector(N-X,12,Mezz-Lid+14),Shade(Dry,.75f),200,FRotator::ZeroRotator,4|32);Box(TMetal,FVector((X+N)*.5,-D*.5+1,Lid-10),FVector(N-X,3,14),FColor(58,40,30),160);}}}
+   const double Zm=(Lid+Mezz)*.5-6;for(int s=0;s<4;s++){FTurn T(*this,FVector((V.X0+V.X1)*.5,(V.Y0+V.Y1)*.5,0),FaceYaw(s));const double W=s%2?V.D():V.W(),D=s%2?V.W():V.D();for(double X=-W*.5;X<W*.5-1;X+=600){const double N=FMath::Min(W*.5,X+600);Box(TConcrete,FVector((X+N)*.5,-D*.5-6.8f,Zm),FVector(N-X,12,Mezz-Lid+14),Shade(Dry,.75f),200,FRotator::ZeroRotator,4|32);Box(TMetal,FVector((X+N)*.5,-D*.5+1,Lid-10),FVector(N-X,3,14),FColor(58,40,30),160);}}}
   // Lid, with a grid of beams.
   Solid(FVector((MezzW+MezzE)*.5,(South+North)*.5,MezzLid+15),FVector(MezzE-MezzW+60,North-South+60,30),0,TEXT("Stone"));Panels(Span(MezzW,South,MezzE,North),MezzLid,{},TPeel,FColor(150,142,124),500,425,true,300);
   for(int k=-5;k<=4;k++){const float X=100+500*k;for(float Y=South;Y<North-1;Y+=1142){Box(TConcrete,FVector(X,Y+571,MezzLid-14),FVector(34,1142,28),Shade(FColor(140,132,114),.85f),240,FRotator::ZeroRotator,32);if(R.FRand()<.5f)Over(GRust,FVector(X,Y+R.FRandRange(200,900),MezzLid-28.8),38,R.FRandRange(140,320),FColor(84,46,24));}}

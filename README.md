@@ -13,6 +13,16 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## The slide · v0.32.0
+
+- **Slide.** Crouch while you sprint: leg out, gun up, and you can shoot the whole way. You keep your speed, stairs down carry you further, and you come up running.
+- **Other players move like people.** Walking, running, sprinting and sliding come from motion capture and fit the speed they really move at.
+- **A fairer Motorman.** Recruit is much easier: fewer strikes, more warning and longer openings to shoot. Normal plays the way Recruit used to. He gets harder every time you come back down the line.
+- **Bosses you can hear coming.** No more beeping alarms: each one has their own sounds, which build up before a big attack.
+- **Bloater gas** slows you, blurs and doubles your sight, and makes you lower your gun to cough.
+- **Real fire.** Burning infected and the Foreman leave flames that catch, spread and die down to embers. They hurt as much as before.
+- **Lost luggage shows its time.** You see how long you have left to buy it, and you always see what you got.
+
 ## The long night · v0.31.0
 
 - **Transit has an ending.** Survive the last stand at Harrow Street on wave 21, then vote: go home, or ride on for better pay.
@@ -287,7 +297,7 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 
 | Input | Action | Input | Action |
 | --- | --- | --- | --- |
-| WASD / Mouse | Move / Look | Shift / Ctrl / Space | Sprint / Crouch / Jump |
+| WASD / Mouse | Move / Look | Shift / Ctrl / Space | Sprint / Crouch (slide from a sprint) / Jump |
 | Left click | Fire | Right click | Aim |
 | R / F | Reload / Flashlight | E | Supply crate |
 | 1 / 2 | Pickaxe / Pistol | 3 / 4 | Shotgun / Rifle |

@@ -11,7 +11,8 @@ struct FMetroTunnels:FMetroTrain {
  const FColor Wall=FColor(112,108,100),OldBrick=FColor(140,112,94),Iron=FColor(86,80,74),Sleeper=FColor(84,68,54),RailSteel=FColor(116,104,94);
 
  // ---- pieces ---------------------------------------------------------------------------------
- void Block(int M,FTownRect A,float Z0,float Z1,FColor C){const FVector P((A.X0+A.X1)*.5,(A.Y0+A.Y1)*.5,(Z0+Z1)*.5),S(A.W(),A.D(),Z1-Z0);Box(M,P,S,C);Solid(P,S,0,Ring(M));}
+ void Block(int M,FTownRect A,float Z0,float Z1,FColor C,float Up=0){const FVector P((A.X0+A.X1)*.5,(A.Y0+A.Y1)*.5,(Z0+Z1)*.5),S(A.W(),A.D(),Z1-Z0);Box(M,P+FVector(0,0,Up*.5f),S-FVector(0,0,Up),C); // Up: how far the drawn underside is lifted clear of a ceiling
+  Solid(P,S,0,Ring(M));}
  // A raised floor, solid down to the track bed.
  void Stage(FTownRect A,FColor C){
   const FVector P((A.X0+A.X1)*.5,(A.Y0+A.Y1)*.5,Bed*.5),S(A.W(),A.D(),-Bed);Box(TConcrete,P,S,C,300,FRotator::ZeroRotator,16);Deck(P,S);
@@ -45,9 +46,9 @@ struct FMetroTunnels:FMetroTrain {
  // Rails, sleepers and the covered live rail along a line of points on the track bed.
  void Track(TArray<FVector2D> P,int Live=1,float Worn_=.12f){
   float Carry=0;for(int s=0;s+1<P.Num();s++){
-   const FVector A(P[s],Bed),Z(P[s+1],Bed);const float L=FVector::Dist(A,Z);FTurn T(*this,A,(Z-A).Rotation().Yaw);FOwn Own(*this,FVector::ZeroVector);const float Lap=P.Num()>2?4:0;
-   for(int e:{-1,1}){Box(TRust,FVector(L*.5f,e*72,12.4f),FVector(L+Lap,7,3.2f),RailSteel,160);Box(TRust,FVector(L*.5f,e*72,7),FVector(L+Lap,2.6f,10),FColor(84,52,34),160);Box(TRust,FVector(L*.5f,e*72,1.8f),FVector(L+Lap,13,2.4f),FColor(76,48,32),160);}
-   float X=Carry;for(;X<L;X+=64){if(R.FRand()<Worn_)continue;Box(TWood,FVector(X,R.FRandRange(-5,5),-1),FVector(23,248,8),Shade(Sleeper,.6f),180,FRotator(0,R.FRandRange(-2.5f,2.5f),0));for(int e:{-1,1})Box(TRust,FVector(X,e*72,3.4f),FVector(16,26,1.6f),FColor(74,50,36),90);}
+   const FVector A(P[s],Bed),Z(P[s+1],Bed);const float L=FVector::Dist(A,Z);FTurn T(*this,A,(Z-A).Rotation().Yaw);FOwn Own(*this,FVector::ZeroVector);const float Lap=P.Num()>2?4:0,Low=Live?0:-1.8f; // tracks without a live rail cross the others, so they lie a little lower
+   for(int e:{-1,1}){Box(TRust,FVector(L*.5f,e*72,12.4f+Low),FVector(L+Lap,7,3.2f),RailSteel,160);Box(TRust,FVector(L*.5f,e*72,7+Low),FVector(L+Lap,2.6f,10),FColor(84,52,34),160);Box(TRust,FVector(L*.5f,e*72,2.4f+Low),FVector(L+Lap,13,2.4f),FColor(76,48,32),160);}
+   float X=Carry;for(;X<L;X+=64){if(R.FRand()<Worn_)continue;Box(TWood,FVector(X,R.FRandRange(-5,5),-1+Low),FVector(23,248,8),Shade(Sleeper,.6f),180,FRotator(0,R.FRandRange(-2.5f,2.5f),0));for(int e:{-1,1})Box(TRust,FVector(X,e*72,3.4f+Low),FVector(16,26,1.6f),FColor(74,50,36),90);}
    Carry=X-L;
    if(Live){const float Y=Live*138;Box(TRust,FVector(L*.5f,Y,20),FVector(L,8,10),RailSteel,160);Box(TWood,FVector(L*.5f,Y,34),FVector(L,24,4),FColor(148,128,74),180);for(float U=60;U<L;U+=230){Tube(TConcrete,FVector(U,Y,0),FVector(U,Y,15),7,5,7,FColor(120,110,96));Box(TMetal,FVector(U,Y+Live*11,20),FVector(5,3,30),Iron,90);}}
    for(float U=80;U<L;U+=230){const float Y=R.FRandRange(-40,40);if(R.FRand()<.5f)Stain(R.FRand()<.6f?GPuddle:GDirt,FVector(U,Y,1),R.FRandRange(150,260),R.FRandRange(70,120),R.FRandRange(-15,15),FColor(16,16,14));if(R.FRand()<.6f)Drop(*(TArray<int>{LRubble,LPaper,LCans,LBone}.GetData()+R.RandRange(0,3)),FVector(U,Y*2,.6f));}
@@ -138,8 +139,9 @@ struct FMetroTunnels:FMetroTrain {
   FSkin W=S;W.To=FColor(104,102,96);Mouths={{-3330,IsleN,-3295,NorthEdge},{-4088,750,-3912,780},{-4388,NorthEdge,-4212,1630}};
   Burrow({{TailW,780,-3330,NorthEdge},{-5480,1600,-5060,1960}},Bed,Bore,W,TBallast,FColor(104,99,90));Mouths.Reset();
   for(const FTownRect& A:{FTownRect{East,-1030,JunctionW,-270},FTownRect{East,720,JunctionW,1630},FTownRect{VaultE,-3590,5030,-2220},FTownRect{4470,-2220,5030,-1000},FTownRect{TailW,750,-3300,1990}})Roof(A,Bed+Bore+20);Roof({JunctionW,-1030,TunnelE+30,1630},Bed+Cave+20);
+  Box(TConcrete,FVector(4492.4f,-2592.9f,Bed+Bore*.5f),FVector(16.8f,15.8f,Bore),Mix(Wall,.9f),300,FRotator::ZeroRotator,16); // the corner where brick and concrete meet
   // The step in the ceiling where a tunnel opens into the junction.
-  for(const FTownRect& A:{FTownRect{4570,-1000,4600,-300},FTownRect{4570,IsleN,4600,NorthEdge}})Block(TConcrete,A,Bed+Bore,Bed+Cave,Mix(Wall,.85f));Block(TConcrete,{4600,-1030,5000,-1000},Bed+Bore,Bed+Cave,Mix(Wall,.85f));
+  for(const FTownRect& A:{FTownRect{4570,-1000,4600,-300},FTownRect{4570,IsleN,4600,NorthEdge}})Block(TConcrete,A,Bed+Bore,Bed+Cave,Mix(Wall,.85f),.8f);Block(TConcrete,{4600,-1030,5000,-1000},Bed+Bore,Bed+Cave,Mix(Wall,.85f));
   for(const FVector2D& P:{FVector2D(-650,700),FVector2D(1175,850)}){FTurn T(*this,FVector(4602,P.X,Bed+Bore),90);Box(TConcrete,FVector(0,-10,16),FVector(P.Y,26,34),FColor(134,128,116),300);Grime(GStreak,40,70,300,130,Lime,2);Grime(GSoot,-60,80,420,120,FColor(20,18,16),2.4f);}
  }
  void Lines(){
@@ -181,7 +183,7 @@ struct FMetroTunnels:FMetroTrain {
   Quad(TConcrete,FVector(X0,A,Top-.2f),FVector(X0,B,Top-.2f),FVector(X1,B,Top-.2f),FVector(X1,A,Top-.2f),Mix(Wall,.55f),240);
   FTurn W(*this,FVector(X0,LineY,Z),-90);
   // Dressed stone round the hole, long and short, and a flat arch with its key.
-  for(int e:{-1,1})for(int k=0;k<10;k++){const float D=k%2?64.f:44.f;Box(TConcrete,FVector(e*(210+D*.5f),-5,k*45+22.5f),FVector(D,14,43.6f),Shade(Stone,.72f,1.02f),160,FRotator::ZeroRotator,8);if(k<4)for(int q=0;q<2;q++)Quad(TPlaster,FVector(e*(210+D*.5f)-D*.5f,-12.4f,k*45+q*22.5f),FVector(e*(210+D*.5f)+D*.5f,-12.4f,k*45+q*22.5f),FVector(e*(210+D*.5f)+D*.5f,-12.4f,k*45+q*22.5f+22),FVector(e*(210+D*.5f)-D*.5f,-12.4f,k*45+q*22.5f+22),q?Mix(Mustard,.62f):FColor(26,25,23),90);}
+  for(int e:{-1,1})for(int k=0;k<10;k++){const float D=k%2?64.f:44.f;Box(TConcrete,FVector(e*(210.8f+D*.5f),-5,k*45+22.5f),FVector(D,14,43.6f),Shade(Stone,.72f,1.02f),160,FRotator::ZeroRotator,8);if(k<4)for(int q=0;q<2;q++)Quad(TPlaster,FVector(e*(210+D*.5f)-D*.5f,-12.4f,k*45+q*22.5f),FVector(e*(210+D*.5f)+D*.5f,-12.4f,k*45+q*22.5f),FVector(e*(210+D*.5f)+D*.5f,-12.4f,k*45+q*22.5f+22),FVector(e*(210+D*.5f)-D*.5f,-12.4f,k*45+q*22.5f+22),q?Mix(Mustard,.62f):FColor(26,25,23),90);}
   for(int k=-5;k<=5;k++)Box(TConcrete,FVector(k*46,k?-6:-9,Bore+32),FVector(44.6f,k?16:24,k?62:82),Shade(Stone,.72f,1.02f),160,FRotator(k*-2.2f,0,0),8);
   Box(TConcrete,FVector(0,-10,Bore+86),FVector(850,26,16),Mix(Stone,.8f),200,FRotator::ZeroRotator,8);
   Board(FVector(0,-13,Bore+118),TEXT("NIGHT LINE   ALL TRAINS SOUND HORN"),20,FColor(228,220,196),FColor(24,34,58),TMetal);
@@ -238,7 +240,7 @@ struct FMetroTunnels:FMetroTrain {
   Lining(FVector(-3620,780,Z),180,560,Bore);Lining(FVector(-4700,780,Z),180,1190,Bore);Lining(FVector(-3770,NorthEdge,Z),0,860,Bore);Lining(FVector(-4720,NorthEdge,Z),0,640,Bore);
   Pier(-3900,-3560,MidWall,Bore,true);Pillar(-4160,MidWall,Bore);Pier(-4700,-4360,MidWall,Bore,false);
   Rungs(FVector(-4300,NorthEdge-3,0),0);Scramble(-4325,NorthEdge,1);BurnFlight();Doorway(FVector(-4300,1615,0),0,30,Bed,Bed+Bore,TEXT("PUMP ROOM"));
-  Block(TConcrete,{-4090,750,-3910,781},226,Bed+Bore,Mix(Wall,.9f)); // over the ticket hall's staff door
+  {const float Z1=Bed+Bore,Mid=(226+Z1)*.5f;Box(TConcrete,FVector(-4000,766,Mid),FVector(180,30,Z1-226),Mix(Wall,.9f));Solid(FVector(-4000,765.5f,Mid),FVector(180,31,Z1-226),0,Ring(TConcrete));} // over the ticket hall's staff door
   // The work train: a flat motor trolley with its lamps still burning. This is the way out.
   {FTurn T(*this,FVector(-4960,TrackC,Z),0);Deck(FVector(0,0,31),FVector(308,170,62),TEXT("Metal"));Solid(FVector(-95,0,92),FVector(90,70,60),0,TEXT("Metal"));Solid(FVector(-36,0,96),FVector(46,122,68),0,TEXT("Metal"));
    Model(TEXT("track_trolley"),FVector(0,0,14),0,1,Worn());for(int e:{-1,1}){Deck(FVector(60,e*112,16),FVector(180,52,32),TEXT("Wood"));for(int k=0;k<2;k++)Box(TWood,FVector(60,e*(99+k*25),16),FVector(178,23,32),Shade(Sleeper,.8f),180);}
@@ -265,6 +267,8 @@ struct FMetroTunnels:FMetroTrain {
   Burrow({{3330,200,4570,400},{3330,-270,3960,176},{3984,-270,4570,176},{3330,424,4180,720},{4204,424,4570,720},{3560,176,3736,200},{4180,176,4356,200},{3700,400,3876,424},{4300,400,4476,424},{4570,212,4600,388},{4570,-138,4600,38},{3472,720,3648,750}},0,300,S,TConcrete,FColor(104,100,92));Mouths.Reset();for(int i=0;i<18;i++)R.FRand();Roof({3300,-300,4600,750},320); // the dice those three walls used to take, so nothing after them moves
   Doorway(FVector(3648,188,0),0,24,0,300,TEXT("CREW ROOM"));Doorway(FVector(4268,188,0),0,24,0,300,TEXT("SIGNAL CABIN"),FColor(205,200,182),Oxblood);Doorway(FVector(3788,412,0),180,24,0,300,TEXT("RELAY ROOM"));Doorway(FVector(4388,412,0),180,24,0,300,TEXT("BATTERIES"),FColor(24,22,18),Mustard);
   Doorway(FVector(4585,300,0),90,30,Bed,Bed+Cave,TEXT("JUNCTION"));Doorway(FVector(4585,-50,0),90,30,Bed,Bed+Cave,TEXT("SIGNAL CABIN"));Doorway(FVector(3560,735,0),0,30,Bed,Bed+Bore,TEXT("TUNNEL B"));
+  // The walls of those three ways out end flush with the tunnels: a thin facing over each end, so that no two faces share a plane.
+  for(float Y:{-145.f,45.f,205.f,395.f})Quad(TConcrete,FVector(4600.8f,Y-8,0),FVector(4600.8f,Y+8,0),FVector(4600.8f,Y+8,300),FVector(4600.8f,Y-8,300),Wall,300);for(float X:{3465.f,3655.f})Quad(TConcrete,FVector(X+8,750.8f,0),FVector(X-8,750.8f,0),FVector(X-8,750.8f,300),FVector(X+8,750.8f,300),Wall,300);
   // Corridor
   Dado(FVector(3445,400,0),0,226,Green);Dado(FVector(4088,400,0),0,420,Green);Dado(FVector(3445,200,0),180,226,Green);Dado(FVector(3958,200,0),180,440,Green);Dado(FVector(4463,200,0),180,210,Green);
   for(int k=0;k<3;k++)Tube(k==1?TRust:TMetal,FVector(3330,226+k*17,282-k%2*7),FVector(4570,226+k*17,282-k%2*7),k==1?8:4,k==1?8:4,7,k==1?FColor(116,60,46):FColor(104,106,100),false);

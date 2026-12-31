@@ -50,7 +50,7 @@ void FBossKit::EliteTick(AHollow* Z,float D,AField* S){
  if(Z->HasAuthority())switch(Z->Elite){
  case EliteBlazing:{
   const FVector F=Z->Feet();if(Z->Fall!=0||Z->Climbing||FVector::DistSquared2D(F,M.Was)<FMath::Square(double(FlameStep)))break;M.Was=F;int32 Lit=0;for(const auto& A:S->Acids)Lit+=A.Left<=4.f;if(Lit>=10)break;
-  AField::FAcid A;A.P=F;A.Left=3.4f;A.Radius=70;A.Harm=FMath::Max(1,FMath::RoundToInt(4*Skill));S->Acids.Add(A);S->Effect(FxFire,F,F+FVector(0,0,3.4),70);break;}
+  AField::FAcid A;A.P=F;A.Left=3;A.Radius=70;A.Harm=FMath::Max(1,FMath::RoundToInt(4*Skill));S->Acids.Add(A);S->Effect(FxFire,F,F+FVector(0,0,3),70);break;}
  case EliteCharged:{
   M.Charge-=D;const bool Able=Z->Mood>=Hunting&&Z->Mood!=Staggered&&Z->Mood!=Rising;if(Z->Stance&&!Able){Z->Stance=0;M.Charge=ShockRest;break;} // knocked about, it loses the charge
   TArray<ARunner*> Near;for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(Up(*R)&&FVector::Dist(R->GetActorLocation(),Pos)<ShockWide&&Z->Clear(R->GetActorLocation()))Near.Add(*R);
@@ -67,17 +67,18 @@ void FBossKit::EliteTick(AHollow* Z,float D,AField* S){
   if(Z->Elite==ElitePlated)for(int32 k=0;k<2;k++)if((Is&~Was)&(1<<k)){for(auto& P:M.Parts[k])if(auto C=P.Get())C->SetVisibility(false);const FVector At=k?Z->SkullPoint():Chest_;F->At(TEXT("Wreck"),At,1.3f,1.35f,1);F->At(F->Vary(TEXT("MetalGroan"),3),At,.9f,1.9f,1);
     for(int32 i=0;i<16;i++){AGunFX::FMote Q;Q.P=At;Q.V=FMath::VRand()*Any(180,520)+FVector(0,0,150);Q.Life=Any(.25f,.6f);Q.Size=Any(.3f,.9f);Q.Fall=900;Q.Drag=1;Q.Streak=true;Q.C=i%3?FColor(255,205,130,255):FColor(150,156,162,255);F->Emit(AGunFX::Spark,Q);}}
   if(Z->Elite==EliteCharged){
-   if(Is)F->At(TEXT("MotorCharge"),Chest_,.9f,1.9f,1);
-   else if(Z->Mood!=Staggered&&Z->Mood!=Rising){F->At(TEXT("RailArc"),Chest_,1.3f,1.2f,1);ARunner* First=nullptr;for(int32 i=0;i<7;i++)F->Jolt(Chest_,Chest_+FVector(Any(-1,1),Any(-1,1),Any(-.5f,.4f)).GetSafeNormal()*Any(90,210));F->Glimmer(Chest_,T,9000,700);
+   if(Is)F->At(Night::BossSound(TEXT("MotorMark"),3,TEXT("MotorCharge")),Chest_,1.f,1.9f,1);
+   else if(Z->Mood!=Staggered&&Z->Mood!=Rising){F->At(Night::BossSound(TEXT("MotorArc"),2,TEXT("RailArc")),Chest_,1.3f,1.2f,1);ARunner* First=nullptr;for(int32 i=0;i<7;i++)F->Jolt(Chest_,Chest_+FVector(Any(-1,1),Any(-1,1),Any(-.5f,.4f)).GetSafeNormal()*Any(90,210));F->Glimmer(Chest_,T,9000,700);
     for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(R->Life>0&&FVector::Dist(R->GetActorLocation(),Pos)<ShockWide+20&&Z->Clear(R->GetActorLocation())){First=*R;for(int32 i=0;i<3;i++)F->Jolt(Chest_,R->GetActorLocation()+FMath::VRand()*18);if(R->IsLocallyControlled()&&!Z->HasAuthority()&&R->Immunity<=0)R->Shaken=FMath::Max(R->Shaken,.8f);}
     if(First)for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(*R!=First&&R->Life>0&&FVector::Dist(R->GetActorLocation(),First->GetActorLocation())<ShockHop){F->Jolt(First->GetActorLocation(),R->GetActorLocation());if(R->IsLocallyControlled()&&!Z->HasAuthority()&&R->Immunity<=0)R->Shaken=FMath::Max(R->Shaken,.8f);}}}
  }
  // Each can be told by ear before it is seen.
  if((M.Sound-=D)<=0&&Far<2600)switch(Z->Elite){
   case ElitePlated:M.Sound=Any(.8f,1.3f);if(Z->LastTravel>20)F->At(F->Vary(TEXT("StepMetal"),2),Z->Feet(),1.1f,Any(.6f,.72f),1);break;
-  case EliteBlazing:M.Sound=Any(1.1f,1.5f);F->At(TEXT("RayBurn"),Chest_,.55f,Any(.42f,.5f),1);break;
+  case EliteBlazing:M.Sound=Any(1.1f,1.5f);if(FireReady()){M.Sound=Any(2.2f,3.6f);F->At(BossSound(TEXT("FirePuff"),3,TEXT("RayBurn")),Chest_,.3f,Any(1.05f,1.3f),1);break;}F->At(TEXT("RayBurn"),Chest_,.55f,Any(.42f,.5f),1);break; // the crackle itself comes with the flames
   case EliteCharged:M.Sound=Any(.7f,1.5f);F->At(TEXT("Buzz"),Chest_,.8f,Any(1.1f,1.4f),1);break;
   case EliteLeech:M.Sound=1.15f;F->At(TEXT("Heart0"),Chest_,1.4f,.62f,1);F->At(F->Vary(TEXT("Feed"),3),Chest_,.45f,.5f,1);break;}
+ if(Z->Elite==EliteBlazing&&FireReady()){FireBody(Z,F,1,Low?.8f:1.f);return;} // in every frame, so that the flames stay on the body
  if(Far>4500||(M.Next-=D)>0)return;M.Next=Far>2200?.09f:.05f;const float H=Low?25:95;
  switch(Z->Elite){
  // Told apart from thirty metres in the dark: what is thin up close is drawn thicker the further away it is.

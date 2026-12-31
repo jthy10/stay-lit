@@ -8,9 +8,16 @@
 //   Calling    angry only: smoke at his feet, and he is somewhere else when it clears.
 // Hurt him by WideShare of his health while the laser is on someone and that burst goes wide. After three bursts the barrel is too hot:
 // he stands and changes the magazine, and everything hurts him more. Body shots count at all other times as well.
-// Returning (BossLap): the laser is violet and settles ahead of whoever runs. Turn back or stop short and it is in the wrong place.
-static constexpr float AimSeek=.95f,AimLock=.42f,AimPace=270,GunRate=.085f,GunFar=3600,HotTime=3.2f,ButtWait=.55f,ButtReach=205,EdgeSeek=.85f;
-static constexpr int32 GunRounds=14,EdgeRounds=22,GunHarm=7,GunMost=56,GunBursts=3; // GunMost: from one burst to one survivor, on any difficulty
+// Returning (BossLap): the laser is violet and settles ahead of whoever runs. Turn back or stop short and it is in the wrong place. The third time
+// he walks as he fires and throws smoke from the start, the fourth he hardly waits between bursts. A slide is faster than his aim and lower than he expects.
+struct FGunKit {float Seek=1,Pace=1,Rest=.7f,Hot=3.2f;int32 Bursts=3;bool Leads=false,Walks=false,Smokes=false;}; // Seek and Pace: shares of AimSeek and AimPace. Bursts: how many until the barrel is too hot
+static FGunKit GunKit(int32 Lap,bool Late){
+ FGunKit K;K.Leads=Lap>0;K.Walks=K.Smokes=Lap>1;if(Lap==2){K.Seek=.88f;K.Pace=1.05f;K.Rest=.5f;K.Hot=2.9f;}if(Lap>=3){K.Seek=.78f;K.Pace=1.1f;K.Rest=.28f;K.Hot=2.6f;K.Bursts=4;}
+ if(Late){K.Seek*=.82f;K.Pace*=1.12f;K.Rest*=.643f;K.Hot*=.85f;K.Bursts++;K.Walks=K.Smokes=true;}return K;
+}
+static FGunKit GunKit(const AHollow* Z){return GunKit(BossLap(Z->GetWorld()->GetGameState<AField>()),Z->Health*2<Z->Full);}
+static constexpr float AimSeek=.95f,AimLock=.42f,AimPace=270,GunRate=.085f,GunFar=3600,ButtWait=.55f,ButtReach=205,EdgeSeek=.85f;
+static constexpr int32 GunRounds=14,EdgeRounds=22,GunHarm=7,GunMost=56; // GunMost: from one burst to one survivor, on any difficulty
 static FVector GunAt(const AHollow* Z,const FVector& Aim){const FVector P=Z->GetActorLocation()+FVector(0,0,70);return P+(Aim-P).GetSafeNormal()*85;}
 // From inside his own body, so a gun poked through a wall sees nothing.
 static bool GunSees(const AHollow* Z,const ARunner* R){return Up(R)&&FVector::Dist(Z->GetActorLocation(),R->GetActorLocation())<GunFar&&Plain(Z->GetWorld(),Z->GetActorLocation()+FVector(0,0,70),R);}
@@ -57,7 +64,7 @@ static bool GunBegin(AHollow* Z,FMind& M,AField* S,ARunner* R,uint8 Move){
  case Volleying:{
   if(!See)return false;M.Warning=Now-K.Shot>14;K.Shot=Now;const FVector Side=FVector::CrossProduct(FVector::UpVector,(R->GetActorLocation()-Pos).GetSafeNormal2D());M.Off=Side*(FMath::RandBool()?520:-520)-FVector(0,0,60);
   const double V=R->GetVelocity()|Side;M.From=Side*((FMath::Abs(V)>60?V<0:FMath::RandBool())?125:-125);M.Aim=Chest(R)+M.Off;M.Spot=FVector::ZeroVector; // a warning goes by behind them
-  if(Z->Health*2<Z->Full&&S->TownNav.IsValid()){const int32 First=FMath::RandBool()?1:-1;for(const int32 s:{First,-First}){const FVector Q=Z->Feet()+Side*(s*420);if(S->TownNav->Sight(Z->Feet(),Q)){M.Spot=Q;break;}}}
+  if(GunKit(Z).Walks&&S->TownNav.IsValid()){const int32 First=FMath::RandBool()?1:-1;for(const int32 s:{First,-First}){const FVector Q=Z->Feet()+Side*(s*420);if(S->TownNav->Sight(Z->Feet(),Q)){M.Spot=Q;break;}}}
   break;}
  case Raging:if(See||Gap>2900||!GunEdge(Z,R,M.From,M.To))return false;K.Shot=Now;M.Aim=M.From;M.Warning=false;M.Spot=FVector::ZeroVector;M.Pressed=true;break;
  case Charging:{FVector P;M.Close=false;if(GunSpot(Z,S,R,See?70:115,P))Z->TrickAt=P;else if(!See){Z->TrickAt=Sole(R);M.Close=true;}else return false;M.Pressed=false;break;}
@@ -67,7 +74,7 @@ static bool GunBegin(AHollow* Z,FMind& M,AField* S,ARunner* R,uint8 Move){
  static const TCHAR* Names[]={TEXT(""),TEXT("throws smoke"),TEXT(""),TEXT("moves"),TEXT("swings the gun"),TEXT("aims"),TEXT("presses cover")};UE_LOG(LogTemp,Display,TEXT("BOSS operator %s from %.0f away%s"),Names[Move],Gap,Move==Volleying&&M.Warning?TEXT(", a warning"):TEXT(""));return true;
 }
 static bool OperatorStep(AHollow* Z,float D,AField* S){
- FMind& M=Of(Z);const float Now=Z->GetWorld()->GetTimeSeconds();const bool Late=Z->Health*2<Z->Full;const int32 Lap=BossLap(S);const FVector Pos=Z->GetActorLocation();
+ FMind& M=Of(Z);const float Now=Z->GetWorld()->GetTimeSeconds();const bool Late=Z->Health*2<Z->Full;const FGunKit Kit=GunKit(Z);const FVector Pos=Z->GetActorLocation();
  if(Late&&!Z->Wrath){Z->Wrath=true;Z->TrickCool=FMath::Min(Z->TrickCool,.4f);M.Smoked=-99;UE_LOG(LogTemp,Display,TEXT("BOSS second phase with %d of %d"),Z->Health,Z->Full);}
  const auto End=[&](float Rest){Z->Trick=NoTrick;Z->TrickFor=0;Z->TrickStep=0;Z->TrickCool=Rest;Z->Stuck=0;Z->Steer=0;Z->ForceNetUpdate();};
  if(Z->Climbing)return false;
@@ -88,7 +95,7 @@ static bool OperatorStep(AHollow* Z,float D,AField* S){
      ARunner* Beside=nullptr;for(TActorIterator<ARunner> O(Z->GetWorld());O;++O)if(Up(*O)&&FVector::Dist(O->GetActorLocation(),Pos)<180)Beside=*O;
      const auto K=M.Known.FindOrAdd(R);const bool Camps=See&&Now-K.Since>7&&K.Shot>K.Since; // shot at once already and still in the same place
      if(Beside&&Now-M.Butted>2.6f&&GunBegin(Z,M,S,Beside,Slamming)){}
-     else if(Late&&Now-M.Smoked>15&&Try(Calling)){}
+     else if(Kit.Smokes&&Now-M.Smoked>(Late?15:22)&&Try(Calling)){}
      else if(M.Path<=0&&(Camps||(M.Bursts>0&&M.Bursts%2==0&&!M.Close))&&Try(Charging))M.Path=1; // Path: he has moved since the last burst
      else if(See&&Try(Volleying))M.Path=0;
      else if(!See&&!M.Pressed&&Try(Raging)){}
@@ -99,22 +106,23 @@ static bool OperatorStep(AHollow* Z,float D,AField* S){
  Z->TrickFor+=D;const float T=Z->TrickFor;R=M.Quarry.Get();
  switch(Z->Trick){
  case Volleying:case Raging:{
-  const bool Edge=Z->Trick==Raging;const float Seek=(Edge?EdgeSeek:AimSeek+(M.Warning?.2f:0))*(M.Late?.82f:1.f),Fires=Seek+AimLock;const int32 Most=Edge?EdgeRounds:GunRounds+(M.Late?3:0);
+  const FGunKit Shot=GunKit(BossLap(S),M.Late); // as he was when he began to aim
+  const bool Edge=Z->Trick==Raging;const float Seek=(Edge?EdgeSeek:AimSeek+(M.Warning?.2f:0))*Shot.Seek,Fires=Seek+AimLock;const int32 Most=Edge?EdgeRounds:GunRounds+(M.Late?3:0);
   if(!Up(R)&&T<Fires){End(.3f);break;}
   if(!M.Wide&&T<Fires&&Z->Health<=Z->Crash){M.Wide=true;UE_LOG(LogTemp,Display,TEXT("BOSS operator is hurt, the burst goes wide"));}
   Stand(Z,M.Wide?GunWide:T<Seek?GunSeeks:T<Fires?GunLocks:GunFires);
   if(Edge&&!M.Wide)Aim(T<Fires?FVector(M.From):FMath::Lerp(M.From,M.To,double(FMath::Clamp((T-Fires)/(Most*GunRate),0.f,1.f))));
   else if(Up(R)&&!M.Wide){
-   FVector To=Chest(R);if(Lap)To+=(R->GetVelocity()*FVector(1,1,0)*.42).GetClampedToMaxSize(300);if(M.Warning)To+=M.From;
+   FVector To=Chest(R);if(Shot.Leads)To+=(R->GetVelocity()*FVector(1,1,0)*.42).GetClampedToMaxSize(300);if(M.Warning)To+=M.From;
    if(T<Seek){const double K=1-FMath::InterpEaseOut(0.,1.,T/Seek,2.2f);Aim(To+M.Off*K);} // the sweep
-   else if(GunSees(Z,R)||T<Fires)Aim(M.Aim+(To-M.Aim).GetClampedToMaxSize(AimPace*(M.Late?1.12f:1.f)*D)); // gone behind something: it stays where they went
+   else if(GunSees(Z,R)||T<Fires)Aim(M.Aim+(To-M.Aim).GetClampedToMaxSize(AimPace*Shot.Pace*D)); // gone behind something: it stays where they went
   }
-  const bool Walks=M.Late&&T>=Fires&&!M.Spot.IsZero()&&FVector::Dist2D(Z->Feet(),M.Spot)>60;if(Walks){Way=(M.Spot-Z->Feet()).GetSafeNormal2D();Speed=175;} // angry, he walks as he fires
+  const bool Walks=Shot.Walks&&T>=Fires&&!M.Spot.IsZero()&&FVector::Dist2D(Z->Feet(),M.Spot)>60;if(Walks){Way=(M.Spot-Z->Feet()).GetSafeNormal2D();Speed=175;} // angry, he walks as he fires
   Turn(Z,Walks?Way:M.Aim-Pos,D,9);
   if(T>=Fires){
    if(M.Wide){if(M.Shots==0){const FVector Side=FVector::CrossProduct(FVector::UpVector,(M.Aim-Pos).GetSafeNormal2D());M.Aim+=Side*(FMath::RandBool()?260:-260)+FVector(0,0,70);}Aim(M.Aim+FMath::VRand()*FVector(60,60,40)*FMath::Min(1.f,D*20));}
    while(M.Shots<Most&&T>=Fires+M.Shots*GunRate){M.Shots++;GunShoot(Z,M,S,M.Warning||M.Wide);}
-   if(M.Shots>=Most){M.Bursts++;if(M.Bursts>=GunBursts+(M.Late?1:0)){M.Bursts=0;M.Path=0;M.Hot=HotTime*(M.Late?.85f:1.f);UE_LOG(LogTemp,Display,TEXT("BOSS operator overheats"));End(.2f);Stand(Z,GunHot);}else End(M.Late?.45f:.7f);}
+   if(M.Shots>=Most){M.Bursts++;if(M.Bursts>=Shot.Bursts){M.Bursts=0;M.Path=0;M.Hot=Shot.Hot;UE_LOG(LogTemp,Display,TEXT("BOSS operator overheats"));End(.2f);Stand(Z,GunHot);}else End(Shot.Rest);}
   }
   break;}
  case Charging:{
@@ -160,14 +168,14 @@ static void OperatorLook(AHollow* Z,float D){
  const FVector Told=Z->Sight;if(M.Was.IsZero()||FVector::DistSquared(M.Was,Told)>FMath::Square(1600.))M.Was=Told;else M.Was=FMath::VInterpTo(M.Was,Told,D,Z->HasAuthority()?30:16);
  if(M.Shown!=Now_){const uint8 Old=M.Shown;M.Shown=Now_;M.Clock=0;M.Foot=0;if(Old==GunSmoke){M.Clouds.Add({Z->Feet()});if(F)F->At(TEXT("DoorHiss"),Pos,1.6f,.9f,2);}
   if(F)switch(Now_){
-  case GunSeeks:F->At(F->Vary(TEXT("Radio"),2),Pos+FVector(0,0,70),1.1f,.9f,2);F->At(TEXT("Ping0"),Pos+FVector(0,0,70),1.3f,1.1f,2);break;
-  case GunLocks:F->At(TEXT("Ping1"),Pos+FVector(0,0,70),1.7f,1.9f,2);F->At(TEXT("BoltRifle"),Pos+FVector(0,0,50),1.4f,.8f,2);break;
+  case GunSeeks:F->At(BossSound(TEXT("GunSeek"),0,TEXT("Draw")),Pos+FVector(0,0,70),2.2f,1,2);break;
+  case GunLocks:F->At(BossSound(TEXT("GunLock"),0,TEXT("Hinge")),Pos+FVector(0,0,70),1.8f,1,2);F->At(TEXT("BoltRifle"),Pos+FVector(0,0,50),1.4f,.8f,2);break;
   case GunWide:F->At(F->Vary(TEXT("Pain"),3),Pos+FVector(0,0,80),1.6f,.7f,2);F->At(TEXT("HitMetal1"),Pos+FVector(0,0,50),1.2f,.7f,2);break;
   case GunHot:F->At(TEXT("RayBurn"),Pos+FVector(0,0,50),1.7f,.8f,2);F->At(F->Vary(TEXT("Dry"),3),Pos+FVector(0,0,50),1.8f,.8f,2);break;
   case GunButt:F->At(F->Vary(TEXT("ZombieAttack"),4),Pos+FVector(0,0,80),1.4f,.75f,2);break;
   case GunSmoke:F->At(TEXT("MagOutRifle"),Pos,1.4f,.7f,2);break;}
  }
- M.Clock+=D;const float T=M.Clock;Z->Gait[1]=Z->LastTravel<270?34:35;
+ M.Clock+=D;const float T=M.Clock,HotTime=GunKit(BossLap(Z->GetWorld()->GetGameState<AField>()),false).Hot;Z->Gait[1]=Z->LastTravel<270?34:35;
  // ---- the body: legs where he goes, chest and gun where he aims
  FInfectedPose& W=A->Want;const FVector Gun=Pos+FVector(0,0,70),To=M.Was-Gun;const bool Fires=Now_==GunFires||(Now_==GunWide&&T>.45f&&T<1.8f),Aims=Now_==GunSeeks||Now_==GunLocks||Now_==GunFires||Now_==GunWide||(Now_==GunMoves&&!Told.IsZero());
  const float Yaw=Z->Mesh->GetComponentRotation().Yaw+Rig->Face.Rotator().Yaw,Rel=Aims&&!To.IsNearlyZero()?FMath::Clamp(FMath::FindDeltaAngleDegrees(Yaw,float(To.Rotation().Yaw)),-82.f,82.f):0,Tilt=Aims&&!To.IsNearlyZero()?FMath::Clamp(float(To.Rotation().Pitch),-45.f,45.f):0;

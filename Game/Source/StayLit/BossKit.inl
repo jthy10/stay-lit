@@ -1,13 +1,17 @@
 // What the Operator (BossOperator.inl), Patient Zero (BossPatient.inl) and the elites (Elites.inl) are built from. Included by Bosses.inl.
+#include "UI/LitPrefs.h"
 // ---- what the Operator, Patient Zero and the elites share
 // The order of the Stance values each of them sends, so every machine can draw and sound what the server is doing.
 namespace Night {
 enum EGunStance:uint8 {GunMoves,GunSeeks,GunLocks,GunFires,GunHot,GunWide,GunButt,GunSmoke}; // the Operator
 enum EHuntStance:uint8 {HuntRuns,HuntOpen,HuntReaches,HuntHolds,HuntLeaps,HuntSheds};         // Patient Zero
-// How often this match has been round the line, or how often this town has had its boss outside of Transit. From one on a boss comes back changed.
+// How often this boss was met before in this match. From one on it comes back changed, and more so every time. On the line that is how often the
+// train has stopped here already, or how many times it has gone the length of the line: whichever is more, so it never gets easier on the way.
+int32 BossTestLap=-1; // set by -BossPace as it goes
 int32 BossLap(const AField* S){
+ if(BossTestLap>=0)return BossTestLap;
  static const int32 Told=[]{int32 N=-1;FParse::Value(FCommandLine::Get(),TEXT("Lap="),N);return N;}();if(Told>=0||!S)return FMath::Max(0,Told);
- return S->Transit?S->Towns/LineStops:FMath::Max(0,(S->Wave-1)/5);
+ if(!S->Transit)return FMath::Max(0,(S->Wave-1)/5);int32 Met=0;for(int32 i=0;i<S->Towns;i++){const int32 Turn=i%(2*LineStops-2);Met+=LineOrder[Turn<LineStops?Turn:2*LineStops-2-Turn]==S->District;}return FMath::Max(Met,S->Towns/LineStops);
 }
 uint8 BossSurface(const FHitResult& H); // in BossWave.inl
 constexpr float WideShare=.022f,GrabShare=.025f,LoseShare=.03f; // how much of his health throws the Operator off his aim, breaks her reach, and breaks her hold
@@ -89,6 +93,15 @@ struct FBossKit {
  static constexpr const TCHAR* Solid=TEXT("/Game/Night/M_Base.M_Base");static constexpr const TCHAR* Glow=TEXT("/Game/Night/M_Glow.M_Glow");
 #include "BossOperator.inl"
 #include "BossPatient.inl"
+ // Whether a mark of the Motorman's may go there. Two never touch: there is always room to run between them, however many there are. And none
+ // comes up close in front of someone who is running, whoever it is meant for: what is in the way is seen in time to turn, stop or slide past.
+ static bool MarkFits(const AHollow* Z,const FVector& P,double Wide){
+  for(const auto& E:Z->Embers)if(FMath::Abs(E.Key.Z-P.Z)<200&&FVector::Dist2D(E.Key,P)<Wide+StrikeWide+MarkLane)return false;
+  if(Z->Trick==Charging&&Z->TrickStep%3&&FMath::Abs(Z->TrickAt.Z-P.Z)<200&&FVector::Dist2D(Z->TrickAt,P)<Wide+LeapWide+MarkLane)return false;
+  for(TActorIterator<ARunner> R(Z->GetWorld());R;++R){const FVector V=R->GetVelocity()*FVector(1,1,0);const double Fast=V.Size();if(!Up(*R)||Fast<250||FMath::Abs(Sole(*R).Z-P.Z)>200)continue;
+   const FVector W=V/Fast,To=(P-R->GetActorLocation())*FVector(1,1,0);const double Along=To|W;if(Along>20&&Along-Wide<FMath::Max(MarkAhead,Fast*.55)&&FMath::Abs(To.X*W.Y-To.Y*W.X)<Wide+60)return false;}
+  return true;}
+ static void Pace(AField* S,float D);static float PaceLeap(const AField* S,const AHollow* Z){return MotorKit(S,Z->Health*2<Z->Full).Mark+LeapHit;}
  // ---- Elites.inl
  static void EliteTick(AHollow* Z,float D,AField* S);static bool Covered(const AHollow* Z,uint8 Slot,const FVector& Way);static bool Armoured(AHollow* Z,uint8 Slot,const FVector& Way,float Damage);static void Clang(AHollow* Z,uint8 Slot,const FVector& Way);static void EliteDress(AHollow* Z);static void EliteEnd(AHollow* Z,AField* S);static void EliteOut(AHollow* Z);static void EliteStruck(AHollow* Z,ARunner* R,AField* S);
 };
@@ -96,9 +109,76 @@ struct FBossKit {
 namespace Night {void BossTold(AHollow* Z,uint8 What);}
 void Night::BossTold(AHollow* Z,uint8 What){
  auto& M=FBossKit::Of(Z);if(What<2)for(TActorIterator<ARunner> R(Z->GetWorld());R;++R){auto& K=M.Known.FindOrAdd(*R);K.Shot=What?float(Z->GetWorld()->GetTimeSeconds()):-99;K.Since=Z->GetWorld()->GetTimeSeconds();}
- if(What<2)M.Bursts=0;if(What==2){M.Bursts=FBossKit::GunBursts-1;for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)M.Known.FindOrAdd(*R).Shot=Z->GetWorld()->GetTimeSeconds();}if(What==3){M.Chase=M.Open=0;M.Reached=M.Shed=-99;}if(What==4)M.Chase=FBossKit::HuntRise;
+ if(What<2)M.Bursts=0;if(What==2){M.Bursts=FBossKit::GunKit(Z).Bursts-1;for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)M.Known.FindOrAdd(*R).Shot=Z->GetWorld()->GetTimeSeconds();}if(What==3){M.Chase=M.Open=0;M.Reached=M.Shed=-99;}if(What==4){const auto S=Z->GetWorld()->GetGameState<AField>();M.Chase=FBossKit::HuntRise*FBossKit::HuntKit(BossLap(S)).Rise;}
 }
 uint8 Night::BossState(const AHollow* Z,const ARunner* Who){
  if(!Z||Z->Kind!=Titan)return 0;if(Z->Variation==3)return Z->Stance==GunHot?3:Z->Trick==Raging&&Z->Stance!=GunWide?2:Z->Stance==GunSeeks||Z->Stance==GunLocks?1:0;
  if(Z->Variation==6)return Z->Stance==HuntOpen?7:Z->Stance==HuntReaches?4:Z->Stance==HuntHolds?FBossKit::Holding(Z,Who)?5:6:Z->Stance==HuntLeaps?8:0;return 0;
+}
+// -BossPace: how a fight feels in numbers. One survivor runs from place to place over open floor at a sprint while the boss does what he
+// likes, for -PaceFor seconds in each half of the fight, on each lap in -PaceLaps, on difficulty -PaceHard. With -PaceDodge the runner turns off
+// the marks ahead and jumps the rings, as a player would. Add -UseFixedTimeStep -FPS=60 to have it run faster than the clock.
+// -PaceShots looks at the Motorman all the time and takes pictures while a high ring is out.
+namespace Night {void BossPace(AField* S,float D);}
+void Night::BossPace(AField* S,float D){FBossKit::Pace(S,D);}
+// The Motorman's numbers against each other: at the same meeting Recruit is never harder than Normal, no meeting is easier than the one before,
+// and Normal's first is what everyone had before Recruit got a fight of its own.
+static int32 KitsWrong(){
+ int32 Wrong=0;const auto Say=[&](bool Good,const FString& What){Wrong+=!Good;UE_LOG(LogTemp,Display,TEXT("BOSS %s %s"),Good?TEXT("PASS"):TEXT("FAIL"),*What);};
+ const auto Softer=[](const FMotorKit& A,const FMotorKit& B){return A.Fans<=B.Fans&&A.Rings<=B.Rings&&A.Leaps<=B.Leaps&&A.Falls<=B.Falls&&A.Calls<=B.Calls&&A.Rest>=B.Rest&&A.Out>=B.Out&&A.Wait>=B.Wait&&A.Beat>=B.Beat&&A.Mark>=B.Mark&&A.Gap>=B.Gap&&A.Hurry<=B.Hurry&&(A.Every==0||(B.Every>0&&A.Every>=B.Every))&&A.Joins<=B.Joins&&A.Rushes<=B.Rushes;};
+ for(int32 Lap=0;Lap<4;Lap++)for(const bool Late:{false,true}){
+  const FMotorKit A=MotorKit(Lap,0,Late),B=MotorKit(Lap,1,Late);const FString Where=FString::Printf(TEXT("lap %d %s half"),Lap,Late?TEXT("second"):TEXT("first"));
+  Say(Softer(A,B)&&A.Rest>B.Rest,TEXT("Recruit is easier than Normal, ")+Where);
+  if(Lap)for(int32 h=0;h<2;h++){const FMotorKit C=MotorKit(Lap-1,h,Late),E=MotorKit(Lap,h,Late);Say(Softer(C,E)&&C.Rest>E.Rest,FString::Printf(TEXT("%s is harder than the lap before, %s"),h?TEXT("Normal"):TEXT("Recruit"),*Where));}}
+ for(int32 h=1;h<4;h++)for(const bool Late:{false,true}){const FMotorKit B=MotorKit(0,h,Late);const int32 Two=Late?4:2;
+  Say(!B.Fair&&!B.Breaks&&B.Fans==Two&&B.Rings==Two&&B.Leaps==Two&&B.Falls==Two+2&&B.Calls==(Late?8:6)&&B.Rest==(Late?.62f:1.f)&&B.Out==1.5f&&B.Wait==.9f&&B.Beat==(Late?.42f:.5f)&&B.Every==(Late?3.9f:0.f)&&B.Mark==.5f&&B.Gap==.95f&&B.Hurry==1.4f,FString::Printf(TEXT("difficulty %d first meeting, %s half, has the timing of v0.31.0"),h,Late?TEXT("second"):TEXT("first")));}
+ return Wrong;
+}
+void FBossKit::Pace(AField* S,float D){
+ struct FLive {FVector P;double Wide;float Lands,Born;};struct FSum {int32 Moves=0,Hits=0,Marks=0,Most=0,Over=0,Inside=0,Doomed=0,Harm=0,Blows=0;double Mean=0,Close=1e9,Ahead=1e9;float Time=0,Free=0,Open=0,Calm=0;};
+ static FSum N;static TArray<FLive> Live;static TArray<TPair<FVector,float>> Had;static int32 Leg=-1,Step=0,Hard=0,Bad=0;static uint8 Trick=0;static bool Blow=false,Ready=false,Dodge=false;static float At=0,For=40,GoalFor=0,Still=0;static FVector Goal=FVector::ZeroVector;static TArray<int32> Laps;
+ ARunner* P=nullptr;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()){P=*R;break;}auto Nav=S->TownNav.Get();if(!P||!Nav||Leg>=1000)return;At+=D;const float Now=S->GetWorld()->GetTimeSeconds();
+ if(Leg<0){if(At<3)return;FParse::Value(FCommandLine::Get(),TEXT("PaceFor="),For);FParse::Value(FCommandLine::Get(),TEXT("PaceHard="),Hard);Dodge=FParse::Param(FCommandLine::Get(),TEXT("PaceDodge"));FString T=TEXT("0");FParse::Value(FCommandLine::Get(),TEXT("PaceLaps="),T,false);TArray<FString> Q;T.ParseIntoArray(Q,TEXT(","));for(auto& X:Q)Laps.Add(FCString::Atoi(*X));
+  Bad+=KitsWrong();S->Marathon=true;S->Difficulty=Hard;S->Wave=4;S->Phase=0;S->Next();S->BossIn=1;Leg=0;At=0;BossTestLap=Laps[0];return;}
+ S->Seed=FMath::Max(S->Seed,S->HordeTarget());S->Owed.Reset();S->Extra=0;P->Immunity=0;N.Harm+=100-P->Life;P->Life=100;
+ auto Z=S->Chief.Get();TArray<AHollow*> Out;for(TActorIterator<AHollow> O(S->GetWorld());O;++O)if(*O!=Z&&(O->Kind!=Titan||IsValid(Z))&&O->Health>0)Out.Add(*O);for(auto O:Out)O->Destroy();if(!IsValid(Z)||Z->Health<=0)return;
+ const bool Late=Leg%2!=0;const int32 Lap=Laps[Leg/2];Z->Health=FMath::RoundToInt(Z->Full*(Late?.45f:.9f));if(!Ready){Ready=true;N=FSum();Live.Reset();Had=Z->Embers;Trick=Z->Trick;Step=Z->TrickStep;At=0;}
+ if(At<3)N=FSum(); // let him get to them first
+ // ---- the runner
+ const FVector Foot=Sole(P),V=P->GetVelocity()*FVector(1,1,0);const double Fast=V.Size();Still=Fast<150?Still+D:0;
+ if((GoalFor-=D)<=0||FVector::Dist2D(Foot,Goal)<120||Still>.4f){
+  double Best=-1e9;Still=0;GoalFor=5;for(int32 i=0;i<160&&Nav->Nodes.Num();i++){const FVector Q=Nav->Point(FMath::RandHelper(Nav->Nodes.Num()));const double G=FVector::Dist2D(Q,Foot);if(G<350||G>2600||FMath::Abs(Q.Z-Foot.Z)>300||!Nav->Sight(Foot,Q))continue;
+   const double Score=FMath::Min(G,1600.)+.35*FMath::PointDistToSegment(Z->GetActorLocation(),Foot,Q)+(V.GetSafeNormal()|(Q-Foot).GetSafeNormal2D())*250+Any(0,500);if(Score>Best){Best=Score;Goal=Q;}}}
+ FVector Way=(Goal-Foot).GetSafeNormal2D();
+ if(Dodge){
+  for(const auto& L:Live){const FVector To=(L.P-Foot)*FVector(1,1,0);const double Along=To|Way,Off=To.X*Way.Y-To.Y*Way.X;if(Now-L.Born<.25f||Along<-L.Wide||Along>L.Wide+500||FMath::Abs(Off)>L.Wide+50)continue; // a quarter of a second to see it
+   const FVector Side(-Way.Y,Way.X,0);Way=To.Size()<L.Wide?(-To).GetSafeNormal():(Way*.5+Side*(Off>0?1:-1)).GetSafeNormal();break;}
+  if(Z->Variation==4&&Z->Trick==Slamming)for(int32 k=0;k<8;k++){const double G=FVector::Dist2D(Foot,Z->GetActorLocation());const float In=float(Z->TrickFor-1-RingTime(k)-G/RingPace+.34);if(k>=MotorKit(S,Late).Rings)break;if(RingHigh(Lap,Late,k)){static bool Low=false;const bool Want=In>=-.1f&&In<.5f;if(Want!=Low){Low=Want;if(auto PC=Cast<APlayerController>(P->GetController()))PC->InputKey(FInputKeyEventArgs::CreateSimulated(Lit::Key(Lit::Crouching),Low?IE_Pressed:IE_Released,Low?1.f:0.f));}if(Want)break;}
+   else if(In>=0&&In<.06f&&P->GetCharacterMovement()->IsMovingOnGround()&&G<RingMost)P->LaunchCharacter(FVector(0,0,730),false,true);}}
+ P->GetCharacterMovement()->MaxWalkSpeed=P->Shaken>0?385:700;P->AddMovementInput(Way,1);
+ static const bool Shots=FParse::Param(FCommandLine::Get(),TEXT("PaceShots"));if(Shots)if(auto PC=Cast<APlayerController>(P->GetController())){
+  static int32 Frame=0,Taken=0;PC->SetControlRotation((Z->GetActorLocation()-P->Eye->GetComponentLocation()).Rotation());bool High=false;
+  if(Z->Variation==4&&Z->Trick==Slamming)for(int32 k=0;k<MotorKit(S,Late).Rings;k++){const float In=Z->TrickFor-1-RingTime(k);High|=RingHigh(Lap,Late,k)&&In>-.4f&&In<.9f;}if(High&&++Frame%6==0&&Taken<16){Taken++;PC->ConsoleCommand(TEXT("shot"));}}
+ // ---- what is coming down
+ const auto Told=[&](const FVector& At_,double Wide,float Lands){N.Marks++;for(const auto& L:Live){const double G=FVector::Dist2D(L.P,At_);if(FMath::Abs(L.P.Z-At_.Z)<150){N.Close=FMath::Min(N.Close,G);N.Over+=G<L.Wide+Wide;}}
+  if(Fast>300){const FVector W=V/Fast,To=(At_-Foot)*FVector(1,1,0);const double Along=To|W,Off=FMath::Abs(To.X*W.Y-To.Y*W.X),Edge=Along-Wide,Then=Fast*(Lands-Now);
+   if(Along>0&&Off<Wide+35&&FMath::Abs(At_.Z-Foot.Z)<150){N.Ahead=FMath::Min(N.Ahead,Edge);N.Inside+=Edge<MarkAhead-20&&Along>20;}N.Doomed+=Off<Wide&&FMath::Abs(Along-Then)<Wide;}
+  Live.Add({At_,Wide,Lands,Now});};
+ Live.RemoveAll([&](const FLive& L){return Now>=L.Lands;});
+ for(const auto& E:Z->Embers)if(!Had.Contains(E))Told(E.Key,Z->Variation==4?StrikeWide:125,E.Value);Had=Z->Embers;
+ if(Z->Trick!=Trick){Trick=Z->Trick;Step=0;if(Trick)N.Moves++;}
+ if(Z->TrickStep>Step){if(Z->Variation==4&&Trick==Charging){if(Z->TrickStep%3==1){N.Hits++;Told(Z->TrickAt,LeapWide,Now+PaceLeap(S,Z));}}else if(!(Z->Variation==4&&Trick==Volleying))N.Hits+=Z->TrickStep-Step;Step=Z->TrickStep;}
+ const bool Swings=Z->Mood==Striking;if(Swings&&!Blow)N.Blows++;Blow=Swings;
+ // ---- time to shoot: he is in sight, nothing of his is under way or about to land close by, and he is not in reach (quiet is the same without the sight). Open: he takes more as well.
+ const double Gap=FVector::Dist(P->GetActorLocation(),Z->GetActorLocation());const bool Weak=Z->Mood==Staggered||(Z->Variation==3&&Z->Stance==GunHot)||(Z->Variation==6&&Z->Stance==HuntOpen),Seen=Gap<3500&&Plain(S->GetWorld(),Z->GetActorLocation()+FVector(0,0,60),P);
+ const bool Near=Live.ContainsByPredicate([&](const FLive& L){return FVector::Dist2D(L.P,Foot)<L.Wide+250;});const bool Calm=!Near&&(Weak||(Gap>330&&(Z->Variation==3?Z->Stance==GunMoves||Z->Stance==GunWide:!Z->Trick)));N.Calm+=Calm?D:0;N.Free+=Seen&&Calm?D:0;N.Open+=Seen&&Weak?D:0;N.Time+=D;N.Mean+=Live.Num()*D;N.Most=FMath::Max(N.Most,Live.Num());
+ if(At<For+3)return;
+ const float M=60/FMath::Max(1.f,N.Time);
+ UE_LOG(LogTemp,Display,TEXT("PACE map %d hard %d lap %d %s: moves %.1f hits %.1f marks %.1f a minute, live most %d mean %.2f, overlaps %d closest %.0f, ahead nearest %.0f inside %d would hit %d, quiet %.0f in sight %.0f open %.0f s a minute, harm %.0f blows %.1f a minute"),Z->Variation,Hard,Lap,Late?TEXT("second"):TEXT("first"),N.Moves*M,N.Hits*M,N.Marks*M,N.Most,N.Mean/N.Time,N.Over,N.Close>1e8?-1.:N.Close,N.Ahead>1e8?-1.:N.Ahead,N.Inside,N.Doomed,N.Calm*M,N.Free*M,N.Open*M,N.Harm*M,N.Blows*M);
+ if(!Late)UE_LOG(LogTemp,Display,TEXT("PACE health %d on map %d hard %d lap %d"),Z->Full,Z->Variation,Hard,Lap);
+ // On Recruit the Motorman's marks never touch and never come up under the feet of someone running. From Normal up they may, as they always could,
+ // and the Foreman's fire is a trail, so neither is judged.
+ if(Z->Variation==4&&!Hard){const bool Good=!N.Over&&!N.Inside;Bad+=!Good;UE_LOG(LogTemp,Display,TEXT("BOSS %s lap %d %s half: no two marks touch, none inside %.0f ahead of a runner"),Good?TEXT("PASS"):TEXT("FAIL"),Lap,Late?TEXT("second"):TEXT("first"),MarkAhead);}
+ Leg++;Ready=false;if(Leg>=Laps.Num()*2){UE_LOG(LogTemp,Display,TEXT("PACE done, %d failed"),Bad);Leg=1000;if(auto PC=Cast<APlayerController>(P->GetController()))PC->ConsoleCommand(TEXT("quit"));return;}
+ BossTestLap=Laps[Leg/2];if(!(Leg%2))S->Withdraw(Z); // a fresh one for the next lap
 }

@@ -97,6 +97,7 @@ struct FInfectedProxy : public FAnimInstanceProxy {
    const float T=Want.Fade*Want.Fade*(3-2*Want.Fade);for(int32 i=0;i<Slots;i++)D[i]=FQuat4f::Slerp(E[i],D[i],T);Hip=FMath::Lerp(OldHip,Hip,T);
    if(T<.5f){Contact[0]=OldContact[0];Contact[1]=OldContact[1];}
   }
+  if(Want.Veer!=0){const FQuat4f Way(FVector3f::UpVector,FMath::DegreesToRadians(Want.Veer));for(int32 i=SThighL;i<Slots;i++)D[i]=Way*D[i];}
   if(Want.UpperWeight>0&&All.IsValidIndex(Want.Upper)){
    FQuat4f E[Slots];FVector3f Skip;bool None[2];All[Want.Upper].Sample(Want.UpperFrame,E,Skip,None);
    for(int32 i=SSpine;i<SThighL;i++)D[i]=FQuat4f::Slerp(D[i],E[i],Want.UpperWeight*(i==SSpine?.45f:i==SSpine1?.8f:1.f));
@@ -119,12 +120,17 @@ struct FInfectedProxy : public FAnimInstanceProxy {
    const float G=S==SSpine||S==SSpine1?Want.Girth:S==SPelvis||S==SSpine2?FMath::Lerp(1.f,Want.Girth,.55f):S==SThighL||S==SThighR||S==SCalfL||S==SCalfR||S==SArmL||S==SArmR||S==SForearmL||S==SForearmR?Want.Limbs:1.f;
    C[i]=FTransform(Q,L,FVector(1,G,G));
   }
-  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*(Want.Steady?Want.Aim:FQuat(D[SSpine2])));
+  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*(Want.Steady?Want.Aim:FQuat(D[SSpine2])));if(Want.OneLeg)LegOnly(C,R);
   const FBoneContainer& Bones=Out.Pose.GetBoneContainer();
   for(FCompactPoseBoneIndex i:Out.Pose.ForEachBoneIndex()){
    const int32 M=Bones.MakeMeshPoseIndex(i).GetInt(),P=R.Parent[M];FTransform T=P<0?C[M]:C[M].GetRelativeTransform(C[P]);T.NormalizeRotation();Out.Pose[i]=T;
   }
   return true;
+ }
+ // Shrinks all but the right leg, the one that is out in front in a slide, to a point in its hip.
+ void LegOnly(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R){
+  const FVector Mid=C[R.Bone[SThighR]].GetLocation();TArray<bool,TInlineAllocator<128>> Leg;Leg.Init(false,R.Parent.Num());
+  for(int32 i=0;i<R.Parent.Num();i++){const int32 P=R.Parent[i];Leg[i]=i==R.Bone[SThighR]||(P>=0&&Leg[P]);if(!Leg[i]&&P>=0)C[i]=FTransform(C[i].GetRotation(),Mid,FVector(.01));}
  }
  // Two bone IK for both arms, so the hands stay on the gun however the body breathes.
  void Hands(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const FQuat& Chest){
@@ -147,23 +153,25 @@ struct FInfectedProxy : public FAnimInstanceProxy {
  // Two bone IK: a planted foot keeps its place in the world and never sinks into the ground.
  void Feet(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const bool* Contact){
   if(!Want.Plant){Stepping=-1;Held[0]=Held[1]=false;Drift[0]=Drift[1]=FVector::ZeroVector;return;}
-  const FTransform& World=GetComponentTransform();
+  const FTransform& World=GetComponentTransform();const FVector Ahead=R.Face.RotateVector(FRotator(0,Want.Veer,0).Vector());const double Floor=R.Ankle*(1-.5*Want.Loose),Middle=C[R.Bone[SPelvis]].GetLocation()|Ahead;
   for(int32 s=0;s<2;s++){
    const int32 T=R.Bone[s?SThighR:SThighL],K=R.Bone[s?SCalfR:SCalfL],F=R.Bone[s?SFootR:SFootL];
-   const FVector Hip=C[T].GetLocation(),Knee=C[K].GetLocation(),Foot=C[F].GetLocation();const FVector Now=World.TransformPosition(Foot);
-   if(Contact[s]){
+   const FVector Hip=C[T].GetLocation(),Knee=C[K].GetLocation(),Foot=C[F].GetLocation(),Step=Foot+Ahead*(((Foot|Ahead)-Middle)*(Want.Stretch-1));const FVector Now=World.TransformPosition(Step);
+   if(Contact[s]&&Want.Loose<.5f){
     if(!Held[s]){Held[s]=true;Planted[s]=Now+Drift[s];}
-    FVector Off=Planted[s]-Now;Off.Z=0;if(Off.SizeSquared()>18*18){Off=Off.GetClampedToMaxSize(18);Planted[s]=Now+Off;}
+    FVector Off=Planted[s]-Now;Off.Z=0;if(Off.SizeSquared()>FMath::Square(Want.Grip)){Off=Off.GetClampedToMaxSize(Want.Grip);Planted[s]=Now+Off;}
     if(Want.Steady&&Clips()[Want.Clip].Distance<=0){ // standing: a foot left in a bad place steps back under the body, one at a time
      if(Stepping<0&&Off.SizeSquared()>5*5)Stepping=s;if(Stepping==s){Off*=FMath::Exp(-9*Want.Step);Planted[s]=Now+Off;if(Off.SizeSquared()<1)Stepping=-1;}
     }else Stepping=-1;
     Drift[s]=Off;
    }else{Held[s]=false;Drift[s]*=FMath::Exp(-13*Want.Step);}
-   FVector Aim=Foot+World.InverseTransformVector(Drift[s])+FVector(0,0,Want.Drop);const double Lift=Stepping==s?FMath::Min(5.,Drift[s].Size()*.4):0;
-   if(Aim.Z<R.Ankle)Aim.Z=R.Ankle;else if(Contact[s]&&Aim.Z>R.Ankle+5)Aim.Z=FMath::Lerp(Aim.Z,double(R.Ankle+5),.6);
+   FVector Aim=Step+World.InverseTransformVector(Drift[s])+FVector(0,0,Want.Drop*(1-Want.Loose));const double Lift=Stepping==s?FMath::Min(5.,Drift[s].Size()*.4):0;
+   if(Aim.Z<Floor)Aim.Z=Floor;else if(Contact[s]&&Aim.Z>R.Ankle+5)Aim.Z=FMath::Lerp(Aim.Z,double(R.Ankle+5),.6);
    Aim.Z+=Lift;
    if(FVector::DistSquared(Aim,Foot)<.04)continue;
-   const double A=FVector::Dist(Hip,Knee),B=FVector::Dist(Knee,Foot);FVector Way=Aim-Hip;const double Span=FMath::Clamp(Way.Size(),8.,A+B-.3);Way.Normalize();Aim=Hip+Way*Span;
+   const double A=FVector::Dist(Hip,Knee),B=FVector::Dist(Knee,Foot);FVector Way=Aim-Hip;double Span=FMath::Clamp(Way.Size(),8.,A+B-.3);
+   if(Want.Steady){const double Soft=(A+B)*.955,Rest=(A+B)*.988-Soft;if(const double Long=Way.Size();Long>Soft)Span=Soft+Rest*(1-FMath::Exp((Soft-Long)/Rest));} // a knee never snaps straight
+   Way.Normalize();Aim=Hip+Way*Span;
    FVector Bend=Knee-Hip;if(Want.Steady){const FVector Leg=(Foot-Hip).GetSafeNormal();Bend=Bend-Leg*(Bend|Leg)+R.Face.RotateVector(FVector::ForwardVector)*7;} // a straight leg has no say in where its knee goes
    Bend-=Way*(Bend|Way);if(!Bend.Normalize(1e-4))Bend=R.Face.RotateVector(FVector::ForwardVector);
    const double Along=(A*A-B*B+Span*Span)/(2*Span);const FVector Joint=Hip+Way*Along+Bend*FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));

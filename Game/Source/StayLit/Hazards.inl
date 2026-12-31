@@ -12,16 +12,23 @@
 // - Summon returns how many it could place: at most 38 alive, and 6+2*Wave (30 at most) called in each wave.
 // - Effect: FxFire, FxSlam, FxShock and FxScream take a radius in Size and may be repeated about four times a second.
 static constexpr float AcidStay=7;static constexpr int32 AcidMost=14;
+// The cloud a bloater leaves, and the pace of someone with a chest full of it: 1, down to .6. The player and the server
+// each work it out for themselves, and ApplyGait uses it for every gait, so it is gone exactly when the smoke is (Smoke.inl).
+static void SmokeAt(AField* S,const FVector& P);static void SmokeGone(const AField* S);
+static float Winded(const ARunner* R){return 1-.4f*FMath::SmoothStep(.12f,.75f,R->SmokeSeen);}
 static void FeatBlast(ARunner* Who,int32 Kills,int32 Heavies,double Far); // in Feats.inl
 static float HarmScale(const AField* S){static const float Skill[]={.7f,1,1.25f,1.55f};return Skill[FMath::Clamp(S->Difficulty,0,3)];}
+// A boss sound from Pipeline/Maps/boss_sounds.py, one of its Takes at random, or an older one until it has been brought in.
+namespace Night {FString BossSound(const TCHAR* Name,int32 Takes,const TCHAR* Else){const FString First=Takes?FString::Printf(TEXT("%s0"),Name):FString(Name);return !*MapHas(*First,TEXT(""))?FString(Else):Takes?FString::Printf(TEXT("%s%d"),Name,FMath::RandHelper(Takes)):First;}}
 void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_NetQuantize To,float Size){
+ if(Kind==FxBurst&&Phase<3)SmokeAt(this,At); // on every machine, so nobody has to be told about the cloud
  if(Hosting()||Phase>=3)return;auto F=AGunFX::Get(this);if(!F)return;F->Show(Kind,At,To,Size);
  const auto Play=[&](const TCHAR* Name,float Volume,float Pitch,float Range){if(auto W=MapSound(Name))UGameplayStatics::PlaySoundAtLocation(this,W,At,FRotator::ZeroRotator,Volume,Pitch,0,FAtmosphere::Spatial(this,Range));};
  const auto Flat=[&](const TCHAR* Name,float Volume,float Pitch){if(auto W=MapSound(Name))UGameplayStatics::PlaySound2D(this,W,Volume,Pitch);};
  const auto Shake=[&](double Range,float Most){if(!Lit::Calm())if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+Most*FMath::Clamp(float(1.3-FVector::Dist(P->GetActorLocation(),At)/Range),0.f,1.f));};
- // The Motorman blows his whistle before he calls. Nobody else has one.
- if(Kind==FxScream&&District==4&&IsValid(Chief)&&FVector::Dist2D(Chief->GetActorLocation(),At)<200)Play(TEXT("MotorWhistle"),2.f,1.f,9000);
- if(Kind==FxShock&&District==4){Play(TEXT("RailArc"),1.6f,1.f,4000);if(Size>1000)Play(TEXT("MotorRing"),1.7f,FMath::FRandRange(.96f,1.04f),4500);}
+ // The Motorman bellows down the tunnel before he calls, and the brakes of the whole line answer. Nobody else is heard that far.
+ if(Kind==FxScream&&District==4&&IsValid(Chief)&&FVector::Dist2D(Chief->GetActorLocation(),At)<200)Play(*Night::BossSound(TEXT("MotorCall"),0,TEXT("MotorRoar0")),2.f,1.f,9000);
+ if(Kind==FxShock&&District==4){Play(*Night::BossSound(TEXT("MotorArc"),2,TEXT("RailArc")),Size>1000?1.f:1.6f,1.f,4000);if(Size>1000)Play(*Night::BossSound(TEXT("MotorWave"),0,TEXT("MotorRing")),1.9f,FMath::FRandRange(.96f,1.04f),4500);}
  switch(Kind){
  case FxSplash:if(Size>0)Play(TEXT("StepWater1"),1.6f,.62f,2600);break;
  case FxBurst:Play(TEXT("StepWater3"),2.f,.45f,4000);Play(TEXT("Thunder0"),1.1f,1.5f,5000);Shake(1500,.7f);break;
@@ -33,7 +40,10 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  case FxMark:if(Size<0)for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&FVector::Dist2D(R->GetActorLocation(),At)<150&&FMath::Abs(R->GetActorLocation().Z-At.Z)<260)F->Blaze(R->GetActorLocation());break;
  case FxBlink:Shake(1100,.4f);break;
  case FxDark:if(Air.IsValid()){Air->Flash=1;Air->Dark=Size;}Flat(TEXT("Blackout"),1.5f,1.f);break; // To the last lamp, for Size seconds
- case FxChiefIn:if(Air.IsValid())Air->Flash=1;Flat(TEXT("Thunder1"),3.f,.7f);Flat(TEXT("Klaxon"),.55f,.6f);Shake(1e6,.35f);break;
+ case FxChiefIn:if(Air.IsValid())Air->Flash=1;Flat(TEXT("Thunder1"),3.f,.7f);{ // each arrives with a sound of their own, by the boss who stands there
+  int32 Who=District;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Kind==Titan&&FVector::Dist2D(Z->GetActorLocation(),At)<200){Who=Z->Variation;break;}
+  const FString In=Night::BossSound(*FString::Printf(TEXT("BossIn%d"),Who),0,TEXT(""));if(!In.IsEmpty())Flat(*In,1.25f,1.f);else F->Cue(TEXT("Wreck"),1.3f,.45f);}
+  Shake(1e6,.35f);break;
  case FxChiefDown:Flat(TEXT("Thunder1"),2.4f,1.f);Play(TEXT("TreeFall"),2.f,.7f,9000);Shake(4000,.9f);break;
  }
 }
@@ -80,7 +90,7 @@ void AField::StepHazards(float D){
   if(Worst)R->Hurt(Worst,From);
  }
 }
-void AField::ClearHazards(){Lobs.Reset();Acids.Reset();Fuses.Reset();AcidClock=0;}
+void AField::ClearHazards(){Lobs.Reset();Acids.Reset();Fuses.Reset();AcidClock=0;SmokeGone(this);}
 int32 AField::Summon(const FVector& Near,int32 Count){
  if(!HasAuthority()||Phase>=3)return 0;
  int32 Alive=0,Made=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)Alive+=Z->Health>0;

@@ -3,6 +3,7 @@
 #include "Train.h"
 #include "Mocap.h"
 #include "GunFX.h"
+#include "Fire.h"
 #include "TownNav.h"
 #include "UI/LitTheme.h"
 #include "Components/CapsuleComponent.h"
@@ -188,7 +189,7 @@ void AHollow::Think(float D,AField* S){
  const FVector Pos=GetActorLocation();double Near=1e9;ARunner* Best=nullptr;bool InView=false;float Gain=0;
  for(TActorIterator<ARunner> It(GetWorld());It;++It){
   if(It->Life<=0||!It->GetController())continue;const FVector To=It->GetActorLocation()-Pos;const double Dist=To.Size();
-  float Range=It->bIsCrouched?900:It->GetVelocity().SizeSquared2D()>260000?2300:1700;if(It->LampOn)Range+=800;
+  float Range=It->bIsCrouched&&!It->Sliding()?900:It->GetVelocity().SizeSquared2D()>260000?2300:1700;if(It->LampOn)Range+=800;
   if(Mood==Lying)Range=520;else if(Mood==Feeding)Range*=.5f;else if(Mood>=Alert)Range=4200;
   bool Spotted=false;
   if(Dist<Range&&(Mood>=Alert||Mood==Lying||Dist<240||(GetActorForwardVector()|To.GetSafeNormal())>.1)&&Sees(*It)){
@@ -423,7 +424,7 @@ void AHollow::Act(float D,AField* S){
    if(Hunted){
     if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&Hunted->Immunity<=0&&Hunted->Life>0){
      static const int32 Bites[KindCount]={14,13,16,14,36,13,11,12,14,42};const float Skill[]={.7f,1,1.25f,1.55f};
-     Hunted->Hurt(FMath::RoundToInt((Kind==Titan&&Variation==6?26:Bites[Kind])*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);if(Elite)FBossKit::EliteStruck(this,Hunted,S);
+     Hunted->Hurt(FMath::RoundToInt((Kind==Titan&&Variation==6?26:Bites[Kind])*(Motorman()?MotorHarm:Skill)[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);if(Elite)FBossKit::EliteStruck(this,Hunted,S);
     }
    }
   }

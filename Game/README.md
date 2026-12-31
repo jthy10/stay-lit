@@ -117,7 +117,7 @@ Source/StayLit is split further: Infected.cpp (behaviour, damage and ragdolls), 
 | Asset | Source | License | Pipeline |
 | --- | --- | --- | --- |
 | Ten infected bodies | Microsoft Rocketbox | MIT | Pipeline/Infected/textures.py, Pipeline/Guns/import.py |
-| 34 motion clips | 100STYLE, CMU sequences | CC BY 4.0, CMU | Pipeline/Infected/mocap.py to Content/Ward/Mocap.bin |
+| 43 motion clips | 100STYLE, CMU sequences, ACCAD | CC BY 4.0, CMU, CC BY 3.0 | Pipeline/Infected/mocap.py to Content/Ward/Mocap.bin |
 | 92 weapon, impact and voice sounds | Sonniss GameAudioGDC | Sonniss GDC license | Pipeline/Guns/audio.cjs, audio-sources.txt |
 | Smoke, blood and bullet holes | Original | | Pipeline/Guns/fx-textures.py |
 | First-person arms, rifle, shotgun, ray gun, pistol magazine | Sketchfab, authors in CREDITS.txt | CC BY 4.0 | Pipeline/Guns/viewmodels.py, arsenal.py, icons.py |
@@ -243,7 +243,13 @@ Test: -Arena=5 -LitTest -Vista -GunTest checks all three awards and that the pla
 
 The body other players see is one of four survivors in /Game/Night/Survivors, chosen on the SURVIVOR page. Source/StayLit/Survivor.inl moves it: the legs follow the way the player moves, the chest and gun follow the way they look, and both hands are placed on the gun. Pipeline/Soldiers holds the scripts. soldiers.py runs in Blender and makes the game model and its textures from a dressed Grab3D model, clips.py adds the walk, run and still poses to Content/Ward/Mocap.bin, and import.py brings everything into Unreal.
 
-To see every pose on any map, run the packaged game with `-Arena=4 -LitTest -Vista -SurvivorStudy -Side=40`. It saves a picture of each one and closes. `-Look=0` to `-Look=3` picks a survivor for a test run.
+The walk, run, sprint, backward run and crouched steps are one stride each, cut from motion capture and fitted to the speeds of the game by Pipeline/Soldiers/stride.py, so a step covers exactly the ground it should. In between, longer steps and quicker steps share the difference. The hips turn 60% of the way to a sidestep and the legs do the rest (FInfectedPose::Veer). The body hangs under ACharacter's mesh, which is what the engine smooths over the network.
+
+## Sliding
+
+Sprint and press crouch. URunnerMove in Climb.cpp is the whole of the movement: a small push, a quarter of a second of glide, then friction. Height at the soles becomes speed and speed becomes height, so stairs count as a slope. It is predicted and replayed like any other move (one flag and the pace in the saved move), and jump carries the speed on. Slide.inl is the view, sound and dust, Survivor.inl the pose. With -LitTest each slide logs its length, drop and speeds.
+
+To see every pose on any map, run the packaged game with `-Arena=4 -LitTest -Vista -SurvivorStudy -Side=40`. It saves a picture of each one and closes. `-Film=7 -benchmark -fps=60` takes one of them (here the sprint) in 14 pictures a twentieth of a second apart. `-Look=0` to `-Look=3` picks a survivor for a test run.
 
 ## Feel v0.27.0
 
@@ -312,6 +318,8 @@ Tests: -LineTest clears the waves and calls the train, -LineAuto rides it, and -
 Starting up: Launcher/launcher.cpp is the StayLit.exe in the package. It shows the loading picture at once, starts the game, and brings the running game forward if it is clicked again. Launcher/build.ps1 builds it and build-release.ps1 puts it in place of Unreal's own starter.
 
 ## Current and dread v0.29.0
+
+Fire: Source/StayLit/Fire.inl draws all flames on the ground and on bodies from Content/Ward/Fire.bin, which is staged as it is and needs no import. Pipeline/Fire/burn.py runs in Blender and simulates the gas, one clip at a time (kinds and seeds are named at the top), and flames.py turns the clips into the file. Pipeline/Fire/heat.py makes M_Heat, the shimmer on High and Ultra; without it there is none. -OldFire burns the sprites from before. In a test, "blaze trail 6 430 5" lays a trail across the view and "blaze time name" writes down frame times.
 
 Foreman: his three moves are in Bosses.inl. The furnace burns whoever FireSees() finds, and StokeShare (Infected.h) of his health breaks it. Following fire is held in AHollow::Burnt (who, until when) and Embers (where, when), and shown with FxMark at a negative size, then FxFire. The fire line is told by AHollow::Grip, so the damage on the server and the picture in ForemanLook() come from the same numbers. -BossTest with -Arena=5 runs each move and each way out of it.
 

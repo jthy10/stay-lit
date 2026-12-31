@@ -19,7 +19,8 @@ public:
  virtual void Tick(float D) override;
  void Fire(int32 Tool,const FVector& Muzzle,const FVector& Way,bool Mine,bool Indoor,int32 Side=0); // Side: which starting pistol
  void Eject(int32 Tool,const FVector& Port,const FVector& Right,const FVector& Carried);
- void Wisp(const FVector& Muzzle,float Strength); void Blaze(const FVector& Body);void Jolt(const FVector& From,const FVector& To); // someone on fire; an arc between two bodies
+ void Wisp(const FVector& Muzzle,float Strength); void Scuff(const FVector& At,const FVector& Along,float Strength); // dust and grit from under someone who slides
+ void Blaze(const FVector& Body);void Jolt(const FVector& From,const FVector& To); // someone on fire; an arc between two bodies
  void Steam(const FVector& Vent,const FVector& Way,float Strength);
  void Trace(const FVector& From,const FVector& To,int32 Tool);
  void Strike(const FVector& Point,const FVector& Normal,const FVector& Way,ESurface Surface,bool Quiet=false);
@@ -32,7 +33,7 @@ public:
  void Warm();
  void Show(uint8 Kind,const FVector& A,const FVector& B,float Size);void Aim(const FVector& From,int32 Tool);void Stick(USceneComponent* Host,const FVector& Point,const FVector& Normal,ESurface Surface,float Thick,float Cap);void Glimmer(const FVector& P,const FLinearColor& C,float Watts,float Radius);void Hush();void Wipe();FVector Overhead(const FVector& P) const;bool Wet=false; // rain on the ground: low hits throw water
 private:
- struct FMote {FVector P,V;float Age=0,Life=1,Size=1,Grow=0,Turn=0,Spin=0,Drag=0,Fall=0,Seed=0;FColor C;bool Streak=false;}; friend struct FBossKit;
+ struct FMote {FVector P,V;float Age=0,Life=1,Size=1,Grow=0,Turn=0,Spin=0,Drag=0,Fall=0,Seed=0;FColor C;bool Streak=false;}; friend struct FBossKit;friend struct FFires;
  struct FCase {FVector P,V;FRotator R;FVector Spin;float Age=99;int32 Bounces=0;bool Shell=false,Rest=true;};
  struct FMark {float Age=0,Grow=0,Size=0;};
  enum {Smoke,Flame,Spark,Drop,Kinds};

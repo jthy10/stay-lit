@@ -22,7 +22,7 @@ FString ModeNote(int32 District,bool Endless);
 FString PlayedMode(const AField* S);    // the mode of the match that is running
 FString DifficultyName(int32 D);
 FString DifficultyNote(int32 D);
-struct FDeal {FString Name,Note,Tag;int32 Price=0;bool Open=false,Owned=false;};
+struct FDeal {FString Name,Note,Tag;int32 Price=0;bool Open=false,Owned=false,Late=false;}; // Late: Tag is a clock, not something owned
 constexpr int32 Deals=29; // 0-6 guns and health, 7-11 perks, 12-15 gun upgrades; on the line and in the far shops also 16-19 guns rebuilt, 20-23 pistols, 24-27 special rounds, 28 lost luggage
 FDeal Deal(const ARunner* P,int32 Which);
 TArray<int32> Shelf(const ARunner* P,int32 Page); // what the crate shows on that page, in the order of the number keys

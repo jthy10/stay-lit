@@ -7,7 +7,15 @@
 //              Caught, you are held: a head shot or LoseShare of her health from anyone frees you, and so does fighting it with the jump key.
 //   Raging     she stops and sheds a few crawlers, which are slow and stay slow. The seconds that costs her are yours.
 // After a landing, a missed reach or a lost grip her chest is open and glowing: she stands, takes much more, and starts again from a jog.
-// Returning (BossLap): she leaps twice in a row, and crawlers fall off her where she lands. She is dark and red.
+// Returning (BossLap): she leaps twice in a row, and crawlers fall off her where she lands. She is dark and red. The third time it is three leaps,
+// and a reach that missed is followed by another. From the second time on
+// a slide goes under her arms, and leaves her wide open.
+struct FHuntKit {float Fast=1,Rise=1,Rest=1,Open=1,Wait=1;int32 Leaps=1,Falls=0;bool Twice=false,Slips=false;}; // Slips: a slide goes under her arms. The others are shares of HuntFast and HuntLate, HuntRise, her pauses, how long she stays open, and LeapWait
+static FHuntKit HuntKit(int32 Lap){
+ FHuntKit K;if(Lap>0){K.Leaps=K.Falls=2;K.Slips=true;}
+ if(Lap==2){K.Fast=1.03f;K.Rise=.92f;K.Rest=.85f;K.Open=.92f;K.Wait=.9f;K.Leaps=3;K.Twice=true;}if(Lap>=3){K.Fast=1.06f;K.Rise=.84f;K.Rest=.7f;K.Open=.85f;K.Wait=.78f;K.Leaps=3;K.Falls=3;K.Twice=true;}
+ return K;
+}
 static constexpr float HuntSlow=390,HuntFast=745,HuntLate=800,HuntRise=9.5f,HuntLoses=3.4f,LeapWait=.9f,LeapFly=1.15f,LeapHarm=200,LeapTop=430,LeapRoom=480,GrabWait=.75f,GrabRun=1.35f,GrabNear=125,HoldMost=4,ShedWait=1;
 static constexpr int32 HoldBite=8,HoldBites=6,MashNeed=8,MashAlone=6;
 static bool Holding(const AHollow* Z,const ARunner* R){return Z&&Z->Health>0&&Z->Kind==Titan&&Z->Variation==6&&Z->Stance==HuntHolds&&R&&R->Life>0&&R->GetPlayerState()&&FMath::RoundToInt(Z->Sight.X)==R->GetPlayerState()->GetPlayerId();}
@@ -46,9 +54,9 @@ static bool PatientFits(AHollow* Z,FMind& M,AField* S,ARunner* R,uint8 Move){
  return false;
 }
 static bool PatientStep(AHollow* Z,float D,AField* S){
- FMind& M=Of(Z);const float Now=Z->GetWorld()->GetTimeSeconds(),Skill=TitanHarm[FMath::Clamp(S->Difficulty,0,3)];const bool Late=Z->Health*2<Z->Full;const int32 Lap=BossLap(S);
+ FMind& M=Of(Z);const float Now=Z->GetWorld()->GetTimeSeconds(),Skill=TitanHarm[FMath::Clamp(S->Difficulty,0,3)];const bool Late=Z->Health*2<Z->Full;const FHuntKit Kit=HuntKit(BossLap(S));const float Rise=HuntRise*Kit.Rise,Wind=LeapWait*Kit.Wait;
  if(Late&&!Z->Wrath){Z->Wrath=true;Z->TrickCool=FMath::Min(Z->TrickCool,.6f);S->Effect(FxScream,Z->GetActorLocation()+FVector(0,0,90),Z->GetActorLocation(),900);UE_LOG(LogTemp,Display,TEXT("BOSS second phase with %d of %d"),Z->Health,Z->Full);}
- const auto End=[&](float Rest,float Open=0){Z->Trick=NoTrick;Z->TrickFor=0;Z->TrickStep=0;Z->TrickCool=Rest*(Late?.65f:1.f);Z->Stuck=0;Z->Steer=0;M.Air=false;M.Held=nullptr;M.Open=Open;if(Open>0){M.Chase=0;UE_LOG(LogTemp,Display,TEXT("BOSS patient open for %.1f s"),Open);}Stand(Z,Open>0?HuntOpen:HuntRuns);Z->ForceNetUpdate();};
+ const auto End=[&](float Rest,float Open=0){Z->Trick=NoTrick;Z->TrickFor=0;Z->TrickStep=0;Z->TrickCool=Rest*Kit.Rest*(Late?.65f:1.f);Open*=Kit.Open;Z->Stuck=0;Z->Steer=0;M.Air=false;M.Held=nullptr;M.Open=Open;if(Open>0){M.Chase=0;UE_LOG(LogTemp,Display,TEXT("BOSS patient open for %.1f s"),Open);}Stand(Z,Open>0?HuntOpen:HuntRuns);Z->ForceNetUpdate();};
  // ---- who she wants. She keeps to one of them for a while, then to whoever has had it easiest.
  auto Q=M.Quarry.Get();M.Swap-=D;
  if(!Z->Trick&&(!Up(Q)||M.Swap<=0)){
@@ -57,9 +65,9 @@ static bool PatientStep(AHollow* Z,float D,AField* S){
  if(Q){M.Known.FindOrAdd(Q).Shot=Now;Z->Prey=Q;Z->Mark=Q->GetActorLocation();if(Z->Mood==Searching||Z->Mood==Alert)Z->Become(Hunting);}
  if(Z->Mood==Staggered||Z->Mood==Rising){if(Z->Trick)End(1.5f);M.Chase=0;M.Open=0;Stand(Z,HuntRuns);return false;}
  // ---- faster the longer she has seen you
- const bool See=Q&&Z->Sees(Q);M.Blind=See?0:M.Blind+D;if(See)M.Chase=FMath::Min(HuntRise,M.Chase+D);else if(M.Blind>.35f)M.Chase=FMath::Max(0.f,M.Chase-HuntLoses*D);
- if(Z->Mood==Striking&&Z->Struck)M.Chase=FMath::Min(M.Chase,HuntRise*.35f); // a blow costs her the run-up
- const float Run=FMath::Lerp(HuntSlow,Late?HuntLate:HuntFast,FMath::Pow(M.Chase/HuntRise,.8f));Z->Pace*=Run/FMath::Max(20.f,Z->Swift(false));
+ const bool See=Q&&Z->Sees(Q);M.Blind=See?0:M.Blind+D;if(See)M.Chase=FMath::Min(Rise,M.Chase+D);else if(M.Blind>.35f)M.Chase=FMath::Max(0.f,M.Chase-HuntLoses*Kit.Rise*D);
+ if(Z->Mood==Striking&&Z->Struck)M.Chase=FMath::Min(M.Chase,Rise*.35f); // a blow costs her the run-up
+ const float Run=FMath::Lerp(HuntSlow,(Late?HuntLate:HuntFast)*Kit.Fast,FMath::Pow(FMath::Min(1.f,M.Chase/Rise),.8f));Z->Pace*=Run/FMath::Max(20.f,Z->Swift(false));
  if(M.Open>0){M.Open-=D;Z->Cool-=D;Z->Age+=D;Z->Idle=Z->Laps=0;Z->Shock=FMath::Max(0.f,Z->Shock-70*D);Stand(Z,HuntOpen);if(M.Open<=0){Stand(Z,HuntRuns);Z->Become(Hunting);}Z->Walk(FVector::ZeroVector,0,D,S);return true;}
  if(Z->Climbing)return false;
  if(!Z->Trick){
@@ -74,20 +82,22 @@ static bool PatientStep(AHollow* Z,float D,AField* S){
  switch(Z->Trick){
  case Charging:{
   Stand(Z,HuntLeaps);
-  if(T<LeapWait){if(Q)Turn(Z,Q->GetActorLocation()-Pos,D,8);break;}
+  if(T<Wind){if(Q)Turn(Z,Q->GetActorLocation()-Pos,D,8);break;}
   if(!M.Air){FVector P;if(!Q||!LeapSpot(Z,S,Q,P)){End(1);break;}M.Air=true;M.From=Pos;M.To=P+FVector(0,0,93);Z->TrickAt=P;Z->Sight=P;Z->ForceNetUpdate();UE_LOG(LogTemp,Display,TEXT("BOSS patient in the air for %.0f"),FVector::Dist2D(Pos,P));}
-  const float K=(T-LeapWait)/LeapFly;
+  const float K=(T-Wind)/LeapFly;
   if(K<1){Z->SetActorLocation(FMath::Lerp(M.From,M.To,double(K))+FVector(0,0,4*K*(1-K)*LeapTop),false,nullptr,ETeleportType::TeleportPhysics);Turn(Z,M.To-M.From,D,12);return true;}
   // Someone may be standing right there by now; she comes down on them all the same, and throws them off the place.
   Z->SetActorLocation(M.To,false,nullptr,ETeleportType::TeleportPhysics);Z->Settle();M.Air=false;const FVector At=Z->Feet();S->Effect(FxSlam,At+FVector(0,0,12),At,260);TArray<ARunner*> All;for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(Up(*R)&&R->Immunity<=0)All.Add(*R);
   for(auto R:All)if(FVector::Dist2D(R->GetActorLocation(),At)<LeapHarm&&FMath::Abs(Sole(R).Z-At.Z)<150&&Z->Clear(R->GetActorLocation())){R->Hurt(FMath::RoundToInt(30*Skill),At);if(R->Life>0)R->LaunchCharacter((R->GetActorLocation()-At).GetSafeNormal2D()*520+FVector(0,0,200),true,true);UE_LOG(LogTemp,Display,TEXT("BOSS patient landed on one"));}
-  if(Lap){Spill(Z,S,2);if(!Z->TrickStep){Z->TrickStep=1;Z->TrickFor=LeapWait*.35f;Z->Sight=FVector::ZeroVector;Z->ForceNetUpdate();break;}}
+  if(Kit.Falls)Spill(Z,S,Kit.Falls);if(Z->TrickStep<Kit.Leaps-1){Z->TrickStep++;Z->TrickFor=Wind*.35f;Z->Sight=FVector::ZeroVector;Z->ForceNetUpdate();break;}
   End(5,1.7f);break;}
  case Slamming:{
   if(Z->Stance!=HuntHolds){
    Stand(Z,HuntReaches);if(!Up(Q)){End(2);break;}
    if(Z->Health<=Z->Crash){UE_LOG(LogTemp,Display,TEXT("BOSS patient hurt out of her reach"));End(5,1.6f);break;}
-   if(T>GrabWait+GrabRun){UE_LOG(LogTemp,Display,TEXT("BOSS patient missed"));End(4.5f,1.3f);break;}
+   if(Kit.Slips&&Q->Sliding()&&T>GrabWait*.6f&&FVector::Dist2D(Q->GetActorLocation(),Pos)<GrabNear*1.7){UE_LOG(LogTemp,Display,TEXT("BOSS patient missed, they slid under her arms"));End(4.5f,1.8f);break;}
+   if(T>GrabWait+GrabRun&&Kit.Twice&&!Z->TrickStep){Z->TrickStep=1;Z->TrickFor=GrabWait*.3f;UE_LOG(LogTemp,Display,TEXT("BOSS patient missed and reaches again"));}
+   else if(T>GrabWait+GrabRun){UE_LOG(LogTemp,Display,TEXT("BOSS patient missed"));End(4.5f,1.3f);break;}
    const FVector To=Q->GetActorLocation()-Pos;if(Travel(Z,S,Sole(Q),D,Way)){if(Z->Climbing){End(2);break;}Turn(Z,Way,D,T<GrabWait?7:3.2f);Speed=T<GrabWait?Run*.75f:FMath::Max(Run,690.f);Way=(Z->GetActorForwardVector()*.7+Way*.3).GetSafeNormal2D();}
    if(To.Size2D()<GrabNear*.8)Speed=0;
    if(T<GrabWait||To.Size2D()>GrabNear||FMath::Abs(To.Z)>130||(To.GetSafeNormal2D()|Z->GetActorForwardVector())<.2||Q->Immunity>0||!Z->Clear(Q->GetActorLocation())||!Q->GetPlayerState())break;

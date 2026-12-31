@@ -17,6 +17,9 @@ static void NightRules(ARunner* P,AField* S,int32& Count,int32& Bad){
   Ok(*FString::Printf(TEXT("offer %d is handed over"),i),i<20?P->Tier(Slot[i-16])==1:i<24?P->Sidearm==i-20:LoadKind(LoadBits(P->Loads,5))==i-23&&LoadTier(LoadBits(P->Loads,5))==1);}
  Check(TEXT("a second strength costs more"),Offer(P,27).Price,30000);P->Cash=30000;P->Use(BuyCode(27),FRotator::ZeroRotator);Check(TEXT("and is stronger"),LoadTier(LoadBits(P->Loads,5)),2);S->District=4;Check(TEXT("another kind costs the first price"),Offer(P,25).Price,15000);P->Cash=15000;P->Use(BuyCode(25),FRotator::ZeroRotator);Ok(TEXT("and keeps the strength"),LoadKind(LoadBits(P->Loads,5))==LoadShock&&LoadTier(LoadBits(P->Loads,5))==2);
  P->Cash=950;P->Use(BuyCode(28),FRotator::ZeroRotator);Check(TEXT("luggage is paid for"),P->Cash,0);Ok(TEXT("one suitcase at a time"),!Offer(P,28).Open);Long(S).Bags.Reset();Check(TEXT("the next one is dearer"),Offer(P,28).Price,1500);int32 Odds=0;for(int32 O:LuckOdds)Odds+=O;Check(TEXT("the odds add up"),Odds,100);
+ {const FVector Was=S->Depot;const int32 Wave_=S->Wave,Phase_=S->Phase;const float Clock_=S->Clock;S->Depot=P->GetActorLocation();if(FVector::Dist(P->GetActorLocation(),Bench)<460)P->SetActorLocation(Bench+FVector(900,0,150),false,nullptr,ETeleportType::TeleportPhysics),S->Depot=P->GetActorLocation();S->Wave=1;S->Phase=0;P->Loads=0;P->Cash=950;
+  S->Clock=20;Ok(TEXT("the depot sells luggage while there is time to open it"),P->AtCrate()==2&&Offer(P,28).Open);S->Clock=2;Ok(TEXT("and not in the last seconds"),!Offer(P,28).Open);P->Use(BuyCode(28),FRotator::ZeroRotator);Check(TEXT("nothing is charged then"),P->Cash,950);
+  S->Depot=Was;S->Wave=Wave_;S->Phase=Phase_;S->Clock=Clock_;P->SetActorLocation(Bench+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);}
  // ---- perk ranks
  S->District=6;P->Perks=BodyArmor;Check(TEXT("armor rank two"),Offer(P,6).Price,7500);P->Cash=7500;P->Use(BuyCode(6),FRotator::ZeroRotator);Check(TEXT("armor has two ranks"),PerkRank(P,1),2);S->Wave=1;Check(TEXT("it stops 43%"),NightHarm(P,100),57);S->Wave=13;Check(TEXT("a lap later more gets through"),NightHarm(P,100),66);P->PerkRanks=4<<4;Ok(TEXT("rank five is the last"),!Offer(P,6).Open);
  // ---- damage without end, once the line is won
@@ -184,7 +187,7 @@ static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Val
  if(!P->HasAuthority()||P->GetNetMode()!=NM_Standalone||S->District<0)return false;
  TArray<FString> V;Value.ParseIntoArrayWS(V);const auto N=[&](int32 i){return V.IsValidIndex(i)?FCString::Atoi(*V[i]):0;};const FVector Eyes=P->Eye->GetComponentLocation();
  const auto Ahead=[&](double Far){FVector Q=P->GetActorLocation()+FRotator(0,P->GetControlRotation().Yaw,0).Vector()*Far;FHitResult H;if(P->GetWorld()->LineTraceSingleByObjectType(H,Q+FVector(0,0,120),Q-FVector(0,0,500),FCollisionObjectQueryParams(ECC_WorldStatic)))Q=H.ImpactPoint;return Q;};
- P->Immunity=600;S->Clock=600;
+ static bool Ours=false;P->Immunity=600;if(Verb==TEXT("clock"))Ours=true;if(!Ours)S->Clock=600; // once a step has set the clock, it runs
  if(Verb==TEXT("open")){double Best=0,Yaw=0;for(int32 i=0;i<36;i++){FHitResult H;const FVector To=Eyes-FVector(0,0,40)+FRotator(0,i*10.,0).Vector()*2200;const double G=P->GetWorld()->SweepSingleByObjectType(H,Eyes-FVector(0,0,40),To,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(35))?H.Distance:2200;if(G>Best){Best=G;Yaw=i*10.;}}P->GetController()->SetControlRotation(FRotator(-4,Yaw,0));UE_LOG(LogTemp,Display,TEXT("STAGE open %.0f at %.0f"),Best,Yaw);return true;}
  if(Verb==TEXT("pose")){auto Z=S->Spawn(Ahead(N(1)),N(0),Hunting,true);if(Z){FStage::Set(Z,P,N(2));Z->SetActorRotation((P->GetActorLocation()-Z->GetActorLocation()).GetSafeNormal2D().Rotation());if(N(0)==Titan){Z->Full=Z->Health=8800;S->Chief=Z;S->Wave=5;S->Phase=1;}}return true;}
  if(Verb==TEXT("give")){P->Perks=N(0);P->Mods=N(1);P->Cash=N(2);P->ApplyGait(P->GaitMode);return true;}
@@ -199,6 +202,9 @@ static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Val
  if(Verb==TEXT("fury")){S->Fury=N(0);return true;}
  if(Verb==TEXT("fire")){P->AutoFire=N(0)!=0;return true;}
  if(Verb==TEXT("crate")){P->SetActorLocation(P->GetActorLocation()+(Bench-P->GetActorLocation()).GetClampedToMaxSize2D(140)*FVector(1,1,0),false,nullptr,ETeleportType::TeleportPhysics);return true;}
+ // "depot" goes there, "clock n" sets the seconds left before the next wave.
+ if(Verb==TEXT("depot")){P->SetActorLocation(P->GetActorLocation()+(S->Depot-P->GetActorLocation()).GetClampedToMaxSize2D(FMath::Max(0.,FVector::Dist2D(S->Depot,P->GetActorLocation())-130))*FVector(1,1,0)+FVector(0,0,S->Depot.Z+92-P->GetActorLocation().Z),false,nullptr,ETeleportType::TeleportPhysics);return true;}
+ if(Verb==TEXT("clock")){S->Clock=N(0);return true;}
  // "night twist|job|boon|finale|lap|loads|ranks n" sets one thing of the long night and shows it.
  if(Verb==TEXT("night")){const FString K=V.Num()?V[0]:FString();const int32 A=N(1);
   if(K==TEXT("twist"))S->Twist=A;else if(K==TEXT("job")){S->Job=uint8(A);S->JobNeed=N(2);S->JobDone=N(3);S->JobLeft=N(4);S->Phase=1;}else if(K==TEXT("boon"))OfferBoons(S,P);else if(K==TEXT("last")){S->Towns=FinaleTowns;S->Wave=20;S->Seed=0;S->Phase=0;S->Clock=2;}else if(K==TEXT("wave")){S->Wave=A;S->Phase=N(2);Long(S).Wave=A;S->Seed=N(3);}

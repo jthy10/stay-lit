@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.31.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.32.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -169,7 +169,7 @@ It counts for everyone: full ammunition, double damage or double cash for 25 sec
 a nuke that kills nearly everything and pays $400. It disappears if you leave it.
 
 CONTROLS
-WASD move, mouse look, Shift sprint, Ctrl crouch, Space jump, F flashlight.
+WASD move, mouse look, Shift sprint, Ctrl crouch (while sprinting: slide), Space jump, F flashlight.
 1 pickaxe, 2 pistol, 3 shotgun, 4 assault rifle, 5 ray gun; mouse wheel cycles.
 Hold fire with the ray gun, but watch the bar under its name: at the end it overheats,
 burns your hand and will not fire for about two and a half seconds.

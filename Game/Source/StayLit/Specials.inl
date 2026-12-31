@@ -62,6 +62,11 @@ void AHollow::SpecialLook(float D){
  if(Kind==Bloater){const float K=Trick==Swelling?.5f+.5f*FMath::Sin(TrickSeen*TrickSeen*30):0;F->Glimmer(Chest()+GetActorForwardVector()*38,FLinearColor(.75f,.9f,.10f),60+1100*K*(Trick==Swelling),190+200*K);}
  else if(Trick==Calling)F->Glimmer(Mouth,FLinearColor(.75f,.86f,1),260+160*FMath::Sin(TrickSeen*44),420);
 }
+// One puff of the smoke a bloater leaves, for Smoke.inl. Only FBossKit may use the pooled smoke, and it is written further
+// down than this: the template is filled in once it is known.
+struct FBossKit;
+template<class K> static void PuffBy(AGunFX* F,const FVector& P,const FVector& V,float Size,float Grow,float Life,const FColor& C){K::Puff(F,P,V,Size,Grow,Life,C);}
+namespace Night { void SmokePuff(AGunFX* F,const FVector& P,const FVector& V,float Size,float Grow,float Life,const FColor& C){PuffBy<FBossKit>(F,P,V,Size,Grow,Life,C);} }
 void AHollow::SpecialDeath(AField* S){
  Trick=NoTrick;if(Kind==Titan){TitanDeath(S);return;}
  // Lit now, burst a moment later from StepHazards, so a row of bloaters goes off one after another and never inside another blast.

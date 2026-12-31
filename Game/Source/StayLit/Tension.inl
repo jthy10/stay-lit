@@ -8,11 +8,13 @@
 //   moments  one right behind you; the ring closing; a breath let out when it is over; and near silence while the last few are still out there
 // The weather and the ordinary score step back as it rises. Music sets the beds' volume, Effects everything that is really there.
 // Reduced motion (Lit::Calm) keeps the sound and drops what it does to the picture.
+uint8 BossState(const AHollow* Z,const ARunner* Who); // in BossKit.inl; this file sits inside namespace Night already
 struct FDread {
  struct FBed {TWeakObjectPtr<UAudioComponent> C;float V=0;};
  TMap<FName,FBed> Beds;
  float Fear=0,Beat=0,Pain=0,Flee=0,Poll=0,Heart=0,Peak=0,Quiet=0,Deaf=0,Forced=-1,Say=0;
  float Press=0,Round=0,Far=0,Low=0;int32 Life=100,Sides=0,Near=0;bool Boss=false,Last=false,Ringed=false;
+ float Stir=0,Rest=0; // how close the boss is to doing something, and how long he has done nothing
  FVector Crowd=FVector::ZeroVector;float Behind=0,Ring=0,Blow=0,Sigh=0; // seconds until each may be heard again
  void Hush(){for(auto& B:Beds)if(B.Value.C.IsValid())B.Value.C->Stop();Beds.Reset();Fear=Beat=Pain=Flee=Peak=Quiet=Deaf=Press=Round=Far=Low=0;Life=100;Ringed=false;}
  // A loop that fades towards a volume, starts when it is first wanted and stops when it is not.
@@ -62,12 +64,20 @@ struct FDread {
   if(Fear>.62f)Peak=FMath::Min(6.f,Peak+D);if(Fear<.24f){if(Peak>3&&Sigh<=0&&P->Life>0){Sigh=30;Flat(TEXT("Relief"),.7f);}Peak=0;}
   const auto Rise=[&](float From,float To){return FMath::SmoothStep(From,To,Fear);};const float M=P->MusicLevel/55.f;
   const float Winded=FMath::Max(FMath::SmoothStep(.4f,1.f,Flee),.8f*FMath::SmoothStep(.55f,1.f,Pain));
-  Quiet=FMath::FInterpConstantTo(Quiet,Last&&Fear<.3f?1.f:0.f,D,.4f);const bool Own=Boss&&S->District==4;
+  Quiet=FMath::FInterpConstantTo(Quiet,Last&&Fear<.3f?1.f:0.f,D,.4f);static const bool Beds_=*MapHas(TEXT("Boss4Low"),TEXT(""))!=0;const bool Own=Boss&&(Beds_||S->District==4);
   Bed(S,TEXT("DreadLow"),M*.62f*Rise(.10f,.55f),D,true,.96f+.08f*Fear,nullptr,.5f);
   Bed(S,TEXT("DreadStrings"),M*.32f*Rise(.38f,.85f),D,true,.97f+.08f*Fear,nullptr,.4f);
   Bed(S,TEXT("DreadDrums"),M*.60f*(Own?0.f:FMath::Max3(Rise(.46f,.8f),Boss?.6f:0.f,.8f*Winded)),D,true,.9f+.24f*Fear,nullptr,.6f);
-  Bed(S,TEXT("DreadRise"),M*.17f*FMath::Max(Round,Low*.7f)*Rise(.35f,.7f),D,true,1,nullptr,.25f);
-  Bed(S,TEXT("BossBed"),M*(Own?.62f:0.f),D,true,S->Chief&&S->Chief->Health*2<S->Chief->Full?1.09f:1.f,nullptr,.5f);
+  Bed(S,TEXT("DreadRise"),M*(Boss?0.f:.17f)*FMath::Max(Round,Low*.7f)*Rise(.35f,.7f),D,true,1,nullptr,.25f);
+  // Every boss has two beds. The low one is the place and what is wrong with it. The hot one comes up while he makes up his mind, is loudest
+  // through his warnings, and in the second half never quite goes away, and is slower and heavier. When he is open to be hurt both drop: shoot.
+  if(!Beds_)Bed(S,TEXT("BossBed"),M*(Own?.45f:0.f),D,true,1,nullptr,.5f);
+  else{
+   const AHollow* Z=Boss?S->Chief.Get():nullptr;const uint8 State=Z?BossState(Z,P):0;const bool Open_=Z&&(Z->Mood==Staggered||State==3||State==7),Moves=Z&&(Z->Trick||State);Rest=Moves?0.f:Rest+D;
+   const float To=!Z||Open_?0.f:Moves?1.f:Z->Variation==6?FMath::Clamp((Z->LastTravel-430)/300,0.f,1.f):.75f*FMath::SmoothStep(.5f,2.2f,Rest);Stir=FMath::FInterpTo(Stir,To,D,To>Stir?2.4f:1.2f);
+   const bool Late=Z&&Z->Health*2<Z->Full;const float Left=Open_?.35f:1.f;static const TCHAR* Names[][2]={{TEXT("Boss3Low"),TEXT("Boss3Hot")},{TEXT("Boss4Low"),TEXT("Boss4Hot")},{TEXT("Boss5Low"),TEXT("Boss5Hot")},{TEXT("Boss6Low"),TEXT("Boss6Hot")}};
+   for(int32 i=0;i<4;i++){const bool Him=Z&&Z->Variation==i+3;Bed(S,Names[i][0],Him?M*Left*(.80f-.25f*Stir):0.f,D,true,1,nullptr,.6f);Bed(S,Names[i][1],Him?M*Left*(Late?.34f+.36f*Stir:.52f*Stir):0.f,D,true,Late?.92f:1.f,nullptr,.9f);}
+  }
   Bed(S,TEXT("LastOne"),M*.55f*Quiet,D,true,1,nullptr,.2f);
   Bed(S,TEXT("HordeNear"),.85f*FMath::SmoothStep(.28f,.95f,Press),D,false,1,&Crowd,.9f);
   Bed(S,TEXT("HordeFar"),.34f*FMath::SmoothStep(.3f,1.f,Far)*(1-.7f*Press),D,false,1,nullptr,.3f);
