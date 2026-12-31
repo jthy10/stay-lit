@@ -3,7 +3,8 @@
 class ARunner;class AField;
 // What the screens need to know from the game. Defined next to the game code in LitBridge.inl.
 namespace Lit {
-constexpr int32 Districts=4;
+constexpr int32 Districts=4;             // the towns, a card each
+constexpr int32 Choices=5;               // and the whole line, Night::TransitMap, on a banner of its own
 FString LookName(int32 Look);           // which survivor: two men, then two women
 FString LookNote(int32 Look);
 int32 MapAt(int32 Choice);              // place in the row of cards to district number
@@ -15,11 +16,25 @@ const TCHAR* MapWeatherIcon(int32 District);
 bool EndlessOnly(int32 District);
 FString ModeName(bool Endless);
 FString ModeNote(bool Endless);
+bool WholeLine(int32 District);         // Transit, in the menu
+FString ModeName(int32 District,bool Endless);
+FString ModeNote(int32 District,bool Endless);
+FString PlayedMode(const AField* S);    // the mode of the match that is running
 FString DifficultyName(int32 D);
 FString DifficultyNote(int32 D);
 struct FDeal {FString Name,Note,Tag;int32 Price=0;bool Open=false,Owned=false;};
-constexpr int32 Deals=16; // 0-6 guns and health, 7-11 perks, 12-15 gun upgrades
+constexpr int32 Deals=24; // 0-6 guns and health, 7-11 perks, 12-15 gun upgrades; on the line also 16-19 guns rebuilt, 20-23 pistols
 FDeal Deal(const ARunner* P,int32 Which);
+TArray<int32> Shelf(const ARunner* P,int32 Page); // what the crate shows on that page, in the order of the number keys
+TArray<int32>& ShelfShown();            // the same as the page was built with
+// ---- Transit. Stops are counted from Harrow Street, 0 to 3.
+struct FLine {bool On=false,Cleared=false,Riding=false,Aboard=false,Arrived=false,Missed=false;int32 Here=0,Next=1,Round=1,Stops=0,Part=0,In=0,Up=0;float Left=0,Whole=0,Along=0;}; // Part: Night::ERun. Cleared: the train that takes everyone on is wanted or here. Arrived: it is only letting people off. In of Up survivors are aboard
+FLine LineOf(const ARunner* P);
+FString StopName(int32 Stop);
+FString LineNews(const ARunner* P);     // one sentence on where the match stands
+struct FShelfNote {FString Town,Sells;bool Next=false;};
+TArray<FShelfNote> OtherShelves(const ARunner* P); // what the crates at the other stops have that this one does not
+FString OnlyHere(const ARunner* P);
 bool AtDepot(const ARunner* P);        // shopping at the cheaper crate
 int32 ListPrice(int32 Which);           // what a fresh survivor pays; 0 if it starts with them
 struct FGun {FString Name,Note;int32 Slot=0,Damage=0,Pellets=1,Magazine=0,Price=0,Refill=0,RefillPrice=0;float Rate=0,Reload=0;};

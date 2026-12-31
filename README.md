@@ -13,6 +13,16 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## Transit · v0.30.0
+
+- **A new mode: Transit.** You start at Harrow Street. Beat three rounds, the third with a boss, and the conductor calls the night train. Run for the station, get aboard before the doors close, and ride to the next town: Blackridge, Pinewood, Skybreak and all the way back, for as long as you last.
+- **A train that really drives.** Three connected cars you can walk through, with working doors, brakes that scream, a horn, bends that lean and lamps that keep dying in the tunnel.
+- **They run for it too.** A pack chases the train out of the station and the fastest ones grab on. Shoot them off through the windows. More come at you out of the tunnel as you pull in. They belong to no round, so they are just extra kills.
+- **Every town sells something else.** Harrow Street has the shotgun, Blackridge the pistols and the rifle, Pinewood the modifications, Skybreak the ray gun. Each town can also rebuild one kind of gun, stronger and dearer every time.
+- **A station in every town,** each with the old line map on its wall.
+- **A new icon and a loading picture** the moment you start the game, so you can see that it is on its way.
+- **Less flicker on Low and High.** Failing lamps used to shine through walls on these settings and made floors and ceilings pulse. Now they only flicker where you can see them.
+
 ## Current and dread · v0.29.0
 
 - **The Motorman is a real fight.** He runs you down, fans current across the floor, sends out rings you have to jump, vanishes and lands beside you, and calls strikes from above. Below half health he does all of it harder, and he can take the lights out. After his rings and leaps he shorts out for a moment and takes extra damage: that is your chance.

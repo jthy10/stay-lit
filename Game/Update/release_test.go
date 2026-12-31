@@ -66,3 +66,28 @@ func TestDownloadRetry(t *testing.T) {
 		t.Fatalf("retry failed: %q, %v, attempts %d", data, err, requests.Load())
 	}
 }
+
+// Only the launcher that knows how to wait may be started from the temporary folder: Unreal's own starter would show an error there.
+func TestWaiting(t *testing.T) {
+	dir, tmp := t.TempDir(), t.TempDir()
+	waiting(dir, tmp)()
+	if e := os.WriteFile(filepath.Join(dir, "StayLit.exe"), []byte("MZ an older starter"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	waiting(dir, tmp)()
+	if _, e := os.Stat(filepath.Join(tmp, "StayLitInstalling.exe")); e == nil {
+		t.Fatal("an older starter was started")
+	}
+	launcher, e := os.ReadFile("../Binaries/Launcher/StayLit.exe")
+	if e != nil {
+		t.Skip("launcher not built")
+	}
+	if e = os.WriteFile(filepath.Join(dir, "StayLit.exe"), launcher, 0600); e != nil {
+		t.Fatal(e)
+	}
+	done := waiting(dir, tmp)
+	if _, e := os.Stat(filepath.Join(tmp, "StayLitInstalling.exe")); e != nil {
+		t.Fatal("no splash while installing")
+	}
+	done()
+}

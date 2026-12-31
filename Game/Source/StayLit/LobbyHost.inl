@@ -15,6 +15,7 @@ static FString RoomName(const FString& Address){
 }
 // An open place to stand near the generator, clear of walls and of everyone already there.
 static FVector SpawnSpot(UWorld* World,const AActor* Self){
+ if(const auto S=World->GetGameState<AField>())if(const auto T=S->Train.Get();T&&T->Carrying())return T->Car[1]->GetComponentTransform().TransformPosition(FVector(FMath::FRandRange(-420.f,420.f),0,97)); // between two towns
  FCollisionQueryParams Skip(SCENE_QUERY_STAT(SpawnSpot),false,Self);
  for(int32 i=0;i<40;i++){
   const int32 Side=(i%5+1)/2*(i%2?1:-1),Row=i/5;const FVector P(-800+(Row%2?1:-1)*((Row+1)/2)*115,Side*130,104);FHitResult Floor;

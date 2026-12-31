@@ -283,6 +283,20 @@ Stats: Stats.inl counts and saves lifetime numbers in Saved/Stats.txt; UI/StatsS
 
 Volume: the engine resets the master volume to full on every map load, so ULitUI::KeepVolume() puts the setting back. Only the audio thread may read the current volume. Tests with -nosound never reach that code, so run at least one with sound.
 
+## Transit v0.30.0
+
+The line: TransitLine.h holds what the stations, the train and the rules agree on: the order of the towns, where each stop's track lies (StopOf) and how much room to keep clear. District 7 stands for the whole line in the menus and on the lobby server; the match itself always runs on one of the four real towns.
+
+The train: Train.inl and Train.h. ATrain runs on the clock (Go, Call, TrainPlace), so every player works out the same position from the same start time. Seat, Dress and the look of the ride are local. In the tunnel the train is moved to an empty place far from the map while AField::ChangeTown takes one town down and builds the next. The next town's baked packages are loaded ahead of time.
+
+The rules: Transit.inl. StepLine() is the cycle of three rounds, call, board, ride and arrive. LineOffer() and LineBuy() are the crate per town, Forged() is what a rebuilt gun gains. AField::Chasers() sends the ones that belong to no round, and AHollow::RideStep() moves them: running after the train, hanging on, or coming at it.
+
+Stations: TransitStop.inl has the shared parts, StopBlackridge.inl, StopPinewood.inl and StopSkybreak.inl the three new ones. Sounds and their sources are in Pipeline/Transit.
+
+Tests: -LineTest clears the waves and calls the train, -LineAuto rides it, and -LineYaw=90 looks out of the side windows. The log lines start with TRAIN and LINE. A full round of the line takes about ten minutes of game time; with -NullRHI -UseFixedTimeStep -FPS=20 -BENCHMARK it takes far less.
+
+Starting up: Launcher/launcher.cpp is the StayLit.exe in the package. It shows the loading picture at once, starts the game, and brings the running game forward if it is clicked again. Launcher/build.ps1 builds it and build-release.ps1 puts it in place of Unreal's own starter.
+
 ## Current and dread v0.29.0
 
 Motorman: Bosses.inl has his five moves. BossMove() gives the order, and ArcTime() and RingTime() are the clocks that the damage on the server and the picture on each client share. Strikes from above are held in AHollow::Embers with the time each one lands; AField::Effect sends FxMark first and FxStrike when it hits. -BossTest with -Arena=4 runs every move and checks that each way out works.

@@ -329,3 +329,20 @@ https://grab3d.com/models/characters/soldier/
 https://grab3d.com/models/characters/female-soldier/
 Changes: hands closed around a grip, fewer triangles, repainted clothing, dirt and wear, original
 scarves, hats and face covers, baked textures, and their walk and run fitted to the game's skeleton.
+
+TRANSIT    /    v0.30.0
+
+The train: real recordings from Freesound, all Creative Commons 0: peridactyloptrix, GiovanniProvenzale,
+nomentero, carroll27, cognito perceptu, JotrainG, Kristoffer_Andersson, totalcult, Yoyodaman234, craigsmith,
+thet00nedl00n, CHallSmith and GreekIrish, with the bell by TRP, the freight train by serøutōnin//deprivəd and
+the tunnel echoes by modusmogulus and Tim_Verberne already credited under Harrow Street Train Horn.
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: cut, slowed and lowered, layered, filtered, evened out, played through the tunnel echoes and joined
+into loops. Every source, with its address and the sounds made from it, is listed in Pipeline/Transit/sources.txt.
+The buzz of the failing lamps is original synthesis.
+
+The conductor: spoken with the Kokoro-82M v1.0 speech model by hexgrad, Apache License 2.0,
+run with kokoro-js. https://huggingface.co/hexgrad/Kokoro-82M
+https://www.apache.org/licenses/LICENSE-2.0
+Changes: two voices blended, words drawn out, lowered, roughened, compressed and played through
+simulated horn loudspeakers and a small speaker, with original hum, crackle and feedback.

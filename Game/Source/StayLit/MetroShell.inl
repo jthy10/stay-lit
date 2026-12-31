@@ -6,6 +6,9 @@ struct FMetroShell:FMetroBase {
  enum EFacing{ToNorth,ToSouth,ToEast,ToWest}; // which way the seen side of a wall looks
  TArray<FTownRect> Voids;                     // openings in the slab: stairs, wells
  TArray<FTownRect> Flights;                   // where stairs stand on the platforms
+ // The night line still runs, on track 2. Platform 3 reaches out to its cars, and nothing may stand within 176 of LineY from here to the
+ // portal in the junction, from the bed up to 330. The train itself is in Train.inl.
+ static constexpr float LineY=955,IsleEdge=792;
  const FTownRect WellA=Span(-1000,-700,900,-326),WellB=Span(-600,850,1100,1500);
  static bool Within(double V,double A,double B){return V>A&&V<B;}
 
@@ -97,6 +100,14 @@ struct FMetroShell:FMetroBase {
    Quad(TBallast,FVector(M-44,0,Bed+2),FVector(M+44,0,Bed+2),FVector(M+44,62,Bed+2),FVector(M-44,62,Bed+2),FColor(64,59,53),200);
    if(R.FRand()<.5f)Grime(GRust,X+30,-62,60,90,Mix(Rusty,.3f),.9f);
   }
+ }
+ // Where the island was built out to the night train: the floor behind the yellow strip, its two ends, and brackets where the doors come to rest.
+ void Reach(){
+  Deck(FVector((West+East)*.5f,(IsleN+IsleEdge)*.5f,Bed*.5f-10),FVector(East-West+60,IsleEdge-IsleN,-Bed+20));
+  FOwn Own(*this,FVector(11,IsleEdge,0));Panels(Span(West-30,IsleN,East+30,IsleEdge-1),-.1f,{},TConcrete,FColor(134,126,112),250,300);
+  for(int e:{-1,1}){FTurn T(*this,FVector(e*(East+30),(IsleN+IsleEdge)*.5f,0),e*90.f);const float H=(IsleEdge-IsleN)*.5f;Quad(TConcrete,FVector(-H,0,Bed),FVector(H,0,Bed),FVector(H,0,0),FVector(-H,0,0),Mix(Damp,.9f),220);for(int k=0;k<3;k++)Quad(TPlaster,FVector(-H,-.5f,-96+k*32),FVector(H,-.5f,-96+k*32),FVector(H,-.5f,-80+k*32),FVector(-H,-.5f,-80+k*32),k%2?White:FColor(176,34,26),90);}
+  for(int c=-1;c<=1;c++)for(int d=-1;d<=1;d++){const float X=c*1580+d*500,Y=IsleEdge-66;const auto Paint_=[&](float A,float B,float C,float D){Quad(TPlaster,FVector(A,B,.9f),FVector(C,B,.9f),FVector(C,D,.9f),FVector(A,D,.9f),Shade(FColor(206,204,190),.62f,.9f),90);};
+   for(int e:{-1,1}){Paint_(X+e*84-4,Y-96,X+e*84+4,Y-2);Paint_(FMath::Min(X+e*84,X+e*50),Y-104,FMath::Max(X+e*84,X+e*50),Y-96);}if(d==0)Stain(GTyre,FVector(X,Y-40,.5),150,90,R.FRandRange(-8,8),FColor(40,36,32));}
  }
  // ---- track ----------------------------------------------------------------------------------
  void Rails(float Y,float X0,float X1,int Third){
@@ -243,11 +254,11 @@ struct FMetroShell:FMetroBase {
   Platform(Span(West-30,South-30,East+30,SouthEdge),Floor_);Platform(Span(West-30,IsleS,East+30,IsleN),Floor_);Platform(Span(West-30,NorthEdge,East+30,North+30),Floor_);
   Deck(FVector((West+East)*.5,(IsleN+NorthEdge)*.5,Bed-10),FVector(East-West+60,NorthEdge-IsleN,20),TEXT("Dirt"));Deck(FVector(105,(SouthEdge+IsleS)*.5,Bed-10),FVector(6450,IsleS-SouthEdge,20),TEXT("Dirt"));
   Bedding(Span(West-30,IsleN,East+30,NorthEdge));Bedding(Span(3080,SouthEdge,East+30,IsleS));Quad(TConcrete,FVector(-3120,SouthEdge,Bed+1),FVector(3080,SouthEdge,Bed+1),FVector(3080,IsleS,Bed+1),FVector(-3120,IsleS,Bed+1),FColor(9,8,8),240);
-  Rails(TrackB,West-30,East+30,1);Rails(TrackC,West-30,East+30,-1);Rails(TrackA,2900,East+30,0);
-  {TArray<FTransform> At_;for(float Y:{TrackB,TrackC})for(float X=West-10;X<East+30;X+=66)At_.Add(FTransform(FRotator(R.FRandRange(-.6f,.6f),R.FRandRange(-3,3),R.FRandRange(-.8f,.8f)),FVector(X,Y+R.FRandRange(-9,9),-122)));for(float X=3160;X<East+30;X+=66)At_.Add(FTransform(FVector(X,TrackA,-122)));Crowd(At_,5200,false,[&]{Box(TWood,FVector(0,0,3),FVector(25,252,10),FColor(84,68,54),150);for(int s:{-1,1})Box(TRust,FVector(0,s*75,8),FVector(20,34,2),Rusty,60);});}
+  Rails(LineY,West-30,East+30,1);Rails(TrackC,West-30,East+30,-1);Rails(TrackA,2900,East+30,0);
+  {TArray<FTransform> At_;for(float Y:{LineY,TrackC})for(float X=West-10;X<East+30;X+=66)At_.Add(FTransform(FRotator(R.FRandRange(-.6f,.6f),R.FRandRange(-3,3),R.FRandRange(-.8f,.8f)),FVector(X,Y+R.FRandRange(-9,9),-122)));for(float X=3160;X<East+30;X+=66)At_.Add(FTransform(FVector(X,TrackA,-122)));Crowd(At_,5200,false,[&]{Box(TWood,FVector(0,0,3),FVector(25,252,10),FColor(84,68,54),150);for(int s:{-1,1})Box(TRust,FVector(0,s*75,8),FVector(20,34,2),Rusty,60);});}
   for(float X:{-2900.f,-2050.f,-1150.f,1400.f,2450.f}){const float L=R.FRandRange(260,620);Quad(TWater,FVector(X-L*.5,1130,Bed+.5),FVector(X+L*.5,1130,Bed+.5),FVector(X+L*.5,1220,Bed+.5),FVector(X-L*.5,1220,Bed+.5),Stale,240);Stain(GPuddle,FVector(X+60,1300,Bed+5),380,240,R.FRandRange(0,360),FColor(18,18,15));}
   Strew(Span(West,IsleN+40,East,NorthEdge-40),Bed+5,130,{LPaper,LCans,LRubble,LSplinter,LBone});
-  Edge(ToNorth,SouthEdge,West,East,false);Edge(ToSouth,IsleS,West,East,false);Edge(ToNorth,IsleN,West-30,East+30,true);Edge(ToSouth,NorthEdge,West-30,East+30,true);
+  Edge(ToNorth,SouthEdge,West,East,false);Edge(ToSouth,IsleS,West,East,false);Edge(ToNorth,IsleEdge,West-30,East+30,true);Reach();Edge(ToSouth,NorthEdge,West-30,East+30,true);
   // The west end of the train stands against the buffer, and boards carry on from its door.
   Deck(FVector(-3225,TrackA,Bed*.5),FVector(210,IsleS-SouthEdge,-Bed),TEXT("Wood"));for(int i=0;i<13;i++)Box(TWood,FVector(-3322+i*16.2f,TrackA,-2),FVector(15.2,IsleS-SouthEdge-2,4),Shade(FColor(126,106,80),.7f),160);
   for(int e:{-1,1})for(int i=0;i<5;i++)Box(TConcrete,FVector(-3124,TrackA+e*(20+i*30),-20),FVector(3,30,26),i%2?FColor(176,34,26):White,60);
@@ -267,8 +278,8 @@ struct FMetroShell:FMetroBase {
     Box(TConcrete,FVector(West-15,Y,388),FVector(50,84,18),Mix(Buff,.9f),120);}
    for(int e:{-1,1})Box(TSubway,FVector(West-15+e*17,(South+IsleN)*.5f,420),FVector(4,IsleN-South,36),Green,90);}
   Escalators();Stairs(FVector(1150,200,0),0,300,3,Green);Stairs(FVector(-1550,200,0),180,300,3,Green);Stairs(FVector(1700,-1136,0),0,260,2,Oxblood);Stairs(FVector(-900,2010,0),180,260,2,Navy);
-  for(float X:{-1170.f,1830.f})Rungs(FVector(X,IsleN+3,0),180);for(float X:{-2580.f,670.f,2920.f})Rungs(FVector(X,NorthEdge-3,0),0); // between the refuges
-  for(int k=-5;k<=5;k++){if(k>-5)Scramble(k*600+25,IsleN,-1);if(k!=3)Scramble(k*600+25,NorthEdge,1);} // a seat stands by the first, the flat wagon by the other
+  for(float X:{-1170.f,1830.f})Rungs(FVector(X,IsleEdge-4,0),180);for(float X:{-2580.f,670.f,2920.f})Rungs(FVector(X,NorthEdge-3,0),0); // between the refuges
+  for(int k=-5;k<=5;k++){if(k>-5)Scramble(k*600+25,IsleEdge,-1);if(k!=3)Scramble(k*600+25,NorthEdge,1);} // a seat stands by the first, the flat wagon by the other
   Steel();Ceiling();Mezzanine();
   for(const FVector& P:{FVector(-1400,-1100,0),FVector(1000,-1100,0),FVector(-2400,-200,0),FVector(2500,200,0),FVector(-2000,1800,0),FVector(1200,1900,0),FVector(-2200,950,Bed),FVector(2300,1400,Bed),FVector(3240,-600,Bed),FVector(-2400,-900,Mezz),FVector(2300,900,Mezz),FVector(0,600,Mezz),FVector(0,1800,Mezz)})Check(P);
  }

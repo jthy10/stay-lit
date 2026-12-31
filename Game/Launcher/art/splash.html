@@ -1,0 +1,25 @@
+<body><img src="%%../../Art/infected.png|image/png%%"><img src="%%../../Content/Ward/MenuPreviews/Title.png|image/png%%"><script>/*FACE*/
+// The loading picture twice, with the lantern up and with it nearly out; the launcher fades between them so the light flickers over the face.
+const save=(n,c,t='image/jpeg')=>{const a=document.createElement('a');a.className='out';a.title=n;a.href=c.toDataURL(t,.93);document.body.append(a);};
+const W=1440,H=810,cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const glow=(g,x,y,r,c,a,p=.45)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(${c},${a})`);q.addColorStop(p,`rgba(${c},${a*.28})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(0,0,W,H);};
+const grid=new Float32Array(64*64).map(rnd);const noise=(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),f=x-X,h=y-Y,u=f*f*(3-2*f),v=h*h*(3-2*h),at=(i,j)=>grid[((j%64+64)%64)*64+((i%64+64)%64)];return mix(mix(at(X,Y),at(X+1,Y),u),mix(at(X,Y+1),at(X+1,Y+1),u),v);};
+const fog=(x,y)=>{let s=0,a=.5;for(let i=0;i<5;i++){s+=a*noise(x,y);x=x*2.03+7.1;y=y*2.03+3.7;a*=.5;}return s;};
+function paint(m,up,title){
+ const c=cv(W,H),g=c.getContext('2d');g.fillStyle='#04090b';g.fillRect(0,0,W,H);
+ glow(g,W*.60,H*.30,W*.42,'20,84,88',.42);glow(g,W*1.04,H*.36,W*.50,'255,140,44',.85*up);glow(g,W*1.02,H*.36,W*.2,'255,196,110',.6*up);
+ const f=relight(m,{alpha:true,power:2.0*up+.03,contrast:1.25,rimPower:1.35,glow:1.2,fill:.028}),k=1.36;g.imageSmoothingQuality='high';g.drawImage(f,764,-22,N*k,N*k);
+ g.globalCompositeOperation='lighter';glow(g,764+219*k,-22+219*k,190,'255,150,52',.34,.3);g.globalCompositeOperation='source-over';
+ // smoke through the light, grain, and darkness closing in from the left and below
+ const d=g.getImageData(0,0,W,H),p=d.data;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,n=clamp((fog(x/230,y/120)-.42)*2.6),s=n*(.25+.75*x/W)*step(.05,.75,y/H+.25);
+  const l=clamp(1-Math.hypot(x-W*1.02,(y-H*.36)*1.1)/(W*.62))**1.6*up;const e=mix(1,.10,step(.78,1.04,y/H))*mix(.62,1,step(.0,.10,x/W));const q=(rnd()-.5)*5;
+  p[i]=(p[i]+s*(150*l+7))*e+q;p[i+1]=(p[i+1]+s*(78*l+17))*e+q;p[i+2]=(p[i+2]+s*(28*l+19))*e+q;}
+ g.putImageData(d,0,0);
+ const tw=620,th=tw*title.height/title.width,tx=84,ty=292;
+ g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.30*up+.10;g.filter='blur(34px)';g.drawImage(title,title.width*.64,0,title.width*.36,title.height,tx+tw*.64,ty,tw*.36,th);g.restore();
+ g.save();g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=18;g.shadowOffsetY=4;g.globalAlpha=.90+.10*up;g.drawImage(title,tx,ty,tw,th);g.restore();
+ return c;}
+onload=()=>{const m=maps(document.images[0],0),t=document.images[1],a=paint(m,1,t);save('splash-lit.jpg',a);seed=7;save('splash-low.jpg',paint(m,.16,t));
+ const b=cv(960,540);b.getContext('2d').drawImage(a,0,0,960,540);save('splash-960.png',b,'image/png');}
+</script>

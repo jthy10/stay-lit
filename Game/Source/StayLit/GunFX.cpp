@@ -243,6 +243,8 @@ void AGunFX::Hush(){
  for(const auto& V:Vats)if(MarkState.IsValidIndex(V.Mark))MarkState[V.Mark].Age=FMath::Max(MarkState[V.Mark].Age,80.f);
  Arcs.Reset();Omens.Reset();Vats.Reset();Glows.Reset();Asks.Reset();
 }
+// The town these marks were on is gone.
+void AGunFX::Wipe(){Hush();for(int32 i=0;i<Marks.Num();i++){if(Marks[i])Marks[i]->SetVisibility(false);if(MarkState.IsValidIndex(i))MarkState[i].Age=1e6f;}}
 void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
  using namespace Night;const bool Hot=Size<0&&(Kind==FxLob||Kind==FxSplash||Kind==FxPool);if(Hot)Size=-Size; // fire instead of acid
  const auto Smokes=[&](int32 N,const FVector& P,float Out,float Up,float Big,float Grow,float Life,FColor C){for(int32 i=0;i<N;i++){FMote M;const FVector W=FMath::VRand();M.P=P+W*Big;M.V=FVector(W.X*Out,W.Y*Out,FMath::Abs(W.Z)*Up);M.Life=Life*Any(.7f,1.3f);M.Size=Big*Any(.7f,1.2f);M.Grow=Grow*Any(.7f,1.3f);M.Drag=2.6f;M.Turn=Any(0,360);M.Spin=Any(-25,25);M.Seed=Any(0,1);M.C=C;Emit(Smoke,M);}};

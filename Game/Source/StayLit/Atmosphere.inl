@@ -68,6 +68,13 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   }
   if(Shed>0){Shed=FMath::Max(0.f,Shed-D);if(Airborne.DustLook.IsValid())Airborne.DustLook->SetScalarParameterValue(TEXT("Amount"),1+2.2f*Shed/9);}
  }
+ // On Low and High most lamps throw no shadow, so a failing one next door shines through the wall and the plaster here pulses for no reason.
+ // There it only flickers while you can see it, and otherwise burns at its average. Two lines of sight a frame are enough.
+ const bool Solid=!Runner||Runner->GraphicsPreset>=2;
+ if(!Solid)for(int32 i=0;i<2&&Flickers.Num();i++){
+  auto& L=Flickers[Looked=(Looked+1)%Flickers.Num()];auto C=L.L.Get();if(!C)continue;const FVector At=C->GetComponentLocation();if(FVector::DistSquared(At,Eye)>FMath::Square(5600.))continue;
+  L.Open=C->CastShadows||!World->LineTraceTestByObjectType(Eye,At+(Eye-At).GetSafeNormal()*30,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(NAME_None,false,Viewer));
+ }
  for(auto& L:Flickers){
   auto C=L.L.Get();if(!C||FVector::DistSquared(C->GetComponentLocation(),Eye)>FMath::Square(5600.))continue;const float T=Clock+L.Seed;float K=1;
   switch(L.Mode){
@@ -77,6 +84,8 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
    case 4:K=1+.13f*FMath::Sin(T*13)+.09f*FMath::Sin(T*29.7f)+.2f*FMath::PerlinNoise1D(T*4);break;                          // flame
    default:K=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*2.1f)),4.f);                                                          // beacon
   }
+  L.Clear=FMath::FInterpConstantTo(L.Clear,Solid||L.Open?1.f:0.f,D,3.f);
+  if(L.Clear<1)K=FMath::Lerp(L.Mode==2?.85f:L.Mode==3?.42f:L.Mode==1||L.Mode==4?1.f:.38f,K,L.Clear);
   C->SetIntensity(L.Power*Grid*FMath::Max(0.f,K));
  }
  const float Wind=(Map==3?1.3f+1.4f*Whiteout:1.f)*FMath::Lerp(1.f,.45f,Cover)*(1+.6f*FMath::PerlinNoise1D(Clock*.23f));

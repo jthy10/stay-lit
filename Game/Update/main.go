@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -22,7 +23,7 @@ import (
 	"unsafe"
 )
 
-const current = "v0.29.0"
+const current = "v0.30.0"
 const public = "pJQBihnidvLt8Rl95itVIpijGNAuWKPG1kubNIrMtLFXa3LpO/p2Vr3lUh15wvRRqd3JLHhEVEyxR5kVlt3slLHsWe6S02NuZZjsVV6tTfTacAWiLGjfh3fWmQ2RXqgfzYOg18/SnQHRvPPkFVepXausDw1k6BYKivT/YIPd8e6A81vuaq1VQN9QHRMXWoHV85CgoajsO1IE7PradhSj8WrCpoeD4duaN8iMzB8eh/CHUujAvx8JaJk3+eeVOkDCR8aULTXoNDGPJCPJl2OweY8BPdP+UDW4gqBK7OgJZdnU8SDgvWw3ewEY91lRsOgifUALIPGbp0KzM1gD6t07a6khi23oz7yoffwazM+1+reEi3Q4VqDtnESoXEsEdOyvRj7mL127u89lwXP/fsDdl6qvj991aRin03P/91006lMCF8cW5n5xK1RDkEUFQebIZosVQkRVJYXJxg9chbNUBhXETGr/w2GjONVNc+AW2wooPyeSdnJEzx0pShKHTroF"
 const file = "Stay-Lit-Pine-Setup.exe"
 
@@ -131,6 +132,27 @@ func download(url, path, tag string) error {
 	}
 	return f.Close()
 }
+// waiting shows the game's own splash while the installer replaces its files. It runs from the temporary
+// folder, because a program that runs cannot be replaced. Without it the update goes on unseen, as before.
+func waiting(dir, tmp string) func() {
+	data, e := os.ReadFile(filepath.Join(dir, "StayLit.exe"))
+	if e != nil || !bytes.Contains(data, []byte("L\x00i\x00t\x00I\x00n\x00s\x00t\x00a\x00l\x00l\x00i\x00n\x00g\x00")) {
+		return func() {}
+	}
+	path := filepath.Join(tmp, "StayLitInstalling.exe")
+	if os.WriteFile(path, data, 0700) != nil {
+		return func() {}
+	}
+	splash := exec.Command(path, fmt.Sprintf("-LitInstalling=%d", os.Getpid()))
+	splash.Dir = tmp
+	if splash.Start() != nil {
+		return func() {}
+	}
+	return func() {
+		splash.Process.Kill()
+		splash.Wait()
+	}
+}
 func update(pid int) error {
 	data, e := fetch("https://api.github.com/repos/jthy10/stay-lit/releases/latest", 2<<20)
 	if e != nil {
@@ -188,15 +210,21 @@ func update(pid int) error {
 		return fmt.Errorf("game still running")
 	}
 	time.Sleep(time.Second * 2)
+	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "StayLitPine")
+	done := waiting(dir, tmp)
+	defer done()
 	setup := exec.Command(path, "/S")
 	setup.Dir = tmp
 	if e = setup.Run(); e != nil {
 		return e
 	}
-	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "StayLitPine")
-	game := exec.Command(filepath.Join(dir, "StayLit.exe"))
+	// StayLit.exe in the root is the launcher: it shows its splash at once. Ours stays until that one is up.
+	game := exec.Command(filepath.Join(dir, "StayLit.exe"), "-LitUpdated")
 	game.Dir = dir
-	return game.Start()
+	if e = game.Start(); e == nil {
+		time.Sleep(700 * time.Millisecond)
+	}
+	return e
 }
 func main() {
 	if len(os.Args) != 2 {

@@ -1,6 +1,6 @@
 // Skybreak: a listening station on a white plateau. It heard something, answered, and was
 // sealed from the inside. Service tunnels join the station, the dish, the silo and the cable house.
-struct FSkybreakBuilder:FMapBuilder {
+struct FSkybreakBuilder:FSkyStop {
  static constexpr double Deep=320,Edge=4600;
  FColor Pale=FColor(168,176,178),Steel=FColor(112,124,130),Orange=FColor(186,92,38);
  void Snowed(FBuild& B){B.S.Out=TConcrete;B.S.To=Shade(FColor(150,158,162),.25f);B.S.In=TPeel;B.S.Ti=FColor(134,150,152);B.S.Trim=FColor(120,130,136);B.S.Frame=FColor(96,108,114);B.FloorM=TTile;B.FloorT=FColor(120,126,126);B.Pane=230;B.Dark=.45f;B.Lit=.08f;B.Broken=.18f;B.Boarded=.16f;}
@@ -258,8 +258,9 @@ struct FSkybreakBuilder:FMapBuilder {
   Canes(FVector(-420,-420,0),FVector(-120,-2380,0),FColor(255,120,40));Canes(FVector(1500,1500,0),FVector(2380,2250,0),FColor(90,200,255));Canes(FVector(1420,-1950,0),FVector(2060,-2500,0),FColor(255,60,40));Canes(FVector(-1700,1560,0),FVector(-2240,2060,0),FColor(150,255,170));
  }
  void Land(){
-  const double E=Edge+300;Ground({-E,-E,E,E},TSnow,0,FColor(196,206,218),520);Earth({-E,-E,E,E},0,TEXT("Snow"));R.Initialize(42);
-  for(int i=0;i<190;i++){const FVector P(R.FRandRange(-Edge,Edge),R.FRandRange(-Edge,Edge),1.2f);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,240);if(Hole)continue;const float K=R.FRand();if(K<.4f)Stain(GDirt,P,R.FRandRange(260,520),R.FRandRange(200,360),R.FRandRange(0,360),FColor(70,74,80));else if(K<.52f)Stain(GDirt,P,420,300,R.FRandRange(0,360),FColor(96,104,114));else if(K<.60f)Stain(R.FRand()<.5f?GDrag:GBlood,P,170,320,R.FRandRange(0,360),Gore);else if(K<.8f){FTurn Q(*this,P,R.FRandRange(0,360));Mound(R.FRandRange(300,620),R.FRandRange(200,340),R.FRandRange(14,30),TSnow,FColor(204,214,224),i*91);}}
+  // The well under the hut is cut out of the ground, then forgotten: what lies about on the snow must fall as it did before there was a stop.
+  const double E=Edge+300;Pits.Add(SkyWell());Ground({-E,-E,E,E},TSnow,0,FColor(196,206,218),520);Earth({-E,-E,E,E},0,TEXT("Snow"));Pits.Pop();R.Initialize(42);const FTownRect Hut_=Span(SkyX-230,-2180,SkyX+520,-1120);
+  for(int i=0;i<190;i++){FVector P(R.FRandRange(-Edge,Edge),R.FRandRange(-Edge,Edge),1.2f);if(Hut_.Has(P.X,P.Y,300))P=FVector(-4500,-4500,-500);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,240);if(Hole)continue;const float K=R.FRand();if(K<.4f)Stain(GDirt,P,R.FRandRange(260,520),R.FRandRange(200,360),R.FRandRange(0,360),FColor(70,74,80));else if(K<.52f)Stain(GDirt,P,420,300,R.FRandRange(0,360),FColor(96,104,114));else if(K<.60f)Stain(R.FRand()<.5f?GDrag:GBlood,P,170,320,R.FRandRange(0,360),Gore);else if(K<.8f){FTurn Q(*this,P,R.FRandRange(0,360));Mound(R.FRandRange(300,620),R.FRandRange(200,340),R.FRandRange(14,30),TSnow,FColor(204,214,224),i*91);}}
   // Where feet and tracks have worn the snow down to the ice.
   const auto Track=[&](FVector A,FVector Z,float W){const FVector D=Z-A;const float L=D.Size2D(),Yaw=D.Rotation().Yaw;for(float X=0;X<L;X+=230){FVector P=FMath::Lerp(A,Z,double(X/L))+FVector(0,0,1.2f);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,170);if(!Hole)Stain(GTyre,P,300,W,Yaw+90>180?Yaw-90:Yaw+90,FColor(150,162,174));}};
   Track(FVector(-2650,1900,0),FVector(-700,300,0),240);Track(FVector(-300,-300,0),FVector(-100,-2400,0),260);Track(FVector(100,150,0),FVector(2000,150,0),260);Track(FVector(1500,1500,0),FVector(2350,2200,0),240);Track(FVector(2900,-600,0),FVector(2900,-2250,0),260);
@@ -268,7 +269,7 @@ struct FSkybreakBuilder:FMapBuilder {
   SnowOn=.8f;WetOn=.15f;Rusted=.35f;Grubby=.25f;
   Field->Entries.Append({FVector(-4200,3900,0),FVector(4250,3900,0),FVector(4200,-4100,0),FVector(-4200,-4000,0),FVector(0,-4300,0),FVector(0,4300,0)});
   R.Initialize(41);{FTurn T(*this,FVector(-2700,2700,0),0);Station();}R.Initialize(42);{FTurn T(*this,FVector(0,-2950,0),0);CableHouse();}R.Initialize(43);Dish(FVector(2700,2750,0));R.Initialize(44);Silo(FVector(2700,-2950,0));R.Initialize(45);Radome(FVector(2700,250,0));
-  Barracks(FVector(-3100,-600,0),7);Barracks(FVector(-3100,-1800,0),8);R.Initialize(46);Tunnels();Decline(FVector(-1900,-2260,0),-90,240,Deep,TSnow,FColor(196,206,216));Grounds();Land();Rim(Edge,TRock,FColor(150,158,168),980,TSnow,FColor(206,216,226));Finish();
+  Barracks(FVector(-3100,-600,0),7);Barracks(FVector(-3100,-1800,0),8);R.Initialize(46);Tunnels();Decline(FVector(-1900,-2260,0),-90,240,Deep,TSnow,FColor(196,206,216));Grounds();SkyBuild();Land();Rim(Edge,TRock,FColor(150,158,168),980,TSnow,FColor(206,216,226));Finish();
  }
 };
 static void BuildSkybreak(AField* Field){const double Start=FPlatformTime::Seconds();FSkybreakBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();B.Make();UE_LOG(LogTemp,Display,TEXT("SKYBREAK station built in %.2fs"),FPlatformTime::Seconds()-Start);}

@@ -1,6 +1,6 @@
 // Pinewood: a logging camp in a valley the fire went through. Ash still falls, the stumps
 // still glow, and the old mine under the camp joins every building to the next.
-struct FPinewoodBuilder:FMapBuilder {
+struct FPinewoodBuilder:FPinewoodStop {
  static constexpr double Deep=320,Edge=4600;
  FColor Soot=FColor(92,82,74),Beam=FColor(74,58,46);
  // The fire came over the eastern ridge and died in the wet ground by the quarry: 1 is burnt to nothing, 0 barely touched.
@@ -227,7 +227,7 @@ struct FPinewoodBuilder:FMapBuilder {
   Bunkhouse(FVector(2700,1450,0),3,2);Bunkhouse(FVector(2700,440,0),5,1);Bunkhouse(FVector(2700,-500,0),7,2);
   R.Initialize(35);{FTurn T(*this,FVector(-2220,1500,0),0);FBuild B;B.W=920;B.D=640;B.Levels=2;B.Hand=1;Burnt(B);B.S.To=FColor(120,128,112);B.Rooms[0]=ROffice;B.Rooms[1]=RCamp;B.Ways[0][0].Add({-60,176,0,226,WayDoor});B.Ways[2][0].Add({-334,174,0,226,WayBreach});B.Ways[1][0].Add({-110,174,0,226,WayDoor});B.Ways[0][1].Add({-200,150,45,238,WayBroken});Structure(B);Scorch(B);FTurn Front(*this,FVector(0,-B.D*.5,0),0);Box(TWood,FVector(120,-10,272),FVector(460,12,50),FColor(54,66,44));Words(FVector(120,-20,272),TEXT("RANGER STATION"),36,FColor(214,196,150));}
   R.Initialize(36);{FTurn T(*this,FVector(2720,2720,0),0);FBuild B;B.W=1040;B.D=620;B.Levels=1;Burnt(B);B.Roof=2;B.Rooms[0]=RMess;B.Ways[0][0].Add({-200,360,0,290,WayGone});B.Ways[2][0].Add({260,176,0,226,WayDoor});B.Ways[1][0].Add({0,176,0,226,WayBreach});B.Hatches.Add({-420,-250,-60,120});Structure(B);Scorch(B);Charred(B.W,B.D,304,260);Embers(FVector(-240,-60,5),300,24,true);FTurn Front(*this,FVector(0,-B.D*.5,0),0);Words(FVector(250,-14,250),TEXT("COOKHOUSE"),34,FColor(200,176,136));}
-  Yard();Land();Forest();Rim(Edge,TRock,FColor(132,122,114),880,TAsh,FColor(86,80,74));Finish();
+  Clear.Add(PineGrounds());StopPinewood();Yard();Land();Forest();Rim(Edge,TRock,FColor(132,122,114),880,TAsh,FColor(86,80,74));Finish();
  }
 };
 static void BuildPinewood(AField* Field){const double Start=FPlatformTime::Seconds();FPinewoodBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();B.Make();UE_LOG(LogTemp,Display,TEXT("PINEWOOD camp built in %.2fs"),FPlatformTime::Seconds()-Start);}

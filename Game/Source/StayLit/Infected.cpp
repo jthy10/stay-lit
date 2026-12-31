@@ -1,5 +1,6 @@
 #include "Infected.h"
 #include "Ward.h"
+#include "Train.h"
 #include "Mocap.h"
 #include "GunFX.h"
 #include "TownNav.h"
@@ -76,7 +77,7 @@ AHollow::AHollow(){
 void AHollow::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(AHollow,Kind);DOREPLIFETIME(AHollow,Variation);DOREPLIFETIME(AHollow,Health);DOREPLIFETIME(AHollow,Mood);DOREPLIFETIME(AHollow,Take);
- DOREPLIFETIME(AHollow,Limbs);DOREPLIFETIME(AHollow,Wounds);DOREPLIFETIME(AHollow,Impact);DOREPLIFETIME(AHollow,Trick);DOREPLIFETIME(AHollow,Full);DOREPLIFETIME(AHollow,ImpactPart);
+ DOREPLIFETIME(AHollow,Limbs);DOREPLIFETIME(AHollow,Wounds);DOREPLIFETIME(AHollow,Impact);DOREPLIFETIME(AHollow,Trick);DOREPLIFETIME(AHollow,Ride);DOREPLIFETIME(AHollow,Grip);DOREPLIFETIME(AHollow,Full);DOREPLIFETIME(AHollow,ImpactPart);
 }
 #include "Specials.inl"
 #include "Bosses.inl"
@@ -431,9 +432,10 @@ void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
  Health-=Damage;Shock+=Damage;Notice=1;Loud=true;
  auto S=GetWorld()->GetGameState<AField>();
  if(Health<=0){
-  Impact=Way.GetSafeNormal()*FMath::Clamp(150.f+Shock*4,220.f,900.f);ImpactPart=Part;
+  Impact=Way.GetSafeNormal()*FMath::Clamp(150.f+Shock*4,220.f,900.f);if(Ride>=2&&S&&S->Train)Impact=Impact-S->Train->Car[1]->GetForwardVector()*(S->Train->Way>0?1200:-1200); // the tunnel takes it
+ ImpactPart=Part;
   if(S)S->Killed(this);if(Special()&&S)SpecialDeath(S);
-  SetReplicateMovement(false);SetLifeSpan(26);ForceNetUpdate();Collapse();return;
+  SetReplicateMovement(false);SetLifeSpan(Ride>=2?1.5f:26);ForceNetUpdate();Collapse();return;
  }
  const float Limit=Kind==Titan?(Trick?1e9f:Motorman()?1700.f:1100.f):Heavy()?170:Kind==Bloater?95:Kind==Sprinter?38:46;
  if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
@@ -504,17 +506,17 @@ void AHollow::Animate(float D){
  auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance());if(!A)return;FInfectedPose& W=A->Want;const auto& All=Clips();
  // Clients see positions a few times a second, so the body glides between them.
  const FVector Truth=GetActorLocation(),Was=Seen;
- if(HasAuthority()){Seen.X=Truth.X;Seen.Y=Truth.Y;Seen.Z=FMath::Abs(Truth.Z-Seen.Z)>120?Truth.Z:FMath::FInterpTo(Seen.Z,Truth.Z,D,14);}
+ if(Ride==2)Seen=Truth;else if(HasAuthority()){Seen.X=Truth.X;Seen.Y=Truth.Y;Seen.Z=FMath::Abs(Truth.Z-Seen.Z)>120?Truth.Z:FMath::FInterpTo(Seen.Z,Truth.Z,D,14);}
  else if(FVector::DistSquared(Truth,Seen)>90000)Seen=Truth;
  else FMath::CriticallyDampedSmoothing(Seen,SeenSpeed,Truth,FVector::ZeroVector,D,.11f);
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());const float Yaw=GetActorRotation().Yaw,Before=Mesh->GetComponentRotation().Yaw+(Rig?Rig->Face.Rotator().Yaw:0);
  const float Face=D<=0||HasAuthority()?Yaw:Before+FMath::FindDeltaAngleDegrees(Before,Yaw)*(1-FMath::Exp(-11*D));
- const FVector Ahead=FRotator(0,Face,0).Vector();const FVector Step=(Seen-Was)*FVector(1,1,0);
+ const FVector Ahead=FRotator(0,Face,0).Vector();const FVector Step=Ride==2?FVector::ZeroVector:(Seen-Was)*FVector(1,1,0);
  const float Turned=FMath::Abs(FMath::FindDeltaAngleDegrees(Before,Face));
  const float Travelled=D>0?FMath::Max3(float(Step.Size()),Turned*.28f,Rise>.3f?float(FMath::Abs(Seen.Z-Was.Z))*.8f:0.f):0;LastTravel=FMath::FInterpTo(LastTravel,D>0?float(Step.Size())/D:0,D,9);
  Mesh->SetWorldLocationAndRotation(Seen-FVector(0,0,Hull->GetScaledCapsuleHalfHeight()+(Kind==Crawler||Limbs&Legless?-1:0)),FRotator(0,Face-(Rig?Rig->Face.Rotator().Yaw:0),0));
  // Going straight up means climbing, so the crawl cycle is turned to face the rungs.
- const float Lift=D>0?float(Seen.Z-Was.Z)/D:0;Rise=FMath::FInterpTo(Rise,Lift>70&&LastTravel<70?1.f:0.f,D,7);
+ const float Lift=D>0?float(Seen.Z-Was.Z)/D:0;Rise=FMath::FInterpTo(Rise,Ride!=2&&Lift>70&&LastTravel<70?1.f:0.f,D,7);
  if(Rise>.02f){const FQuat Up(FRotator(0,Face,0).RotateVector(FVector::RightVector),-Rise*1.35f);const FVector Base=Mesh->GetComponentLocation();Mesh->SetWorldLocationAndRotation(Base+Ahead*(-12*Rise)+FVector(0,0,24*Rise),Up*Mesh->GetComponentQuat());}
  int32 Clip=0;bool Timed=false;float Rate=1;const bool Low=Kind==Crawler||Limbs&Legless||Rise>.5f;
  if(Mood==Lying||Mood==Rising){Clip=RiseClip+(Variation&1);Timed=true;Rate=Mood==Lying?0:1.35f;}
@@ -546,7 +548,8 @@ void AHollow::Animate(float D){
  // The gait being left behind keeps moving, so blends never freeze a leg.
  if(W.Fade<1&&All.IsValidIndex(W.Old)&&All[W.Old].Distance>0)W.OldFrame+=Travelled/(All[W.Old].Distance*Leg)*All[W.Old].Frames;
  const float Swing=Kind==Sprinter?1.55f:Motorman()?1.3f:Heavy()?.95f:1.25f;
- if(W.Upper>=0){W.UpperFrame+=D*30*Swing;const float End=All[W.Upper].Frames;const bool Done=Mood!=Striking||W.UpperFrame>=End-6;W.UpperWeight=FMath::FInterpConstantTo(W.UpperWeight,Done?0.f:Low?.55f:1.f,D,Done?4.5f:8.f);if(Done&&W.UpperWeight<=0)W.Upper=-1;}
+ if(Ride==2&&W.Upper<0&&Mood!=Staggered){W.Upper=HookClip+FMath::RandHelper(3);W.UpperFrame=0;} // on the outside of the train the arms never stop reaching in
+ if(W.Upper>=0){W.UpperFrame+=D*30*Swing;const float End=All[W.Upper].Frames;const bool Done=(Mood!=Striking&&Ride!=2)||W.UpperFrame>=End-6;W.UpperWeight=FMath::FInterpConstantTo(W.UpperWeight,Done?0.f:Low?.55f:1.f,D,Done?4.5f:8.f);if(Done&&W.UpperWeight<=0)W.Upper=-1;}
  Torso.Run(FMath::Min(D,.033f),150,13);Skull.Run(FMath::Min(D,.033f),190,14);
  const float T=GetWorld()->GetTimeSeconds()+Twitch,Jerk=FMath::Pow(FMath::Max(0.f,FMath::Sin(T*.83f)),24.f)*FMath::Sin(T*31)*9;
  const bool Up=Mood!=Lying&&Mood!=Rising&&Mood!=Feeding&&!Low;
@@ -586,7 +589,8 @@ void AHollow::Tick(float D){
   return;
  }
  if(S->Phase>=3)return;
- if(HasAuthority()){Think(D,S);if(!Special()||!SpecialStep(D,S))Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
+ if(RideStep(D,S)){if(IsActorBeingDestroyed()||Health<=0)return;}
+ else if(HasAuthority()){Think(D,S);if(!Special()||!SpecialStep(D,S))Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
  if(!Night::Hosting())Speak(D);
  Animate(D);if(Special())SpecialLook(D);
 }

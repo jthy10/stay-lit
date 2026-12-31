@@ -190,7 +190,7 @@ struct FMapBuilder {
  // Surface is what boots and bullets hear: Wood, Metal, Stone, Dirt, Snow or Water.
  void Hull(FVector C,FVector S,FRotator Turn,const TCHAR* Surface,bool Walk){
   if(Field->Cut>0&&FVector::DistSquared2D(F.TransformPosition(C),Field->Focus)>FMath::Square(900.+S.Size2D()*.5))return;
-  auto B=NewObject<UBoxComponent>(Field,FName(*FString::Printf(TEXT("Town_%d"),Colliders++)));
+  auto B=NewObject<UBoxComponent>(Field,FName(*FString::Printf(TEXT("Town%d_%d"),Field->District,Colliders++)));
   B->SetupAttachment(Root);B->SetNetAddressable();B->SetBoxExtent(S*.5,false);
   B->SetRelativeLocationAndRotation(F.TransformPosition(C),(F.GetRotation()*Turn.Quaternion()).Rotator());
   B->SetCollisionProfileName(TEXT("BlockAll"));B->SetGenerateOverlapEvents(false);B->SetCanEverAffectNavigation(false);B->SetMobility(EComponentMobility::Movable);

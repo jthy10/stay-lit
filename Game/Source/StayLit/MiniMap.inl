@@ -1,7 +1,7 @@
 // A floor plan drawn from the district's own colliders, for the corner of the screen and the
 // tablet. Included by Ward.cpp. North is +Y, which puts +X on the left, as seen from above.
 #include "Places.inl"
-static double SheetHalf(int32 Map){return Map==6?12500:Map==4?6000:5000;}
+static double SheetHalf(int32 Map){return Map==6?12500:Map==4?6000:Map==3?5300:5000;}
 static const FPlace* PlaceAt(int32 Map,const FVector& Feet){
  for(const auto& P:Places)if(P.Map==Map&&Feet.X>=P.Min.X&&Feet.X<=P.Max.X&&Feet.Y>=P.Min.Y&&Feet.Y<=P.Max.Y&&Feet.Z>=P.Low&&Feet.Z<=P.High)return &P;
  return nullptr;
@@ -82,6 +82,7 @@ static void DrawMiniMap(UCanvas* Canvas,ARunner* P,AField* S,const FVector& Goal
   Stamp(X,Mid+O,Size*1.5f,FLinearColor(0,0,0,.6f*C.A),Turn);Stamp(X,Mid+O,Size,C,Turn);};
  Blip(Night::Bench,B.Dot,Lit::Ember(),R*.115f,true);if(S->DepotOpen())Blip(S->Depot,B.Dot,Lit::Mix(Lit::Ember(),Lit::Cream(),.5f),R*.10f,true);
  for(TActorIterator<ARunner> O(P->GetWorld());O;++O)if(*O!=P&&O->GetPlayerState())Blip(O->GetActorLocation(),O->Life>0?B.Arrow:B.Dot,O->Life>0?Lit::Teal():Lit::Red(),R*.17f,true,float(FMath::RadiansToDegrees(-Yaw)+O->GetActorRotation().Yaw));
+ if(S->Transit&&S->District!=4)Blip(Night::StopOf(S->District).Stairs,B.Dot,Lit::Cream(),R*.10f,true); // the way down to the train
  if(FVector::Dist2D(Goal,Night::Bench)>50&&FVector::Dist2D(Goal,S->Depot)>50){const float Beat=.72f+.28f*FMath::Sin(P->GetWorld()->GetTimeSeconds()*5);Blip(Goal,B.Dot,GoalColor*FLinearColor(1,1,1,Beat),R*.13f,true);}
  Stamp(B.Arrow,Mid,R*.21f,FLinearColor(0,0,0,.7f));Stamp(B.Arrow,Mid,R*.16f,FLinearColor::White);
  // North rides around the rim.
@@ -110,6 +111,7 @@ bool MapSheet(const ARunner* P,FSheetView& Out){
  const FVector F=FRotator(0,P->GetControlRotation().Yaw,0).Vector();Out.Yaw=float(FMath::RadiansToDegrees(FMath::Atan2(-F.X,F.Y)));
  const double Z=Q.Level;for(const auto& A:Places)if(A.Map==S->District&&Z>=A.Low&&Z<=A.High)Out.Names.Add({A.Name,Q.UV(NameSpot(A,Z)),(A.Max.X-A.Min.X)*(A.Max.Y-A.Min.Y)});
  Out.Marks.Add({TEXT("SUPPLY CRATE"),Q.UV(FVector2D(Night::Bench)),0});if(!S->Depot.IsZero())Out.Marks.Add({S->DepotOpen()?TEXT("DEPOT OPEN"):TEXT("DEPOT CLOSED"),Q.UV(FVector2D(S->Depot)),S->DepotOpen()?1.:2.});
+ {const auto& Stop=Night::StopOf(S->District);Out.Marks.Add({TEXT("NIGHT LINE"),Q.UV(FVector2D(S->District==4?Stop.At:Stop.Stairs)),5});}
  if(!S->Marathon&&!S->Exit.IsZero())Out.Marks.Add({TEXT("WAY OUT"),Q.UV(FVector2D(S->Exit)),3});
  for(TActorIterator<ARunner> O(P->GetWorld());O;++O)if(*O!=P&&O->GetPlayerState())Out.Marks.Add({O->DisplayName,Q.UV(FVector2D(O->GetActorLocation())),4});
  return true;
