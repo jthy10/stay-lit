@@ -51,8 +51,9 @@ struct FSheet {
  void Step(AField* S,const FVector& Feet,bool Standing,float D){
   if(Of.Get()!=S){if(Work.IsValid())return Finish(false);Gather(S);}
   if(Work.IsValid()){if(Work.IsReady())Finish(true);return;}
-  Settle=FMath::Abs(Feet.Z-Level)>125&&(Standing||!Shown)?Settle+D:0;if(Settle<=(Shown?.25f:0))return;
-  Settle=0;Next=FMath::RoundToDouble(Feet.Z/10)*10;Work=Async(EAsyncExecution::ThreadPool,[All=Blocks,H=Half,Z=Next]{return Paint(All,H,Z);});
+  const double At=S->District==5&&Feet.Z<0&&Feet.Z>-320?(Feet.Z>-160?0:-320):Feet.Z; // on the roads into the quarry the ground beside you is no wall
+  Settle=FMath::Abs(At-Level)>125&&(Standing||!Shown)?Settle+D:0;if(Settle<=(Shown?.25f:0))return;
+  Settle=0;Next=FMath::RoundToDouble(At/10)*10;Work=Async(EAsyncExecution::ThreadPool,[All=Blocks,H=Half,Z=Next]{return Paint(All,H,Z);});
  }
  void Finish(bool Keep){
   if(!Work.IsReady())return;const TArray<FColor> P=Work.Get();Work.Reset();if(!Keep)return;
@@ -81,6 +82,7 @@ static void DrawMiniMap(UCanvas* Canvas,ARunner* P,AField* S,const FVector& Goal
   const FVector2D D=FVector2D(To)-Here;FVector2D O(D|Side,-(D|Ahead));O/=K;const double L=O.Size(),Edge=R*.90;if(L>Edge){if(!Hold)return;O*=Edge/L;}
   Stamp(X,Mid+O,Size*1.5f,FLinearColor(0,0,0,.6f*C.A),Turn);Stamp(X,Mid+O,Size,C,Turn);};
  Blip(Night::Bench,B.Dot,Lit::Ember(),R*.115f,true);if(S->DepotOpen())Blip(S->Depot,B.Dot,Lit::Mix(Lit::Ember(),Lit::Cream(),.5f),R*.10f,true);
+ if(!S->Armory.IsZero())Blip(S->Armory,B.Dot,Lit::Ember(),R*.10f,true);if(!S->Clinic.IsZero())Blip(S->Clinic,B.Dot,Lit::Teal(),R*.10f,true);
  for(TActorIterator<ARunner> O(P->GetWorld());O;++O)if(*O!=P&&O->GetPlayerState())Blip(O->GetActorLocation(),O->Life>0?B.Arrow:B.Dot,O->Life>0?Lit::Teal():Lit::Red(),R*.17f,true,float(FMath::RadiansToDegrees(-Yaw)+O->GetActorRotation().Yaw));
  if(S->Transit&&S->District!=4)Blip(Night::StopOf(S->District).Stairs,B.Dot,Lit::Cream(),R*.10f,true); // the way down to the train
  if(FVector::Dist2D(Goal,Night::Bench)>50&&FVector::Dist2D(Goal,S->Depot)>50){const float Beat=.72f+.28f*FMath::Sin(P->GetWorld()->GetTimeSeconds()*5);Blip(Goal,B.Dot,GoalColor*FLinearColor(1,1,1,Beat),R*.13f,true);}
@@ -111,6 +113,7 @@ bool MapSheet(const ARunner* P,FSheetView& Out){
  const FVector F=FRotator(0,P->GetControlRotation().Yaw,0).Vector();Out.Yaw=float(FMath::RadiansToDegrees(FMath::Atan2(-F.X,F.Y)));
  const double Z=Q.Level;for(const auto& A:Places)if(A.Map==S->District&&Z>=A.Low&&Z<=A.High)Out.Names.Add({A.Name,Q.UV(NameSpot(A,Z)),(A.Max.X-A.Min.X)*(A.Max.Y-A.Min.Y)});
  Out.Marks.Add({TEXT("SUPPLY CRATE"),Q.UV(FVector2D(Night::Bench)),0});if(!S->Depot.IsZero())Out.Marks.Add({S->DepotOpen()?TEXT("DEPOT OPEN"):TEXT("DEPOT CLOSED"),Q.UV(FVector2D(S->Depot)),S->DepotOpen()?1.:2.});
+ if(!S->Armory.IsZero())Out.Marks.Add({TEXT("ARMORY"),Q.UV(FVector2D(S->Armory)),1});if(!S->Clinic.IsZero())Out.Marks.Add({TEXT("CLINIC"),Q.UV(FVector2D(S->Clinic)),1});
  {const auto& Stop=Night::StopOf(S->District);Out.Marks.Add({TEXT("NIGHT LINE"),Q.UV(FVector2D(S->District==4?Stop.At:Stop.Stairs)),5});}
  if(!S->Marathon&&!S->Exit.IsZero())Out.Marks.Add({TEXT("WAY OUT"),Q.UV(FVector2D(S->Exit)),3});
  for(TActorIterator<ARunner> O(P->GetWorld());O;++O)if(*O!=P&&O->GetPlayerState())Out.Marks.Add({O->DisplayName,Q.UV(FVector2D(O->GetActorLocation())),4});

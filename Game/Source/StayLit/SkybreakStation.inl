@@ -240,7 +240,7 @@ struct FSkybreakBuilder:FSkyStop {
  // the pipes are quick but loud and narrow, the lee of the drifts is hidden but slow, the trenches are safe until they are not.
  void Yard(){
   const FColor Drift(208,218,228);constexpr float Wind=37;
-  static const float Waves[][5]={{-1480,260,820,132,0},{-260,-560,760,120,8},{420,180,700,110,-6},{-1300,-2480,760,130,4},{980,-2330,900,140,-8},{2260,-760,700,120,6},{950,3350,640,130,-4},{1520,2280,760,126,5},{-880,2480,640,112,0},{3330,1260,760,126,8},{-3080,620,620,110,-8},{1420,-3560,820,140,3},{-2900,-3000,560,104,5},{3560,3700,700,130,-6},{-1180,3060,560,100,9},{2220,1160,520,96,-10}};
+  static const float Waves[][5]={{-1480,260,820,132,0},{-260,-560,760,120,8},{420,180,700,110,-6},{-1300,-2480,760,130,4},{980,-2330,900,140,-8},{2260,-760,700,120,6},{950,3350,640,130,-4},{1520,2280,760,126,5},{-880,2480,640,112,0},{3330,1260,760,126,8},{-3080,620,620,110,-8},{1420,-3560,820,140,3},{-2900,-3000,560,104,5},{-1180,3060,560,100,9},{2220,1160,520,96,-10}};
   for(const auto& W:Waves)Dune(FVector(W[0],W[1],0),Wind+W[4],W[2],W[3],TSnow,Drift);
   Lines(FVector(-1230,-3440,0),FVector(-1230,-2860,0),0);Lines(FVector(-1700,-1190,0),FVector(1300,-1130,0),1);Lines(FVector(-1180,760,0),FVector(1240,700,0),1);Lines(FVector(1980,-2150,0),FVector(1980,-420,0),2);Lines(FVector(2300,1480,0),FVector(3500,1700,0),1);
   Tray(FVector(-1560,2250,0),FVector(2060,480,0));Tray(FVector(2060,-60,0),FVector(620,-2520,0));Tray(FVector(-2380,-300,0),FVector(-640,-2560,0));
@@ -257,10 +257,21 @@ struct FSkybreakBuilder:FSkyStop {
   const auto Canes=[&](FVector A,FVector Z,FColor C){const float L=FVector::Dist2D(A,Z);for(float X=0;X<L;X+=260){const FVector P=FMath::Lerp(A,Z,double(X/L));Tube(TWood,P,P+FVector(R.FRandRange(-6,6),R.FRandRange(-6,6),150),2.2f,1.8f,6,FColor(120,60,30),false);Tube(TGlow,P+FVector(0,0,138),P+FVector(0,0,148),2.8f,2.8f,6,C);}};
   Canes(FVector(-420,-420,0),FVector(-120,-2380,0),FColor(255,120,40));Canes(FVector(1500,1500,0),FVector(2380,2250,0),FColor(90,200,255));Canes(FVector(1420,-1950,0),FVector(2060,-2500,0),FColor(255,60,40));Canes(FVector(-1700,1560,0),FVector(-2240,2060,0),FColor(150,255,170));
  }
+ // A guard post in the lee of the great dish, the one corner nobody had a reason to walk to. Armory or clinic, by lot; open ground all round it.
+ // Its light stands on a mast low enough to be seen beneath the bowl. Dice of its own: nothing else on the snow moves.
+ static constexpr double PostX=3760,PostY=3760;
+ void Outpost(){
+  const FVector P(PostX,PostY,0);FOwn Own(*this,P);ChanceShop(P,-45,EShop::Snow,460,true,300);
+  {FTurn T(*this,P,-45);for(int e:{-1,1}){Sandbags(FVector(e*330,-170,0),e*24,240);Model(TEXT("jerrycan"),FVector(e*262,120,0),e*30,1,Worn());}Stain(GDrag,FVector(60,-210,1.3f),110,300,20,Gore);Shroud(FVector(-330,40,0),8);}
+  // Canes lead there from both sides of the dish.
+  const auto Canes=[&](FVector A,FVector Z){const float L=FVector::Dist2D(A,Z);for(float X=0;X<L;X+=260){const FVector Q=FMath::Lerp(A,Z,double(X/L));Tube(TWood,Q,Q+FVector(R.FRandRange(-6,6),R.FRandRange(-6,6),150),2.2f,1.8f,6,FColor(120,60,30),false);Tube(TGlow,Q+FVector(0,0,138),Q+FVector(0,0,148),2.8f,2.8f,6,FColor(255,210,90));}};
+  Canes(FVector(2150,4090,0),FVector(3420,3960,0));Canes(FVector(4060,1980,0),FVector(3960,3420,0));
+  Pointer(FVector(2000,3960,0),P,TEXT("GUARD POST"));Pointer(FVector(4080,1840,0),P,TEXT("GUARD POST"));
+ }
  void Land(){
   // The well under the hut is cut out of the ground, then forgotten: what lies about on the snow must fall as it did before there was a stop.
-  const double E=Edge+300;Pits.Add(SkyWell());Ground({-E,-E,E,E},TSnow,0,FColor(196,206,218),520);Earth({-E,-E,E,E},0,TEXT("Snow"));Pits.Pop();R.Initialize(42);const FTownRect Hut_=Span(SkyX-230,-2180,SkyX+520,-1120);
-  for(int i=0;i<190;i++){FVector P(R.FRandRange(-Edge,Edge),R.FRandRange(-Edge,Edge),1.2f);if(Hut_.Has(P.X,P.Y,300))P=FVector(-4500,-4500,-500);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,240);if(Hole)continue;const float K=R.FRand();if(K<.4f)Stain(GDirt,P,R.FRandRange(260,520),R.FRandRange(200,360),R.FRandRange(0,360),FColor(70,74,80));else if(K<.52f)Stain(GDirt,P,420,300,R.FRandRange(0,360),FColor(96,104,114));else if(K<.60f)Stain(R.FRand()<.5f?GDrag:GBlood,P,170,320,R.FRandRange(0,360),Gore);else if(K<.8f){FTurn Q(*this,P,R.FRandRange(0,360));Mound(R.FRandRange(300,620),R.FRandRange(200,340),R.FRandRange(14,30),TSnow,FColor(204,214,224),i*91);}}
+  const double E=Edge+300;Pits.Add(SkyWell());Ground({-E,-E,E,E},TSnow,0,FColor(196,206,218),520);Earth({-E,-E,E,E},0,TEXT("Snow"));Pits.Pop();R.Initialize(42);const FTownRect Hut_=Span(SkyX-230,-2180,SkyX+520,-1120),Post_=Span(PostX-260,PostY-260,PostX+360,PostY+360);
+  for(int i=0;i<190;i++){FVector P(R.FRandRange(-Edge,Edge),R.FRandRange(-Edge,Edge),1.2f);if(Hut_.Has(P.X,P.Y,300)||Post_.Has(P.X,P.Y,240))P=FVector(-4500,-4500,-500);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,240);if(Hole)continue;const float K=R.FRand();if(K<.4f)Stain(GDirt,P,R.FRandRange(260,520),R.FRandRange(200,360),R.FRandRange(0,360),FColor(70,74,80));else if(K<.52f)Stain(GDirt,P,420,300,R.FRandRange(0,360),FColor(96,104,114));else if(K<.60f)Stain(R.FRand()<.5f?GDrag:GBlood,P,170,320,R.FRandRange(0,360),Gore);else if(K<.8f){FTurn Q(*this,P,R.FRandRange(0,360));Mound(R.FRandRange(300,620),R.FRandRange(200,340),R.FRandRange(14,30),TSnow,FColor(204,214,224),i*91);}}
   // Where feet and tracks have worn the snow down to the ice.
   const auto Track=[&](FVector A,FVector Z,float W){const FVector D=Z-A;const float L=D.Size2D(),Yaw=D.Rotation().Yaw;for(float X=0;X<L;X+=230){FVector P=FMath::Lerp(A,Z,double(X/L))+FVector(0,0,1.2f);bool Hole=false;for(const auto& C:Pits)Hole|=C.Has(P.X,P.Y,170);if(!Hole)Stain(GTyre,P,300,W,Yaw+90>180?Yaw-90:Yaw+90,FColor(150,162,174));}};
   Track(FVector(-2650,1900,0),FVector(-700,300,0),240);Track(FVector(-300,-300,0),FVector(-100,-2400,0),260);Track(FVector(100,150,0),FVector(2000,150,0),260);Track(FVector(1500,1500,0),FVector(2350,2200,0),240);Track(FVector(2900,-600,0),FVector(2900,-2250,0),260);
@@ -269,7 +280,7 @@ struct FSkybreakBuilder:FSkyStop {
   SnowOn=.8f;WetOn=.15f;Rusted=.35f;Grubby=.25f;
   Field->Entries.Append({FVector(-4200,3900,0),FVector(4250,3900,0),FVector(4200,-4100,0),FVector(-4200,-4000,0),FVector(0,-4300,0),FVector(0,4300,0)});
   R.Initialize(41);{FTurn T(*this,FVector(-2700,2700,0),0);Station();}R.Initialize(42);{FTurn T(*this,FVector(0,-2950,0),0);CableHouse();}R.Initialize(43);Dish(FVector(2700,2750,0));R.Initialize(44);Silo(FVector(2700,-2950,0));R.Initialize(45);Radome(FVector(2700,250,0));
-  Barracks(FVector(-3100,-600,0),7);Barracks(FVector(-3100,-1800,0),8);R.Initialize(46);Tunnels();Decline(FVector(-1900,-2260,0),-90,240,Deep,TSnow,FColor(196,206,216));Grounds();SkyBuild();Land();Rim(Edge,TRock,FColor(150,158,168),980,TSnow,FColor(206,216,226));Finish();
+  Barracks(FVector(-3100,-600,0),7);Barracks(FVector(-3100,-1800,0),8);R.Initialize(46);Tunnels();Decline(FVector(-1900,-2260,0),-90,240,Deep,TSnow,FColor(196,206,216));Grounds();SkyBuild();Outpost();Land();Rim(Edge,TRock,FColor(150,158,168),980,TSnow,FColor(206,216,226));Finish();
  }
 };
 static void BuildSkybreak(AField* Field){const double Start=FPlatformTime::Seconds();FSkybreakBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();B.Make();UE_LOG(LogTemp,Display,TEXT("SKYBREAK station built in %.2fs"),FPlatformTime::Seconds()-Start);}

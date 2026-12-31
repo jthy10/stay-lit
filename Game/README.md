@@ -249,7 +249,7 @@ To see every pose on any map, run the packaged game with `-Arena=4 -LitTest -Vis
 
 Red dot: reflex() in Pipeline/Guns/viewmodels.py builds the sight on the old scope and lens bones; DOT there must match Aim.Z of tool 5 in ArmSet (Arsenal.inl). STAYLIT_MESHES_ONLY=1 makes arsenal.py import only the meshes in its folder.
 
-Rewards: Pipeline/Guns/stings.py makes Feat0-3, Streak1-5, Pocket, Wreck and Hinge from scratch (numpy; Blender's Python has it). ChargeTime() in FeatScreens.inl must match the rise at the start of each Feat sound.
+Rewards: Pipeline/Guns/Stings/RewardRiff.wav is the one reward sound, and cuts.mjs cuts RewardLong.wav out of it for the moments that happen often. Import both with STAYLIT_SOUNDS_ONLY=1 and arsenal.py. HitTime() in UI/FeatScreens.inl must match the last chord, 1.20 s into the riff. stings.py makes Pocket, Wreck and Hinge from scratch (numpy; Blender's Python has it).
 
 View: ARunner::ViewFov() turns the setting into the camera's angle for hip and aim. The gun is scaled by the same amount, so it keeps its size on the screen. LightHands() looks at the lamps near the player five times a second and sets the two lights that only touch the gun; -GunGlow= sets the most they give.
 
@@ -282,6 +282,20 @@ Joints: where a tunnel meets a cellar with a higher roof, Structure() closes the
 Stats: Stats.inl counts and saves lifetime numbers in Saved/Stats.txt; UI/StatsScreen.inl shows them. Totals from before v0.28.0 come from the achievements and stay out of the averages. The gun in Career is a scene capture (UI/Showcase.inl) far above the map; -CaseBias= sets its exposure.
 
 Volume: the engine resets the master volume to full on every map load, so ULitUI::KeepVolume() puts the setting back. Only the audio thread may read the current volume. Tests with -nosound never reach that code, so run at least one with sound.
+
+## The long night v0.31.0
+
+LongNight.h has every number that decides how hard a match is: HordeSize, HordeCap, Toughness, CrewScale and LapOf. LongNight.inl has the twists, jobs, boons, luggage, the last stand and the vote, and Elites.inl the four elites. -EconomyTest prints what comes, what it pays and what is left to buy, wave by wave for one to four players.
+
+Bosses: BossKit.inl has what they share, BossOperator.inl and BossPatient.inl the two new fights. -BossTest runs every move and each way out of it, -Lap=1 as they are the second time, -EliteTest the elites.
+
+Shops: Shops.inl builds the armory and the clinic. The map calls ShopCounter() and the two looks, and sets AField::ShopSpot. -Shop=1 is always the armory and -Shop=2 always the clinic. These parts are drawn as the map loads and are not in the bake.
+
+One big title at a time: whoever draws in the middle of the screen asks MiddleFree() with its rank first.
+
+Bullet marks: Pipeline/Marks makes the sheets and materials, and GunFX.cpp picks the mark from the surface that was hit. -MarkTour shows them.
+
+-NightPair runs a host and a guest through a twist, a job, a boon, luggage and the vote.
 
 ## Transit v0.30.0
 

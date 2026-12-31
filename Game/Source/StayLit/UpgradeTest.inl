@@ -1,4 +1,52 @@
 // -UpgradeTest: buys, fires and picks up everything in Upgrades.inl once and logs what happened. Included by Ward.cpp.
+// First the rules of the long night, all at once: nothing here needs time to pass. The match is put back as it was.
+static void NightRules(ARunner* P,AField* S,int32& Count,int32& Bad){
+ const auto Check=[&](const TCHAR* What,double Got,double Want){const bool Good=FMath::IsNearlyEqual(Got,Want,.51);Count++;Bad+=!Good;UE_LOG(LogTemp,Display,TEXT("UPGRADE %s night: %s, got %.1f want %.1f"),Good?TEXT("PASS"):TEXT("FAIL"),What,Got,Want);};
+ const auto Ok=[&](const TCHAR* What,bool Good){Check(What,Good,1);};
+ const int32 District=S->District,Wave=S->Wave,Towns=S->Towns,Phase=S->Phase,Cue=S->LineCue;const bool Transit=S->Transit;const float Clock=S->Clock;const FVector At=P->GetActorLocation(),Far=S->Armory,Near=S->Clinic;
+ // ---- how hard
+ Check(TEXT("wave 12 is the first way out"),LapOf(12),0);Check(TEXT("wave 13 is lap one"),LapOf(13),1);Check(TEXT("wave 21 still is"),LapOf(21),1);Check(TEXT("wave 22 is lap two"),LapOf(22),2);
+ Check(TEXT("one alone meets the old numbers"),HordeSize(5,10,1,false,false),56);Check(TEXT("four meet 2.8 times as many"),HordeSize(5,28,1,false,false),156);Check(TEXT("and still do at wave 20 of the line"),HordeSize(20,28,1,true,false),403);Check(TEXT("never more than fifty at once"),HordeCap(30,28,3,false),50);
+ Check(TEXT("early health is as it was"),Toughness(12,true,false)*100,145);Ok(TEXT("heavies gain more than ordinary ones"),Toughness(21,true,true)>Toughness(21,true,false)*1.29f);Check(TEXT("bites are harder a lap later"),LapHarm(13)*100,115);
+ // ---- the numbers purchases are sent as
+ TSet<int32> Sent;for(int32 i=0;i<Lit::Deals;i++){const int32 C=BuyCode(i);Sent.Add(C);if((C>=60&&C<=63)||(C>=100&&C<164)||(C>=180&&C<190)||C>=200||(C>=30&&C<=35)||C<=20)Ok(*FString::Printf(TEXT("offer %d is sent as %d, which means something else"),i,C),false);}Check(TEXT("every offer has its own number"),Sent.Num(),Lit::Deals);
+ // ---- every offer of the line, bought the way the page buys it
+ S->Transit=true;S->Armory=S->Clinic=FVector::ZeroVector;P->SetActorLocation(Bench+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);P->Owned=61;P->Perks=P->PerkRanks=P->Forge=P->Loads=P->Mods=P->Boons=P->BoonOffer=P->Rank=0;P->Sidearms=0;P->Sidearm=0;P->Tool=5;P->Life=100;
+ static const int32 Town[]={6,4,5,3,6,6,6,6,5,4,3,6},Slot[]={2,3,5,4};
+ for(int32 i=16;i<28;i++){if(i==20)continue;S->District=Town[i-16];if(i>=24){P->Tool=5;P->Loads=0;}const int32 Price=Offer(P,i).Price;P->Cash=Price-1;P->Use(BuyCode(i),FRotator::ZeroRotator);Check(*FString::Printf(TEXT("offer %d is not sold on credit"),i),P->Cash,Price-1);P->Cash=Price+7;P->Use(BuyCode(i),FRotator::ZeroRotator);Check(*FString::Printf(TEXT("offer %d is paid for"),i),P->Cash,7);
+  Ok(*FString::Printf(TEXT("offer %d is handed over"),i),i<20?P->Tier(Slot[i-16])==1:i<24?P->Sidearm==i-20:LoadKind(LoadBits(P->Loads,5))==i-23&&LoadTier(LoadBits(P->Loads,5))==1);}
+ Check(TEXT("a second strength costs more"),Offer(P,27).Price,30000);P->Cash=30000;P->Use(BuyCode(27),FRotator::ZeroRotator);Check(TEXT("and is stronger"),LoadTier(LoadBits(P->Loads,5)),2);S->District=4;Check(TEXT("another kind costs the first price"),Offer(P,25).Price,15000);P->Cash=15000;P->Use(BuyCode(25),FRotator::ZeroRotator);Ok(TEXT("and keeps the strength"),LoadKind(LoadBits(P->Loads,5))==LoadShock&&LoadTier(LoadBits(P->Loads,5))==2);
+ P->Cash=950;P->Use(BuyCode(28),FRotator::ZeroRotator);Check(TEXT("luggage is paid for"),P->Cash,0);Ok(TEXT("one suitcase at a time"),!Offer(P,28).Open);Long(S).Bags.Reset();Check(TEXT("the next one is dearer"),Offer(P,28).Price,1500);int32 Odds=0;for(int32 O:LuckOdds)Odds+=O;Check(TEXT("the odds add up"),Odds,100);
+ // ---- perk ranks
+ S->District=6;P->Perks=BodyArmor;Check(TEXT("armor rank two"),Offer(P,6).Price,7500);P->Cash=7500;P->Use(BuyCode(6),FRotator::ZeroRotator);Check(TEXT("armor has two ranks"),PerkRank(P,1),2);S->Wave=1;Check(TEXT("it stops 43%"),NightHarm(P,100),57);S->Wave=13;Check(TEXT("a lap later more gets through"),NightHarm(P,100),66);P->PerkRanks=4<<4;Ok(TEXT("rank five is the last"),!Offer(P,6).Open);
+ // ---- damage without end, once the line is won
+ S->Towns=FinaleTowns;S->Wave=21;S->District=5;P->Rank=4;Ok(TEXT("damage stops at rank four until the line is won"),!Offer(P,4).Open);P->Cash=99999;P->Use(BuyCode(4),FRotator::ZeroRotator);Check(TEXT("and cannot be bought"),P->Cash,99999);S->District=4;Ok(TEXT("nor is it sold in every town"),!Stocked(P,4));
+ S->Wave=22;for(int32 D:{3,4,5,6}){S->District=D;Ok(*FString::Printf(TEXT("town %d sells it from wave 22"),D),Stocked(P,4)&&Offer(P,4).Open);}
+ {int32 Last=RankPrice(3);for(int32 k=0;k<30;k++){const int32 Price=Offer(P,4).Price,Rank=P->Rank;if(Price<=Last)Ok(*FString::Printf(TEXT("rank %d costs more than the one before"),Rank+1),false);const float Had=Might(P,S);P->Cash=Price-1;P->Use(BuyCode(4),FRotator::ZeroRotator);if(P->Cash!=Price-1||P->Rank!=Rank)Ok(TEXT("no damage on credit"),false);
+  P->Cash=Price+7;P->Use(BuyCode(4),FRotator::ZeroRotator);if(P->Cash!=7||P->Rank!=Rank+1||Might(P,S)<=Had)Ok(*FString::Printf(TEXT("rank %d is paid for and hits harder"),Rank+1),false);Last=Price;}}
+ Check(TEXT("thirty in a row, each dearer, none on credit"),P->Rank,34);Check(TEXT("they add 6% each"),FMath::RoundToInt(100*Might(P,S)),380);Check(TEXT("a boss knows of them"),FMath::RoundToInt(100*Punch(P,5)/(Forged(P,5)*LoadGain(P,5))),380);
+ S->Clinic=P->GetActorLocation()+FVector(3000,0,0);P->SetActorLocation(S->Clinic+FVector(0,0,60),false,nullptr,ETeleportType::TeleportPhysics);P->Rank=4;Ok(TEXT("the clinic sells it too"),P->AtCrate()==4&&Stocked(P,4));Check(TEXT("a fifth off there"),Offer(P,4).Price,16000);S->Wave=13;S->Towns=4;Ok(TEXT("but not before"),!Stocked(P,4));S->Clinic=FVector::ZeroVector;P->Rank=0;P->SetActorLocation(Bench+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);
+ // ---- the far shops
+ S->Armory=P->GetActorLocation()+FVector(3000,0,0);P->SetActorLocation(S->Armory+FVector(0,0,60),false,nullptr,ETeleportType::TeleportPhysics);Check(TEXT("at the armory"),P->AtCrate(),3);S->District=4;Ok(TEXT("it sells its whole kind"),Stocked(P,1)&&Stocked(P,3)&&Stocked(P,18)&&Stocked(P,24)&&Stocked(P,27)&&!Stocked(P,7)&&!Stocked(P,0));P->Loads=0;Check(TEXT("a fifth off"),Offer(P,24).Price,12000);Check(TEXT("but not off the luggage"),Offer(P,28).Price,950);
+ S->Clinic=S->Armory;S->Armory=FVector::ZeroVector;Check(TEXT("at the clinic"),P->AtCrate(),4);Ok(TEXT("perks and healing, no guns"),Stocked(P,0)&&Stocked(P,5)&&Stocked(P,11)&&!Stocked(P,1)&&!Stocked(P,18));S->Clinic=FVector::ZeroVector;P->SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
+ // ---- boons
+ P->Perks=P->PerkRanks=P->Loads=0;P->BoonOffer=(BoonThorns+1)|(BoonMarrow+1)<<5|(BoonChain+1)<<10;P->Life=100;P->Use(201,FRotator::ZeroRotator);Ok(TEXT("the second card is the second boon"),P->Boons==1<<(BoonMarrow*2)&&!P->BoonOffer);Check(TEXT("marrow"),MostLife(P),125);P->Use(200,FRotator::ZeroRotator);Ok(TEXT("nothing more without an offer"),P->Boons==1<<(BoonMarrow*2));
+ OfferBoons(S,P);TSet<int32> Three;for(int32 k=0;k<3;k++)Three.Add(P->BoonOffer>>(k*5)&31);Ok(TEXT("three different ones"),Three.Num()==3&&!Three.Contains(0));P->BoonOffer=0;
+ P->Boons=3<<(BoonAdrenaline*2);P->Streak=60;Check(TEXT("adrenaline has a limit"),BoonPower(P,S)*100,160);NightHurt(P);Check(TEXT("a hit ends it"),BoonPower(P,S)*100,100);
+ // ---- pay
+ FActorSpawnParameters How;How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;TArray<AHollow*> Row;for(int32 i=0;i<3;i++){auto Z=S->GetWorld()->SpawnActor<AHollow>(P->GetActorLocation()+FVector(260+i*90,0,0),FRotator::ZeroRotator,How);Z->Kind=Walker;Z->Make();Z->Health=Z->Full=100000;Row.Add(Z);}
+ const float Double=S->Bonus;S->Bonus=0;P->Boons=0;S->Twist=TwistHunted;Row[0]->Elite=ElitePlated;P->Cash=0;P->Credit(Row[0],false);Check(TEXT("an elite in a hunted round"),P->Cash,270);S->Twist=0;Row[0]->Elite=0;
+ // ---- special rounds
+ const float Pace=Row[0]->Pace;P->Tool=5;const auto Load=[&](int32 Kind,int32 Tier){P->Loads=((Kind-1)*3+Tier)<<20;Long(S).Souls.Reset();NightShot(P,S,Row[0]);};
+ Upgrade(S).Fires.Reset();Load(LoadFire,3);Ok(TEXT("fire rounds burn"),Upgrade(S).Fires.Num()==1&&Upgrade(S).Fires[0].Spread==2);Upgrade(S).Fires.Reset();Load(LoadFrost,1);Ok(TEXT("frost rounds slow"),Row[0]->Pace<Pace*.7f);Long(S).Chills.Reset();Row[0]->Pace=Pace;
+ Load(LoadShock,2);Ok(TEXT("shock rounds jump"),Row[1]->Health<100000);Row[2]->Health=Row[1]->Health=100000;Load(LoadBlast,1);Ok(TEXT("blast rounds reach the next one"),Row[1]->Health<100000);for(auto Z:Row)Z->Destroy();S->Bonus=Double;
+ // ---- the end of the line
+ S->District=4;S->Towns=5;S->Wave=21;Ok(TEXT("no last stand before its time"),!LineEnd(S));S->Towns=FinaleTowns;Ok(TEXT("then there is one"),LineEnd(S));P->Cash=0;S->LineCleared();Ok(TEXT("the line is won"),S->Finale==2&&S->LineCue==3);Check(TEXT("it pays"),P->Cash,10000);P->Use(206,FRotator::ZeroRotator);StepVote(S,.1f);Ok(TEXT("ride on: the train is called"),S->Vote==1&&S->LineCue==1&&S->Phase==0&&S->Finale==0);
+ S->Vote=0;S->LineCleared();P->Use(205,FRotator::ZeroRotator);StepVote(S,.1f);Check(TEXT("go home: the night is won"),S->Phase,3);
+ S->Towns=0;S->Phase=1;S->Wave=5;NightWave(S);Ok(TEXT("no twist on the way out"),!S->Twist&&S->Job);S->Wave=14;int32 Was=0,Same=0;for(int32 i=0;i<40;i++){NightWave(S);Same+=S->Twist==Was||!S->Twist;Was=S->Twist;}Check(TEXT("never the same twist twice"),Same,0);
+ NightFresh(S);Ok(TEXT("a new night forgets it all"),!S->Twist&&!S->Job&&!S->Finale&&!S->Vote&&!Long(S).Souls.Num());
+ S->District=District;S->Wave=Wave;S->Towns=Towns;S->Phase=Phase;S->LineCue=Cue;S->Transit=Transit;S->Clock=Clock;S->Armory=Far;S->Clinic=Near;P->PerkRanks=P->Forge=P->Loads=P->Boons=P->BoonOffer=P->Streak=0;P->Sidearms=0;P->Sidearm=0;P->Life=100;P->SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
+}
 static void UpgradeTest(ARunner* P,AField* S,float D){
  struct FKept {int32 Cash,Perks,Mods,Owned,Rank,Life,Tool,Clip,Shells,Carbine,Cells;TArray<int32> Rounds;FVector At;float Clock,Bonus,Fury;int32 Phase;};
  static FKept Was;static int32 Step=0,Bad=0,Count=0,Money=0;static float Wait=0;static TArray<TWeakObjectPtr<AHollow>> Herd;static TWeakObjectPtr<ADrop> Left;static TWeakObjectPtr<ARunner> Fallen;static FRotator Lane;
@@ -17,7 +65,7 @@ static void UpgradeTest(ARunner* P,AField* S,float D){
  case 0:{
   if(S->Phase!=0){Step=0;Wait=.5f;S->Phase=0;return;}
   Was={P->Cash,P->Perks,P->Mods,P->Owned,P->Rank,P->Life,P->Tool,P->Clip,P->Shells,P->Carbine,P->Cells,P->Rounds,P->GetActorLocation(),90.f,S->Bonus,S->Fury,S->Phase};
-  UE_LOG(LogTemp,Display,TEXT("UPGRADE TEST begins"));S->Bonus=S->Fury=0;P->Perks=P->Mods=P->Rank=0;P->Owned=5;P->Tool=2;P->Clip=12;P->Life=100;
+  UE_LOG(LogTemp,Display,TEXT("UPGRADE TEST begins"));NightRules(P,S,Count,Bad);S->Bonus=S->Fury=0;P->Perks=P->Mods=P->Rank=0;P->Owned=5;P->Tool=2;P->Clip=12;P->Life=100;
   // ---- prices, at the crate
   P->SetActorLocation(Bench+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);Check(TEXT("at the crate"),P->AtCrate(),1);
   static const int32 Price[]={4000,4000,3000,3500,4500,5000,7000,8000,15000},Slot[]={2,3,5,4};
@@ -82,6 +130,27 @@ static void UpgradeTest(ARunner* P,AField* S,float D){
   ClearDrops(S);S->Bonus=Was.Bonus;S->Fury=Was.Fury;S->Phase=Was.Phase;S->Clock=Was.Clock;S->DropsLeft=0;Step=-1;UE_LOG(LogTemp,Display,TEXT("UPGRADE TEST done, %d checks, %d failed"),Count,Bad);break;}
  }
 }
+// -NightPair on a host and on a guest of Transit: the guest is told of a round, picks a boon, buys luggage and votes, all over the network.
+static void NightPair(ARunner* P,AField* S,float D){
+ static int32 Step=0,Bad=0;static float At=0,Told=0;At+=D;Told+=D;
+ if(!P->HasAuthority()){
+  static bool Picked=false,Bought=false,Voted=false,Harder=false;if(P->Cash==77000&&P->Rank==4&&!Harder&&P->AtCrate()==1){Harder=true;P->Use(BuyCode(4),FRotator::ZeroRotator);}if(Told>.5f){Told=0;UE_LOG(LogTemp,Display,TEXT("PAIR guest sees wave %d twist %d job %d %d/%d left %d finale %d vote %d offer %d boons %d loads %d cash %d asked %d page %d far shop %d"),S->Wave,S->Twist,S->Job,S->JobDone,S->JobNeed,S->HordeRemaining,S->Finale,S->Vote,P->BoonOffer,P->Boons,P->Loads,P->Cash,Lit::Asked(P),P->Menu,int32(!S->Armory.IsZero()||!S->Clinic.IsZero()));}
+  if(P->BoonOffer&&!Picked&&P->Menu==3){Picked=true;P->Use(201,FRotator::ZeroRotator);}if(P->Cash==40000&&P->AtCrate()==1&&!Bought&&!P->BoonOffer){Bought=true;P->Use(BuyCode(28),FRotator::ZeroRotator);}
+  if(Lit::Asked(P)==2&&!Voted){Voted=true;P->Use(206,FRotator::ZeroRotator);}return;}
+ ARunner* A=nullptr;for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(*R!=P&&R->GetController())A=*R;if(!A||Step<0)return;P->Immunity=A->Immunity=9;
+ const auto Ok=[&](const TCHAR* What,bool Good,double Got){Bad+=!Good;UE_LOG(LogTemp,Display,TEXT("PAIR %s %s, %.1f"),Good?TEXT("PASS"):TEXT("FAIL"),What,Got);};const auto Go=[&](int32 To){Step=To;At=0;};
+ static int32 Card=0;
+ switch(Step){
+ case 0:S->Clock=60;if(At>7){S->Wave=14;S->Seed=0;S->Phase=1;Go(1);}break;
+ case 1:if(At<3)return;Ok(TEXT("a round for two has 1.6 times as many"),S->HordeTarget()==HordeSize(14,16,S->Difficulty,true,false)*(S->Twist&TwistSwarm?3:2)/2,S->HordeTarget());Ok(TEXT("it has a twist and a job"),S->Twist&&S->Job,S->Twist);OfferBoons(S,A);Card=A->BoonOffer>>5&31;Go(2);break;
+ case 2:if(At<4)return;Ok(TEXT("the guest got the card it chose"),!A->BoonOffer&&BoonOf(A,Card-1)==1,A->Boons);for(TActorIterator<AHollow> Z(P->GetWorld());Z;++Z)Z->Destroy();S->Phase=0;S->Clock=600;A->Cash=40000;A->SetActorLocation(Bench+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);Go(3);break;
+ case 3:S->Clock=600;if(At<6)return;Ok(TEXT("the guest paid for luggage"),(A->Loads&15)==1,A->Cash);Go(4);break;
+ case 4:S->Towns=FinaleTowns;S->Wave=21;S->LineCleared();Ok(TEXT("the line is won"),S->Finale==2,S->Finale);P->Use(206,FRotator::ZeroRotator);Go(5);break;
+ case 5:if(At<5)return;Ok(TEXT("both votes were counted and they ride on"),S->Vote==1&&S->Phase==0,S->JobDone);Go(6);break;
+ case 6:if(At<1)return;S->Towns=FinaleTowns+1;S->Clock=600;A->Rank=4;A->Cash=77000;A->SetActorLocation(Bench+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);A->ForceNetUpdate();S->ForceNetUpdate();Go(7);break;
+ case 7:if(At<5)return;Ok(TEXT("the guest bought damage past rank four"),A->Rank==5&&A->Cash==57000,A->Cash);UE_LOG(LogTemp,Display,TEXT("PAIR TEST done, %d failed"),Bad);Step=-1;break;
+ }
+}
 // -TestNew on a host (with -LitLocalHost) and on a guest: perks, a gun upgrade, a drop and a boss, all seen from the guest's side.
 static void CoopTest(ARunner* P,AField* S,float D){
  static int32 Step=0,Bad=0,Mark=0;static float At=0,Time=0,Fast=0;static bool Boss=false,Hurry=false;Time+=D;At+=D;
@@ -130,6 +199,10 @@ static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Val
  if(Verb==TEXT("fury")){S->Fury=N(0);return true;}
  if(Verb==TEXT("fire")){P->AutoFire=N(0)!=0;return true;}
  if(Verb==TEXT("crate")){P->SetActorLocation(P->GetActorLocation()+(Bench-P->GetActorLocation()).GetClampedToMaxSize2D(140)*FVector(1,1,0),false,nullptr,ETeleportType::TeleportPhysics);return true;}
+ // "night twist|job|boon|finale|lap|loads|ranks n" sets one thing of the long night and shows it.
+ if(Verb==TEXT("night")){const FString K=V.Num()?V[0]:FString();const int32 A=N(1);
+  if(K==TEXT("twist"))S->Twist=A;else if(K==TEXT("job")){S->Job=uint8(A);S->JobNeed=N(2);S->JobDone=N(3);S->JobLeft=N(4);S->Phase=1;}else if(K==TEXT("boon"))OfferBoons(S,P);else if(K==TEXT("last")){S->Towns=FinaleTowns;S->Wave=20;S->Seed=0;S->Phase=0;S->Clock=2;}else if(K==TEXT("wave")){S->Wave=A;S->Phase=N(2);Long(S).Wave=A;S->Seed=N(3);}
+  else if(K==TEXT("finale")){S->Finale=uint8(A);S->JobDone=N(2);S->JobLeft=40;S->Phase=A==1;}else if(K==TEXT("loads"))P->Loads=A;else if(K==TEXT("ranks"))P->PerkRanks=A;else if(K==TEXT("boons"))P->Boons=A;else if(K==TEXT("elite")){for(TActorIterator<AHollow> Z(P->GetWorld());Z;++Z)if(!Z->Elite)Z->Elite=uint8(A);}else if(K==TEXT("won")){S->Towns=FinaleTowns;S->Wave=21;S->LineCleared();}else if(K==TEXT("call")){S->Phase=0;S->Wave=FMath::Max(3,S->Wave/3*3);S->LineCleared();}return true;}
  if(Verb==TEXT("clear")){TArray<AHollow*> Old;for(TActorIterator<AHollow> Z(P->GetWorld());Z;++Z)Old.Add(*Z);for(auto Z:Old)Z->Destroy();S->ClearHazards();S->Chief=nullptr;S->Phase=0;return true;}
  return false;
 }

@@ -2,11 +2,11 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GunFX.generated.h"
-namespace Night { bool Hosting(); }
+namespace Night { bool Hosting(); void NoteSkin(const AActor* Town,int32 Material,const TArray<FVector>& P,const TArray<FVector>& N,const TArray<int32>& I); } // what the town's walls are drawn with, see GunFX.cpp
 class UProceduralMeshComponent;class UPointLightComponent;class UDecalComponent;class UAudioComponent;class UStaticMeshComponent;class USoundBase;class USoundAttenuation;class UMaterialInstanceDynamic;
 
 // What a bullet met. Chosen on the server so both players see and hear the same thing.
-enum class ESurface:uint8 {Stone,Metal,Dirt,Wood,Glass,Flesh,Head,None}; inline FVector LobPoint(const FVector& From,const FVector& To,float T){return FMath::Lerp(From,To,double(T))+FVector(0,0,4*T*(1-T)*(40+.08*FVector::Dist(From,To)));} // the path of a lob, the same on every machine
+enum class ESurface:uint8 {Stone,Metal,Dirt,Wood,Glass,Flesh,Head,None,Steel,Snow,Gravel,Water}; inline FVector LobPoint(const FVector& From,const FVector& To,float T){return FMath::Lerp(From,To,double(T))+FVector(0,0,4*T*(1-T)*(40+.08*FVector::Dist(From,To)));} // the path of a lob, the same on every machine
 
 // Local gunfire presentation: recorded shots with room or street tails, muzzle flash and smoke,
 // ejected cases, impacts and blood. Everything is pooled, and nothing here affects play.
@@ -30,9 +30,9 @@ public:
  FString Vary(const TCHAR* Name,int32 Count);
  // Loads every sound up front, so nothing stalls the first time it is heard.
  void Warm();
- void Show(uint8 Kind,const FVector& A,const FVector& B,float Size);void Glimmer(const FVector& P,const FLinearColor& C,float Watts,float Radius);void Hush();void Wipe();FVector Overhead(const FVector& P) const;bool Wet=false; // rain on the ground: low hits throw water
+ void Show(uint8 Kind,const FVector& A,const FVector& B,float Size);void Aim(const FVector& From,int32 Tool);void Stick(USceneComponent* Host,const FVector& Point,const FVector& Normal,ESurface Surface,float Thick,float Cap);void Glimmer(const FVector& P,const FLinearColor& C,float Watts,float Radius);void Hush();void Wipe();FVector Overhead(const FVector& P) const;bool Wet=false; // rain on the ground: low hits throw water
 private:
- struct FMote {FVector P,V;float Age=0,Life=1,Size=1,Grow=0,Turn=0,Spin=0,Drag=0,Fall=0,Seed=0;FColor C;bool Streak=false;};
+ struct FMote {FVector P,V;float Age=0,Life=1,Size=1,Grow=0,Turn=0,Spin=0,Drag=0,Fall=0,Seed=0;FColor C;bool Streak=false;}; friend struct FBossKit;
  struct FCase {FVector P,V;FRotator R;FVector Spin;float Age=99;int32 Bounces=0;bool Shell=false,Rest=true;};
  struct FMark {float Age=0,Grow=0,Size=0;};
  enum {Smoke,Flame,Spark,Drop,Kinds};
@@ -48,6 +48,7 @@ private:
  TMap<FString,int32> Last;
  USoundBase* Sound(const FString& Name);
  struct FArc {FVector From,To;float Age=0,Flight=1;bool Fire=false;};struct FVat {FVector P;float Age=0,Radius=0,Fume=0;int32 Mark=-1;bool Fire=false;};struct FGlow {FVector P;FLinearColor C;float Watts=0,Radius=0,Age=0,Life=0;};struct FOmen {FVector P,Roof;float Age=0,Life=1,Radius=0,Next=0;};TArray<FOmen> Omens;TArray<FArc> Arcs;TArray<FVat> Vats;TArray<FGlow> Glows,Asks;TArray<UPointLightComponent*> Lamps;void Flare(const FVector& P,const FLinearColor& C,float Watts,float Radius,float Life);void StepHazards(float D,const FVector& Eye);void Emit(int32 Kind,const FMote& M);
+ void Burn(const FVector& Point,float Size,int32 Around=0);void Scar(const FVector& Point,const FVector& Normal,const FVector& Way,int32& Kind);
  void Mark(bool Red,const FVector& Point,const FVector& Normal,float Size,const FLinearColor& Tone,float Grow=0);
  void DrawSheet(int32 Kind,const FVector& Eye,const FRotator& Look);
 };

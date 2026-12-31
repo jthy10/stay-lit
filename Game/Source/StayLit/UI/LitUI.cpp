@@ -111,11 +111,6 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
  if(Screen==Career)CaseStep(P,D);else if(Was==Career)CaseClose();
  Announce(P,S,D);
  Age+=D;if(Screen==Loading)DrawnFrames++;ShownPart=FMath::FInterpTo(ShownPart,Part,D,9);
- // Live player counts on the map cards: listen in quietly while choosing.
- if(Link&&P->GetNetMode()==NM_Standalone&&S->District<0){
-  if(Screen==MapSelect&&!PassiveLink){PassiveLink=1;if(!Link->Active())Link->Open(P->LocalDisplayName);}
-  else if(Screen!=MapSelect&&PassiveLink){PassiveLink=0;if(Screen!=Online&&Screen!=Crew&&!Link->Travelled){Link->Close();Link->Failure.Reset();}}
- }
  // The loading screen clears away once the match has drawn a few frames behind it.
  Root->Body->SetRenderOpacity(Screen==Loading&&LoadedAt>0?FMath::Clamp(1-float(FPlatformTime::Seconds()-LoadStart-LoadedAt-.25)/.3f,0.f,1.f):1.f);
  if(PC&&!P->NameEditor.IsValid()&&Toss<0)Navigate(PC);
@@ -125,11 +120,7 @@ void ULitUI::Frame(ARunner* P,AField* S,float D){
 void ULitUI::Announce(ARunner* P,AField* S,float D){
  if(S->District<0)Earned.Reset();
  int32 New=-1;while(TakeFeat(New)){Waiting.Add(New);Earned.AddUnique(New);}
- // The results list them all at once instead.
- if(Screen==Results){if(Waiting.Num()){int32 Best=0;for(int32 i:Waiting)if(Feats().IsValidIndex(i))Best=FMath::Max(Best,int32(Feats()[i].Tier));Chime(P,Best);Waiting.Reset();}Toast=-1;return;}
- if(Screen!=None&&Screen!=CrateShop&&Screen!=Main)return;
- if(Toast>=0&&(ToastAge+=D)>ToastStay)Toast=-1;
- if(Toast<0&&Waiting.Num()){Toast=Waiting[0];Waiting.RemoveAt(0);ToastAge=0;if(Feats().IsValidIndex(Toast)){Chime(P,int32(Feats()[Toast].Tier));UE_LOG(LogTemp,Display,TEXT("FEAT shown %s"),*Feats()[Toast].Id.ToString());}else Toast=-1;}
+ StageStep(this,P,S,D,Waiting);
 }
 void ULitUI::SetStage(ARunner* P,AField* S,float D){
  const auto PC=Cast<APlayerController>(P->GetController());
@@ -260,7 +251,7 @@ void SLitRoot::Construct(const FArguments&){
  SetVisibility(EVisibility::SelfHitTestInvisible);
  ChildSlot[SNew(SLitScale)[SAssignNew(Layers,SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
   +SOverlay::Slot()[SAssignNew(Body,SBox).Visibility(EVisibility::SelfHitTestInvisible)]
-  +SOverlay::Slot()[SNew(SBox).Visibility_Lambda([]{auto U=ULitUI::Get();return U&&U->Toast>=0&&(U->Screen==ULitUI::None||U->Screen==ULitUI::CrateShop||U->Screen==ULitUI::Main)?EVisibility::HitTestInvisible:EVisibility::Collapsed;})[Toast()]]
+  +SOverlay::Slot()[SNew(SBox).Visibility_Lambda([]{return StageUp()?EVisibility::HitTestInvisible:EVisibility::Collapsed;})[Toast()]]
   +SOverlay::Slot()[SAssignNew(Dialog,SBox).Visibility(EVisibility::SelfHitTestInvisible)]
   +SOverlay::Slot()[SAssignNew(Drop,SBox).Visibility(EVisibility::SelfHitTestInvisible)]]];
 }

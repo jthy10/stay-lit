@@ -69,6 +69,13 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   }
   if(Shed>0){Shed=FMath::Max(0.f,Shed-D);if(Airborne.DustLook.IsValid())Airborne.DustLook->SetScalarParameterValue(TEXT("Amount"),1+2.2f*Shed/9);}
  }
+ // A dark round (TwistDark): the town's lamps sink to a glow and come back when it is over. Harrow Street does this through Dark.
+ else if(const float Want=Field->Twist&TwistDark?.16f:1.f;Want<1||Gone<1){
+  if(Gone>=1){Lamps.Reset();TSet<UPointLightComponent*> Own;for(auto& L:Flickers)Own.Add(L.L.Get());TInlineComponentArray<UPointLightComponent*> All(Field);for(auto L:All)if(!Own.Contains(L))Lamps.Add({L,L->Intensity,L->Intensity});}
+  Gone=FMath::FInterpConstantTo(Gone,Want,D,.45f);Grid=Gone;
+  for(auto& L:Lamps)if(auto C=L.C.Get();C&&C->Intensity==L.Last){L.Last=L.Full*Gone;C->SetIntensity(L.Last);}else L.C.Reset(); // one that something else runs is left to it
+  if(Gone>=1)Lamps.Reset();
+ }
  // On Low and High most lamps throw no shadow, so a failing one next door shines through the wall and the plaster here pulses for no reason.
  // There it only flickers while you can see it, and otherwise burns at its average. Two lines of sight a frame are enough.
  const bool Solid=!Runner||Runner->SolidLamps();

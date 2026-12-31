@@ -1,28 +1,30 @@
 // Perks, gun upgrades and drops. Included by Ward.cpp after BossWave.inl. Perk bits and note kinds are in Infected.h.
 // Prices are in ListPrice() in Ward.cpp. The bits of Perks above the first eight count second winds already used.
 #include "Drops.h"
-static float Quick(const ARunner* P){return P->Has(QuickFeet)?1.12f:1.f;}
+static float Quick(const ARunner* P){static const float K[]={1,1.12f,1.14f,1.16f,1.18f,1.20f};return ByRank(PerkRank(P,2),K)*(1+.03f*BoonOf(P,BoonAdrenaline)*FMath::Min(5,P->Streak/5));}
 // What one survivor's damage is multiplied by: ranks bought, and double damage while it lasts.
-static float Might(const ARunner* P,const AField* S){return (4+P->Rank)/4.f*(S&&S->Fury>0?2.f:1.f);}
+static float Might(const ARunner* P,const AField* S){return RankGain(P->Rank)*(S&&S->Fury>0?2.f:1.f);}
 static int32 WindsUsed(const ARunner* P){return (P->Perks>>8)&15;}
-struct FBurning {TWeakObjectPtr<AHollow> Z;TWeakObjectPtr<ARunner> Who;float Left=0,Next=0;};
+struct FBurning {TWeakObjectPtr<AHollow> Z;TWeakObjectPtr<ARunner> Who;float Left=0,Next=0,Harm=0;int32 Spread=0;};
 // Fires, a nuke still going off, and when the last drop fell. Server only, and for one match.
 struct FUpgradeState {TWeakObjectPtr<AField> Owner;TArray<FBurning> Fires;TArray<TWeakObjectPtr<AHollow>> Doomed;float Show=0,Fell=-99,NukeStep=0;bool Nuking=false;};
 static FUpgradeState& Upgrade(AField* S){static FUpgradeState U;if(U.Owner.Get()!=S){U=FUpgradeState();U.Owner=S;}return U;}
 void ARunner::Credit(AHollow* Z,bool Head){
- Eliminations++;Personal+=Z->Worth;if(Z->Kind==Titan)return; // the boss pays everyone, see BossWave.inl
- const int32 Pay=Z->Heavy()?300:Head?80:60;Earn(Has(Scavenger)?Pay*5/4:Pay,true);
+ Eliminations++;Personal+=Z->Worth;Streak++;if(Z->Kind==Titan)return; // the boss pays everyone, see BossWave.inl
+ // An elite is worth three, a dangerous round pays for its danger, and each rank of Scavenger adds a tenth.
+ const auto S=GetWorld()->GetGameState<AField>();const int32 Pay=(Z->Heavy()?300:Head?80:60)*(Z->Elite?3:1);Earn(FMath::RoundToInt(Pay*(Has(Scavenger)?1.15f+.1f*PerkRank(this,5):1.f)*NightPay(S)),true);NightCredit(this,S,Z,Head);
 }
 // ---- firing
-static void Ignite(AField* S,AHollow* Z,ARunner* Who){
+// Harm is what each half second takes, 0 for what a dragon's breath shell does. Spread: how many more catch fire from it when it dies.
+static void Ignite(AField* S,AHollow* Z,ARunner* Who,float Harm=0,int32 Spread=0){
  if(Z->Health<=0)return;auto& U=Upgrade(S);
- if(auto Old=U.Fires.FindByPredicate([Z](const FBurning& B){return B.Z.Get()==Z;})){Old->Left=4;Old->Who=Who;return;}
- if(U.Fires.Num()<40)U.Fires.Add({Z,Who,4.f,.5f});
+ if(auto Old=U.Fires.FindByPredicate([Z](const FBurning& B){return B.Z.Get()==Z;})){Old->Left=4;Old->Who=Who;Old->Harm=FMath::Max(Old->Harm,Harm);Old->Spread=FMath::Max(Old->Spread,Spread);return;}
+ if(U.Fires.Num()<40)U.Fires.Add({Z,Who,4.f,.5f,Harm,Spread});
 }
 // A few more bodies near the one that was hit, each within five metres of the last and in plain view of it.
-static TArray<AHollow*> ArcFrom(AField* S,AHollow* First){
+static TArray<AHollow*> ArcFrom(AField* S,AHollow* First,int32 Most=3){
  TArray<AHollow*> Out;AHollow* At=First;
- for(int32 i=0;i<3;i++){
+ for(int32 i=0;i<Most;i++){
   AHollow* Best=nullptr;double Gap=500;
   for(TActorIterator<AHollow> Z(S->GetWorld());Z;++Z){if(*Z==First||Z->Health<=0||Out.Contains(*Z))continue;const double G=FVector::Dist(Z->GetActorLocation(),At->GetActorLocation());FHitResult H;
    if(G<Gap&&!S->GetWorld()->LineTraceSingleByObjectType(H,At->Chest(),Z->Chest(),FCollisionObjectQueryParams(ECC_WorldStatic))){Gap=G;Best=*Z;}}
@@ -37,7 +39,7 @@ static void UpgradeLook(AGunFX* F,const FVector& Origin,uint8 Weapon,const TArra
 // ---- second wind
 static bool CatchBreath(ARunner* P){
  if(!P->Has(SecondWind))return false;
- const int32 Used=FMath::Min(15,WindsUsed(P)+1);P->Perks=(P->Perks&~(SecondWind|(15<<8)))|(Used<<8);P->Life=40;P->Immunity=3;P->Recovery=0;P->ForceNetUpdate();
+ const int32 Used=FMath::Min(15,WindsUsed(P)+1);P->Perks=(P->Perks&~(SecondWind|(15<<8)))|(Used<<8);P->Life=40+15*(P->PerkRanks>>12&15);P->Immunity=3;P->Recovery=0;P->ForceNetUpdate();
  if(P->GetController())P->Note(NoteWind,0);
  if(auto S=P->GetWorld()->GetGameState<AField>()){
   TArray<AHollow*> Near;for(TActorIterator<AHollow> Z(P->GetWorld());Z;++Z)if(Z->Health>0&&FVector::Dist(Z->GetActorLocation(),P->GetActorLocation())<340)Near.Add(*Z);
@@ -69,7 +71,7 @@ static ADrop* LeaveDrop(AField* S,const FVector& Near,int32 Kind){
 void AField::MaybeDrop(AHollow* Z){
  auto& U=Upgrade(this);if(!HasAuthority()||U.Nuking)return;const bool Sure=Z->Kind==Titan;const float Now=GetWorld()->GetTimeSeconds();
  const auto Who=Z->Bane.Get();
- if(!Sure&&(DropsLeft<=0||Now-U.Fell<6||FMath::FRand()>(Who&&Who->Has(Scavenger)?.05f:.03f)))return;
+ if(!Sure&&(DropsLeft<=0||Now-U.Fell<6||FMath::FRand()>(Who&&Who->Has(Scavenger)?.04f+.01f*PerkRank(Who,5):.03f)*(Who?1+.5f*BoonOf(Who,BoonLooter):1.f)))return;
  const float Roll=FMath::FRand();const int32 Kind=Roll<.34f?MaxAmmo:Roll<.62f?DoubleDamage:Roll<.88f?DoubleCash:Nuke;
  if(LeaveDrop(this,Z->GetActorLocation(),Kind)){U.Fell=Now;if(!Sure)DropsLeft--;}
 }
@@ -77,11 +79,12 @@ void AField::Collect(ARunner* Who,ADrop* D){
  if(!HasAuthority()||!D||D->IsActorBeingDestroyed()||D->Kind<0||D->Kind>=DropCount)return;
  const int32 Kind=D->Kind;const FVector At=D->GetActorLocation();D->Destroy();UE_LOG(LogTemp,Display,TEXT("DROP %s taken by %s"),DropNames[Kind],Who?*Who->DisplayName:TEXT("nobody"));
  Effect(FxPickup,At+FVector(0,0,60),At,80);TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())All.Add(*R);
+ float Longer=0;for(auto R:All)Longer=FMath::Max(Longer,8.f*BoonOf(R,BoonLooter));
  if(Kind==MaxAmmo)for(auto R:All){
   for(int32 T=2;T<=5;T++)if(R->Owned&(1<<T)){R->Rounds[T]=R->Holds(T);if(auto Stock=R->Spare(T))*Stock=R->Carries(T);}
   if(R->Tool>=2&&R->Tool<=5){R->Clip=R->Holds(R->Tool);R->ReloadTime=0;}
- }else if(Kind==DoubleDamage)Fury=FMath::Max(Fury,25.f);
- else if(Kind==DoubleCash)Bonus=FMath::Max(Bonus,25.f);
+ }else if(Kind==DoubleDamage)Fury=FMath::Max(Fury,25.f+Longer);
+ else if(Kind==DoubleCash)Bonus=FMath::Max(Bonus,25.f+Longer);
  else{
   // The nearest go first and the rest follow within a second or so, which is also kinder to the frame rate.
   auto& U=Upgrade(this);U.Doomed.Reset();TArray<AHollow*> Order;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)Order.Add(*Z);
@@ -113,7 +116,7 @@ static void StepUpgrades(AField* S,float D){
   if(!Z||Z->Health<=0||B.Left<=0){U.Fires.RemoveAtSwap(i);continue;}
   if(B.Next<=0){
    B.Next+=.5f;U.Fires[i]=B;if(Who)Z->Killer()=Who;
-   Z->Hit(FMath::RoundToInt(9*(Who?Might(Who,S):1)),(Z->GetActorLocation()-(Who?Who->GetActorLocation():Z->GetActorLocation()-FVector(1,0,0))).GetSafeNormal());
+   Z->Hit(FMath::RoundToInt(FMath::Max(B.Harm,9*(Who?Might(Who,S):1))),(Z->GetActorLocation()-(Who?Who->GetActorLocation():Z->GetActorLocation()-FVector(1,0,0))).GetSafeNormal());
    if(Z->Health<=0&&Who){Who->Credit(Z,false);Who->XP+=10;if(Who->GetController())Who->Award(10,0,0);FFeatShot Tale;Tale.Fell(Z,false,0);FeatShot(Who,Tale,3,false);}
   }else U.Fires[i]=B;
  }
@@ -125,8 +128,9 @@ static void StepUpgrades(AField* S,float D){
 // ---- on screen
 struct FUpgradeNews {int32 Kind=-1;double At=-99;};
 static FUpgradeNews& News(){static FUpgradeNews N;return N;}
+namespace Lit {static void NightNote(ARunner* P,uint8 Kind,int32 A);}
 void ARunner::Note_Implementation(uint8 Kind,int32 A){
- if(!IsLocallyControlled()||Hosting())return;News()={Kind==NoteDragged?int32(DropCount)+1:Kind==NoteWind?int32(DropCount):FMath::Clamp(A,0,DropCount-1),FPlatformTime::Seconds()};if(Kind==NoteDragged){Trauma=.6f;return;}
+ if(!IsLocallyControlled()||Hosting())return;if(Kind>=NoteLuck){Lit::NightNote(this,Kind,A);return;}News()={Kind==NoteDragged?int32(DropCount)+1:Kind==NoteWind?int32(DropCount):FMath::Clamp(A,0,DropCount-1),FPlatformTime::Seconds()};if(Kind==NoteDragged){Trauma=.6f;return;}
  if(auto F=AGunFX::Get(this)){F->Cue(TEXT("Draw"),1.1f,Kind==NoteWind?.7f:1.25f);F->Cue(TEXT("RayCell"),.8f,Kind==NoteWind?.6f:1.3f);}
  if(Kind==NoteWind)Trauma=1;
 }
@@ -140,7 +144,7 @@ template<class FT,class FC,class FR> static void DrawUpgradeHud(ARunner* P,AFiel
  }
  // What this survivor owns, stacked above the damage line.
  float Y=.806f;static const struct{int32 Bit;const TCHAR* Name;} Perk[]={{SecondWind,TEXT("SECOND WIND")},{QuickFeet,TEXT("QUICK FEET")},{FieldMedic,TEXT("FIELD MEDIC")},{Scavenger,TEXT("SCAVENGER")},{DeepPockets,TEXT("DEEP POCKETS")}};
- for(const auto& Q:Perk)if(P->Has(Q.Bit)){Text(Q.Name,.817f,Y,.95f,Quiet);Y-=.023f;}
+ for(const auto& Q:Perk)if(P->Has(Q.Bit)){const int32 Rank=PerkRank(P,FMath::FloorLog2(uint32(Q.Bit)));Text(Rank>1?FString::Printf(TEXT("%s %d"),Q.Name,Rank):FString(Q.Name),.817f,Y,.95f,Quiet);Y-=.023f;}
  if(S->Fury>0){const bool Late=S->Fury<5&&FMath::Fmod(S->Fury,.5f)<.2f;Text(FString::Printf(TEXT("DOUBLE DAMAGE  %.0fs"),S->Fury),.817f,Y-.01f,1.25f,DropTone(DoubleDamage).CopyWithNewOpacity(Late?.35f:1.f));}
  // Drops in view say what they are.
  if(const auto PC=Cast<APlayerController>(P->GetController()))for(TActorIterator<ADrop> D(P->GetWorld());D;++D){

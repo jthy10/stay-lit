@@ -967,6 +967,7 @@ struct FMapBuilder {
   int Turn=0;for(auto& Pair:Batches){
    if(!(Turn++&7)&&Field->Cut<=0)ULitUI::Step(Field,.50f+.32f*Turn/Batches.Num(),TEXT("Raising the buildings"));
    const int M=Pair.Key/1024,Tier=Pair.Key/256%4;const FString Name=FString::Printf(TEXT("SM_%d"),Pair.Key);
+   if(!Baking()&&Tier!=2&&Pair.Value.P.Num())Night::NoteSkin(Field,M,Pair.Value.P,Pair.Value.N,Pair.Value.I); // what a bullet hits here, see GunFX.cpp
    auto Look=Paint(M);if(!Look)Look=Night::Finish(Layer(M));if(Baking()){Bakery(Field->District).Add(Name,Pair.Value,Look,M);continue;}
    UPrimitiveComponent* C=nullptr;
    if(auto Solid=Field->Cut>0&&Pair.Value.P.IsEmpty()?LoadObject<UStaticMesh>(nullptr,*(Bakery(Field->District).Folder(M)+TEXT(".")+Name),nullptr,LOAD_NoWarn):Bakery(Field->District).Find(Name,Pair.Value,M)){

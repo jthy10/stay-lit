@@ -75,7 +75,7 @@ private:
  TSharedPtr<SLitRoot> Root;
  TWeakPtr<SLitHot> Hot;
  FDelegateHandle Arrived;bool Steer=false,Dirty=false,Applied=false,Asked=false,Popup=false,List=false;
- int32 Pending=0,Going=-1,DrawnFrames=0,WantMap=-1,PassiveLink=0;float LoadedAt=-1,Listened=0,WantFor=0,Repeat=0;double LoadStart=0;
+ int32 Pending=0,Going=-1,DrawnFrames=0,WantMap=-1;float LoadedAt=-1,Listened=0,WantFor=0,Repeat=0;double LoadStart=0;
  UPROPERTY() TWeakObjectPtr<AMenuStage> Stage;
 };
 // Scales a 1080 line layout to whatever the window is, so every screen is drawn once.

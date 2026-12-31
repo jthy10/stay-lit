@@ -157,8 +157,6 @@ static TSharedRef<SWidget> Notice(float Up=40){
   SNew(SBorder).BorderImage(Brush().Plate).BorderBackgroundColor(Fade(Ink(),.85f)).Padding(FMargin(22,11))[Text(Live(Line),EFace::Bold,20,FSlateColor(Cream()))]];
 }
 static TSharedRef<SWidget> Page(TSharedRef<SWidget> Content,FMargin Pad=FMargin(72,150,72,56)){return SNew(SOverlay)+OS.Padding(Pad)[Content];}
-static TSharedRef<SWidget> Fact(const FString& Name,FText_ Value,int32 Id,TFunction<void()> Press=nullptr,TAttribute<bool> On=true){return SNew(SBox).WidthOverride(330)[Button(Id,Value,ELook::Plain,29,FMargin(20,9),MoveTemp(Press),On,FText_(T(Name)))];}
-static FText_ MapNow(){return Live([]{return MapName(Prefs().Map);});}
 static FString Place(int32 Map){return WholeLine(Map)?FString(TEXT("THE NIGHT LINE")):MapName(Map);}
 static FText_ PlaceNow(){return Live([]{return Place(Prefs().Map);});}
 static FText_ ModeNow(){return Live([]{return ModeName(Prefs().Map,Me()->Endless);});}
@@ -166,6 +164,8 @@ static FText_ ModeNow(){return Live([]{return ModeName(Prefs().Map,Me()->Endless
 static const FSlateBrush* MapShot(int32 Map){const auto Own=Picture(FString::Printf(TEXT("MenuPreviews/Map%d.png"),Map));return Own||!WholeLine(Map)?Own:Picture(TEXT("MenuPreviews/Map4.png"));}
 static FText_ HardNow(){return Live([]{return DifficultyName(Field()->Difficulty);});}
 static TAttribute<bool> CanMode(){return When([]{return !EndlessOnly(Prefs().Map);});}
+
+constexpr float CardGap=20,CardWide=(1776-CardGap*(Districts-1))/Districts,DoorWide=640; // the row of districts is as wide as the page
 
 // ---- the night line
 // The four stops on their track, with the train on its rounds. Here: the stop to light up, or -1.
@@ -205,20 +205,36 @@ static TSharedRef<SWidget> LineTicket(float W,float H){
 }
 
 // ---- main menu
+// One question: alone or with others. Where to go is the next page. Many: how many figures stand on the card.
+static TSharedRef<SWidget> Door(int32 Id,const TCHAR* Name,const TCHAR* Line,FText_ Small,int32 Many){
+ auto Hot=SNew(SLitHot).Look(ELook::Card).Id(Id).On(true);const TWeakPtr<SLitHot> Weak=Hot;const TFunction<float()> Heat=[Weak]{auto X=Weak.Pin();return X?X->Heat:0.f;};
+ Hot->SetContentHere(SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
+  +OS.Padding(-34)[SNew(SImage).Image(Brush().Glow).ColorAndOpacity(Hue([Heat]{return Fade(Ember(),.05f+.32f*Heat());}))]
+  +OS[SNew(SImage).Image(Brush().Plate).ColorAndOpacity(Fade(Ink(),.80f))]
+  +OS[SNew(SImage).Image(Brush().FadeUp).ColorAndOpacity(Hue([Heat]{return Fade(Ember(),.03f+.20f*Heat());}))]
+  +OS[SNew(SImage).Image(Brush().Frame).ColorAndOpacity(Hue([Heat]{return Fade(Mix(Cream(),Ember(),Heat()),.30f+.65f*Heat());}))]
+  +OS[SNew(SLitDraw).Paint([Heat,Many](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){
+    // The nearest figure is the brightest, and the others stand behind it to the left.
+    const double High=58;const FVector2D S(G.GetLocalSize());for(int32 i=Many-1;i>=0;i--)Box(O,L+Many-i,G,Icon(TEXT("player")),FVector2D(S.X-34-High-i*46,30),FVector2D(High,High),Fade(Mix(Cream(),Ember(),Heat()),A*(i?.62f-.13f*i:1.f)));})]
+  +OS.VAlign(VAlign_Bottom).Padding(34,0,34,28)[VB
+   +VS[Text(T(Name),EFace::Head,80,Hue([Heat]{return Mix(Cream(),FLinearColor::White,Heat());}),20)]
+   +VS.Padding(2,2,0,0)[Words(T(Line),22,DoorWide-70)]
+   +VS.Padding(2,14,0,0)[Text(Small,EFace::Bold,17,Hue([Heat]{return Mix(Dim(),Ember(),Heat());}),50)]]);
+ return SNew(SBox).WidthOverride(DoorWide).HeightOverride(270)[Hot];
+}
 static TSharedRef<SWidget> MainPage(){
- auto Play=SNew(SBox).WidthOverride(430).HeightOverride(194)[Button(90,T(TEXT("PLAY")),ELook::Primary,104,FMargin(34,0,34,8),nullptr,true,FText_(T(TEXT("SOLO"))))];
- auto Facts=VB+VS[Fact(TEXT("DISTRICT"),PlaceNow(),1)]+VS.Padding(0,7)[Fact(TEXT("MODE"),ModeNow(),71,nullptr,CanMode())]+VS[Fact(TEXT("DIFFICULTY"),HardNow(),72)];
- return SNew(SOverlay)+OS[TopBar()]
+ const auto Last=Live([]{return FString::Printf(TEXT("SELECTED: %s, %s"),*Place(Prefs().Map),*DifficultyName(Field()->Difficulty).ToUpper());});
+ // The doors come before the tabs, so the first press of an arrow key lands on them.
+ return SNew(SOverlay)
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[VB
-  +VS[Reveal(Text(MapNow(),EFace::Head,76,FSlateColor(Cream()),20),.04f)]
-  +VS.Padding(3,0,0,22)[Reveal(Text(Live([]{return FString::Printf(TEXT("%s\n%s"),*ModeNote(Prefs().Map,Me()->Endless),*DifficultyNote(Field()->Difficulty));}),EFace::Body,21,FSlateColor(Soft()),0,790),.09f)]
-  +VS[Reveal(HB+HS[Play]+HS.Padding(16,0,0,0)[Facts]+HS.Padding(16,0,0,0)[LineTicket(560,194)],.14f,FVector2D(0,26))]
-  +VS.Padding(0,14,0,0)[Reveal(HB+HS[SNew(SBox).WidthOverride(430)[Button(2,T(TEXT("MULTIPLAYER")),ELook::Plain,36,FMargin(34,12))]]+HS.VAlign(VAlign_Center).Padding(22,0,0,0)[Words(T(TEXT("Up to eight survivors. Drop in any time.")))],.2f,FVector2D(0,26))]]
- +OS[Footer()]+OS[Notice()];
+  +VS.Padding(2,0,0,16)[Reveal(Head(TEXT("HOW DO YOU WANT TO PLAY?"),46),.04f)]
+  +VS[HB
+   +HS[Reveal(Door(1,TEXT("SINGLE PLAYER"),TEXT("On your own. The game pauses whenever you need it to."),Last,1),.09f,FVector2D(0,26))]
+   +HS.Padding(CardGap,0,0,0)[Reveal(Door(2,TEXT("MULTIPLAYER"),TEXT("Up to eight survivors. Drop in any time."),T(TEXT("PUBLIC LOBBIES, OR A PRIVATE ONE FOR TWO")),4),.15f,FVector2D(0,26))]]]
+ +OS[TopBar()]+OS[Footer()]+OS[Notice(400)];
 }
 
-// ---- district cards, shared by solo and online
-constexpr float CardGap=20,CardWide=(1776-CardGap*(Districts-1))/Districts; // the row is as wide as the page
+// ---- district cards, shared by single player and online
 // Who is in a lobby, and what they are doing there.
 static TFunction<const ULobbyLink::FRoom*()> RoomOf(int32 Map){return [Map]()->const ULobbyLink::FRoom*{const auto L=Link();return L&&L->Online?L->Room(Map):nullptr;};}
 static TFunction<FString()> CountOf(int32 Map){const auto Room=RoomOf(Map);return [Room]{const auto L=Link();const auto R=Room();if(!L||!L->Active())return FString(TEXT("OFFLINE"));if(!R)return FString(L->Rooms.Num()?TEXT("SOLO OR PRIVATE"):TEXT("CONNECTING"));return R->Players?FString::Printf(TEXT("%d OF %d ONLINE"),R->Players,L->Max):FString(TEXT("NOBODY ONLINE"));};}
@@ -239,7 +255,7 @@ static TSharedRef<SWidget> MapCard(int32 Choice,bool Online){
    +VS[Text(T(MapName(Map)),EFace::Head,46,FSlateColor(Cream()),15)]
    +VS.Padding(0,2,0,14)[Words(T(MapStory(Map)),20,CardWide-48)]
    +VS[HB+HS.VAlign(VAlign_Center)[Text(T(EndlessOnly(Map)?FString(TEXT("ENDLESS ONLY")):FString(TEXT("EXTRACTION OR ENDLESS"))),EFace::Bold,17,FSlateColor(Cream()),50)]]
-   +VS.Padding(0,5,0,0)[HB+HS.VAlign(VAlign_Center)[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]]
+   +VS.Padding(0,5,0,0)[SNew(SBox).Visibility(Seen([Online]{return Online;}))[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]]
    +VS.Padding(0,8,0,0)[SNew(SBox).Visibility(Seen([State]{return !State().IsEmpty();}))[Words(Live(State),18,CardWide-48)]]]);
  return SNew(SBox).WidthOverride(CardWide).HeightOverride(436)[Hot];
 }
@@ -255,16 +271,19 @@ static TSharedRef<SWidget> LineBanner(bool Online){
   +OS.HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0,0,26,16)[HB
    +HS.VAlign(VAlign_Center)[SNew(SBox).Visibility(Seen([State]{return !State().IsEmpty();}))[Words(Live(State),18)]]
    +HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Text(T(TEXT("ALL FOUR DISTRICTS, ENDLESS")),EFace::Bold,17,FSlateColor(Cream()),50)]
-   +HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]];});
+   +HS.VAlign(VAlign_Center)[SNew(SBox).Padding(FMargin(24,0,0,0)).Visibility(Seen([Online]{return Online;}))[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]]];});
 }
 static TSharedRef<SWidget> Cards(bool Online){auto Row=HB;for(int32 i=0;i<Districts;i++)Row->AddSlot().AutoWidth().Padding(i?CardGap:0,0,0,0)[Reveal(MapCard(i,Online),.08f+.06f*i,FVector2D(0,40))];return VB+VS[Reveal(LineBanner(Online),.02f,FVector2D(0,30))]+VS.Padding(0,CardGap,0,0)[Row];}
 static TSharedRef<SWidget> MapPage(){
  auto Hard=HB;for(int32 i=0;i<4;i++)Hard->AddSlot().AutoWidth().Padding(i?8:0,0,0,0)[Button(0,T(DifficultyName(i)),ELook::Plain,25,FMargin(20,11),[i]{if(auto S=Field()){S->Difficulty=i;S->ForceNetUpdate();SaveMatchRules(Me());}},true,FText_(),When([i]{return Field()->Difficulty==i;}))];
+ const auto Only=[]{return EndlessOnly(MapAt(Me()->PreviewChoice));};const auto All=[Only]{return Me()->Endless||Only();};
+ const auto Mode=[](FText_ Name,bool Want,TAttribute<bool> On,TFunction<bool()> Now_){return Button(0,Name,ELook::Plain,25,FMargin(20,11),[Want]{if(Me()->Endless!=Want&&!EndlessOnly(MapAt(Me()->PreviewChoice)))UI()->Click(71);},On,FText_(),When(Now_));};
+ auto Modes=HB+HS[Mode(Live([]{return ModeName(MapAt(Me()->PreviewChoice),true);}),true,true,All)]+HS.Padding(8,0,0,0)[Mode(T(ModeName(false)),false,When([Only]{return !Only();}),[All]{return !All();})];
  return SNew(SOverlay)+OS[TopBar()]+OS.HAlign(HAlign_Center).Padding(0,146,0,0)[VB
-  +VS.Padding(2,0,0,12)[Head(TEXT("CHOOSE A DISTRICT"),46)]+VS[Cards(false)]
+  +VS.Padding(2,0,0,12)[HB+HS[Head(TEXT("SINGLE PLAYER"),46)]+HS.VAlign(VAlign_Center).Padding(22,6,0,0)[Words(T(TEXT("Pick a district, then deploy.")),22)]]+VS[Cards(false)]
   +VS.Padding(0,26,0,0)[Reveal(HB
-   +HS[SNew(SBox).WidthOverride(270)[Button(71,Live([]{return ModeName(MapAt(Me()->PreviewChoice),Me()->Endless);}),ELook::Plain,29,FMargin(20,9),nullptr,When([]{return !EndlessOnly(MapAt(Me()->PreviewChoice));}),FText_(T(TEXT("MODE"))))]]
-   +HS.Padding(26,0,0,0)[VB+VS[Hard]+VS.Padding(2,9,0,0)[Text(Live([]{return DifficultyNote(Field()->Difficulty);}),EFace::Body,19,FSlateColor(Soft()))]]
+   +HS[VB+VS[Modes]+VS.Padding(2,9,0,0)[Text(Live([]{return ModeNote(MapAt(Me()->PreviewChoice),Me()->Endless);}),EFace::Body,19,FSlateColor(Soft()),0,440)]]
+   +HS.Padding(40,0,0,0)[VB+VS[Hard]+VS.Padding(2,9,0,0)[Text(Live([]{return DifficultyNote(Field()->Difficulty);}),EFace::Body,19,FSlateColor(Soft()),0,640)]]
    +SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]
    +HS.VAlign(VAlign_Top)[Button(9,T(TEXT("BACK")),ELook::Plain,30,FMargin(30,18))]
    +HS.Padding(14,0,0,0).VAlign(VAlign_Top)[SNew(SBox).WidthOverride(330)[Button(0,T(TEXT("DEPLOY")),ELook::Primary,50,FMargin(0,8),[]{if(auto P=Me())UI()->Click(P->PreviewChoice+1);},true,FText_(),false,nullptr,HAlign_Center)]],.24f,FVector2D(0,26))]]
@@ -663,10 +682,34 @@ static TSharedRef<SWidget> PausePage(){
  +OS[Notice()];
 }
 static bool GunCard(int32 i){return i>=1&&i<=3||i>=16&&i<20;}
+// ---- the two questions of the long night. They take the place of the crate's page and are answered with the mouse, the keys 1 to 3 or a gamepad.
+static TSharedRef<SWidget> Question(FText_ Title,FText_ Line,FText_ Clock,TSharedRef<SWidget> Cards,FText_ Foot){
+ return SNew(SOverlay)+OS.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,70)[Reveal(VB
+  +VS.HAlign(HAlign_Center)[Text(Title,EFace::Head,58,FSlateColor(Cream()),20)]+VS.HAlign(HAlign_Center).Padding(0,0,0,4)[Text(Line,EFace::Bold,21,FSlateColor(Soft()))]+VS.HAlign(HAlign_Center).Padding(0,0,0,14)[Text(Clock,EFace::Head,34,FSlateColor(Ember()))]
+  +VS.HAlign(HAlign_Center)[Cards]+VS.HAlign(HAlign_Center).Padding(0,14,0,0)[Text(Foot,EFace::Bold,18,FSlateColor(Soft()))],0,FVector2D(0,40))];
+}
+static TSharedRef<SWidget> AnswerCard(const FString& Name,const FString& Line,const FString& Tag,const TCHAR* Sign,int32 Key,int32 Code,float Wide){
+ auto Hot=SNew(SLitHot).Look(ELook::Card).Press([Code]{if(Me())Me()->Use(Code,FRotator::ZeroRotator);});
+ Hot->SetContentHere(SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
+  +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(16,16)[Prompt(FString::FromInt(Key),FString(),22)]+OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(20,20)[Text(T(Tag),EFace::Bold,17,FSlateColor(Teal()),40)]
+  +OS.HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0,44,0,0)[Image(Icon(Sign),FVector2D(76,76),FSlateColor(Cream()))]
+  +OS.VAlign(VAlign_Top).Padding(24,136,24,12)[VB+VS.HAlign(HAlign_Center)[Text(T(Name),EFace::Head,40,FSlateColor(Ember()),20)]+VS.HAlign(HAlign_Center).Padding(0,6,0,0)[Text(T(Line),EFace::Body,20,FSlateColor(Cream()),0,Wide-60,ETextJustify::Center)]]);
+ return SNew(SBox).WidthOverride(Wide).HeightOverride(292)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().White).ColorAndOpacity(Fade(Ink(),.78f))]+OS[Hot]];
+}
+static TSharedRef<SWidget> BoonPage(){
+ static const TCHAR* Signs[]={TEXT("heal"),TEXT("skull"),TEXT("feet"),TEXT("medic"),TEXT("damage"),TEXT("scavenger"),TEXT("hands"),TEXT("armor"),TEXT("arc"),TEXT("crown"),TEXT("core"),TEXT("player")};auto Row=HB;const auto Cards=BoonCards(Me());
+ for(int32 k=0;k<Cards.Num();k++)Row->AddSlot().AutoWidth().Padding(k?16:0,0,0,0)[AnswerCard(Cards[k].Name,Cards[k].Line,Cards[k].Held?FString::Printf(TEXT("RANK %d OF 3"),Cards[k].Held+1):FString(TEXT("NEW")),Signs[FMath::Clamp(Cards[k].Boon,0,11)],k+1,200+k,410)];
+ const FString Held=BoonsHeld(Me());return Question(T(TEXT("CHOOSE A BOON")),T(TEXT("It is yours until the night ends. The train does not wait for an answer.")),Live([]{return FString::Printf(TEXT("%d s, then chance decides"),FMath::CeilToInt(BoonLeft(Me())));}),Row,T(Held.IsEmpty()?FString(TEXT("You have none yet.")):TEXT("You have:  ")+Held));
+}
+static TSharedRef<SWidget> EndPage(){
+ auto Row=HB;Row->AddSlot().AutoWidth()[AnswerCard(TEXT("GO HOME"),TEXT("The night ends here, as a win."),FString(),TEXT("check"),1,205,480)];
+ Row->AddSlot().AutoWidth().Padding(16,0,0,0)[AnswerCard(TEXT("RIDE ON"),TEXT("Keep everything and go round again. Kills pay 25% more, and it gets worse every lap."),FString(),TEXT("train"),2,206,480)];
+ return Question(T(TEXT("THE LINE IS YOURS")),T(TEXT("You rode it to the end and back. Most votes decide, and a tie goes home. The win counts either way.")),Live([]{return FString::Printf(TEXT("%d s"),FMath::CeilToInt(Field()->JobLeft));}),Row,Live([]{return Field()->JobNeed>1?FString::Printf(TEXT("%d of %d want to ride on"),Field()->JobDone,Field()->JobNeed):FString();}));
+}
 static TSharedRef<SWidget> DealCard(int32 i,int32 Key){ // Key: the number that buys it, or 0
- const bool Big=GunCard(i),Pistol=i>=20;const FVector2D Size(Big?430:316,Big?228:190);const auto D=[i]{const auto P=Me();return P?Deal(P,i):FDeal();};const auto Can=[D]{const FDeal X=D();return X.Open&&Me()->Cash>=X.Price;};
+ const bool Big=GunCard(i),Pistol=i>=20&&i<24;const FVector2D Size(Big?430:316,Big?228:190);const auto D=[i]{const auto P=Me();return P?Deal(P,i):FDeal();};const auto Can=[D]{const FDeal X=D();return X.Open&&Me()->Cash>=X.Price;};
  auto Hot=SNew(SLitHot).Look(ELook::Plain).Id(i<7?i+1:200+i).On(When(Can));const TWeakPtr<SLitHot> Weak=Hot;
- static const int32 Slots[]={0,3,5,4},Again[]={2,3,5,4};const int32 Shape=Pistol?2:!Big?0:i>=16?Again[i-16]:Slots[i];static const TCHAR* Icons[]={TEXT("heal"),TEXT(""),TEXT(""),TEXT(""),TEXT("damage"),TEXT("hands"),TEXT("armor"),TEXT("feet"),TEXT("wind"),TEXT("medic"),TEXT("scavenger"),TEXT("pockets"),TEXT("sear"),TEXT("fire"),TEXT("core"),TEXT("arc")};
+ static const int32 Slots[]={0,3,5,4},Again[]={2,3,5,4};const int32 Shape=Pistol?2:!Big?0:i>=16?Again[i-16]:Slots[i];static const TCHAR* Icons[]={TEXT("heal"),TEXT(""),TEXT(""),TEXT(""),TEXT("damage"),TEXT("hands"),TEXT("armor"),TEXT("feet"),TEXT("wind"),TEXT("medic"),TEXT("scavenger"),TEXT("pockets"),TEXT("sear"),TEXT("fire"),TEXT("core"),TEXT("arc"),TEXT(""),TEXT(""),TEXT(""),TEXT(""),TEXT(""),TEXT(""),TEXT(""),TEXT(""),TEXT("fire"),TEXT("arc"),TEXT("snow"),TEXT("sear"),TEXT("pockets")};
  TSharedRef<SWidget> Art=Big||Pistol?StaticCastSharedRef<SWidget>(SNew(SBox).WidthOverride(Big?300:170).HeightOverride(Big?118:72)[SNew(SLitPicture).Cover(false).Image(Picture(FString::Printf(TEXT("UI/Icons/gun%d.png"),Shape))).Tint(TAttribute<FLinearColor>::CreateLambda([D,Can]{return Me()&&Can()?FLinearColor(1,.95f,.86f,1):FLinearColor(.5f,.48f,.44f,.75f);}))])
   :Image(Icon(Icons[i]),FVector2D(60,60),Hue([Can]{return Me()&&Can()?Cream():Dim();}));
  Hot->SetContentHere(SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
@@ -680,19 +723,23 @@ static TSharedRef<SWidget> DealCard(int32 i,int32 Key){ // Key: the number that 
  return SNew(SBox).WidthOverride(Size.X).HeightOverride(Size.Y)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().White).ColorAndOpacity(Fade(Ink(),.62f))]+OS[Hot]];
 }
 static TSharedRef<SWidget> CratePage(){
- const bool More=UI()->Tab==1,Line=LineOf(Me()).On;const TArray<int32> Stock=ShelfShown()=Shelf(Me(),More);auto Goods=VB;int32 Rows=0;
+ if(const int32 Ask=Asked(Me())){ShelfShown()=Shelf(Me(),UI()->Tab);return Ask==1?BoonPage():EndPage();}
+ const int32 Page=UI()->Tab;const bool More=Page==1,Line=LineOf(Me()).On||ShopKind(Me())>=3;const TArray<int32> Stock=ShelfShown()=Shelf(Me(),Page);auto Goods=VB;int32 Rows=0;
  const auto Fill=[&](const TArray<int32>& Ids){if(!Ids.Num())return;auto Row=HB;int32 n=0;for(int32 i:Ids){const int32 At=Stock.Find(i);Row->AddSlot().AutoWidth().Padding(n++?12:0,0,0,0)[DealCard(i,At<9?At+1:0)];}Goods->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0,Rows++?12:0,0,0)[Row];};
  if(!Line){if(More){Fill({7,8,9,10,11});Fill({12,13,14,15});}else{Fill({1,2,3});Fill({0,4,5,6});}}
  else{Fill(Stock.FilterByPredicate(GunCard));const TArray<int32> Rest=Stock.FilterByPredicate([](int32 i){return !GunCard(i);});const int32 Across=Rest.Num()>5?(Rest.Num()+1)/2:5;for(int32 i=0;i<Rest.Num();i+=Across)Fill(TArray<int32>(Rest.GetData()+i,FMath::Min(Across,Rest.Num()-i)));if(!Stock.Num())Goods->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0,60)[Words(T(TEXT("Nothing of this kind at this stop.")),24)];}
  // On the line: what makes this stop worth its waves, and what waits at the others.
- auto Towns=HB;if(Line){int32 n=0;for(const auto& Q:OtherShelves(Me()))Towns->AddSlot().FillWidth(1).Padding(n++?12:0,0,0,0)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().Plate).ColorAndOpacity(Fade(Ink(),.72f))]
+ auto Towns=HB;if(Line&&Page<2){int32 n=0;for(const auto& Q:OtherShelves(Me()))Towns->AddSlot().FillWidth(1).Padding(n++?12:0,0,0,0)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().Plate).ColorAndOpacity(Fade(Ink(),.72f))]
   +OS.Padding(18,9,14,10)[VB+VS[HB+HS[Text(T(Q.Town),EFace::Head,23,FSlateColor(Q.Next?Ember():Cream()),20)]+HS.VAlign(VAlign_Center).Padding(12,2,0,0)[Text(T(Q.Next?TEXT("NEXT STOP"):TEXT("")),EFace::Bold,15,FSlateColor(Ember()),50)]]+VS[Words(T(Q.Sells),17,520)]]];}
- const FString Special=Line?OnlyHere(Me()):FString();
- const auto Leaf=[](int32 i,const TCHAR* Name){return Button(0,T(Name),ELook::Tab,26,FMargin(22,10),[i]{if(UI()->Tab!=i){UI()->Tab=i;UI()->Rebuild();}},true,FText_(),When([i]{return (UI()->Tab==1)==(i==1);}));};
+ const FString Special=Line&&Page<2&&ShopKind(Me())<3?OnlyHere(Me()):FString();
+ // The suitcase: what came out of it, large, and what the chances are.
+ if(Stock.Contains(28))Goods->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0,16,0,0)[VB+VS.HAlign(HAlign_Center)[Text(Live([]{return LuckSays();}),EFace::Head,44,Hue([]{const int32 G=LuckGood();return LuckSpins()?Soft():G>1?Ember():G>0?Teal():Dim();}),15)]+VS.HAlign(HAlign_Center).Padding(0,4,0,0)[Text(T(LuckChances()),EFace::Body,17,FSlateColor(Soft()))]];
+ const auto Leaf=[](int32 i,const TCHAR* Name){return Button(0,T(Name),ELook::Tab,26,FMargin(22,10),[i]{if(UI()->Tab!=i){UI()->Tab=i;UI()->Rebuild();}},true,FText_(),When([i]{return UI()->Tab==i;}));};
+ auto Rare=HB;if(Shelf(Me(),2).Num())Rare->AddSlot().AutoWidth().Padding(10,0,0,0)[Leaf(2,ShopKind(Me())==4?TEXT("LOST LUGGAGE"):TEXT("SPECIAL ROUNDS AND LUGGAGE"))];
  return SNew(SOverlay)+OS.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,40)[Reveal(VB
-  +VS.Padding(4,0,4,12)[HB+HS.VAlign(VAlign_Bottom)[VB+VS[Text(Live([]{const FLine L=LineOf(Me());return (L.On?StopName(L.Here)+TEXT("  /  "):FString())+(AtDepot(Me())?TEXT("SUPPLY DEPOT"):TEXT("SUPPLY CRATE"));}),EFace::Head,50,FSlateColor(Cream()),20)]+VS[Text(Live([]{const auto S=Field();return FString(AtDepot(Me())?TEXT("25% off everything.  "):TEXT(""))+(S->Transit?LineNews(Me()):S->Phase==1?FString::Printf(TEXT("Wave %d is still coming: %d left"),S->Wave,S->HordeRemaining):FString::Printf(TEXT("Next wave in %d s"),FMath::CeilToInt(S->Clock)));}),EFace::Bold,20,Hue([]{const auto S=Field();return S&&(S->Phase==1||LineOf(Me()).Cleared)?Ember():Soft();}))]+VS[SNew(SBox).Visibility(Special.IsEmpty()?EVisibility::Collapsed:EVisibility::HitTestInvisible)[Words(T(Special),20)]]]
+  +VS.Padding(4,0,4,12)[HB+HS.VAlign(VAlign_Bottom)[VB+VS[Text(Live([]{const FLine L=LineOf(Me());return (L.On?StopName(L.Here)+TEXT("  /  "):FString())+(AtDepot(Me())?TEXT("SUPPLY DEPOT"):ShopKind(Me())==3?TEXT("ARMORY"):ShopKind(Me())==4?TEXT("CLINIC"):TEXT("SUPPLY CRATE"));}),EFace::Head,50,FSlateColor(Cream()),20)]+VS[Text(Live([]{const auto S=Field();return FString(AtDepot(Me())?TEXT("25% off, luggage aside.  "):ShopKind(Me())==4?TEXT("20% off, luggage aside.  "):ShopKind(Me())==3?TEXT("20% off everything.  "):TEXT(""))+(S->Transit?LineNews(Me()):S->Phase==1?FString::Printf(TEXT("Wave %d is still coming: %d left"),S->Wave,S->HordeRemaining):FString::Printf(TEXT("Next wave in %d s"),FMath::CeilToInt(S->Clock)));}),EFace::Bold,20,Hue([]{const auto S=Field();return S&&(S->Phase==1||LineOf(Me()).Cleared)?Ember():Soft();}))]+VS[SNew(SBox).Visibility(Special.IsEmpty()?EVisibility::Collapsed:EVisibility::HitTestInvisible)[Words(T(Special),20)]]]
    +SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]+HS.VAlign(VAlign_Bottom)[SNew(SOverlay)+OS[SNew(SImage).Image(Brush().Plate).ColorAndOpacity(Fade(Ink(),.72f))]+OS.Padding(26,8,22,2)[VB+VS.HAlign(HAlign_Right)[Label(TEXT("YOUR CASH"))]+VS.HAlign(HAlign_Right)[Text(Live([]{return TEXT("$")+Number(Me()->Cash);}),EFace::Head,62,FSlateColor(Cream()))]]]]
-  +VS.Padding(0,0,0,12)[HB+HS[Leaf(0,TEXT("GUNS AND HEALTH"))]+HS.Padding(10,0,0,0)[Leaf(1,Line?TEXT("REBUILDS AND PERKS"):TEXT("PERKS AND UPGRADES"))]+HS.VAlign(VAlign_Center).Padding(20,0,0,0)[Prompt(TEXT("TAB"),TEXT("Other page"),19)]]
+  +VS.Padding(0,0,0,12)[HB+HS[Leaf(0,ShopKind(Me())==3?TEXT("GUNS"):ShopKind(Me())==4?TEXT("HEALTH AND PERKS"):TEXT("GUNS AND HEALTH"))]+HS.Padding(10,0,0,0)[Leaf(1,ShopKind(Me())==3?TEXT("REBUILDS AND PARTS"):ShopKind(Me())==4?TEXT("MORE PERKS"):Line?TEXT("REBUILDS AND PERKS"):TEXT("PERKS AND UPGRADES"))]+HS[Rare]+HS.VAlign(VAlign_Center).Padding(20,0,0,0)[Prompt(TEXT("TAB"),TEXT("Other page"),19)]]
   +VS.HAlign(HAlign_Center)[SNew(SBox).MinDesiredWidth(Line?1500:0)[Goods]]
   +VS.Padding(0,Line?12:0,0,0)[Towns]
   +VS.Padding(4,16,4,0)[HB+HS[Button(9,T(TEXT("BACK TO THE FIGHT")),ELook::Plain,28,FMargin(26,12))]+HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Prompt(TEXT("1 - ")+FString::FromInt(FMath::Clamp(Stock.Num(),1,9)),TEXT("Buy at once"),19)]+HS.VAlign(VAlign_Center).Padding(22,0,0,0)[Prompt(KeyName(Crate),TEXT("Close"),19)]],0,FVector2D(0,50))];
@@ -701,7 +748,7 @@ static TArray<ARunner*> Ranked(){TArray<ARunner*> A;if(auto S=Field())for(TActor
 static TSharedRef<SWidget> ResultsPage(){
  const bool Won=Field()->Phase==3;auto Stats=HB;
  struct FStat{const TCHAR* Name;TFunction<int32()> Get;const TCHAR* After;};
- const TArray<FStat> All={{TEXT("WAVES"),[]{const auto S=Field();return S->Phase==3?S->Wave:FMath::Max(0,S->Wave-1);},TEXT("")},Field()->Transit?FStat{TEXT("STOPS CLEARED"),[]{return Field()->Towns;},TEXT("")}:FStat{TEXT("KILLS"),[]{return Me()->Eliminations;},TEXT("")},{TEXT("HEAD SHOTS"),[]{return Me()->Headshots;},TEXT("")},{TEXT("ACCURACY"),[]{return Me()->Accuracy();},TEXT("%")},{TEXT("XP"),[]{return Me()->XP;},TEXT("")},{TEXT("RATING"),[]{return Me()->Rating();},TEXT("")}};
+ const TArray<FStat> All={{TEXT("WAVES"),[]{const auto S=Field();return S->Phase==3?S->Wave:FMath::Max(0,S->Wave-1);},TEXT("")},Field()->Transit?FStat{TEXT("STOPS CLEARED"),[]{return Field()->Towns+(Field()->Finale==2);},TEXT("")}:FStat{TEXT("KILLS"),[]{return Me()->Eliminations;},TEXT("")},{TEXT("HEAD SHOTS"),[]{return Me()->Headshots;},TEXT("")},{TEXT("ACCURACY"),[]{return Me()->Accuracy();},TEXT("%")},{TEXT("XP"),[]{return Me()->XP;},TEXT("")},{TEXT("RATING"),[]{return Me()->Rating();},TEXT("")}};
  for(int32 i=0;i<All.Num();i++){const FStat S=All[i];const float At=.5f+.16f*i;Stats->AddSlot().AutoWidth().VAlign(VAlign_Bottom).Padding(i?64:0,0,0,0)[Reveal(VB
   +VS[Text(Live([S,At]{return Number(FMath::RoundToInt(S.Get()*Rise(At)))+S.After;}),EFace::Head,i==All.Num()-1?96:78,FSlateColor(i==All.Num()-1?FLinearColor::White:Cream()))]+VS[Label(S.Name)],At,FVector2D(0,24))];}
  const auto Who=[](int32 i)->ARunner*{const auto A=Ranked();return A.IsValidIndex(i)?A[i]:nullptr;};
@@ -717,8 +764,8 @@ static TSharedRef<SWidget> ResultsPage(){
  const bool Host=Me()->GetNetMode()!=NM_Client;auto Do=HB;if(Host)Do->AddSlot().AutoWidth().Padding(0,0,14,0)[Button(21,T(TEXT("PLAY AGAIN")),ELook::Primary,46,FMargin(46,12))];Do->AddSlot().AutoWidth()[Button(20,T(TEXT("LEAVE")),ELook::Plain,34,FMargin(34,20))];
  return SNew(SOverlay)+OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0,76,84,0)[SNew(SLitDraw).Size(FVector2D(540,360)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawEarned(G,O,L,A);})]
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(110,0,0,0)[VB
-  +VS[Reveal(Text(T(Won?TEXT("EXTRACTED"):TEXT("SIGNAL LOST")),EFace::Head,150,FSlateColor(Won?Teal():Cream()),20),.05f,FVector2D(-70,0))]
-  +VS.Padding(6,0,0,26)[Reveal(Text(Live([Won]{const auto S=Field();return FString::Printf(TEXT("%s   %s, %s, %s.   Team score %s."),Won?TEXT("You made it out."):TEXT("Everyone went down."),*MapName(S->District),*PlayedMode(S),*DifficultyName(S->Difficulty),*Number(S->Points));}),EFace::Body,24,FSlateColor(Soft())),.25f)]
+  +VS[Reveal(Text(T(Won?Field()->Transit?TEXT("END OF THE LINE"):TEXT("EXTRACTED"):TEXT("SIGNAL LOST")),EFace::Head,150,FSlateColor(Won?Teal():Cream()),20),.05f,FVector2D(-70,0))]
+  +VS.Padding(6,0,0,26)[Reveal(Text(Live([Won]{const auto S=Field();return FString::Printf(TEXT("%s   %s, %s, %s.   Team score %s."),Won?S->Transit?TEXT("You rode the line and lived."):TEXT("You made it out."):TEXT("Everyone went down."),*MapName(S->District),*PlayedMode(S),*DifficultyName(S->Difficulty),*Number(S->Points));}),EFace::Body,24,FSlateColor(Soft())),.25f)]
   +VS[Stats]+VS.Padding(0,30,0,0)[Table]
   +VS.Padding(0,24,0,0)[Reveal(SNew(SBox).WidthOverride(1524)[HB+HS.VAlign(VAlign_Center)[Do]+HS.VAlign(VAlign_Center).Padding(26,0,0,0)[Text(Live([Host]{return Field()->Public?FString(TEXT("Back to the lobby in a few seconds.")):Host?FString():FString(TEXT("Waiting for the host to choose."));}),EFace::Bold,21,FSlateColor(Soft()))]
    +SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]+HS[SNew(SLitDraw).Size(FVector2D(540,104)).Paint([](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawCareerGain(G,O,L,A);})]],1.5f,FVector2D(0,24))]];

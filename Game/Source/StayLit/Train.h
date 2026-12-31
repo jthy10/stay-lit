@@ -46,6 +46,6 @@ public:
  void Seat(class ARunner* R);                      // server: puts someone inside
  void Dress(class AField* S,float D,float A,float Speed,int32 Here);
  bool There_() const {return Run!=0;}
- bool Rest() const {return Wait<45;}                 // the doors opened to let people off
+ bool Rest() const {return Wait>35;}                 // the doors opened to let people off
  bool Carrying() const {return Riders.Num()&&(Run>=3||Run==1);}
 };
