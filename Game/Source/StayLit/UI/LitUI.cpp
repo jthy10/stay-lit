@@ -281,6 +281,7 @@ bool ULitUI::Script(const FString& Verb,const FString& Value){
  if(Verb==TEXT("item")){Item=FCString::Atoi(*Value);Rebuild();return true;}
  if(!FSlateApplication::IsInitialized())return false;auto& App=FSlateApplication::Get();
  if(Verb==TEXT("key")){const FKey K(*Value);const FKeyEvent E(K,FModifierKeysState(),App.GetUserIndexForKeyboard(),false,0,0);App.ProcessKeyDownEvent(E);App.ProcessKeyUpEvent(E);return true;}
+ if(Verb==TEXT("type")){for(const TCHAR C:Value){const FCharacterEvent E(C,FModifierKeysState(),App.GetUserIndexForKeyboard(),false);App.ProcessKeyCharEvent(E);}return true;}
  if(Verb!=TEXT("tap")&&Verb!=TEXT("hover"))return false;
  FString X,Y;if(!Root.IsValid()||!Value.Split(TEXT(" "),&X,&Y))return true;
  const auto& G=Root->GetTickSpaceGeometry();const FVector2D At=FVector2D(G.LocalToAbsolute(FVector2f(FCString::Atof(*X)/1920.f,FCString::Atof(*Y)/1080.f)*FVector2f(G.GetLocalSize())));

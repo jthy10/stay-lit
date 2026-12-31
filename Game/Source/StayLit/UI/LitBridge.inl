@@ -72,7 +72,8 @@ FString OnlyHere(const ARunner* P){
 FDeal Deal(const ARunner* P,int32 i){
  if(i>=16&&i<Deals){
   FDeal D;D.Name=DealName(i);if(!P)return D;const FOffer O=Offer(P,i);D.Price=O.Price;D.Open=O.Open;
-  if(i==28){D.Note=TEXT("Could be anything");return D;}
+  if(i==28){ // close to closing time the card counts down to the last moment it can still be opened and read
+   const float Left=ShopLeft(P)-LuckNeeds;D.Note=Left<=0?TEXT("No time left to open it"):TEXT("Could be anything");if(Left<900){D.Owned=true;D.Late=true;D.Tag=Left<=0?FString(TEXT("CLOSING")):FString::Printf(TEXT("%d:%02d LEFT TO BUY"),FMath::CeilToInt(Left)/60,FMath::CeilToInt(Left)%60);}return D;}
   if(i>=24){const int32 Kind=i-23,Slot=P->Tool,Bits=Slot>=2&&Slot<=5?LoadBits(P->Loads,Slot):0,Tier=LoadTier(Bits);const bool Same=LoadKind(Bits)==Kind;static const TCHAR* Does[]={TEXT("burns"),TEXT("jumps, stuns"),TEXT("slows"),TEXT("explodes")};
    if(Slot>=2&&Slot<=5)D.Name+=FString::Printf(TEXT(" %d"),FMath::Max(1,Same?FMath::Min(3,Tier+1):Tier));D.Owned=Bits!=0;D.Tag=!Bits?FString():Same?FString::Printf(TEXT("STRENGTH %d OF 3"),Tier):FString(TEXT("NOW "))+FString(LoadNames[LoadKind(Bits)]).ToUpper();D.Note=Slot<2||Slot>5?FString(TEXT("Hold a gun first")):FString(SlotNames[Slot]).Left(1).ToUpper()+FString(SlotNames[Slot]).Mid(1)+TEXT(": ")+Does[Kind-1];return D;}
   if(i>=20){const int32 k=i-20;const bool Held=P->Sidearm==k;D.Owned=Held||P->Sidearms>>k&1;D.Tag=Held?TEXT("IN HAND"):TEXT("OWNED");static const TCHAR* Short[]={TEXT("12 rounds, all-round"),TEXT("Hits 40% harder"),TEXT("Fires a third faster"),TEXT("Heard half as far")};D.Note=Short[k];return D;}

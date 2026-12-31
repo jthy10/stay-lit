@@ -435,7 +435,7 @@ static TSharedRef<SWidget> GuidePage(){
    +HS.Padding(48,0)[Reveal(VB+VS[Part(TEXT("SPEND IT AT THE CRATE"),TEXT("You start with a pistol. The supply crate sells guns, ammo, armor and healing, even mid-wave. Its second page has perks, and an upgrade for each gun that changes how it fires. Save up for the ray gun, but let it cool before it burns your hand. The depot deep in the map opens every other wave and charges a quarter less."))]
      +VS.Padding(0,28,0,0)[Part(TEXT("STAY UP"),TEXT("Health comes back after six seconds without a hit, sooner with Field medic. Second wind picks you up once when you would go down. Head shots kill, leg shots cripple. Only the pistol has endless ammo. Your tablet has a map of the whole district, and playing alone it pauses the game. The run ends when everyone is down."))],.1f)]
    +HS[Reveal(VB+VS[HB+HS[Text(T(TEXT("CONTROLS")),EFace::Head,36,FSlateColor(Cream()),20)]]+VS.Padding(0,14,0,0)[HB
-     +HS[Keys({{Move,TEXT("Move")},{K(Sprint),TEXT("Sprint")},{K(Crouching),TEXT("Crouch")},{K(Jumping),TEXT("Jump")},{K(Fire),TEXT("Fire")},{K(Aiming),TEXT("Aim")},{K(Reload),TEXT("Reload")}})]
+     +HS[Keys({{Move,TEXT("Move")},{K(Sprint),TEXT("Sprint")},{K(Crouching),TEXT("Crouch, slide")},{K(Jumping),TEXT("Jump")},{K(Fire),TEXT("Fire")},{K(Aiming),TEXT("Aim")},{K(Reload),TEXT("Reload")}})]
      +HS.Padding(34,0,0,0)[Keys({{K(Crate),TEXT("Crate or stash")},{K(Revive),TEXT("Hold to revive")},{K(CallWave),TEXT("Start the wave")},{K(Torch),TEXT("Flashlight")},{K(Slot1)+TEXT(" - ")+K(Slot5),TEXT("Weapons")},{TEXT("ESC"),TEXT("Tablet")}})]]
      +VS.Padding(0,24,0,0)[Part(TEXT("RIDE THE NIGHT LINE"),TEXT("Transit takes in all four districts. Clear three waves at a stop, the third with a boss, then get down to the station and into the train before the doors shut. Every town's crate sells something else, and rebuilds one gun to hit harder each time you pass."))],.16f)]]
   +VS.Padding(0,40,0,0)[HB+HS[Button(9,T(TEXT("GOT IT")),ELook::Primary,40,FMargin(54,12))]
@@ -714,7 +714,7 @@ static TSharedRef<SWidget> DealCard(int32 i,int32 Key){ // Key: the number that 
   :Image(Icon(Icons[i]),FVector2D(60,60),Hue([Can]{return Me()&&Can()?Cream():Dim();}));
  Hot->SetContentHere(SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
   +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(14,14)[Key?Prompt(FString::FromInt(Key),FString(),21):StaticCastSharedRef<SWidget>(SNew(SBox))]
-  +OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(18,16)[HB.Visibility(Seen([D]{return D().Owned;}))+HS.VAlign(VAlign_Center).Padding(0,0,7,0)[Image(Icon(TEXT("check")),FVector2D(16,16),FSlateColor(Teal()))]+HS[Text(Live([D]{return D().Tag;}),EFace::Bold,17,FSlateColor(Teal()),40)]]
+  +OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(18,16)[HB.Visibility(Seen([D]{return D().Owned;}))+HS.VAlign(VAlign_Center).Padding(0,0,7,0)[Image(Icon(TEXT("check")),FVector2D(16,16),Hue([D]{return D().Late?FLinearColor::Transparent:Teal();}))]+HS[Text(Live([D]{return D().Tag;}),EFace::Bold,17,Hue([D]{const FDeal X=D();return X.Late?X.Open?Ember():Dim():Teal();}),40)]]
   +OS.HAlign(Big?HAlign_Center:HAlign_Right).VAlign(VAlign_Top).Padding(Big?FMargin(50,30,10,0):FMargin(0,46,24,0))[Art]
   +OS.VAlign(VAlign_Bottom).Padding(20,0,20,14)[VB
    +VS[Text(Live([D]{return D().Name.ToUpper();}),EFace::Head,Big?32:28,Hue([D]{return Me()&&D().Open?Cream():Dim();}),15)]

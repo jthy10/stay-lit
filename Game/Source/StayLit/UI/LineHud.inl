@@ -19,6 +19,11 @@ static bool LineTask(const ARunner* P,const AField* S,const FLine& L,FVector& Go
  if(L.Aboard){Task=TEXT("STAY ON THE TRAIN");How=TEXT("It leaves when the doors shut.");return true;}
  Task=Open?TEXT("BOARD THE TRAIN"):L.Part==int32(ERun::Closing)?TEXT("DOORS CLOSING"):TEXT("GET TO THE PLATFORM");How=Down?TEXT("Any door will do."):TEXT("Down the stairs to the platform.");return true;
 }
+// What was in the suitcase, on the screen itself when the shop's page is not there to say it.
+template<class FC> static void DrawLuck(const ARunner* P,const FC& Centered){
+ const auto& N=LuckNews();const float Age=float(FPlatformTime::Seconds()-N.At);if(N.What<0||Age>8||P->Menu==3)return;const float A=FMath::Clamp((8-Age)*1.4f,0.f,1.f);const int32 Good=LuckGood();
+ Centered(TEXT("LOST LUGGAGE"),.5f,.612f,1.1f,Dim().CopyWithNewOpacity(A));Centered(LuckSays(),.5f,.632f,2.f,(LuckSpins()?Soft():Good>1?Ember():Good>0?Teal():Cream()).CopyWithNewOpacity(A));
+}
 template<class FT,class FC,class FR> static void DrawLineHud(ARunner* P,AField* S,const FLine& L,UCanvas* C,float W,float H,float F,const FT& Text,const FC& Centered,const FR& Rect){
  if(!L.On)return;const auto Paper=Cream(),Gold=Ember(),Mint=Teal(),Quiet=Dim()*1.5f;const float Now=S->GetWorld()->GetTimeSeconds();const bool Still=Calm();
  const auto Dot=[&](float X,float Y,float R,FLinearColor T){auto Tex=Cast<UTexture2D>(Brush().Dot->GetResourceObject());if(!Tex||!Tex->GetResource())return;FCanvasTileItem I(FVector2D(X*W-R,Y*H-R),Tex->GetResource(),FVector2D(R*2,R*2),T);I.BlendMode=SE_BLEND_Translucent;C->DrawItem(I);};

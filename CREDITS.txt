@@ -346,3 +346,21 @@ run with kokoro-js. https://huggingface.co/hexgrad/Kokoro-82M
 https://www.apache.org/licenses/LICENSE-2.0
 Changes: two voices blended, phrases joined, evened out and played through simulated station and
 car loudspeakers, with a light tunnel echo, an original two-note chime and a trace of line hiss.
+
+HOW THE SURVIVORS MOVE    /    v0.32.0
+
+Sprint: Open Motion Project by ACCAD / The Ohio State University, https://accad.osu.edu/research/motion-lab/system-data
+Licensed under Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+Run: CMU Graphics Lab Motion Capture Database, sequence 127_06. The data used in this project was
+obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Aiming walk, running backwards and crouched steps: 100STYLE dataset (Neutral, Crouched) by Ian Mason,
+Sebastian Starke and Taku Komura, CC BY 4.0, https://zenodo.org/records/8127870
+Changes: one stride cut from each, mirrored, evened out and fitted to the speeds of this game. The
+slide is posed by hand. Pipeline/Soldiers/stride.py does all of it.
+
+BLOATER COUGHS    /    v0.32.0
+
+Real recordings from Freesound, both Creative Commons 0:
+Male coughing by WalliumVA, https://freesound.org/people/WalliumVA/sounds/790712/
+four coughs by Reitanna, https://freesound.org/people/Reitanna/sounds/343986/
+Changes: cut into single coughs, evened out in loudness, low rumble removed.

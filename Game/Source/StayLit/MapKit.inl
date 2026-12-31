@@ -485,7 +485,7 @@ struct FMapBuilder {
   FTurn T(*this,P,Yaw);const float Run=RunOf(Rise);const int N=FMath::RoundToInt(Rise/18.5f);const float Sr=Rise/N,St=Run/N;
   for(int i=0;i<N;i++){
    if(M==TMetal||M==TRust){Box(M,FVector(St*(i+.5f),0,Sr*(i+1)-2.5f),FVector(St+3,Wide-4,5),Shade(C),160);continue;}
-   Box(M,FVector(St*(i+.5f)-1,0,Sr*(i+1)-2),FVector(St+4,Wide,4),Shade(C),160);Box(M,FVector(St*i+2,0,Sr*(i+.5f)),FVector(3,Wide-6,Sr),Mix(C,.62f),160,FRotator::ZeroRotator,1|4|8);
+   Box(M,FVector(St*(i+.5f)-1,0,Sr*(i+1)-2),FVector(St+4,Wide,4),Shade(C),160);Box(M,FVector(St*i+2,0,Sr*(i+.5f)),FVector(3,Wide-6,Sr),Mix(C,.62f),160,FRotator::ZeroRotator,1|4|8|32);
   }
   const FVector A(-St*.5f,0,0),Z(Run-St*.5f,0,Rise);const FRotator Q=(Z-A).Rotation();const float L=(Z-A).Size();
   for(int E:{-1,1})Box(M,(A+Z)*.5+FVector(0,E*(Wide*.5f-2),-9),FVector(L,5,32),Mix(C,.8f),160,Q);

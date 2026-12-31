@@ -13,10 +13,13 @@ struct FInfectedPose {
  float Frame=0,OldFrame=0,Fade=1,UpperFrame=0,UpperWeight=0;
  FQuat4f Torso=FQuat4f::Identity,Skull=FQuat4f::Identity;
  float Jaw=.1f,Girth=1,Limbs=1,Hang[2]={0,0};
- bool Plant=false;float Step=.016f;
+ bool Plant=false,OneLeg=false;float Step=.016f; // OneLeg: all but the right leg is folded away, for a player looking along it in a slide
  // Survivors on the title screen: both hands go to these places, measured from the chest.
  // Steady measures them along Aim instead, so a gun stays on target while the chest moves.
  bool Steady=false;FQuat Aim=FQuat::Identity;float Drop=0; // Drop: how far the hips are lowered over planted feet
+ // Survivors: Veer turns the legs further than the hips (degrees), Stretch lengthens the stride, Loose (0 to 1) is a slide: no foot
+ // stays where it is and an ankle may lie on its side, Grip is how far a planted foot may be from where the body wants it.
+ float Veer=0,Stretch=1,Loose=0,Grip=18;
  bool Hold=false;FVector Hand[2]={FVector::ZeroVector,FVector::ZeroVector};FQuat Palm[2]={FQuat::Identity,FQuat::Identity};
 };
 UCLASS(Transient,NotBlueprintable)

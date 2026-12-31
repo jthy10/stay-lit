@@ -59,7 +59,7 @@ TSharedRef<SWidget> Popup(FText_ Title,FText_ Line,TSharedRef<SWidget> Body,floa
  +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Reveal(SNew(SBox).WidthOverride(Width)[SNew(SOverlay)
   +SOverlay::Slot().Padding(-34)[SNew(SImage).Image(Brush().Glow).ColorAndOpacity(Fade(Ember(),.16f)).Visibility(EVisibility::HitTestInvisible)]
   +SOverlay::Slot()[SNew(SImage).Image(Brush().Plate).ColorAndOpacity(FLinearColor(.0055f,.0048f,.0042f,.975f)).Visibility(EVisibility::HitTestInvisible)]
-  +SOverlay::Slot().VAlign(VAlign_Top).Padding(14,0)[Rule(10,4,TAttribute<FLinearColor>::CreateLambda([]{return Ember()*Flicker(3);}))]
+  +SOverlay::Slot().VAlign(VAlign_Top).Padding(14,0)[Rule(10,4,Ember())]
   +SOverlay::Slot().Padding(44,38,44,38)[SNew(SVerticalBox)
    +SVerticalBox::Slot().AutoHeight()[Text(Title,EFace::Head,46,FSlateColor(Cream()),20)]
    +SVerticalBox::Slot().AutoHeight().Padding(0,4,0,24)[Text(Line,EFace::Body,21,FSlateColor(Soft()),0,Width-88)]
@@ -104,7 +104,7 @@ int32 SLitHot::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSlateRec
   if(On.Get())Box(O,L+2,G,B.FadeUp,FVector2D(3,S.Y*.45),FVector2D(S.X-6,S.Y*.55-3),Fade(Mix(C,Ink(),.75f),.42f*A));
   Box(O,L+3,G,B.Grime,FVector2D(3,3),S-FVector2D(6,6),Fade(Ink(),.32f*A));break;}
  case ELook::Tab:
-  if(Set||Heat>.01f){const float K=FMath::Max(Heat*.6f,Set?1.f:0.f),X=S.X*.5*(1-K);Halo(Ember(),(Set?.10f:0)+.14f*Glow,14);Box(O,L+1,G,B.White,FVector2D(X,S.Y-4),FVector2D(S.X-2*X,4),Fade(Ember()*(Set?Flicker(1):1),A));}break;
+  if(Set||Heat>.01f){const float K=FMath::Max(Heat*.6f,Set?1.f:0.f),X=S.X*.5*(1-K);Halo(Ember(),(Set?.10f:0)+.14f*Heat,14);Box(O,L+1,G,B.White,FVector2D(X,S.Y-4),FVector2D(S.X-2*X,4),Fade(Ember(),A));}break;
  case ELook::Quiet:
   if(Heat>.01f)Box(O,L+1,G,B.White,FVector2D(0,S.Y-2),FVector2D(S.X*Heat,2),Fade(Ember(),A));break;
  case ELook::Card:break;

@@ -788,7 +788,7 @@ void AField::Tick(float D){
    if(Air.IsValid())Air->Flash=1;
    const bool Own=MapSound(TEXT("TrainRumble"))!=nullptr;
    if(auto Roll=MapSound(Own?TEXT("TrainRumble"):TEXT("Thunder1")))UGameplayStatics::PlaySound2D(this,Roll,3.f,Own?1.f:.55f);
-   if(auto Rail=MapSound(Own?*FString::Printf(TEXT("RailScreech%d"),Wave%2):TEXT("Winch")))UGameplayStatics::PlaySound2D(this,Rail,Own?.8f:.5f,Own?.9f:.6f);
+   if(auto Rail=LineSound(FString::Printf(TEXT("Brake%d"),Wave%3)))UGameplayStatics::PlaySound2D(this,Rail,.55f,.62f); // a real train's brakes, slowed until they groan
    // And its horn, a long way down the line. Three takes in turn.
    if(auto Horn=MapSound(FString::Printf(TEXT("TrainHorn%d"),(Wave+2)%3)))UGameplayStatics::PlaySound2D(this,Horn,1.1f);else UE_LOG(LogTemp,Warning,TEXT("TRAIN horn missing"));
    if(auto PC=GetWorld()->GetFirstPlayerController())if(auto P=Cast<ARunner>(PC->GetPawn()))P->Trauma=FMath::Min(1.f,P->Trauma+.3f);
@@ -859,18 +859,21 @@ ARunner::ARunner(const FObjectInitializer& Init):Super(Init.SetDefaultSubobjectC
  Eye->PostProcessSettings.bOverride_VignetteIntensity=true;Eye->PostProcessSettings.VignetteIntensity=.29;
  Lamp=CreateDefaultSubobject<USpotLightComponent>(TEXT("Flash"));Lamp->SetupAttachment(Eye);Lamp->SetRelativeLocation(FVector(46,-6,-4));Lamp->SetIntensity(2400);Lamp->SetAttenuationRadius(1930);Lamp->SetOuterConeAngle(26);Lamp->SetInnerConeAngle(9);Lamp->SetLightColor(FLinearColor(.92,.95,1));Lamp->SetCastShadows(true);Lamp->SetSourceRadius(3);Lamp->SetVisibility(false);
  View=CreateDefaultSubobject<USceneComponent>(TEXT("Equipment"));View->SetupAttachment(Eye);
- Body=CreateDefaultSubobject<USceneComponent>(TEXT("Gear"));Body->SetupAttachment(RootComponent);
+ // The engine glides the mesh over the steps between network updates, and nothing else. The body others see hangs under it.
+ GetMesh()->SetRelativeLocation(FVector(0,0,-90));Body=CreateDefaultSubobject<USceneComponent>(TEXT("Gear"));Body->SetupAttachment(GetMesh());
 }
 void ARunner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(ARunner,PerkRanks);DOREPLIFETIME(ARunner,Loads);DOREPLIFETIME(ARunner,Boons);DOREPLIFETIME(ARunner,BoonOffer);DOREPLIFETIME(ARunner,Streak);
- DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Heat);DOREPLIFETIME(ARunner,Burnt);DOREPLIFETIME(ARunner,Cash);DOREPLIFETIME(ARunner,XP);DOREPLIFETIME(ARunner,Perks);DOREPLIFETIME(ARunner,Mods);DOREPLIFETIME(ARunner,Forge);DOREPLIFETIME(ARunner,Sidearms);DOREPLIFETIME(ARunner,Level);DOREPLIFETIME(ARunner,Title);DOREPLIFETIME(ARunner,Wrap);DOREPLIFETIME(ARunner,Sidearm);DOREPLIFETIME(ARunner,Figure);DOREPLIFETIME(ARunner,LampOn);
+ DOREPLIFETIME(ARunner,DisplayName);DOREPLIFETIME(ARunner,Owned);DOREPLIFETIME(ARunner,Life);DOREPLIFETIME(ARunner,Personal);DOREPLIFETIME(ARunner,Shots);DOREPLIFETIME(ARunner,Hits);DOREPLIFETIME(ARunner,Headshots);DOREPLIFETIME(ARunner,Eliminations);DOREPLIFETIME(ARunner,Rank);DOREPLIFETIME(ARunner,Bleed);DOREPLIFETIME(ARunner,Aid);DOREPLIFETIME(ARunner,Tool);DOREPLIFETIME(ARunner,Clip);DOREPLIFETIME(ARunner,ReloadTime);DOREPLIFETIME(ARunner,ReloadLength);DOREPLIFETIME(ARunner,ReloadEmpty);DOREPLIFETIME(ARunner,Shells);DOREPLIFETIME(ARunner,Carbine);DOREPLIFETIME(ARunner,Cells);DOREPLIFETIME(ARunner,Heat);DOREPLIFETIME(ARunner,Burnt);DOREPLIFETIME(ARunner,Cash);DOREPLIFETIME(ARunner,XP);DOREPLIFETIME(ARunner,Perks);DOREPLIFETIME(ARunner,Mods);DOREPLIFETIME(ARunner,Forge);DOREPLIFETIME(ARunner,Sidearms);DOREPLIFETIME(ARunner,Level);DOREPLIFETIME(ARunner,Title);DOREPLIFETIME(ARunner,Wrap);DOREPLIFETIME(ARunner,Sidearm);DOREPLIFETIME(ARunner,Figure);DOREPLIFETIME(ARunner,LampOn);DOREPLIFETIME(ARunner,Slide);DOREPLIFETIME(ARunner,Smoke);DOREPLIFETIME(ARunner,Cough);
 }
 void ARunner::ApplyGait(uint8 Mode){
  static const float Speeds[]={430,700,250,300};
- GaitMode=FMath::Min<uint8>(Mode,3);GetCharacterMovement()->MaxWalkSpeed=Speeds[GaitMode]*Quick(this);GetCharacterMovement()->MaxWalkSpeedCrouched=205*Quick(this);
+ GaitMode=FMath::Min<uint8>(Mode,3);GetCharacterMovement()->MaxWalkSpeed=Speeds[GaitMode]*Quick(this)*Winded(this);GetCharacterMovement()->MaxWalkSpeedCrouched=205*Quick(this)*Winded(this);
 }
 void ARunner::SetGait_Implementation(uint8 Mode){ApplyGait(Mode);}
+#include "Slide.inl"
+#include "Smoke.inl"
 // Where a point of the undistorted view lands after the lens material. Keep in step with
 // Pipeline/Bodycam/materials.py.
 FVector2D ARunner::LensPoint(FVector2D Screen,FVector2D Size) const{
@@ -910,7 +913,7 @@ void ARunner::BeginPlay(){
  }
  auto Bounce=Bulb(Eye,FVector(-68,-66,59),FColor(238,241,255),685,3360);
  Bounce->SetSourceRadius(43);Bounce->SetVolumetricScatteringIntensity(.1);WeaponFill=Bounce;
- Body->SetRelativeLocation(FVector(0,0,-90));
+ Body->SetRelativeLocation(FVector::ZeroVector);
  UE_LOG(LogTemp,Display,TEXT("Player joined %s"),*GetName());
 }
 #include "Arsenal.inl"
@@ -993,6 +996,7 @@ void ARunner::CloseNameEditor(bool Save){
   if(!SavePlayerProfile(LocalDisplayName,false,false,1))Status=TEXT("Could not save player profile.");
   SetDisplayName(LocalDisplayName);
   if(auto Link=ULobbyLink::Get(this))if(Link->Active())Link->SetName(LocalDisplayName);
+  UE_LOG(LogTemp,Display,TEXT("MENU name saved: %s, on page %d"),*LocalDisplayName,Menu);
  }
  if(GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(NameEditor.ToSharedRef());
  NameEditor.Reset();NameInput.Reset();MouseReady=false;
@@ -1087,6 +1091,7 @@ void ARunner::Hurt(int32 Damage,const FVector& From){
 // Back on their feet. The server has to restore movement itself: a joined player's own game
 // cannot, and until it does every step they take is undone.
 void ARunner::Stand(int32 Health,float Safe){
+ if(auto Move=Legs())Move->Slide=Night::FSlideState();Slide=0;
  Life=Health;Bleed=0;Aid=0;Recovery=0;Immunity=Safe;GetCharacterMovement()->SetMovementMode(MOVE_Walking);ForceNetUpdate();
 }
 void ARunner::BeginReload(){
@@ -1275,6 +1280,7 @@ void ARunner::Use_Implementation(int32 Act,FRotator Aim){
  if(Act==62||Act==63){LampOn=Act==62;return;}
  if(Act==10){BeginReload();return;}
  if(Act!=1&&Act!=2)return;
+ if(CoughAt>.3f&&CoughAt<1.35f)return; // one hand at the mouth; a shot already on its way when the fit began still counts
  // A shotgun can stop loading and fire what it has.
  if(ReloadTime>0){if(Tool!=3||Clip<=0)return;ReloadTime=0;Cool=0;}
  if(Cool>0||(Tool==4&&Burnt>0))return;
@@ -1475,6 +1481,17 @@ float ARunner::ViewFov(float Raised) const{
  const float Hip=FMath::Tan(FMath::DegreesToRadians(Lit::Prefs().Fov*.5f))*(LensWarp>0?1.f:.809f);
  return 2*FMath::RadiansToDegrees(FMath::Atan(Hip*FMath::Lerp(1.f,.5676f,Raised)));
 }
+// What the gun and hands get on Blackridge. The lamps, the sky and the lightning of the town already fall on them like on anything else,
+// so a second helping turned the stock pale and blue against the wet, sodium-lit street, and with the flashlight on it was worse.
+// The two lights only add a lit side, from where most of the real light comes, and a thin edge across from it. The rest stays in the shade.
+static struct FTownHands {FVector From=FVector(-.3,-.5,.8),To=From;float Key=0,Goal=0,Wet=-1,Worn=0,Shine=.3f;FLinearColor Hue=FLinearColor::White,Aim=Hue;bool Riding=false;TWeakObjectPtr<USkeletalMeshComponent> By;} TownHands;
+// Rain darkens cloth and leather and gives them a shine. The guns keep what their finish gave them.
+static void SoakHands(USkeletalMeshComponent* Arms,float Wet){
+ auto& H=TownHands;if(!Arms||(H.By==Arms&&FMath::Abs(H.Worn-Wet)<.02f))return;const bool Dry=Wet<=0&&H.By!=Arms;H.By=Arms;H.Worn=Wet;if(Dry)return; // new, and never got wet
+ for(int32 i=0;i<Arms->GetNumMaterials();i++){
+  const auto Skin=Arms->GetMaterial(i);if(!Skin)continue;const auto Mine=Cast<UMaterialInstanceDynamic>(Skin);if((Mine&&Mine->Parent?Mine->Parent.Get():Skin)->GetName()!=TEXT("M_Gloves"))continue;
+  if(auto M=Arms->CreateDynamicMaterialInstance(i)){M->SetScalarParameterValue(TEXT("Tone"),FMath::Lerp(1.f,.8f,Wet));M->SetScalarParameterValue(TEXT("Gloss"),FMath::Lerp(1.f,.75f,Wet));}}
+}
 void ARunner::LightHands(float D){
  if(HandGlow.Num()<2||!HandGlow[0]||!HandGlow[1])return;const auto S=GetWorld()->GetGameState<AField>();if(!S)return;
  // An infected at arm's length stands in the brightest part of the beam and would turn into a white shape: the beam eases off, so its face still reads.
@@ -1483,7 +1500,7 @@ void ARunner::LightHands(float D){
  if((HandPoll-=D)<=0){
   HandPoll=.2f;const FVector At=Eye->GetComponentLocation()+Eye->GetForwardVector()*30-FVector(0,0,12);
   // The carriage lamps hang an arm's length away and would bleach the gun, so aboard only the two lights made for it reach it. A gun just drawn follows here too.
-  const bool Riding=S->Train&&S->Train->Inside(GetActorLocation(),20);TArray<USceneComponent*> Held;View->GetChildrenComponents(true,Held);
+  const bool Riding=TownHands.Riding=S->Train&&S->Train->Inside(GetActorLocation(),20);TArray<USceneComponent*> Held;View->GetChildrenComponents(true,Held);
   for(auto M:Held)if(auto P=Cast<UPrimitiveComponent>(M);P&&P->bOnlyOwnerSee)P->SetLightingChannels(!Riding,true,false);
   if(--HandSurvey<=0){
    HandSurvey=6;NearLamps.Reset();TInlineComponentArray<UPointLightComponent*> All(S);
@@ -1499,14 +1516,14 @@ void ARunner::LightHands(float D){
    static const float Aboard=Tune(TEXT("HandTrain="),.18f);
    Got.Add({float(L->ComputeLightBrightness()/Unit*Edge*Edge/FMath::Max(Far*Far,6400.))*(L->GetOwner()==S->Train.Get()?Aboard:1.f),L});}
   Got.Sort([](const FGot& A,const FGot& B){return A.E>B.E;});
-  float Sum=0;FLinearColor Hue(0,0,0);
+  float Sum=0;FLinearColor Hue(0,0,0);FVector Way(0,0,0);
   for(int32 i=0;i<FMath::Min(6,Got.Num());i++){
    const FVector To=Got[i].L->GetComponentLocation();const float Seen=GetWorld()->LineTraceTestByObjectType(At,To+(At-To).GetSafeNormal()*30,FCollisionObjectQueryParams(ECC_WorldStatic))?.1f:1.f;
-   const float E=Got[i].E*Seen;Sum+=E;Hue+=Got[i].L->GetLightColor()*E;}
+   const float E=Got[i].E*Seen;Sum+=E;Hue+=Got[i].L->GetLightColor()*E;Way+=(To-At).GetSafeNormal()*E*3969;}
   // Without a lamp there is only what the sky gives: a lot of it over snow and fire, next to nothing under a storm, less again under a roof.
   float Sky=0;FLinearColor SkyHue(0,0,0);
   if(const auto A=S->Air.Get()){const float Open=A->Below?0.f:1-.85f*A->Cover;
-   const auto Add=[&](const TWeakObjectPtr<UDirectionalLightComponent>& W,float Power){if(const auto L=W.Get()){const float E=Power*Open;Sky+=E;SkyHue+=L->GetLightColor()*E;}};Add(A->Moon,A->MoonPower);Add(A->Scatter,A->ScatterPower);}
+   const auto Add=[&](const TWeakObjectPtr<UDirectionalLightComponent>& W,float Power){if(const auto L=W.Get()){const float E=Power*Open;Sky+=E;SkyHue+=L->GetLightColor()*E;Way-=L->GetForwardVector()*E*248;}};Add(A->Moon,A->MoonPower);Add(A->Scatter,A->ScatterPower);}
   // A lit flashlight comes back off whatever is in front of it, so a wall close by shows more of the gun than an open street.
   float Beam=0;if(Lamp->IsVisible()){FHitResult H;const FVector From=Eye->GetComponentLocation();const double Far=GetWorld()->LineTraceSingleByObjectType(H,From,From+Eye->GetForwardVector()*2400,FCollisionObjectQueryParams(ECC_WorldStatic))?H.Distance:2400;Beam=22+90/(1+FMath::Square(float(Far)/320));}
   // The rim is what is left when nothing shines at all: enough to find the edge of the gun, and darker than anything around it.
@@ -1524,12 +1541,31 @@ void ARunner::LightHands(float D){
   if(Beam>0)Night_=FMath::Lerp(Night_,FLinearColor(1,.95f,.86f),Beam/Dark);
   const float Most=FMath::Max3(Hue.R,Hue.G,Hue.B);HandFill=Lamps/(Lamps+Dark);HandAim=FMath::Lerp(Night_,Most>0?Hue/Most:Night_,.8f*HandFill);
   if(HandNow<=0){HandNow=HandWant;HandHue=HandAim;}
+  if(S->District==6){
+   // Everything in the units of the light on the gun: a lux of sky is 248 of it. Half of what is there, and never less than it takes to find the gun in the dark.
+   static const float Least=Tune(TEXT("TownLeast="),30),Part_=Tune(TEXT("TownPart="),.5f),Cap=Tune(TEXT("TownTop="),130);auto& H=TownHands;const float Real=Room/.55f+Sky*248,Lit=Least+Part_*Real+.3f*Beam;H.Goal=Cap*(1-FMath::Exp(-Lit/Cap));
+   const FLinearColor Mix=(Hue*3969+SkyHue*248)*Part_+FLinearColor(.66f,.8f,1)*(Least*.2f)+FLinearColor(1,.95f,.86f)*(.3f*Beam);H.Aim=Mix/FMath::Max(.001f,FMath::Max3(Mix.R,Mix.G,Mix.B));
+   H.To=(Way+FVector(0,0,.3*Real+4)-Eye->GetRightVector()*4).GetSafeNormal();if(H.Key<=0){H.Key=H.Goal;H.From=H.To;H.Hue=H.Aim;}
+  }
  }
  Gloom=FMath::FInterpConstantTo(Gloom,Murk?1.f:0.f,D,Murk?.7f:2.f);const float K=1-FMath::Exp(-5*D);HandNow+=(HandWant-HandNow)*K;HandHue=FMath::Lerp(HandHue,HandAim,K);
  // In the dark the light in front, low on the far side, does more of the work: it draws an edge and leaves the faces black. Lightning is not smoothed.
  const float Edge=1-HandFill,Bolt=S->Air&&S->District==6?S->Air->LitWas*(S->Air->Below?0.f:1-.7f*S->Air->Cover):0;const FLinearColor Now_=FMath::Lerp(HandHue,FLinearColor(.72f,.84f,1),FMath::Min(1.f,Bolt*1.5f));const float All_=FMath::Min(HandMost,HandNow+Bolt*170);
  HandGlow[0]->SetIntensity(All_*(1-.35f*Edge));HandGlow[1]->SetIntensity(All_*(.4f+.35f*Edge));HandGlow[0]->SetLightColor(Now_);HandGlow[1]->SetLightColor(FMath::Lerp(Now_,FLinearColor(1,.72f,.45f),.35f*HandFill));
- if(WeaponFill)WeaponFill->SetIntensity(FMath::Clamp(HandNow*.6f,8.f,170.f));
+ if(WeaponFill)WeaponFill->SetIntensity(FMath::Clamp(HandNow*.6f,8.f,170.f)); // it reaches the street as well, so it stays as it was
+ SoakHands(Arms,S->District==6?FMath::Max(0.f,TownHands.Wet):0); // every frame, or a gun just drawn would be dry for a moment
+ const bool Town=S->District==6&&!TownHands.Riding;
+ if(!Town){for(auto& L:HandGlow)L->SetSpecularScale(1);HandGlow[0]->SetRelativeLocation(FVector(-6,-34,34));HandGlow[1]->SetRelativeLocation(FVector(52,44,22));return;}
+ auto& H=TownHands;const bool Rained=S->Air&&S->Air->Falling.IsValid()&&S->Air->Falling->IsVisible();const float Soak=Rained?1.f:.45f;H.Wet=H.Wet<0?Soak:FMath::FInterpConstantTo(H.Wet,Soak,D,Rained?.4f:.03f); // soaked in two seconds, damp for a while
+ // It turns and changes over a third of a second, so passing a lamp is a slow swing and never a jump.
+ const float J=1-FMath::Exp(-3*D);H.Key+=(H.Goal-H.Key)*J;H.From=FMath::Lerp(H.From,H.To,J);H.Hue=FMath::Lerp(H.Hue,H.Aim,J);
+ // A glint needs a lamp to come from: without one near, steel only shows an edge.
+ H.Shine+=(FMath::Lerp(.25f,.7f,HandFill)-H.Shine)*J;if(FMath::Abs(HandGlow[0]->SpecularScale-H.Shine)>.02f){HandGlow[0]->SetSpecularScale(H.Shine);HandGlow[1]->SetSpecularScale(H.Shine*.7f);} // every change builds the light anew
+ // Never from below or from ahead: a lamp in front lights the far side of the gun by itself, and the near side has to be found in the dark.
+ FVector From=Eye->GetComponentTransform().InverseTransformVectorNoScale(H.From).GetSafeNormal();From.Z=FMath::Max(From.Z,.3);From.X=FMath::Min(From.X,0.);From.Normalize();const FVector Grip(36,5,-11);
+ HandGlow[0]->SetRelativeLocation(Grip+From*64);HandGlow[1]->SetRelativeLocation(Grip+FVector(30,-46*FMath::Clamp(From.Y*2.5,-1.,1.),26));
+ const FLinearColor Key_=FMath::Lerp(H.Hue,FLinearColor(.72f,.84f,1),FMath::Min(1.f,Bolt*1.5f));const float Now=H.Key+Bolt*60;HandGlow[0]->SetIntensity(Now);HandGlow[0]->SetLightColor(Key_);
+ HandGlow[1]->SetIntensity(Now);HandGlow[1]->SetLightColor(FMath::Lerp(Key_,FLinearColor(.6f,.76f,1),.2f));
 }
 // He holds the gun, lets go of it with one hand, and that hand goes for the pocket as the gun sinks away.
 // The match may be paused, so nothing here waits for the world's own clock.
@@ -1567,17 +1603,17 @@ void ARunner::FetchEnd(){
 }
 void ARunner::Tick(float Dt){
  Super::Tick(Dt);ShowHeat(Dt);CareerStep(Dt);if(Shaken>0){Shaken-=Dt;ApplyGait(GaitMode);if(Shaken>0)GetCharacterMovement()->MaxWalkSpeed*=.55f;}
- Embody(Dt);
+ SlideStep(Dt);SmokeStep(Dt);Embody(Dt);
  const bool Frozen=GetWorld()->IsPaused(); // a solo pause: only the menus and this survivor still tick
  // Both sides follow the perk by themselves, so buying or losing it never needs a message.
- if(!FMath::IsNearlyEqual(GetCharacterMovement()->MaxWalkSpeedCrouched,205*Quick(this)))ApplyGait(GaitMode);
+ if(!FMath::IsNearlyEqual(GetCharacterMovement()->MaxWalkSpeedCrouched,205*Quick(this)*Winded(this)))ApplyGait(GaitMode);
  if(HasAuthority()&&!Frozen){
   Cool-=Dt;
   if(!IsLocallyControlled()&&GetActorLocation().Z<-1700)SetActorLocation(SpawnSpot(GetWorld(),this),false,nullptr,ETeleportType::TeleportPhysics);
   StepReload(Dt);HeatStep(Dt);
   if(GaitMode==1&&GetVelocity().SizeSquared2D()>300000&&(Steps-=Dt)<=0){Steps=.5f;if(auto Night=GetWorld()->GetGameState<AField>())Night->Noise(GetActorLocation(),620);}
  }
- auto PC=Cast<APlayerController>(Controller);if(!PC||!PC->IsLocalController())return;
+ auto PC=Cast<APlayerController>(Controller);if(!PC||!PC->IsLocalController())return;if(auto Move=Legs())Move->Ask=false; // a menu that opens lets go of the key
  auto S=GetWorld()->GetGameState<AField>();if(!S)return;
  if(!PendingDirectory.IsEmpty()&&Dir.IsEmpty()){Dir=PendingDirectory;PendingDirectory.Reset();Relay=PendingHandle;Travelled=true;Joining=false;Status=TEXT("Co-op");if(GetNetMode()==NM_Standalone){StopRoom();Travelled=false;Status=TEXT("Connection failed. Copy a new invite.");}}
  ReadRoom();
@@ -1673,7 +1709,7 @@ void ARunner::Tick(float Dt){
  }
  // Both hands are on the tablet.
  if(S->District>=0&&Life>0&&(Menu==2||Menu==4||Menu==5||Menu==7||Menu==8||Menu==11||Menu==12||Menu==14)){
-  if(Fetch<0)Fetch=Lit::Calm()||!View->GetVisibleFlag()?9.f:0.f;
+  if(Fetch<0)CoughDrop(this);if(Fetch<0)Fetch=Lit::Calm()||!View->GetVisibleFlag()?9.f:0.f;
   if(Fetch<9)FetchTablet(Dt);else if(View->GetVisibleFlag())View->SetVisibility(false,true);
   // The setting shows at once, behind the tablet, and the sights come down.
   Zoom=FMath::FInterpTo(Zoom,0,Dt,9);Eye->SetFieldOfView(ViewFov(Zoom));if(GetWorld()->IsPaused()&&PC->PlayerCameraManager)PC->PlayerCameraManager->UpdateCamera(Dt);
@@ -1703,6 +1739,8 @@ void ARunner::Tick(float Dt){
   if(Lit::RewardCue(this,Verb,Value));else if(Verb==TEXT("feat"))Lit::GrantFeat(Value);else if(Verb==TEXT("callout"))Lit::Book().Say(Value,3);else if(Verb==TEXT("click"))Click=Number;else if(Verb==TEXT("menu"))Menu=Number;else if(Verb==TEXT("use"))Use(Number,PC->GetControlRotation());else if(StageCue(this,S,Verb,Value));else if(!UI||!UI->Script(Verb,Value))PC->ConsoleCommand(Cue);
  }
  if(!Click&&(Busy||(UI&&UI->Modal())))return;
+ // The name is in the corner of every title page, so it is seen to before any page gets to answer.
+ if(Click==74&&S->District<0&&!Patch.IsValid()){OpenNameEditor();return;}
  if(Visible){
   if(S->Phase<3&&!Patch.IsValid()){
    if(Menu==7){
@@ -1748,7 +1786,7 @@ void ARunner::Tick(float Dt){
    if(FParse::Value(FCommandLine::Get(),TEXT("LitMenuMap="),PreviewIndex)){Menu=1;PreviewChoice=FMath::Clamp(PreviewIndex,0,int32(UE_ARRAY_COUNT(MapChoices))-1);}
    FParse::Value(FCommandLine::Get(),TEXT("LitMenuPage="),Menu);
    if(FParse::Param(FCommandLine::Get(),TEXT("LitNameEditorTest")))OpenNameEditor();
-   if(FParse::Param(FCommandLine::Get(),TEXT("LitNameSaveTest"))){OpenNameEditor();if(NameInput.IsValid()){NameInput->SetText(FText::FromString(TEXT("Raven Scout")));CloseNameEditor(true);UE_LOG(LogTemp,Display,TEXT("MENU name saved: %s"),*LocalDisplayName);}}
+   if(FParse::Param(FCommandLine::Get(),TEXT("LitNameSaveTest"))){OpenNameEditor();if(NameInput.IsValid()){NameInput->SetText(FText::FromString(TEXT("Raven Scout")));CloseNameEditor(true);}}
    UE_LOG(LogTemp,Display,TEXT("LIT TEST mouse visible %d, menu %d, preview %d"),int(PC->bShowMouseCursor),Menu,PreviewChoice);
    FTimerHandle Later;const TWeakObjectPtr<APlayerController> Weak(PC);GetWorldTimerManager().SetTimer(Later,[Weak]{if(Weak.IsValid())Weak->ConsoleCommand(TEXT("shot showui"));},2.5f,false); // the page fades in first
   }
@@ -1758,7 +1796,6 @@ void ARunner::Tick(float Dt){
    if(Status==TEXT("Installing update")){PC->ConsoleCommand(TEXT("quit"));return;}
    if(!FPlatformProcess::IsProcRunning(Patch)){FPlatformProcess::CloseProc(Patch);Patch.Reset();IFileManager::Get().Delete(*(PatchPath/TEXT("StayUpdate.exe")));}return;
   }
-  if(Click==74){OpenNameEditor();return;}
   if(Click>=191&&Click<191+int32(UE_ARRAY_COUNT(MapChoices))){PreviewChoice=Click-191;Lit::Prefs().Map=MapChoices[PreviewChoice];Lit::Prefs().Save();return;}
   if(Click==89&&Menu!=6&&GetNetMode()==NM_Standalone){Lit::Leave(this,10);return;}
   auto Link=ULobbyLink::Get(this);if(Link&&Link->Travelled)return;
@@ -1882,6 +1919,7 @@ void ARunner::Tick(float Dt){
  float Forward=int(Held(Lit::Key(Lit::Forward)))-int(Held(Lit::Key(Lit::Backward)));
  float Right=int(Held(Lit::Key(Lit::StepRight)))-int(Held(Lit::Key(Lit::StepLeft)));
  const float Clock=GetWorld()->GetTimeSeconds();
+ static const bool Drill=FParse::Param(FCommandLine::Get(),TEXT("SlidePair"));static const bool Off=FParse::Param(FCommandLine::Get(),TEXT("SlideEdge"));if(Drill&&!Off){Forward=1;SlideDrill(this,Dt);}else if(Off)Forward=SlideOff(this,Dt)?1:0;
  const bool Rehearse=(GetNetMode()==NM_Standalone||GetNetMode()==NM_Client)&&FParse::Param(FCommandLine::Get(),TEXT("BodycamTest"));
  if(Rehearse){ // walk, sprint, strafe, turn and fire without a person at the keyboard
   Forward=Clock>2&&Clock<9?1:0;Right=Clock>7?FMath::Sign(FMath::Sin(Clock*2)):0;
@@ -1892,12 +1930,17 @@ void ARunner::Tick(float Dt){
  {
   // Pulling the trigger breaks the run: the gun comes up, fires, and the run goes on as soon as the trigger is let go.
   const bool Gun=Tool>=2&&Tool<6,Fire=Gun&&!Handful&&(Held(Lit::Key(Lit::Fire))||AutoFire);if(Gun&&!Handful&&Brought<.8f&&GetVelocity().Size2D()>500&&Press(Lit::Key(Lit::Fire)))Wish=.3f;else Wish=FMath::Max(0.f,Wish-Dt);
-  const bool Shooting=Gun&&(Fire||Wish>0||SinceShot<.16f)&&ReloadTime<=0;Brought=FMath::FInterpConstantTo(Brought,Shooting?1.f:0.f,Dt,Shooting?9.f:7.f);
-  const bool Sprint=(Held(Lit::Key(Lit::Sprint))||(Rehearse&&Clock>4.5f&&Clock<7))&&Forward>0&&Zoom<.3f&&!Shooting;
+  const bool Shooting=(Gun&&(Fire||Wish>0||SinceShot<.16f)&&ReloadTime<=0)||Sliding();Brought=FMath::FInterpConstantTo(Brought,Shooting?1.f:0.f,Dt,Shooting?9.f:7.f);
+  const bool Sprint=(Held(Lit::Key(Lit::Sprint))||Drill||Off||(Rehearse&&Clock>4.5f&&Clock<7))&&Forward>0&&Zoom<.3f&&(!Shooting||(Sliding()&&!Fire));
   const uint8 Want=Sprint?1:Zoom>.5f?2:Forward<0?3:0;
-  if(Want!=GaitMode){ApplyGait(Want);if(!HasAuthority())SetGait(Want);}else if(Boons)ApplyGait(Want); // adrenaline comes and goes
+  if(Want!=GaitMode)ApplyGait(Want);else if(Boons)ApplyGait(Want); // adrenaline comes and goes
  }
- if(Held(Lit::Key(Lit::Crouching)))Crouch();else UnCrouch();
+ {
+  // Crouch in a run is a slide. Pressed in the air and still held, it waits for the ground. Pressed again, it gets you up.
+  const bool Low=Held(Lit::Key(Lit::Crouching)),Floor=GetCharacterMovement()->IsMovingOnGround();if(Low)Crouch();else UnCrouch();
+  if(Press(Lit::Key(Lit::Crouching))){SlideAsk=Floor?.2f:0;SlideAir=!Floor;}if(!Low)SlideAir=false;else if(SlideAir&&Floor){SlideAir=false;SlideAsk=.12f;}
+  if(auto Move=Legs()){if(Move->Slide.On&&Move->Slide.Time<.25f)SlideAsk=0;Move->Ask=SlideAsk>0;}SlideAsk=FMath::Max(0.f,SlideAsk-Dt);
+ }
  if(Press(Lit::Key(Lit::Jumping)))Jump();if(!Held(Lit::Key(Lit::Jumping)))StopJumping();
  if(Press(Lit::Key(Lit::Torch))){Lamp->ToggleVisibility();Use(Lamp->IsVisible()?62:63,Aim);if(auto F=AGunFX::Get(this))F->Cue(TEXT("Dry0"),.35f,1.5f);}
  if(Press(Lit::Key(Lit::CallWave)))Use(20,Aim);
@@ -1912,7 +1955,7 @@ void ARunner::Tick(float Dt){
  LocalDelay-=Dt;SinceShot+=Dt;HitFlash=FMath::Max(0.f,HitFlash-Dt);
  if(HasAuthority()||ReloadTime>0||SinceShot>.45f)Predicted=Clip;
  const bool Ready=Tool<2||Tool>5||Rehearse||FMath::Clamp((float(GetVelocity().Size2D())-470)/200.f,0.f,1.f)*(1-Brought)<.3f; // not while the gun is still down at the hip
- const bool Trigger=!Handful&&Ready&&(Held(Lit::Key(Lit::Fire))||Wish>0||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11));
+ const bool Trigger=!Handful&&!Coughing()&&Ready&&(Held(Lit::Key(Lit::Fire))||Wish>0||AutoFire||(Rehearse&&Clock>9.6f&&Clock<11));
  if(LocalDelay<=0&&(ReloadTime<=0||(Tool==3&&Clip>0))&&(Tool!=4||(Burnt<=0&&HotSeen<.999f))&&Trigger){
   const bool Armed=Tool>=2&&Tool<6,Live=Armed&&Predicted>0;auto F=AGunFX::Get(this);
   Use(1,Aim);Wish=0;LocalDelay=Tool==2&&Modded(2)?.127f:Rate[Tool]*SidearmPace(this);
@@ -1924,9 +1967,9 @@ void ARunner::Tick(float Dt){
   else Kick=1;
  }
  const bool Gun=Tool>=2&&Tool<6;
- Zoom=FMath::FInterpTo(Zoom,Gun&&!Handful&&(Held(Lit::Key(Lit::Aiming))||FParse::Param(FCommandLine::Get(),TEXT("TestOptic")))&&ReloadTime<=0?1.f:0.f,Dt,16);
+ Zoom=FMath::FInterpTo(Zoom,Gun&&!Handful&&!Coughing()&&(Held(Lit::Key(Lit::Aiming))||FParse::Param(FCommandLine::Get(),TEXT("TestOptic")))&&ReloadTime<=0?1.f:0.f,Dt,16);
  const float Rapid=GetVelocity().Size2D();const bool OnGround=GetCharacterMovement()->IsMovingOnGround();
- if(OnGround&&Rapid>60)Gait+=Dt*PI/FMath::Clamp(175.f/Rapid,.28f,.56f);
+ if(OnGround&&Rapid>60&&!Sliding())Gait+=Dt*PI/FMath::Clamp(175.f/Rapid,.28f,.56f);
  const bool Footfall=FMath::FloorToInt(Gait/PI)!=LastFootfall;LastFootfall=FMath::FloorToInt(Gait/PI);
  if(S->District>=0&&Menu==0&&Footfall){{
    auto Recording=GroundStep(this,FootVariant++);
@@ -1968,13 +2011,13 @@ void ARunner::Tick(float Dt){
  }else if(Tube){
   // The left hand works the pump, or fetches a shell, brings it under the receiver and thumbs it in.
   auto Smooth=[](float X,float A,float B){const float Q=FMath::Clamp((X-A)/(B-A),0.f,1.f);return Q*Q*(3-2*Q);};
-  const float Slide=-10.f*(Smooth(PumpClock,.17f,.30f)-Smooth(PumpClock,.35f,.50f)),In=Ease(.04f,.44f),Push=Ease(.45f,.6f),Away=Ease(.64f,1.f);
+  const float Rack=-10.f*(Smooth(PumpClock,.17f,.30f)-Smooth(PumpClock,.35f,.50f)),In=Ease(.04f,.44f),Push=Ease(.45f,.6f),Away=Ease(.64f,1.f);
   const FVector Pouch(-30,-6,-33),Port(-29,.5f,-5.5f);const FVector Path=FMath::Lerp(FMath::Lerp(Pouch,Port,In)+FVector(6,0,2.6)*Push,Pouch,Away);
-  const FVector Move=FMath::Lerp(FVector(Slide,0,0),Path,LoadHand);const FRotator Wrist(14*LoadHand,-6*LoadHand,-24*LoadHand);const FVector Palm(38,-2,-3);
+  const FVector Move=FMath::Lerp(FVector(Rack,0,0),Path,LoadHand);const FRotator Wrist(14*LoadHand,-6*LoadHand,-24*LoadHand);const FVector Palm(38,-2,-3);
   for(auto Piece:View->GetAttachChildren()){
    const bool Hand=Piece->ComponentHasTag(TEXT("Support")),Shell=Piece->ComponentHasTag(TEXT("Magazine"));
    if(Hand||Shell)Piece->SetRelativeLocationAndRotation(Palm-Wrist.RotateVector(Palm)+Move,Wrist);
-   else if(Piece->ComponentHasTag(TEXT("Action")))Piece->SetRelativeLocation(FVector(Slide*(1-LoadHand),0,0));
+   else if(Piece->ComponentHasTag(TEXT("Action")))Piece->SetRelativeLocation(FVector(Rack*(1-LoadHand),0,0));
    if(Shell)Piece->SetVisibility(LoadHand>.35f&&Push<.9f&&ReloadTime>0);
   }
  }
@@ -2001,7 +2044,7 @@ void ARunner::Tick(float Dt){
   const float Follow=FMath::Exp(-Step30*FMath::Lerp(7.5f,24.f,Zoom));
   const float Range=FullMotion?1.f:.35f;
   LeadYaw=FMath::Clamp(LeadYaw*Follow,-8.5f*Range,8.5f*Range);LeadPitch=FMath::Clamp(LeadPitch*Follow,-5.5f*Range,5.5f*Range);
-  StrideAmount=FMath::FInterpTo(StrideAmount,OnGround?FMath::Clamp(Rapid/700.f,0.f,1.f):0,Step30,6);
+  StrideAmount=FMath::FInterpTo(StrideAmount,OnGround&&!Sliding()?FMath::Clamp(Rapid/700.f,0.f,1.f):0,Step30,6);
   Lean=FMath::FInterpTo(Lean,FMath::Clamp(float(Local.Y)/430.f,-1.f,1.f)*1.9f+LeadYaw*.22f,Step30,5);
   Surge=FMath::FInterpTo(Surge,FMath::Clamp((float(Local.X)-LastForward)/FMath::Max(Dt,.001f)/1500.f,-1.f,1.f)*1.7f,Step30,5);LastForward=Local.X;
   if(OnGround&&!Grounded)DipSpeed-=FMath::Clamp(-FallSpeed*.17f,18.f,170.f);
@@ -2009,7 +2052,10 @@ void ARunner::Tick(float Dt){
   DipSpeed+=(-Dip*150-DipSpeed*16)*Step30;Dip+=DipSpeed*Step30;
   Trauma=FMath::Max(0.f,Trauma-Step30*2.9f);
   const float Half=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-  EyeHeight=FMath::FInterpTo(EyeHeight,Half+72,Step30,8);
+  // In the air the body shrinks and grows about its middle: the soles jump, and the eyes must not.
+  static TWeakObjectPtr<ARunner> Whose;static float LastHalf=0,LastFeet=0;if(Whose.Get()!=this){Whose=this;LastHalf=0;} // one pair of eyes on each machine
+  const float Soles=GetActorLocation().Z-Half;if(LastHalf>0&&Half!=LastHalf&&FMath::Abs(Soles-LastFeet-GetVelocity().Z*FMath::Min(Dt,.1f))>25)EyeHeight+=Half-LastHalf;LastHalf=Half;LastFeet=Soles;
+  EyeHeight=FMath::FInterpTo(EyeHeight,Sliding()?84.f:Half+72,Step30,Sliding()?15.f:Skid>.05f?9.f:8.f);
   const float Swing=FMath::Sin(Gait),Lift=FMath::Abs(Swing)-.5f,A=StrideAmount*Weight,Breath=GetWorld()->GetTimeSeconds(),Shaky=Lit::Calm()?1.f:1+1.8f*FMath::Max(Dread().Fear-.35f,0.f)*(1-.6f*Zoom);
   auto Noise=[&](float Channel){return FMath::PerlinNoise1D(Breath*19+Channel*37.3f)*Trauma*Trauma*Weight;};
   Eye->SetRelativeLocation(FVector(0,Swing*3.1f*A,EyeHeight-Half+Lift*(2.6f+5.2f*A)*A+Dip*Weight+.35f*FMath::Sin(Breath*1.6f)*Weight));
@@ -2017,7 +2063,7 @@ void ARunner::Tick(float Dt){
   Look.Pitch+=-Lift*1.5f*A+Dip*.22f*Weight-Surge*Weight+.22f*FMath::Sin(Breath*1.6f+.8f)*Weight*Shaky+Noise(1)*2.6f+Rise.At*.07f*Weight;
   Look.Yaw+=Swing*.85f*A+.16f*FMath::Sin(Breath*.9f)*Weight*Shaky+Noise(2)*2.2f;
   Look.Roll=Swing*1.55f*A+Lean*Weight+.25f*FMath::Sin(Breath*.7f)*Weight+Noise(3)*3.4f;
-  Look.Pitch=FMath::Clamp(Look.Pitch,-89.,89.);
+  Look.Roll-=4.2f*Skid*Weight*(Lit::Calm()?.3f:1.f);Look.Pitch=FMath::Clamp(Look.Pitch,-89.,89.);SmokeHead(this,Look);
   Eye->SetWorldRotation(Look);
  }
  // Pull the gun up when a wall leaves no room for it.
@@ -2028,16 +2074,16 @@ void ARunner::Tick(float Dt){
  const float Scale=Arms?.5f:Tool==2?.85f:Tool==5?.65f:.51f;
  // At the hip the barrel points at the dot. It used to be turned eleven degrees in and four up, which aimed it well to the left of where shots go.
  static float HipTurn=1.2f,HipLift=.8f;static bool HipRead=false;if(!HipRead){HipRead=true;FParse::Value(FCommandLine::Get(),TEXT("HipTurn="),HipTurn);FParse::Value(FCommandLine::Get(),TEXT("HipLift="),HipLift);}
- const bool True=Arms&&Gun;const FRotator Hold((True?HipLift:4.f)*Loose+Rise.At*(Arms&&Gun?.7f:1.f)+(Tool==1||Tool>5?6*Kick:0)+10*Wind-20*Chop+(Detailed?10:Tube?13:18)*Arc-4*Seat+42*Blocked-9*Sprinting,-(True?HipTurn:11.f)*Loose+Twist.At-16*Chop+(Tube?20:15)*Arc-15*Sprinting,(Tube?-34:-31)*Arc-1.2*SwayX*Loose+Roll.At+3.2f*FMath::Sin(Gait)*StrideAmount*Loose-10*Sprinting);
+ const bool True=Arms&&Gun;const FRotator Hold((True?HipLift:4.f)*Loose+Rise.At*(Arms&&Gun?.7f:1.f)+(Tool==1||Tool>5?6*Kick:0)+10*Wind-20*Chop+(Detailed?10:Tube?13:18)*Arc-4*Seat+42*Blocked-9*Sprinting,-(True?HipTurn:11.f)*Loose+Twist.At-16*Chop+(Tube?20:15)*Arc-15*Sprinting,(Tube?-34:-31)*Arc-1.2*SwayX*Loose+Roll.At+3.2f*FMath::Sin(Gait)*StrideAmount*Loose-10*Sprinting-11*Skid*Loose);
  const FQuat ToAim=Eye->GetComponentQuat().Inverse()*FRotator(Aim.Pitch,Aim.Yaw,0).Quaternion();
  View->SetRelativeLocation(ToAim.RotateVector(P*Scale));View->SetRelativeScale3D(FVector(1,Wide,Wide)*Scale);
- View->SetRelativeRotation(ToAim*Hold.Quaternion());
+ View->SetRelativeRotation(ToAim*Hold.Quaternion());if(Coughing())CoughView(this);
  // The light is bolted to the gun: it kicks back and up with each shot, drags with the sway and dips in a reload.
  // It follows most of the way, not all of it, so the beam still shows what is in front of you.
  const float Flick=Gun?1.f:.4f,Swap=ReloadTime>0?FMath::Sin(FMath::Clamp(T,0.f,1.f)*PI):0;
  Lamp->SetRelativeLocation(ToAim.RotateVector(FVector(50-FMath::Clamp(Back.At,-4.f,14.f)*Own*Flick,9*Loose-SwayX*Loose,-11-SwayY*Loose+Rise.At*.12f*Flick)));
  Lamp->SetRelativeRotation(ToAim*FRotator(.6f*FMath::Sin(Gait*2)*StrideAmount-14*Sprinting+Rise.At*.6f*Flick-SwayY*.9f*Loose-9*Swap+7*Blocked,.9f*FMath::Sin(Gait)*StrideAmount-7*Sprinting+Twist.At*.9f*Flick-SwayX*1.1f*Loose+6*Swap,Roll.At*Flick).Quaternion());
- Eye->SetFieldOfView(ViewFov(Zoom)-Zap.At-(FullMotion&&!Lit::Calm()?(1-Zoom)*(2.2f*Dread().Fear+1.1f*Dread().Beat):0)); // the walls close in a little, and jump with the heart
+ Eye->SetFieldOfView(ViewFov(Zoom)+(FullMotion&&!Lit::Calm()?6.f*Skid*(1-Zoom)*FMath::Clamp((Rapid-300)/500.f,0.f,1.f):0)-Zap.At-(FullMotion&&!Lit::Calm()?(1-Zoom)*(2.2f*Dread().Fear+1.1f*Dread().Beat):0)); // the walls close in a little, and jump with the heart
  {const auto Hall=GetWorld()->GetGameState<AField>();const bool Aboard=Hall&&Hall->Train&&(Hall->Train->Run==1||Hall->Train->Run==4)&&Hall->Train->Inside(GetActorLocation(),10);Eye->PostProcessSettings.MotionBlurAmount=PostEffects&4&&!Aboard?.6f*(1-Zoom):0;} // the car around you moves along with you; // nothing smears down the sights
  // Hot barrels keep smoking for a moment.
  Smoulder=FMath::Max(0.f,Smoulder-Dt*.75f);if(Gun&&Tool!=4&&SinceShot>.1f&&Smoulder>.08f&&(Wisp-=Dt)<=0){Wisp=.055f;if(auto F=AGunFX::Get(this))F->Wisp(Muzzle(),Smoulder);}
@@ -2422,6 +2468,6 @@ void ALitHUD::DrawHUD(){
    Lit::DrawCallout(Canvas,Plain.Get(),W,H);
   }
   // Each of these draws only when it has something to show.
-  DrawBossHud(P,S,W,H,F,Text,Centered,Rect);DrawUpgradeHud(P,S,W,H,F,Text,Centered,Rect);DrawCareerHud(P,S,W,H,F,Text,Centered,Rect);Lit::DrawLineHud(P,S,Rail,Canvas,W,H,F,Text,Centered,Rect);Lit::DrawNightHud(P,S,Rail,Canvas,W,H,F,Text,Centered,Rect);
+  DrawBossHud(P,S,W,H,F,Text,Centered,Rect);DrawUpgradeHud(P,S,W,H,F,Text,Centered,Rect);DrawCareerHud(P,S,W,H,F,Text,Centered,Rect);Lit::DrawLuck(P,Centered);Lit::DrawLineHud(P,S,Rail,Canvas,W,H,F,Text,Centered,Rect);Lit::DrawNightHud(P,S,Rail,Canvas,W,H,F,Text,Centered,Rect);
  }
 }

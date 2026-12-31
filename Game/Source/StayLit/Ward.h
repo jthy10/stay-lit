@@ -204,6 +204,18 @@ public:
  int32 LastFootfall=0;uint8 GaitMode=0;bool Grounded=true;
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> LensMaterial;
  UFUNCTION(Server,Reliable) void SetGait(uint8 Mode);
+ // Sliding: Climb.cpp moves, Slide.inl shows it. Slide is 0, or a number that is another one for every new slide.
+ UPROPERTY(Replicated) uint8 Slide=0;
+ class URunnerMove* Legs() const;bool Sliding() const;
+ virtual bool CanJumpInternal_Implementation() const override;
+ float Skid=0,SlideAsk=0,SkidDust=0,SkidAge=9;bool SlideAir=false;uint8 SlideSeen=0,SlideCount=0;TWeakObjectPtr<class UAudioComponent> Scrape;
+ void SlideStep(float D);
+ // The smoke a bloater leaves (Smoke.inl): how much of it this survivor has breathed, 0 to 1, and a number that changes with every fit of coughing.
+ UPROPERTY(Replicated) float Smoke=0;
+ UPROPERTY(Replicated) uint8 Cough=0;
+ UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Haze;
+ float SmokeSeen=0,CoughAt=-1,CoughNext=0;uint8 CoughSeen=0;
+ void SmokeStep(float D);bool Coughing() const {return CoughAt>=0;} // Coughing: the gun is down and one hand is at the mouth
  void ApplyGait(uint8 Mode);
  bool SolidLamps() const;void ShadowLights(AField* S=nullptr);
  FVector2D LensPoint(FVector2D Screen,FVector2D Size) const;
@@ -351,8 +363,9 @@ FLinearColor HandHue=FLinearColor::White,HandAim=FLinearColor::White;
  // The body everyone else sees, see Survivor.inl. Figure is one of Night::LookCount, or 255 until its player has said.
  UPROPERTY(Replicated) uint8 Figure=255;
  UFUNCTION(Server,Reliable) void SetFigure(uint8 Which);
- UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Suit;
- struct FGuise {int32 Shown=-1,Shots=-1;float Ask=0,Hip=0,Low=0,Drop=0,Load=0,Kick=0,Fired=9,Life=0;bool Back=false,Turning=false,Set=false,Moved=false;};FGuise Guise;
+ UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Suit;UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Boots; // the player's own legs, seen in a slide
+ struct FGuise {int32 Shown=-1,Shots=-1;float Ask=0,Hip=0,Low=0,Drop=0,Load=0,Kick=0,Fired=9,Life=0;bool Back=false,Turning=false,Set=false,Moved=false,Flew=false;
+  FVector V=FVector::ZeroVector,At=FVector::ZeroVector;FVector2D Lean=FVector2D::ZeroVector;float Pace=0,Go=0,Look=0,Dip=0,Fall=0,Skid=0,Grade=0,Upper=0;};FGuise Guise;
  void Embody(float D);void SurvivorStudy(float Time);
  float SmoothReload=0,Step=0,Zoom=0,Kick=0,Cool=0,LocalDelay=0,DamageTime=0,SwayX=0,SwayY=0;
  int32 LastHealth=100;

@@ -19,11 +19,40 @@ struct FTrainLook {
  TArray<TWeakObjectPtr<UPointLightComponent>> Lamps,Passing;TArray<float> Full;TArray<TWeakObjectPtr<USceneComponent>> Glows;TArray<TWeakObjectPtr<USpotLightComponent>> Beams;
  struct FLeaf {TWeakObjectPtr<USceneComponent> C;FVector Home;int32 Side,Way;};TArray<FLeaf> Leaves;
  TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Bore;TWeakObjectPtr<USceneComponent> Run;TWeakObjectPtr<USceneComponent> Shutter[2];
+ TArray<TWeakObjectPtr<UStaticMeshComponent>> Floor[3];TArray<TWeakObjectPtr<UPointLightComponent>> Spill;float Still[3]={},Seen=0;bool Shut[3]={}; // Still: 1 where the viewer stands, that car does not rock. Shut: this car's floor is closed to lamps outside
  TWeakObjectPtr<UAudioComponent> Idle,In,Out,Motor,Voice;FString Queued;float Volume=1,Waited=0,Hush=0,VoiceLeft=0,Cars[3]={1,1,1};bool Lost[3]={};int32 Weak=0;TMap<TWeakObjectPtr<ARunner>,float> Astray;TSet<TWeakObjectPtr<ARunner>> Known;
 };
 // ---- how it looks ----------------------------------------------------------------------------
+// -TrainFloor=0 shows the floor as it was: 1 its own surface, 2 no lamps from outside on it, 4 no rocking under the viewer.
+static int32 FloorBits(){static int32 B=-1;if(B<0){B=7;FParse::Value(FCommandLine::Get(),TEXT("TrainFloor="),B);}return B;}
 struct FNightCar:FMetroTunnels {
- TMap<int32,FBatch> Loose;
+ TMap<int32,FBatch> Loose;UMaterialInstanceDynamic* Lino[4]={};
+ // The building materials lay their wear, wet and scratches down by world position, so on a floor that drives they slide along under your feet,
+ // and their wet patches mirror every lamp that passes. What is walked on in a car gets a dull surface that knows only its own coordinates.
+ UMaterialInterface* Worn_(ATrain* T,int i){
+  if(Lino[i])return Lino[i];auto Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Guns/View/M_Shell.M_Shell"),nullptr,LOAD_NoWarn);if(!Base)return nullptr;
+  auto M=UMaterialInstanceDynamic::Create(Base,T);T->Kept.Add(M);Lino[i]=M;
+  static const TCHAR* const Slot[]={TEXT("Color"),TEXT("Normal"),TEXT("Rough")},* const End[]={TEXT("C"),TEXT("N"),TEXT("M")};
+  for(int k=0;k<3;k++)if(auto Q=LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Night/Render/T_%s_%s.T_%s_%s"),i==3?TEXT("painted"):TEXT("concrete"),End[k],i==3?TEXT("painted"):TEXT("concrete"),End[k]),nullptr,LOAD_NoWarn))M->SetTextureParameterValue(Slot[k],Q);
+  static const float Tone[]={.235f,1,1,.30f},Gloss[]={1.02f,1.02f,1.02f,1.6f};M->SetScalarParameterValue(TEXT("Tone"),Tone[i]);M->SetScalarParameterValue(TEXT("Gloss"),Gloss[i]); // never under .63: rougher than any quality level traces reflections for
+  if(i==1||i==2){ // painted lines and the yellow strip at the doors: flat paint, scuffed
+   constexpr int32 N=64;auto Q=UTexture2D::CreateTransient(N,N,PF_B8G8R8A8);if(!Q)return M;const FLinearColor C=i==1?FLinearColor(.15f,.143f,.13f):FLinearColor(.29f,.215f,.062f);
+   if(auto Px=static_cast<FColor*>(Q->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE)))for(int32 k=0;k<N*N;k++){const float X=k%N,Y=k/N,W=FMath::PerlinNoise2D(FVector2D(X/8,Y/8))*.5f+FMath::PerlinNoise2D(FVector2D(X/3+40,Y/3))*.35f;Px[k]=(C*FMath::Clamp(.86f+1.1f*W,.3f,1.1f)).ToFColor(true);}
+   Q->GetPlatformData()->Mips[0].BulkData.Unlock();Q->SRGB=true;Q->UpdateResource();T->Kept.Add(Q);M->SetTextureParameterValue(TEXT("Color"),Q);
+  }
+  return M;
+ }
+ // Takes the faces that are walked on out of what was drawn and hangs them as meshes of their own.
+ void Floor_(ATrain* T,int Which){
+  if(!(FloorBits()&1)||!Worn_(T,0))return;FBatch Out[4];
+  for(int Key:{int(TConcrete),int(TPlaster),int(TMetal)}){auto G=Loose.Find(Key);if(!G)continue;TArray<int32> Rest;
+   for(int32 k=0;k+2<G->I.Num();k+=3){const int32 V[3]={G->I[k],G->I[k+1],G->I[k+2]};FVector Mid=(G->P[V[0]]+G->P[V[1]]+G->P[V[2]])/3;bool Up=true;for(int32 v:V)Up&=G->N[v].Z>.9&&G->P[v].Z>.1&&G->P[v].Z<2.7;
+    const double Y=FMath::Abs(Mid.Y);const int i=!Up?-1:Key==TConcrete?0:Key==TPlaster?(FMath::Abs(Y-36)<1.3?1:Y>131&&Y<141?2:-1):Y>138||FMath::Abs(Mid.X)>FMetroTrain::HalfL-2?3:-1;
+    if(i<0){Rest.Append({V[0],V[1],V[2]});continue;}
+    auto& O=Out[i];for(int32 v:V){O.I.Add(O.P.Num());O.P.Add(G->P[v]);O.N.Add(G->N[v]);O.UV.Add(G->UV[v]);O.C.Add(G->C[v]);}}
+   G->I=MoveTemp(Rest);}
+  for(int i=0;i<4;i++)if(Out[i].I.Num()){auto Look=Worn_(T,i);auto Mesh=Bake(T,Out[i],Look);T->Kept.Add(Mesh);auto C=Part<UStaticMeshComponent>(Root);C->SetStaticMesh(Mesh);C->SetMaterial(0,Look);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->bAffectDistanceFieldLighting=false;T->Look->Floor[Which].Add(C);}
+ }
  void Start(AField* S,USceneComponent* To){Field=S;Root=To;Air=nullptr;F=FTransform::Identity;Loose.Reset();Into=&Loose;}
  // Everything drawn since Start becomes one mesh for each surface. The lit surfaces are handed back, to be switched.
  void Hang(ATrain* T,TArray<TWeakObjectPtr<USceneComponent>>* Glow){
@@ -208,8 +237,9 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  if(!L.Dressed){
   if(S->District<3||S->Constructed!=S->District)return;const double Start=FPlatformTime::Seconds();L.Dressed=true;FNightCar B;
   if(S->Transit){
-   for(int32 i=0;i<Cars;i++){B.Start(S,Shell[i]);B.Body(i);B.Hang(this,&L.Glows);
-    for(float X:{-500.f,0.f,500.f}){auto G=Bulb(Shell[i],FVector(X,0,188),FColor(214,232,220),760,2300);G->SetVolumetricScatteringIntensity(.35f);G->SetSourceLength(90);L.Lamps.Add(G);L.Full.Add(2300);}}
+   for(int32 i=0;i<Cars;i++){B.Start(S,Shell[i]);B.Body(i);B.Floor_(this,i);B.Hang(this,&L.Glows);
+    for(float X:{-500.f,0.f,500.f}){auto G=Bulb(Shell[i],FVector(X,0,188),FColor(214,232,220),760,2300);G->SetVolumetricScatteringIntensity(.35f);G->SetSourceLength(90);G->SetLightingChannels(true,false,true);L.Lamps.Add(G);L.Full.Add(2300);}
+    for(float X:{-420.f,420.f}){auto G=Bulb(Shell[i],FVector(X,0,205),FColor(222,208,178),950,0);G->SetLightingChannels(false,false,true);G->SetSourceRadius(60);G->SetVolumetricScatteringIntensity(0);G->SetIndirectLightingIntensity(0);G->SetVisibility(false);L.Spill.Add(G);}} // stands in for what comes in through the windows
    B.Start(S,Shell[0]);B.Leaf();B.Into=nullptr;TArray<TPair<UStaticMesh*,UMaterialInterface*>> Half;for(auto& P:B.Loose){auto M=B.Paint(P.Key);auto Q=FMapBuilder::Bake(this,P.Value,M);Kept.Add(Q);Half.Add({Q,M});}
    for(int32 i=0;i<Cars;i++)for(int s:{-1,1})for(float X:{-500.f,0.f,500.f})for(int e:{-1,1}){auto C=Night::Part<USceneComponent>(Shell[i],FVector(X+e*35,s*(FMetroTrain::HalfW-5),0));for(auto& M:Half){auto Q=Night::Part<UStaticMeshComponent>(C);Q->SetStaticMesh(M.Key);Q->SetMaterial(0,M.Value);Q->SetCollisionEnabled(ECollisionEnabled::NoCollision);}L.Leaves.Add({C,C->GetRelativeLocation(),s,e});}
    for(int e:{-1,1}){auto C=Night::Part<USpotLightComponent>(Shell[e<0?0:2],FVector(e*(FMetroTrain::HalfL+24),40,44));C->SetRelativeRotation(FRotator(-2,e<0?180:0,0));C->SetIntensity(26000);C->SetAttenuationRadius(5200);C->SetOuterConeAngle(34);C->SetInnerConeAngle(12);C->SetLightColor(FLinearColor(1,.86f,.62f));C->SetVolumetricScatteringIntensity(1.6f);C->SetCastShadows(false);L.Beams.Add(C);}
@@ -237,9 +267,24 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  // Bends: the tubes swing away ahead and behind. The same bends for everyone on this trip.
  float Curve=0;if(Run==5){const auto Bend=[&](float From_,float To_,float K){if(A>From_&&A<To_)Curve+=K*FMath::Sin(PI*(A-From_)/(To_-From_));};const float K=Trips%2?1.f:-1.f;Bend(4,11,K);Bend(14,20,-K*.8f);Bend(22,Wait-5,K*.9f);}
  const int32 Set=Run==5?100:S->District;
+ // The body rocks on its springs, but not the car the viewer is in: the legs take that up, and a floor that slides about under a steady eye looks loose.
+ // The tunnel leans the other way instead, which through the windows is the same thing.
+ const float Beat=W->GetTimeSeconds(),Rock=FMath::Clamp(L.Rate/1900,0.f,1.f)*(Run==5||Run==1||Run==4?1.f:0.f);
+ const auto Sway=[&](int32 i,float K){const float Q=Beat-i*.35f;return FTransform(FRotator(K*.03f*FMath::Sin(Q*2.4f),0,K*(.34f*FMath::PerlinNoise1D(Q*1.3f+9)+.55f*Curve)),FVector(0,K*1.1f*FMath::PerlinNoise1D(Q*2.1f),K*(.5f*FMath::PerlinNoise1D(Q*3.3f+40)-.4f)));};
+ FTransform Lean=FTransform::Identity;{float Most=0;const double At=In?Car[1]->GetComponentTransform().InverseTransformPosition(Me->GetActorLocation()).X:0;
+  for(int32 i=0;i<Cars;i++){const double Mid=(i-1)*CarPitch_;const bool Mine=In&&FMath::Abs(At-Mid)<=CarPitch_*.5&&FloorBits()&4;L.Still[i]=L.WasRun!=Run&&Run!=5?float(Mine):FMath::FInterpConstantTo(L.Still[i],Mine?1.f:0.f,D,2);if(L.Still[i]>Most){Most=L.Still[i];Lean=FTransform(FVector(-Mid,0,0))*Sway(i,Rock*Most).Inverse()*FTransform(FVector(Mid,0,0));}}}
+ // The tunnel lamps cast no shadows, so they would sweep over the floor straight through the wall. Inside the tubes it answers only to the car's own
+ // lamps, a steady glow for the windows, and what people carry (the hands have channel 1 to themselves). Each car changes over as it passes the portal.
+ {bool Any=false,New=false;for(int32 i=0;i<Cars;i++){
+   bool Shut=Run==5;if(Run==4||Run==1){const auto& Q=StopOf(Here);const double X=StopFrame(Here).InverseTransformPosition(Car[i]->GetComponentLocation()).X;Shut=(Q.Ahead>0&&X>Q.Ahead-200)||(Q.Back>0&&X<200-Q.Back);}
+   Shut&=(FloorBits()&2)!=0;Any|=Shut;if(Shut==L.Shut[i])continue;New=true;L.Shut[i]=Shut;
+   for(auto& Q:L.Floor[i])if(auto C=Q.Get())C->SetLightingChannels(!Shut,false,Shut);for(int32 k=0;k<2;k++)if(L.Spill.IsValidIndex(i*2+k))if(auto C=L.Spill[i*2+k].Get())C->SetVisibility(Shut);}
+  if(New)for(auto& Q:L.Passing)if(auto C=Q.Get())C->SetIndirectLightingIntensity(Any?0:1);
+  if(Any&&(New||(L.Seen-=D)<0)){L.Seen=1;const auto Also=[](const AActor* A_){if(!A_)return;TInlineComponentArray<ULightComponent*> All(A_);for(auto C:All)if(C->LightingChannels.bChannel0&&!C->LightingChannels.bChannel2)C->SetLightingChannels(true,C->LightingChannels.bChannel1,true);};
+   Also(AGunFX::Get(this));for(TActorIterator<ARunner> R(W);R;++R)Also(*R);}}
  if(auto Q=L.Run.Get()){
   if(Run==5){
-   const double Off=FMath::Fmod(L.Dist,double(Module*2));const bool Wrap=Off<L.Roll||L.Stubs!=100;L.Roll=Off;const FTransform F=Car[1]->GetComponentTransform();Q->SetWorldTransform(FTransform(FVector(-Way*Off,0,0))*F);
+   const double Off=FMath::Fmod(L.Dist,double(Module*2));const bool Wrap=Off<L.Roll||L.Stubs!=100;L.Roll=Off;const FTransform F=Car[1]->GetComponentTransform();Q->SetWorldTransform(FTransform(FVector(-Way*Off,0,0))*Lean*F);
    for(auto& C:L.Bore)if(auto M=C.Get()){const int V=M->ComponentHasTag(TEXT("1"));TArray<FTransform> T;for(int k=0;k<Modules/2;k++){const double X=(k*2+V-Modules/2)*Module,Mid=X+Module*.5-Way*Off;T.Add(FTransform(FRotator(0,FMath::RadiansToDegrees(Curve*Mid/62000),0),FVector(X,Curve*Mid*Mid/124000,0)));}M->BatchUpdateInstancesTransforms(0,T,false,true,true);if(Wrap)M->ResetSceneVelocity();}
    for(int k=0;k<L.Passing.Num();k++)if(auto G=L.Passing[k].Get()){const double X=(k-2)*Module+600.;G->SetRelativeLocation(FVector(X,(k%2?1:-1)*182.,30));G->SetVisibility(L.Power>.02f);}
    L.Stubs=100;
@@ -274,15 +319,15 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
   for(int32 k=0;k<3;k++)if(L.Lamps.IsValidIndex(c*3+k))if(auto G=L.Lamps[c*3+k].Get()){const int32 i=c*3+k;const bool Odd=i%7==4,Late_=Bad>0&&!Calm&&!Out_&&Dice(Tick_/2,i+20)<Bad*.6f; // the tubes of one car do not all fail together
     G->SetIntensity(L.Full[i]*L.Power*L.Cars[c]*(Late_?.15f:1.f)*(Odd?.35f+.3f*FMath::PerlinNoise1D(float(W->GetTimeSeconds())*9+i):1.f));}
  }
+ for(auto& Q:L.Spill)if(auto C=Q.Get();C&&C->IsVisible())C->SetIntensity(520*L.Power); // steady: the floor is never a black hole, and nothing runs across it
  for(auto& G:L.Glows)if(auto C=G.Get()){int32 c=0;while(c<Cars-1&&C->GetAttachParent()!=Shell[c])c++;const bool On=L.Power*L.Cars[c]>.3f;if(C->GetVisibleFlag()!=On)C->SetVisibility(On);}
  for(int32 i=0;i<L.Beams.Num();i++)if(auto B=L.Beams[i].Get())B->SetVisibility(Run!=0&&(i==1)==(Way>0)&&!(Run==5&&Dark));
  // The change of towns takes a moment to load. Nobody should watch a frozen picture.
  const float Veil=In&&Run==5&&(S->Constructed!=S->District||(A>8.6f&&A<10.2f))?.94f:In&&((Run==5&&(A<.3f||A>Wait-.35f))||(Run==1&&From!=To&&A<.3f))?.86f:0;
  if(Veil!=L.Fade&&PC&&PC->PlayerCameraManager){L.Fade=Veil>L.Fade?Veil:FMath::FInterpConstantTo(L.Fade,Veil,D,3);if(L.Fade>.005f)Veiled(PC->PlayerCameraManager,L.Fade,FLinearColor::Black);else{L.Fade=0;Veiled(PC->PlayerCameraManager,0,FLinearColor::Black);}}
- // ---- the leaves of the doors, and the body rocking on its springs
+ // ---- the leaves of the doors, and the rocking
  const int32 Side=StopOf(Here?Here:4).Side;for(auto& F:L.Leaves)if(auto C=F.C.Get()){const FVector Q=F.Home+FVector(F.Side==Side?F.Way*66*FMath::SmoothStep(0.f,1.f,L.Door):0,0,0);if(!C->GetRelativeLocation().Equals(Q,.05f))C->SetRelativeLocation(Q);}
- const float T=W->GetTimeSeconds(),Rock=FMath::Clamp(L.Rate/1900,0.f,1.f)*(Run==5||Run==1||Run==4?1.f:0.f);
- for(int32 i=0;i<Cars;i++){const float Q=T-i*.35f;Shell[i]->SetRelativeLocationAndRotation(FVector(0,Rock*1.1f*FMath::PerlinNoise1D(Q*2.1f),Rock*(.5f*FMath::PerlinNoise1D(Q*3.3f+40)-.4f)),FRotator(Rock*.03f*FMath::Sin(Q*2.4f),0,Rock*(.34f*FMath::PerlinNoise1D(Q*1.3f+9)+.55f*Curve)));}
+ for(int32 i=0;i<Cars;i++)Shell[i]->SetRelativeTransform(Sway(i,Rock*(1-L.Still[i])));
  // ---- what it sounds and feels like
  const auto Loop=[&](TWeakObjectPtr<UAudioComponent>& C,const TCHAR* Name,float V,float Pitch,bool Flat){auto Q=C.Get();if(!Q||!Q->IsPlaying()){if(V<.01f)return;auto N=LineSound(Name);if(!N)return;if(Flat){Q=UGameplayStatics::CreateSound2D(this,N,.001f);if(Q){Q->bIsUISound=false;Q->bAutoDestroy=true;Q->Play();}}else Q=UGameplayStatics::SpawnSoundAttached(N,Shell[1],NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true,.001f,1,0,FAtmosphere::Spatial(this,7000));C=Q;if(!Q)return;}Q->SetVolumeMultiplier(FMath::Max(.001f,V*Loud));Q->SetPitchMultiplier(Pitch);if(V<.01f)Q->Stop();};
  const float Gone=FMath::Clamp(L.Rate/1500,0.f,1.f)*(There_()?1:0);Loop(L.In,TEXT("RunIn"),In?.85f*Gone:0,.72f+.36f*Gone,true);Loop(L.Out,TEXT("RunOut"),!In&&Run!=5?1.5f*Gone:0,.7f+.35f*Gone,false);Loop(L.Idle,TEXT("Idle"),There_()?(Run==5?.25f:.8f):0,1,false);

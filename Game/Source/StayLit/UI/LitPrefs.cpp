@@ -12,7 +12,7 @@ struct FActRow {const TCHAR *Id,*Name;FKey Default;};
 static const TArray<FActRow>& Table(){
  static const TArray<FActRow> T={
   {TEXT("Forward"),TEXT("Move forward"),EKeys::W},{TEXT("Backward"),TEXT("Move back"),EKeys::S},{TEXT("Left"),TEXT("Move left"),EKeys::A},{TEXT("Right"),TEXT("Move right"),EKeys::D},
-  {TEXT("Sprint"),TEXT("Sprint"),EKeys::LeftShift},{TEXT("Crouch"),TEXT("Crouch"),EKeys::LeftControl},{TEXT("Jump"),TEXT("Jump"),EKeys::SpaceBar},
+  {TEXT("Sprint"),TEXT("Sprint"),EKeys::LeftShift},{TEXT("Crouch"),TEXT("Crouch, slide"),EKeys::LeftControl},{TEXT("Jump"),TEXT("Jump"),EKeys::SpaceBar},
   {TEXT("Fire"),TEXT("Fire"),EKeys::LeftMouseButton},{TEXT("Aim"),TEXT("Aim"),EKeys::RightMouseButton},{TEXT("Reload"),TEXT("Reload"),EKeys::R},{TEXT("Torch"),TEXT("Flashlight"),EKeys::F},
   {TEXT("Crate"),TEXT("Supply crate"),EKeys::E},{TEXT("Revive"),TEXT("Revive (hold)"),EKeys::V},{TEXT("CallWave"),TEXT("Start the wave"),EKeys::N},
   {TEXT("Slot1"),TEXT("Pickaxe"),EKeys::One},{TEXT("Slot2"),TEXT("Pistol"),EKeys::Two},{TEXT("Slot3"),TEXT("Shotgun"),EKeys::Three},{TEXT("Slot4"),TEXT("Assault rifle"),EKeys::Four},{TEXT("Slot5"),TEXT("Ray gun"),EKeys::Five}};

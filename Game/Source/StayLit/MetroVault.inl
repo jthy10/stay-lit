@@ -40,6 +40,14 @@ struct FMetroVault:FMetroTunnels {
   FTurn T(*this,P,0);Box(TSubway,FVector(0,-2,0),FVector(330*K,6,96*K),Green,160,FRotator::ZeroRotator,8);Box(TSubway,FVector(0,-3,0),FVector(312*K,6,78*K),Buff,160,FRotator::ZeroRotator,8);Box(TSubway,FVector(0,-4,0),FVector(296*K,6,62*K),Navy,160,FRotator::ZeroRotator,8);
   for(int e:{-1,1})Box(TSubway,FVector(e*166*K,-3,0),FVector(16*K,9,112*K),LoopBrown,160,FRotator::ZeroRotator,8);Words(FVector(0,-7.8f,0),TEXT("CITY LOOP"),46*K,FColor(212,186,122));Grime(GDirt,30,-10,260*K,80*K,Soil,8.4f);
  }
+ // Where a rib comes down over an opening it cannot have a pier: it ends on a corbel, on a flat arch of cut stones.
+ void Corbel(){
+  for(int k=0;k<9;k++){const float Out=k%2?15.f:16.4f,Z0=225.2f,Z1=254;const auto Joint=[](int i,bool Low){const float X=-146+292*i/9.f;return Low&&i>0&&i<9?X*.88f:X;};
+   const float A=Joint(k,true),B=Joint(k+1,true),C=Joint(k+1,false),D=Joint(k,false);const int M=k%2?TSubway:TConcrete;const FColor T=k%2?Green:FColor(158,150,134);
+   Quad(M,FVector(A,-Out,Z0),FVector(B,-Out,Z0),FVector(C,-Out,Z1),FVector(D,-Out,Z1),T,160);Quad(M,FVector(A,-Out,Z0),FVector(A,2,Z0),FVector(B,2,Z0),FVector(B,-Out,Z0),T,160);Quad(M,FVector(D,-Out,Z1),FVector(C,-Out,Z1),FVector(C,2,Z1),FVector(D,2,Z1),T,160);
+   Quad(M,FVector(A,2,Z0),FVector(A,-Out,Z0),FVector(D,-Out,Z1),FVector(D,2,Z1),T,160);Quad(M,FVector(B,-Out,Z0),FVector(B,2,Z0),FVector(C,2,Z1),FVector(C,-Out,Z1),T,160);}
+  Box(TConcrete,FVector(0,-6,265),FVector(50,22,22),FColor(158,150,134),160);Box(TConcrete,FVector(0,-11,287),FVector(66,34,22),FColor(158,150,134),160);
+ }
  // ---- the hall ---------------------------------------------------------------------
  void LoopShell(){
   const float L=VaultE-VaultW,Mx=(VaultE+VaultW)*.5f;
@@ -54,23 +62,28 @@ struct FMetroVault:FMetroTunnels {
   {TGuardValue<FTransform> Hold(F,F);LoopWall(FVector(Mx,VaultS,Bed),180,L,Spring-Bed,4,Green);}
   // East: the platform ends at a wall, the track goes on into the loop tunnel.
   LoopWall(FVector(VaultE,(VaultN+VaultEdge)*.5f-25,0),-90,VaultN-VaultEdge+50,Spring,0,Green);LoopWall(FVector(VaultE,VaultS+25,Bed),-90,50,Spring-Bed,0,Green);
+  // Jambs where the hall's tile meets the walls of the tunnel and of the stair.
+  const auto Jamb=[&](FVector A,FVector B){Box(TSubway,(A+B)*.5,B-A,LoopTile,300,FRotator::ZeroRotator,16);};
+  Jamb(FVector(VaultE-.8f,-3265,Bed),FVector(VaultE+25,-3249.2f,Bed+Bore));Jamb(FVector(VaultE-.8f,-2600.8f,0),FVector(VaultE+25,-2585,Bed+Bore));
+  Jamb(FVector(VaultW-26,-2000.8f,0),FVector(VaultW+.8f,-1985,438));Jamb(FVector(VaultW-26,-2465,0),FVector(VaultW+.8f,-2449.2f,396));Quad(TSubway,FVector(VaultW+.8f,-2600,0),FVector(VaultW+.8f,-2584,0),FVector(VaultW+.8f,-2584,Spring),FVector(VaultW+.8f,-2600,Spring),LoopTile,300);
   // West: the grand stair, and the other mouth of the loop, which has come in.
   LoopWall(FVector(VaultW,-1950,0),90,100,Spring,0,Green);LoopWall(FVector(VaultW,-2525,0),90,150,Spring,0,Green);LoopWall(FVector(VaultW,VaultS+25,Bed),90,50,Spring-Bed,0,Green);
   for(int e:{-1,1}){ // the lunettes above, and the lintels' arches
    const float X=e>0?VaultE:VaultW;Drape(TSubway,20,5,[&](int i,int j){const double Y=LoopY+e*LoopHalf*(1-2.*i/20),Q=FMath::Sqrt(FMath::Max(0.,1-FMath::Square((Y-LoopY)/LoopHalf)));return FVector(X,Y,Spring+LoopRise*Q*j/5);},LoopTile,300);
    Solid(FVector(X+e*14,LoopY,Spring+200),FVector(28,LoopHalf*2,400));if(e>0)Box(TConcrete,FVector(X+27,-2925,295),FVector(6,700,90),Damp);
-   FTurn W(*this,FVector(X,LoopY,0),e>0?-90:90);const float C=(e>0?1:-1)*325.f;for(int k=0;k<19;k++){const double A=PI*(k+.5)/19;Box(k%2?TConcrete:TSubway,FVector(C+345*FMath::Cos(A),-7,Spring-20+110*FMath::Sin(A)),FVector(30,16,46),k==9?Brass:k%2?FColor(158,150,134):Green,160,FRotator(FMath::RadiansToDegrees(FMath::Atan2(FMath::Cos(A)*110,FMath::Sin(A)*345))*-1,0,0));}
+   FTurn W(*this,FVector(X,LoopY,0),e>0?-90:90);const float C=(e>0?1:-1)*325.f;for(int k=0;k<19;k++){const double A=PI*(k+.5)/19;Box(k%2?TConcrete:TSubway,FVector(C+345*FMath::Cos(A),-7,Spring-20+110*FMath::Sin(A)),FVector(30,k%2?17.6f:16,46),k==9?Brass:k%2?FColor(158,150,134):Green,160,FRotator(FMath::RadiansToDegrees(FMath::Atan2(FMath::Cos(A)*110,FMath::Sin(A)*345))*-1,0,0));}
    LoopTablet(FVector(C*-.98f,-4,330),e>0?.9f:1);Words(FVector(0,-3,Spring+LoopRise-70),TEXT("1904"),62,Mix(Brass,1.1f));}
   // The vault. Bays 1, 3, 5 and 7 have a skylight; the one in bay 3 is a hole now.
   const double T0=FMath::Acos(150./LoopHalf);constexpr int Bays=int((VaultE-VaultW)/LoopBay);
   const auto Skin=[&](double X0,double X1,double A,double Z,int Nu,int Nv){Drape(TSubway,Nu,Nv,[&](int i,int j){return LoopArc(X0+(X1-X0)*i/Nu,A+(Z-A)*j/Nv);},LoopTile,300);};
   for(int k=0;k<Bays;k++){const double X=VaultW+k*LoopBay,M=X+LoopBay*.5;if(k%2==0){Skin(X,X+LoopBay,0,PI,4,30);continue;}
    Skin(X,X+LoopBay,0,T0,4,12);Skin(X,X+LoopBay,PI-T0,PI,4,12);Skin(X,M-110,T0,PI-T0,1,6);Skin(M+110,X+LoopBay,T0,PI-T0,1,6);LoopSkylight(M,k==3);}
-  for(int k=0;k<=Bays;k++){const double X=FMath::Clamp(VaultW+k*double(LoopBay),VaultW+18.,VaultE-18.);const int N=26;
+  for(int k=0;k<=Bays;k++){const double X=FMath::Clamp(VaultW+k*double(LoopBay),VaultW+18.,VaultE-18.);const int N=26;const bool Over=FMath::Abs(X-350)<1; // over the way to platform 1
    for(int i=0;i<N;i++){const double A=PI*i/N,B=PI*(i+1)/N;const FVector P=LoopArc(X,A,9),Q=LoopArc(X,B,9),D=Q-P;const FRotator Way(0,0,-FMath::RadiansToDegrees(FMath::Atan2(D.Z,D.Y)));
     if(k==4&&i>9&&i<13)continue; // shaken loose when the skylight went
-    Box(TSubway,(P+Q)*.5,FVector(40,D.Size()+3,18),i%2?LoopTile:Shade(FColor(212,206,184),.92f),160,Way);for(int e:{-1,1})Box(TSubway,(P+Q)*.5+FVector(e*23,0,0),FVector(7,D.Size()+3,15),i%3?Green:LoopBrown,160,Way);}
-   for(int s:{-1,1}){FTurn W(*this,FVector(X,s>0?VaultN:VaultS,s>0?0:Bed),s>0?0:180);const float H=s>0?Spring:Spring-Bed;Box(TSubway,FVector(0,-7,H*.5f),FVector(44,14,H),LoopTile,160);Box(TConcrete,FVector(0,-10,H-8),FVector(62,22,26),FColor(158,150,134),160);Box(TConcrete,FVector(0,-10,16),FVector(56,20,32),LoopBrown,160);for(int e:{-1,1})Trim(TSubway,FVector(e*17,-15,H*.5f),FVector(5,3,H-60),Green);}}
+    if(Over&&!i){Burn(1);continue;} // the corbel is here
+    Box(TSubway,(P+Q)*.5,FVector(40,D.Size()+3,18),i%2?LoopTile:Shade(FColor(212,206,184),.92f),160,Way);for(int e:{-1,1})Box(TSubway,(P+Q)*.5+FVector(e*23,0,0),FVector(i%3?7:8.4f,D.Size()+3,15),i%3?Green:LoopBrown,160,Way);}
+   for(int s:{-1,1}){FTurn W(*this,FVector(X,s>0?VaultN:VaultS,s>0?0:Bed),s>0?0:180);const float H=s>0?Spring:Spring-Bed;if(Over&&s>0){Corbel();continue;}Box(TSubway,FVector(0,-7,H*.5f),FVector(44,14,H),LoopTile,160);Box(TConcrete,FVector(0,-10,H-8),FVector(62,22,26),FColor(158,150,134),160);Box(TConcrete,FVector(0,-10,16),FVector(56,20,32),LoopBrown,160);for(int e:{-1,1})Trim(TSubway,FVector(e*17,-15,H*.5f),FVector(5,3,H-60),Green);}}
   // Bullets and thrown acid stop at the vault as they should.
   const int N=12;for(int i=0;i<N;i++){const FVector P=LoopArc(0,PI*i/N,-9),Q=LoopArc(0,PI*(i+1)/N,-9),D=Q-P,M=(P+Q)*.5;const FRotator Way(0,0,-FMath::RadiansToDegrees(FMath::Atan2(D.Z,D.Y)));const bool Crown=i>=5&&i<=6;
    for(const FVector2D& S:Crown?TArray<FVector2D>{{VaultW,FallX-115},{FallX+115,VaultE}}:TArray<FVector2D>{{VaultW,VaultE}})Hull(FVector((S.X+S.Y)*.5,M.Y,M.Z),FVector(S.Y-S.X,D.Size()+6,20),Way,TEXT("Stone"),false);}

@@ -25,6 +25,14 @@ static int32 ForgePrice(int32 i,int32 Tier){static const float From[]={2000,2500
 static int32 LoadPrice(int32 Tier){static const int32 K[]={0,15000,30000,60000};return K[FMath::Clamp(Tier,1,3)];}
 static int32 LuckPrice(int32 Opened){return FMath::RoundToInt(950*FMath::Pow(1.6f,float(Opened))/50)*50;} // dearer with each one opened in the same round
 static const TCHAR* const LoadNames[]={TEXT("Plain"),TEXT("Fire"),TEXT("Shock"),TEXT("Frost"),TEXT("Blast")};static const TCHAR* const SlotNames[]={TEXT("pickaxe"),TEXT(""),TEXT("pistol"),TEXT("shotgun"),TEXT("ray gun"),TEXT("rifle")};
+// Seconds until this shop shuts or the train takes everyone away from it; 999 while neither is coming. The depot shuts as the next wave begins.
+static float ShopLeft(const ARunner* P){
+ const auto S=P&&P->GetWorld()?P->GetWorld()->GetGameState<AField>():nullptr;if(!S)return 999;const Lit::FLine L=Lit::LineOf(P);
+ if(L.Cleared)return L.Part==int32(ERun::Open)?L.Left:L.Part==int32(ERun::Closing)?0.f:L.Eta+BoardFor;return P->AtCrate()==2&&S->Phase==0?FMath::Max(0.f,S->Clock):999.f;
+}
+// The suitcase takes two seconds to open, and then there has to be time to read what was in it. The server is a second kinder, for the way there.
+static constexpr float LuckNeeds=4;
+static bool LuckLate(const ARunner* P){return ShopLeft(P)<(P->HasAuthority()&&!P->IsLocallyControlled()?LuckNeeds-1:LuckNeeds);}
 // 16-19 rebuild a gun one step stronger, dearer every time. 20-23 are the pistols.
 static constexpr int32 ForgeSlot[]={2,3,5,4};
 static float Forged(const ARunner* P,int32 Slot){return 1+.35f*P->Tier(Slot);}
@@ -36,7 +44,7 @@ static FOffer LineOffer(const ARunner* P,int32 Which){
  // Special rounds go into the gun in hand. Another kind takes over the strength already paid for.
  if(Which>=24&&Which<28){const int32 Kind=Which-23,Slot=P->Tool;if(Slot<2||Slot>5)return {FString(LoadNames[Kind])+TEXT(" rounds: take a gun in hand"),0,false};const int32 Bits=LoadBits(P->Loads,Slot),Tier=LoadTier(Bits);const bool Same=LoadKind(Bits)==Kind;
   if(Same&&Tier>=3)return {FString::Printf(TEXT("%s rounds, as strong as they get"),LoadNames[Kind]),0,false};return {FString::Printf(TEXT("%s rounds %d for the %s"),LoadNames[Kind],Same?Tier+1:FMath::Max(1,Tier),SlotNames[Slot]),LoadPrice(Same?Tier+1:1),true};}
- if(Which==28)return {TEXT("Lost luggage"),LuckPrice(LoadBits(P->Loads,0)),!LuckBusy(P)};
+ if(Which==28)return {TEXT("Lost luggage"),LuckPrice(LoadBits(P->Loads,0)),!LuckBusy(P)&&!LuckLate(P)};
  return {FString(),0,false};
 }
 static void LineBuy(ARunner* P,int32 Which){

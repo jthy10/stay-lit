@@ -70,7 +70,7 @@ struct FMetroTrain:FMetroShell {
   const FColor St=Mix(Bare_,K==CWreck?.7f:.95f);
   for(int e:{-1,1}){ // what still shows of each leaf
    Box(TMetal,FVector(X+e*(DoorHalf-3),5,100),FVector(8,4,199),St,120);Box(TDark,FVector(X+e*(DoorHalf-8),5,100),FVector(3,4.6f,199),FColor(16,16,16),100);Box(TMetal,FVector(X+e*(DoorHalf+1),5,100),FVector(3,13,200),Mix(St,.7f),100);}
-  Box(TSteel,FVector(X,2.5f,212),FVector(DoorHalf*2,5,26),St,140,FRotator::ZeroRotator,8);Box(TMetal,FVector(X,8,212),FVector(DoorHalf*2,6,26),Mix(Cream_,.86f),160);Box(TMetal,FVector(X,5,199),FVector(DoorHalf*2,12,3),Mix(St,.6f),100);
+  Box(TSteel,FVector(X,2.5f,212),FVector(DoorHalf*2,5,26),St,140,FRotator::ZeroRotator,8);Box(TMetal,FVector(X,8,212),FVector(DoorHalf*2,6,26),Mix(Cream_,.86f),160);Box(TMetal,FVector(X,5,199),FVector(DoorHalf*2,13.6f,3),Mix(St,.6f),100);
   Box(TMetal,FVector(X,2,-1.6f),FVector(DoorHalf*2,26,5),Mix(St,.75f),60);for(int i=0;i<4;i++)Box(TMetal,FVector(X,-6+i*5,1.2f),FVector(DoorHalf*2-6,1.6f,.8f),Mix(St,.5f),60);Box(TPlaster,FVector(X,19,.4f),FVector(DoorHalf*2,7,.8f),Shade(Tactile,.6f,.85f),90);
   const bool Lit=K<CDark&&R.FRand()<.7f;Box(Lit?TGlow:TGlass,FVector(X,-2,214),FVector(10,4,4),Lit?FColor(255,150,40):FColor(60,40,26));
   {FTurn T(*this,FVector(X,11.4f,213),180);if(R.FRand()<.8f){static const FColor Line[]={FColor(110,36,32),FColor(38,84,66),FColor(28,42,78)};Box(TPlaster,FVector(0,-.6f,0),FVector(126,1,17),FColor(196,192,176),80);const FColor C=Line[R.RandRange(0,2)];Box(TPlaster,FVector(0,-1.3f,-1),FVector(112,.6f,2.6f),C,60);for(int i=0;i<9;i++)Tube(TPlaster,FVector(-54+i*13.5f,-1.4f,-1),FVector(-54+i*13.5f,-2.1f,-1),i%4?2.f:3.2f,i%4?2.f:3.2f,8,i%4?C:FColor(20,20,20));if(X==0)Words(FVector(0,-2.2f,5),TEXT("CITY LOOP   HARROW STREET   NORTH YARD"),3.6f,FColor(30,30,30),0,SFresh);}}
@@ -102,15 +102,15 @@ struct FMetroTrain:FMetroShell {
  // The wall across the end of a car, with its doorway. E is the end, Mid and Half the opening in y.
  void EndWall(int E,int K,float Mid=0){
   const float X=E*(HalfL-5);const FColor St=Mix(Bare_,K==CWreck?.65f:.9f);
-  for(int s:{-1,1}){const float A=Mid+s*75,B=s*HalfW,Y=(A+B)*.5f,W=FMath::Abs(B-A);Box(TSteel,FVector(X+E*2.5f,Y,100),FVector(5,W,248),St,140);Box(TWood,FVector(X-E*2.5f,Y,112),FVector(5,W,226),FColor(104,72,46),150);Box(TMetal,FVector(X,A,102),FVector(14,4,205),Mix(St,.7f),100);}
+  for(int s:{-1,1}){const float A=Mid+s*75,B=s*(HalfW-.8f),Y=(A+B)*.5f,W=FMath::Abs(B-A);Box(TSteel,FVector(X+E*2.1f,Y,100),FVector(4.2f,W,248),St,140);Box(TWood,FVector(X-E*2.5f,Y,112),FVector(5,W,226),FColor(104,72,46),150);Box(TMetal,FVector(X,A,102),FVector(14,4,205),Mix(St,.7f),100);}
   Box(TSteel,FVector(X,Mid,215),FVector(10,150,22),St,140);Box(TMetal,FVector(X,Mid,204),FVector(14,154,3),Mix(St,.7f),100);
   // The brake handle, its box and a warning.
-  {const float Y=(Mid+75+HalfW)*.5f;FTurn T(*this,FVector(X-E*5,Y,0),E>0?90:-90);Box(TMetal,FVector(0,-3,150),FVector(16,6,26),FColor(150,30,24),90);Tube(TMetal,FVector(0,-7,146),FVector(0,-7,136),1.2f,2.6f,6,FColor(200,40,30));Words(FVector(0,-6.6f,157),TEXT("BRAKE"),5,FColor(230,220,200),0,SFresh);Grime(GStreak,4,90,60,150,Streak,1.6f);}
+  {const float Y=(Mid+75+HalfW)*.5f;FTurn T(*this,FVector(X-E*5,Y,0),E>0?-90:90);Box(TMetal,FVector(0,-3,150),FVector(16,6,26),FColor(150,30,24),90);Tube(TMetal,FVector(0,-7,146),FVector(0,-7,136),1.2f,2.6f,6,FColor(200,40,30));Words(FVector(0,-6.6f,157),TEXT("BRAKE"),5,FColor(230,220,200),0,SFresh);Grime(GStreak,4,90,60,150,Streak,1.6f);}
  }
  // The concertina between two cars; X is the middle of the gap.
  void Bellows(float X){
   const float W=Gang+6;for(int i=0;i<8;i++){const float Q=X-W*.5f+(i+.5f)*W/8;const bool Out=i%2==0;const float D=Out?0.f:7.f;const FColor C=Shade(FColor(17,16,15),.8f);
-   for(int s:{-1,1})Box(TDark,FVector(Q,s*(76+D*.5f+74*.5f),124),FVector(W/8+1,74-D,248),C,110);Box(TDark,FVector(Q,0,229-D*.5f),FVector(W/8+1,158,46-D),C,110);}
+   for(int s:{-1,1})Box(TDark,FVector(Q,s*(76+D*.5f+74*.5f),124),FVector(W/8+1,74-D,248-D*.2f),C,110);Box(TDark,FVector(Q,0,229-D*.5f),FVector(W/8+1,158,46-D),C,110);}
   Box(TMetal,FVector(X,0,.8f),FVector(Gang+34,146,1.6f),FColor(112,112,106),50);for(int i=0;i<5;i++)Box(TMetal,FVector(X-32+i*16,0,2),FVector(3,136,.9f),FColor(74,72,66),60);
   Stain(GDirt,FVector(X,0,254),90,250,0,FColor(44,40,34));
  }
