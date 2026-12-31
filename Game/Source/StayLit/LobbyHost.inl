@@ -62,7 +62,9 @@ void AField::CallHorde(ARunner* Who){
  if(Calls*2>Up){Next();for(TActorIterator<ARunner> R(GetWorld());R;++R)R->Calling=false;Calls=0;}
 }
 // How much larger a horde is, in tenths. Two or fewer survivors face the usual numbers.
+#ifndef NIGHT_TARGET
 int32 AField::Crowd() const{
  if(!Public)return 10;int32 Players=0;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController())Players++;
  return 10+3*FMath::Max(0,Players-2);
 }
+#endif

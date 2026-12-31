@@ -38,7 +38,7 @@ static const TArray<FUnlock>& CareerList(ECareerPick P){
   []{TArray<FUnlock> A;for(const auto& F:FinishList){FUnlock U;U.Name=F.Name;U.Level=F.Level;U.Tone=F.Base;U.Second=F.Pattern?F.Second:F.Base;A.Add(U);}return A;}(),
   []{TArray<FUnlock> A;const auto Add=[&](const TCHAR* Name,int32 Level,const TCHAR* Feat=nullptr){FUnlock U;U.Name=Name;U.Level=Level;if(Feat){U.Feat=Feat;const int32 i=FeatIndex(U.Feat);if(Feats().IsValidIndex(i))U.Line=Feats()[i].Name;}A.Add(U);};
    Add(TEXT("NEW ARRIVAL"),1);Add(TEXT("NIGHT SHIFT"),4);Add(TEXT("STREETWISE"),8);Add(TEXT("HARD CASE"),14);Add(TEXT("STREET SWEEPER"),20);Add(TEXT("GRAVEDIGGER"),28);Add(TEXT("OLD GUARD"),38);Add(TEXT("STAYED LIT"),50);
-   Add(TEXT("SHARPSHOOTER"),1,TEXT("heads500"));Add(TEXT("GIANT KILLER"),1,TEXT("brute25"));Add(TEXT("MEDIC"),1,TEXT("revive25"));Add(TEXT("INSOMNIAC"),1,TEXT("nightmare10"));return A;}(),
+   Add(TEXT("SHARPSHOOTER"),1,TEXT("heads500"));Add(TEXT("GIANT KILLER"),1,TEXT("brute25"));Add(TEXT("MEDIC"),1,TEXT("revive25"));Add(TEXT("INSOMNIAC"),1,TEXT("nightmare10"));Add(TEXT("END OF THE LINE"),1,TEXT("lastline"));return A;}(),
   []{TArray<FUnlock> A;for(const auto& S:SidearmList){FUnlock U;U.Name=FString(S.Name).ToUpper();U.Line=S.Note;U.Level=S.Level;A.Add(U);}return A;}()};
  return All[FMath::Clamp(int32(P),0,CareerPicks-1)];
 }
@@ -179,7 +179,7 @@ static void CareerTest(ARunner* P){
  const auto Check=[&](const TCHAR* What,bool Ok){Bad+=!Ok;UE_LOG(LogTemp,Display,TEXT("CAREER %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),What);};
  bool Rising=true,Edges=true;for(int32 L=2;L<=CareerTop;L++){Rising&=CareerNeeds(L)>CareerNeeds(L-1);if(L>2)Rising&=CareerNeeds(L)-CareerNeeds(L-1)>CareerNeeds(L-1)-CareerNeeds(L-2);Edges&=LevelAt(CareerNeeds(L))==L&&LevelAt(CareerNeeds(L)-1)==L-1;}
  Check(TEXT("each level takes more than the last"),Rising);Check(TEXT("levels start where they should"),Edges);Check(TEXT("level stops at 50"),LevelAt(CareerMost)==CareerTop&&LevelAt(0)==1);
- Check(TEXT("8 finishes, 12 titles, 4 pistols"),CareerCount(Finishes)==8&&CareerCount(Titles)==12&&CareerCount(Pistols)==4);
+ Check(TEXT("8 finishes, 13 titles, 4 pistols"),CareerCount(Finishes)==8&&CareerCount(Titles)==13&&CareerCount(Pistols)==4);
  bool Real=true;for(int32 i=0;i<CareerCount(Titles);i++){const FName F=CareerItem(Titles,i).Feat;Real&=F.IsNone()||FeatIndex(F)>=0;}Check(TEXT("title achievements exist"),Real);
  // gain, through the real path
  {auto& B=Career();const int64 Was=B.Total;const int32 L=CareerLevel();const int32 More=int32(FMath::Max<int64>(10,CareerNeeds(FMath::Min(L+1,CareerTop))-Was));P->Award_Implementation(More,0,0);

@@ -115,6 +115,29 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("bossclean"),TEXT("STILL STANDING"),TEXT("Bring down a boss without going down during the wave."),G::Survival,T::Silver,1,TEXT("shield"));
   Add(TEXT("sorts3"),TEXT("SPECIAL TREATMENT"),TEXT("Kill a brute, a screamer and a bloater in one match."),G::Killing,T::Silver,3,TEXT("skull"));
   Add(TEXT("specials25"),TEXT("PEST CONTROL"),TEXT("Kill 25 screamers or bloaters."),G::Killing,T::Silver,25,TEXT("skull"));
+  // ---- the long night
+  Add(TEXT("streak25"),TEXT("NO MERCY"),TEXT("Kill 25 infected without being hurt once."),G::Killing,T::Bronze,25,TEXT("flame"));
+  Add(TEXT("streak50"),TEXT("NIGHT TERROR"),TEXT("Kill 50 infected without being hurt once."),G::Killing,T::Silver,50,TEXT("flame"));
+  Add(TEXT("streak100"),TEXT("UNTOUCHABLE"),TEXT("Kill 100 infected without being hurt once."),G::Killing,T::Gold,100,TEXT("flame"));
+  Add(TEXT("streak200"),TEXT("NOTHING CAN TOUCH YOU"),TEXT("Kill 200 infected without being hurt once."),G::Killing,T::Blackout,200,TEXT("flame"));
+  Add(TEXT("elite1"),TEXT("SOMETHING EXTRA"),TEXT("Kill an elite: plated, blazing, charged or leech."),G::Killing,T::Bronze,1,TEXT("elite"));
+  Add(TEXT("elite50"),TEXT("ONLY THE BEST"),TEXT("Kill 50 elites."),G::Killing,T::Gold,50,TEXT("elite"));
+  Add(TEXT("elites4"),TEXT("ONE OF EACH"),TEXT("Kill a plated, a blazing, a charged and a leech elite in one match."),G::Killing,T::Silver,4,TEXT("elite"));
+  Add(TEXT("bosses4"),TEXT("THE WHOLE STAFF"),TEXT("Help bring down the Motorman, the Foreman, the Operator and Patient Zero."),G::Killing,T::Gold,4,TEXT("boss"));
+  Add(TEXT("boss10"),TEXT("BAD EMPLOYER"),TEXT("Help bring down 10 bosses."),G::Killing,T::Gold,10,TEXT("boss"));
+  Add(TEXT("bossdouble"),TEXT("OUT OF TOWN"),TEXT("Bring down a boss a long way from home."),G::Killing,T::Gold,1,TEXT("boss"),true);
+  Add(TEXT("close10"),TEXT("TOO CLOSE FOR COMFORT"),TEXT("Kill 10 infected within arm's reach with 25 health or less."),G::Survival,T::Silver,10,TEXT("heart"),true);
+  Add(TEXT("job1"),TEXT("ODD JOB"),TEXT("Finish a job during a wave."),G::Survival,T::Bronze,1,TEXT("job"));
+  Add(TEXT("job10"),TEXT("STEADY WORK"),TEXT("Finish 10 jobs."),G::Survival,T::Silver,10,TEXT("job"));
+  Add(TEXT("job50"),TEXT("WORKAHOLIC"),TEXT("Finish 50 jobs."),G::Survival,T::Gold,50,TEXT("job"));
+  Add(TEXT("boon1"),TEXT("SOMETHING FOR THE ROAD"),TEXT("Pick a boon on the train."),G::Survival,T::Bronze,1,TEXT("boon"));
+  Add(TEXT("boon3"),TEXT("ALL IN"),TEXT("Take the same boon three times in one match."),G::Survival,T::Gold,3,TEXT("boon"));
+  Add(TEXT("load1"),TEXT("SPECIAL DELIVERY"),TEXT("Put special rounds in a gun."),G::Arsenal,T::Bronze,1,TEXT("forge"));
+  Add(TEXT("loads4"),TEXT("PICK YOUR POISON"),TEXT("Load fire, shock, frost and blast rounds in one match."),G::Arsenal,T::Gold,4,TEXT("forge"));
+  Add(TEXT("lap1"),TEXT("FULL CIRCLE"),TEXT("Finish a lap of the night line."),G::Survival,T::Gold,1,TEXT("lap"));
+  Add(TEXT("lap3"),TEXT("NO LAST STOP"),TEXT("Finish 3 laps of the night line in one match."),G::Survival,T::Blackout,3,TEXT("lap"));
+  Add(TEXT("lastline"),TEXT("MORNING, FINALLY"),TEXT("Finish the night line: win the last stand at Harrow Street."),G::Survival,T::Blackout,1,TEXT("dawn"));
+  Add(TEXT("guard10"),TEXT("GUARDIAN"),TEXT("Kill 10 infected that were on top of a badly hurt teammate."),G::Team,T::Silver,10,TEXT("shield"));
   // Standing back while the team does the work does not count, and the card says so.
   for(auto& F:L)for(const auto& O:Oaths)if(F.Id==FName(O.Id))F.Line+=FString::Printf(TEXT(" Needs %d kills of your own%s."),O.Kills,F.Goal>1?TEXT(" each wave"):TEXT(""));
   return L;}();
@@ -129,7 +152,7 @@ static bool OwnSave(const TCHAR* Line){
  return !FParse::Param(Line,TEXT("FeatTest"))&&!FParse::Param(Line,TEXT("UpgradeTest"))&&!FParse::Param(Line,TEXT("SpecialTest"))&&!FParse::Param(Line,TEXT("BossTest"))&&(!Bot||FParse::Value(Line,TEXT("userdir="),Own));
 }
 struct FFeatBook {
- TArray<int32> Have;TArray<int64> When;TSet<FString> Seen;TArray<int32> Fresh;FCallout Call;bool Dirty=false,Paper=true;double SaveAt=0;
+ TArray<int32> Have;TArray<int64> When;TSet<FString> Seen;TArray<int32> Fresh;TArray<FMoment> Told;FCallout Call;bool Dirty=false,Paper=true;double SaveAt=0;
  static FString Path(){return FPaths::ProjectSavedDir()/TEXT("Achievements.txt");}
  FFeatBook(){
   Have.SetNumZeroed(Feats().Num());When.SetNumZeroed(Feats().Num());
@@ -165,7 +188,9 @@ struct FFeatBook {
  }
  void Reach(const TCHAR* Id,int32 Value){Reach(FeatIndex(Id),Value);}
  void Add(const TCHAR* Id,int32 More=1){const int32 At=FeatIndex(Id);if(At>=0)Reach(At,Have[At]+More);}
- void Say(const FString& S,int32 Level){Call={S,FMath::Clamp(Level,1,5),FPlatformTime::Seconds()};}
+ void Say(const FString& S,int32 Level,bool Step=true,int32 Count=0){Call={S,FMath::Clamp(Level,1,5),FPlatformTime::Seconds(),Step,Count};}
+ // A medal of the same kind that is still waiting gives way to the newer one.
+ void Tell(FMoment M){if(!Paper&&IsRunningDedicatedServer())return;M.At=FPlatformTime::Seconds();if(M.Size<3)Told.RemoveAll([&](const FMoment& O){return O.Kind==M.Kind&&O.Size<3;});if(Told.Num()<12)Told.Add(MoveTemp(M));}
  void Visit(int32 Map,const TCHAR* Name){
   bool New;Seen.Add(FString::Printf(TEXT("%d %s"),Map,Name),&New);if(New)return;
   if(!Dirty){Dirty=true;SaveAt=FPlatformTime::Seconds()+15;}
@@ -176,13 +201,16 @@ struct FFeatBook {
 static FFeatBook& Book(){static FFeatBook B;return B;}
 // ---- one match, as the local survivor played it
 struct FFeatMatch {
- TWeakObjectPtr<const ARunner> Who;bool In=false,Bought=false;uint32 Marks=0;int32 Wave=0,Sorts=0,Played=0,Chain=0,Clean=0,HeadRow=0,Runs[OathCount]={};double LastKill=-99;float LampFor=0,RoofFor=0,Combo=0,Poll=0;
+ TWeakObjectPtr<const ARunner> Who;bool In=false,Bought=false;uint32 Marks=0;int32 Wave=0,Sorts=0,Elites=0,Loads=0,Played=0,Chain=0,Clean=0,HeadRow=0,Runs[OathCount]={};double LastKill=-99;float LampFor=0,RoofFor=0,Combo=0,Poll=0;
  void Restart(const ARunner* P){*this=FFeatMatch();Who=P;}
  // An upgrade stays bought, so that rule cannot start over in the same match.
  bool Lost(const FOath& O) const {return O.Break&MUpgrade&&Who.IsValid()&&(Who->Rank||Who->Perks||Who->Mods);}
  bool Fits(const FOath& O,int32 Crew) const {return !(Marks&O.Break)&&!Lost(O)&&Crew>=O.Crew;}
 };
 static FFeatMatch& Match(){static FFeatMatch M;return M;}
+static const TCHAR* StreakName(int32 N);static void HeadsMedal(int32 Row);static void BossMedal(int32 Home);static void RescueMedal(const FString& Name,bool Revived);static void CleanMedal(int32 Wave,int32 Kills); // Rewards.inl
+// The counts of a chain that earn a riff. The kills between them get a single chug.
+static bool Reached(int32 Was,int32 Now){for(int32 Mark:{2,3,5,8,12,16,20,30,40})if(Was<Mark&&Now>=Mark)return true;return false;}
 static void KillNews(FFeatMatch& M,int32 A,int32 Metres,double Now){
  auto& B=Book();const int32 Kills=A&255,Heads=(A>>8)&255,Brutes=(A>>16)&15,Line=(A>>20)&7,Tool=(A>>23)&7,Flags=(A>>26)&15;if(!Kills)return;
  M.Chain=Now-M.LastKill<=ChainGap?M.Chain+Kills:Kills;M.LastKill=Now;M.Clean+=Kills;M.HeadRow=Heads==Kills?M.HeadRow+Heads:0;
@@ -196,9 +224,10 @@ static void KillNews(FFeatMatch& M,int32 A,int32 Metres,double Now){
  if(Tool==3)B.Reach(TEXT("blast3"),Kills);if(Tool==4)B.Reach(TEXT("ray4"),Kills);
  if(Tool==2&&Metres>=40)B.Add(TEXT("long40"));if(Heads&&Metres>=60)B.Add(TEXT("long60"));
  if(Flags&2)B.Add(TEXT("last25"),Kills);if(Flags&4)B.Add(TEXT("under50"),Kills);
+ if(M.HeadRow>=5&&Heads){const int32 Was=M.HeadRow-Heads;for(int32 Mark:{5,10,15,20,30,40,50,75,100})if(Was<Mark&&M.HeadRow>=Mark)HeadsMedal(Mark);}
  static const TCHAR* Names[]={TEXT(""),TEXT(""),TEXT("DOUBLE KILL"),TEXT("TRIPLE KILL"),TEXT("QUAD KILL"),TEXT("BODY COUNT x5"),TEXT("MASSACRE x6"),TEXT("MASSACRE x7"),TEXT("BLOODBATH x8"),TEXT("BLOODBATH x9"),TEXT("UNSTOPPABLE x10"),TEXT("UNSTOPPABLE x11")};
- if(Line>1&&M.Chain<Line+3)B.Say(FString::Printf(TEXT("COLLATERAL x%d"),Line),Line);
- else if(M.Chain>1)B.Say(M.Chain<12?FString(Names[M.Chain]):FString::Printf(TEXT("TOTAL BLACKOUT x%d"),M.Chain),M.Chain>=12?5:M.Chain>=8?4:M.Chain>=5?3:M.Chain>=3?2:1);
+ if(Line>1&&M.Chain<Line+3)B.Say(FString::Printf(TEXT("COLLATERAL x%d"),Line),FMath::Min(4,Line),true,M.Chain);
+ else if(M.Chain>1)B.Say(M.Chain<12?FString(Names[M.Chain]):FString::Printf(TEXT("TOTAL BLACKOUT x%d"),M.Chain),M.Chain>=12?5:M.Chain>=8?4:M.Chain>=5?3:M.Chain>=3?2:1,Reached(M.Chain-Kills,M.Chain),M.Chain);
  else if(Heads&&Metres>=45)B.Say(FString::Printf(TEXT("LONG SHOT %d m"),Metres),2);
 }
 static void ClearNews(FFeatMatch& M,const AField* S,int32 A,int32 Packed){
@@ -206,6 +235,7 @@ static void ClearNews(FFeatMatch& M,const AField* S,int32 A,int32 Packed){
  if(!M.In){M.Marks=0;return;}M.In=false;M.Played++;if(M.Marks&MSpent)M.Bought=true;const bool Down=(M.Marks&MDown)!=0;
  for(const TCHAR* Id:{TEXT("wave5"),TEXT("wave10"),TEXT("wave15"),TEXT("wave20")})B.Reach(Id,M.Played);B.Reach(*FString::Printf(TEXT("ten%d"),S->District),M.Played);B.Add(TEXT("waves100"));if(S->Difficulty>=3)B.Reach(TEXT("nightmare10"),M.Played);
  if(Life>0&&Life<=15)B.Add(TEXT("thread"));if(FDateTime::Now().GetHour()==3)B.Add(TEXT("witching"));
+ if(Wave>=3&&Kills>=5&&!(M.Marks&MHurt))CleanMedal(Wave,Kills);
  if(M.Marks&MAlone&&!Down&&Up==1&&Crew>1)B.Add(TEXT("alone"));if(Crew>=4)B.Add(TEXT("full4"));
  for(int32 i=0;i<OathCount;i++){const auto& O=Oaths[i];
   if(!M.Fits(O,Crew)||Kills<O.Kills)M.Runs[i]=0;else if(Wave>=O.From)B.Reach(O.Id,++M.Runs[i]);}
@@ -227,8 +257,8 @@ static void FeatNews(ARunner* P,uint8 Kind,int32 A,int32 N,double Now){
  case NBuy:M.Bought=true;if(A==3&&N&2)B.Add(TEXT("raybuy"));if(N&1)B.Add(TEXT("depot10"));break;
  case NStash:B.Add(TEXT("stash50"));break;
  case NBurn:B.Add(TEXT("burn"));B.Add(TEXT("burn10"));break;
- case NRevive:B.Add(TEXT("revive1"));B.Add(TEXT("revive25"));if(A<=25)B.Add(TEXT("revivelow"));break;
- case NBoss:P->CareerGain(500);B.Add(*FString::Printf(TEXT("boss%d"),A));if(N)B.Add(TEXT("bossclean"));break;
+ case NRevive:B.Add(TEXT("revive1"));B.Add(TEXT("revive25"));if(A<=25)B.Add(TEXT("revivelow"));RescueMedal(FString(),true);break;
+ case NBoss:P->CareerGain(500);B.Add(*FString::Printf(TEXT("boss%d"),A));if(N)B.Add(TEXT("bossclean"));{int32 Met=0;for(const TCHAR* Id:{TEXT("boss3"),TEXT("boss4"),TEXT("boss5"),TEXT("boss6")})Met+=FeatDone(FeatIndex(Id));B.Reach(TEXT("bosses4"),Met);B.Add(TEXT("boss10"));if(A!=S->District)B.Add(TEXT("bossdouble"));}BossMedal(A);break;
  case NSpecial:M.Sorts|=A&7;B.Reach(TEXT("sorts3"),FMath::CountBits(uint64(M.Sorts)));B.Add(TEXT("specials25"),N);break;
  }
 }
@@ -260,7 +290,8 @@ TArray<FFeatRun> FeatRuns(const ARunner* P){
  return Out;
 }
 bool TakeFeat(int32& i){auto& B=Book();if(B.Fresh.IsEmpty())return false;i=B.Fresh[0];B.Fresh.RemoveAt(0);return true;}
-FCallout LastCallout(){return Book().Call;}
+FCallout NowCallout(){return Book().Call;}
+bool TakeMoment(FMoment& Out){auto& B=Book();if(B.Told.IsEmpty())return false;Out=B.Told[0];B.Told.RemoveAt(0);return true;}
 static void GrantFeat(const FString& Id){const int32 At=FeatIndex(FName(*Id));if(At>=0)Book().Reach(At,Feats()[At].Goal);else UE_LOG(LogTemp,Warning,TEXT("FEAT unknown %s"),*Id);}
 }
 // ---- the server's side
@@ -275,15 +306,16 @@ void ARunner::FeatBuy(int32 Which){
  using namespace Lit;const bool Gun=Which==3&&!(Owned&16);FeatMark(MSpent|(Which==0||Which==6?MHeal:0)|(Which>=4?MUpgrade:0));Feat(NBuy,Which,(AtCrate()==2?1:0)|(Gun?2:0));
 }
 // Every kill from one shot, told in one message.
-struct FFeatShot {int32 Kills=0,Heads=0,Brutes=0,Line=0,Sorts=0,Specials=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();if(Z->Kind==Brute)Sorts|=1;if(Z->Kind==Screamer||Z->Kind==Bloater){Specials++;Sorts|=Z->Kind==Screamer?2:4;}Far=FMath::Max(Far,Distance);}};
+struct FFeatShot;static void ShotMedals(ARunner* P,const FFeatShot& T);static void StreakMedal(ARunner* P);static void CloseLook(const AHollow* Z,TWeakObjectPtr<ARunner>& Saved); // Rewards.inl
+struct FFeatShot {TWeakObjectPtr<ARunner> Saved;double Near=1e9;int32 Kills=0,Heads=0,Brutes=0,Line=0,Sorts=0,Specials=0;double Far=0;void Fell(const AHollow* Z,bool Head,double Distance){Kills++;Heads+=Head;Brutes+=Z->Heavy();if(Z->Kind==Brute)Sorts|=1;if(Z->Kind==Screamer||Z->Kind==Bloater){Specials++;Sorts|=Z->Kind==Screamer?2:4;}Far=FMath::Max(Far,Distance);if(Distance>0)Near=FMath::Min(Near,Distance);if(!Saved.IsValid())CloseLook(Z,Saved);}};
 static void FeatShot(ARunner* P,const FFeatShot& T,int32 Tool,bool Last){
  P->FeatMark((1<<Tool)|(T.Heads<T.Kills?Lit::MBody:0));if(!T.Kills||!P->GetController())return;P->FeatKills+=T.Kills;
  const int32 Flags=(P->GetCharacterMovement()->IsFalling()?1:0)|(Last?2:0)|(FeetOf(P).Z<-60||(P->GetWorld()->GetGameState<AField>()&&P->GetWorld()->GetGameState<AField>()->District==4)?4:0);
- P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Sorts)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);
+ P->Feat(Lit::NKill,FMath::Min(T.Kills,255)|FMath::Min(T.Heads,255)<<8|FMath::Min(T.Brutes,15)<<16|FMath::Min(T.Line,7)<<20|Tool<<23|Flags<<26,FMath::FloorToInt(T.Far*.01));if(T.Sorts)P->Feat(Lit::NSpecial,T.Sorts,T.Specials);ShotMedals(P,T);
 }
 // Kills made by a blast that a survivor set off. No gun gets the credit, and it spoils no rule about guns or head shots.
 static void FeatBlast(ARunner* P,int32 Kills,int32 Heavies,double Far){
- if(!Kills||!P->GetController())return;P->FeatKills+=Kills;P->Feat(Lit::NKill,FMath::Min(Kills,255)|FMath::Min(Heavies,15)<<16|1<<23,FMath::FloorToInt(Far*.01));
+ if(!Kills||!P->GetController())return;P->FeatKills+=Kills;P->Feat(Lit::NKill,FMath::Min(Kills,255)|FMath::Min(Heavies,15)<<16|1<<23,FMath::FloorToInt(Far*.01));StreakMedal(P);
 }
 static void FeatWave(AField* S,bool Start){
  int32 Up=0,Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()){Crew++;Up+=R->Life>0;}
@@ -333,6 +365,16 @@ static void FeatTest(ARunner* P,AField* S){
  S->Wave++;S->Phase=1;FeatWave(S,true);const int32 Was=P->Life;P->Hurt(5,P->GetActorLocation());P->Life=Was;Check(TEXT("hurt is noticed"),(M.Marks&MHurt)!=0,1);
  if(auto Z=P->GetWorld()->SpawnActor<AHollow>(P->GetActorLocation()+P->GetActorForwardVector()*220,FRotator::ZeroRotator)){
   Z->Kind=Walker;Z->Make();Z->Health=1;P->Tool=2;P->Clip=5;P->ReloadTime=P->Cool=0;const int32 Before=FeatCount(FeatIndex(TEXT("pistol250")));P->Use(1,(Z->Chest()-P->Eye->GetComponentLocation()).Rotation());Check(TEXT("a real pistol kill"),FeatCount(FeatIndex(TEXT("pistol250")))-Before,1);Z->Destroy();}
+ // The sound: riffs never overlap, twelve seconds between two cuts, and the riff takes over from a cut.
+ {FVoiceRule V;Check(TEXT("the first cut plays"),V.Ask(false,100,1.6),1);Check(TEXT("no second cut after 11 s"),V.Ask(false,111,1.6),0);Check(TEXT("a cut again after 12 s"),V.Ask(false,112,1.6),1);Check(TEXT("the riff takes over from a cut"),V.Ask(true,112.5,4),1);
+  Check(TEXT("one riff at a time"),V.Ask(true,115,4),0);V.CutAt=0;Check(TEXT("no cut during the riff"),V.Ask(false,116,1.6),0);Check(TEXT("a cut after the riff"),V.Ask(false,116.6,1.6),1);}
+ // The long night: medals through the real call, and what they earn.
+ {B.Told.Reset();P->Streak=0;for(int32 i=0;i<30;i++){P->Streak++;StreakMedal(P);}int32 Runs=0;for(const auto& Q:B.Told)Runs+=Q.Kind==MedalStreak;Check(TEXT("a streak medal waits only once"),Runs,1);Check(TEXT("streak of 25"),Has(TEXT("streak25")),1);Check(TEXT("not yet 50"),Has(TEXT("streak50")),0);
+  P->Hurt(1,P->GetActorLocation());P->Life=Was;Check(TEXT("a scratch ends the streak"),P->Streak,0);for(int32 i=0;i<10;i++){P->Streak++;StreakMedal(P);}Check(TEXT("and ten starts again"),B.Told.Num()&&B.Told.Last().Kind==MedalStreak&&B.Told.Last().Name==StreakName(10),1);
+  for(int32 E=ElitePlated;E<EliteCount;E++)P->Medal(MedalElite,E);Check(TEXT("one elite of each"),Has(TEXT("elites4")),1);P->Medal(MedalJob,JobHeads);Check(TEXT("a job"),Has(TEXT("job1")),1);P->Medal(MedalBoon,BoonMarrow|3<<8);Check(TEXT("the same boon three times"),Has(TEXT("boon3")),1);
+  for(int32 E=LoadFire;E<LoadCount;E++)P->Medal(MedalForge,3|E<<8);Check(TEXT("every kind of round"),Has(TEXT("loads4")),1);P->Medal(MedalLap,1);Check(TEXT("a lap"),Has(TEXT("lap1")),1);Check(TEXT("not three laps"),Has(TEXT("lap3")),0);P->Medal(MedalFinale,1);Check(TEXT("the last stand"),Has(TEXT("lastline")),1);
+  int32 Big=0;for(const auto& Q:B.Told)Big+=Q.Size==3;Check(TEXT("lap and finale take the screen"),Big,2);for(int32 k:{3,4,5})FeatNews(P,NBoss,k,1,200);Check(TEXT("three bosses"),FeatCount(FeatIndex(TEXT("bosses4"))),3);FeatNews(P,NBoss,6,1,200);Check(TEXT("all four bosses"),Has(TEXT("bosses4")),1);
+  int32 Plain=0;for(const auto& F:Feats())Plain+=!FPaths::FileExists(FPaths::ProjectContentDir()/TEXT("Ward/UI/Rewards")/(F.Icon.ToString()+TEXT(".png")));Check(TEXT("emblems missing"),Plain,0);B.Told.Reset();}
  S->Phase=0;P->Cash=30000;P->FeatBits=0;if(P->AtCrate()){const int32 Had=P->Owned;P->Buy(3);Check(TEXT("bought the ray gun"),Has(TEXT("raybuy")),1);P->Owned=Had;}else UE_LOG(LogTemp,Display,TEXT("FEAT not at the crate, buying not checked"));
  // Every named area must hold somewhere a survivor can walk to.
  if(S->TownNav.IsValid()){auto& Nav=*S->TownNav;TArray<uint16> Cost;Nav.Search(Nav.Find(Gen+FVector(-260,160,-100),4),Cost);TSet<FString> All,Open;for(const auto& Q:Places)if(Q.Map==S->District)All.Add(Q.Name);

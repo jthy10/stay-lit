@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "Animation/AnimInstance.h"
 #include "Engine/NetSerialization.h"
+#include "LongNight.h"
 #include "Infected.generated.h"
 class USkeletalMeshComponent;class UCapsuleComponent;class ARunner;class AField;
 
@@ -68,6 +69,10 @@ public:
  UPROPERTY(ReplicatedUsing=Tricked) uint8 Trick=0; // ETrick
  UPROPERTY(Replicated) int32 Full=0; // health it started with, for the boss bar
  UFUNCTION() void Tricked();
+ UPROPERTY(ReplicatedUsing=Marked) uint8 Elite=0; // Night::EElite: what is special about this one beyond its kind
+ UFUNCTION() void Marked();
+ UPROPERTY(Replicated) FVector_NetQuantize Sight=FVector::ZeroVector;UPROPERTY(Replicated) uint8 Stance=0; // where a boss with a gun is aiming, and what he is doing with it
+ UPROPERTY() TObjectPtr<class UStaticMeshComponent> Weapon;
  UPROPERTY(Replicated) uint8 Ride=0;UPROPERTY(Replicated) FVector_NetQuantize Grip=FVector::ZeroVector;float Dash=0;bool Tied=false,Thumped=false;bool RideStep(float D,AField* S); // chasing or hanging on to the train (Train.inl)
  UPROPERTY(ReplicatedUsing=Moved) uint8 Mood=Night::Waiting;
  UPROPERTY(Replicated) uint8 Take=0; // which attack, stagger or get-up
@@ -92,7 +97,7 @@ public:
  bool Horde=false,Rendered=false;float Age=0,Down=0;
  float Pace=0,LastTravel=0,Stuck=0;
  uint8 Shown=255;
- friend class ARunner;friend class AField;friend struct FStage;
+ friend class ARunner;friend class AField;friend struct FStage; friend struct FBossKit;
  bool Heavy() const {return Kind==Night::Brute||Kind==Night::Titan;}
  bool Motorman() const {return Kind==Night::Titan&&Variation==4;} bool Special() const {return Kind>=Night::Screamer;}
 private:

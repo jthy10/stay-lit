@@ -1,5 +1,10 @@
 #include "GunFX.h"
 #include "Infected.h"
+#include "Ward.h"
+#include "Train.h"
+#include "Components/BoxComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DecalComponent.h"
@@ -15,9 +20,175 @@
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
 static constexpr int32 Capacity[]={260,140,280,300};
-static constexpr int32 BulletMarks=48,BloodMarks=44,CaseCount=30;
+static constexpr int32 BulletMarks=0,BloodMarks=44,CaseCount=30; // bullet marks have a pool of their own, below
 static float Any(float A,float B){return FMath::FRandRange(A,B);}
 static UMaterialInterface* Look(const TCHAR* Name){return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/FX/%s.%s"),Name,Name));}
+// ---- what shots leave behind ------------------------------------------------------------------
+// The sheet of marks holds sixteen kinds, four of each, in this order; Pipeline/Marks paints it.
+enum EMark {MBrick,MStone,MPlaster,MPainted,MSteel,MWood,MDirt,MMud,MGravel,MSnow,MIce,MGlass,MAsphalt,MTile,MMelt,MScorch,MarkKinds,MNothing=-1};
+struct FMarkLook {FLinearColor Bare,Dust;float Metal,Rough,Soot,Spread,Hole,Wide,Deep;}; // the same numbers as Pipeline/Marks/looks.json, then how wide against stone and how far it reaches into uneven ground
+static const FMarkLook MarkLooks[MarkKinds]={
+ {{.42f,.17f,.10f},{.34f,.15f,.10f},0,.95f,.90f,.80f,1,1,12},{{.46f,.43f,.38f},{.40f,.38f,.34f},0,.94f,.95f,.80f,1,1,12},{{.50f,.46f,.38f},{.52f,.49f,.42f},0,.96f,.90f,.75f,1,1.15f,12},{{.52f,.52f,.53f},{.10f,.10f,.10f},.8f,.34f,1,.5f,1,1,12},
+ {{.60f,.60f,.61f},{.10f,.10f,.10f},.9f,.28f,1,.5f,1,1,12},{{.46f,.29f,.14f},{.05f,.032f,.02f},0,.88f,.90f,.90f,1,1.1f,12},{{.050f,.034f,.022f},{.095f,.067f,.043f},0,.97f,.80f,1,.8f,1.35f,24},{{.030f,.021f,.014f},{.055f,.039f,.026f},0,.42f,.70f,1,.8f,1.35f,24},
+ {{.12f,.108f,.092f},{.17f,.155f,.135f},0,.93f,.85f,1,.85f,1.3f,24},{{.36f,.45f,.58f},{.80f,.85f,.90f},0,.75f,.85f,.90f,.55f,1.4f,30},{{.72f,.80f,.86f},{.75f,.82f,.88f},0,.5f,.8f,.8f,.8f,1.4f,20},{{.50f,.56f,.57f},{.45f,.50f,.52f},0,.55f,.6f,.7f,1,1.5f,12},
+ {{.24f,.235f,.225f},{.19f,.185f,.18f},0,.95f,.95f,.8f,1,1.05f,14},{{.48f,.36f,.26f},{.06f,.052f,.045f},0,.92f,.9f,.85f,1,1.05f,12},{{.022f,.020f,.020f},{.02f,.02f,.02f},0,.22f,1,.5f,.8f,1,16},{{.10f,.095f,.085f},{.03f,.028f,.026f},0,.97f,1,.8f,0,1,34}};
+static const float Molten=5; // seconds until a ray gun burn has gone black
+static int32 MarkOf(ESurface S){switch(S){case ESurface::Metal:return MPainted;case ESurface::Dirt:return MDirt;case ESurface::Wood:return MWood;case ESurface::Glass:return MGlass;case ESurface::Steel:return MSteel;case ESurface::Snow:return MSnow;case ESurface::Gravel:return MGravel;case ESurface::Water:return MNothing;default:return MStone;}}
+static int32 SoundsLike(int32 Kind){switch(Kind){case MPainted:case MSteel:return 1;case MDirt:case MMud:case MGravel:case MSnow:case MNothing:return 2;case MWood:return 3;case MGlass:case MIce:return 4;default:return 0;}} // stone, metal, dirt, wood, glass
+static UMaterialInterface* MarkPaint(bool Hot){ // null when this copy of the game has only the old hole
+ static TWeakObjectPtr<UMaterialInterface> Kept[2];static bool Tried[2]={};auto& K=Kept[Hot];
+ if(!K.IsValid()&&(!Tried[Hot]||K.IsStale())){Tried[Hot]=true;const TCHAR* N=Hot?TEXT("M_MarkHot"):TEXT("M_Mark");K=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Guns/FX/%s.%s"),N,N),nullptr,LOAD_NoWarn);if(K.IsValid())K->AddToRoot();}
+ return K.Get();
+}
+static bool Fresh(){return MarkPaint(false)!=nullptr;}
+
+// What the walls are really made of. Colliders are plain boxes and most of them do not say, so while a town is drawn
+// its larger faces are written down here, sixteen bytes each. Only for looks: nothing here is on a server or in a check.
+struct FSkins {
+ struct FFace {int16 X,Y,Z;uint16 A,B,C;int8 N[3];uint8 M;};static_assert(sizeof(FFace)==16);
+ static constexpr int32 Side=64;static constexpr double Cell=400,Edge=Side*Cell*.5;
+ TArray<FFace> Faces;TArray<int32> First,Order;TWeakObjectPtr<const AActor> Town;bool Loose=false;double Spent=0;
+ void Wipe(){Faces.Empty();First.Empty();Order.Empty();Loose=false;Spent=0;}
+ void Add(const AActor* Of,int32 M,const TArray<FVector>& P,const TArray<FVector>& N,const TArray<int32>& I){
+  if(Town.Get()!=Of){Wipe();Town=Of;}const double Began=FPlatformTime::Seconds();
+  for(int32 t=0;t+2<I.Num();){
+   FBox B(ForceInit);const int32 S=I[t];int32 Used=3;if(t+5<I.Num()&&I[t+3]==S&&I[t+5]==I[t+1])Used=6; // both halves of a quad
+   for(int32 k=0;k<Used;k++)B+=P[I[t+k]];t+=Used;const FVector H=B.GetExtent(),O=B.GetCenter(),W=N[S];
+   if(H.X+H.Y+H.Z-H.GetMax()-H.GetMin()<6||H.GetMax()<14||O.GetAbsMax()>32000||H.GetMax()>65000)continue; // slats and trim do not matter
+   Faces.Add({int16(O.X),int16(O.Y),int16(O.Z),uint16(H.X+1),uint16(H.Y+1),uint16(H.Z+1),{int8(W.X*127),int8(W.Y*127),int8(W.Z*127)},uint8(M)});Loose=true;}
+  Spent+=FPlatformTime::Seconds()-Began;
+ }
+ static int32 At(double V){return FMath::Clamp(int32((V+Edge)/Cell),0,Side-1);}
+ template<class T> static void Over(const FFace& F,T&& Do){const int32 X1=At(F.X+F.A),Y1=At(F.Y+F.B);for(int32 y=At(F.Y-F.B);y<=Y1;y++)for(int32 x=At(F.X-F.A);x<=X1;x++)Do(y*Side+x);}
+ void Sort(){ // once, in the first frame of a town
+  if(!Loose)return;Loose=false;const double Began=FPlatformTime::Seconds();Faces.Shrink();First.Init(0,Side*Side+1);
+  for(const auto& F:Faces)Over(F,[&](int32 c){First[c+1]++;});for(int32 c=0;c<Side*Side;c++)First[c+1]+=First[c];
+  Order.SetNumUninitialized(First.Last());TArray<int32> Next(First);for(int32 i=0;i<Faces.Num();i++)Over(Faces[i],[&](int32 c){Order[Next[c]++]=i;});
+  const double Last=FPlatformTime::Seconds()-Began;UE_LOG(LogTemp,Display,TEXT("SKIN %d faces, %.1f MB, %.1f ms while building and %.1f ms to sort"),Faces.Num(),(Faces.GetAllocatedSize()+First.GetAllocatedSize()+Order.GetAllocatedSize())/1048576.,Spent*1000,Last*1000);
+ }
+ // The drawn face nearest to a hit, or -1. Off: how far the collider was from it.
+ int32 Look(const FVector& P,const FVector& N,double& Off) const{
+  int32 Best=-1;Off=14;if(First.IsEmpty()||P.GetAbsMax()>Edge)return -1;const int32 c=At(P.Y)*Side+At(P.X);
+  for(int32 k=First[c];k<First[c+1];k++){const auto& F=Faces[Order[k]];const FVector W(F.N[0]/127.,F.N[1]/127.,F.N[2]/127.),D=P-FVector(F.X,F.Y,F.Z);if((W|N)<.7)continue;const double Far=FMath::Abs(D|W);if(Far>=Off)continue;
+   if(FMath::Abs(D.X)<=F.A+2+14*FMath::Abs(W.X)&&FMath::Abs(D.Y)<=F.B+2+14*FMath::Abs(W.Y)&&FMath::Abs(D.Z)<=F.C+2+14*FMath::Abs(W.Z)){Best=F.M;Off=Far;}}
+  return Best;
+ }
+};
+static FSkins& Skins(){static FSkins S;return S;}
+void Night::NoteSkin(const AActor* Town,int32 M,const TArray<FVector>& P,const TArray<FVector>& N,const TArray<int32>& I){if(!Hosting()&&FApp::CanEverRender())Skins().Add(Town,M,P,N,I);}
+static int32 MarkOfSkin(int32 M,int32 District){ // in the order of ETown in MapKit.inl
+ static const int8 T[]={MBrick,MPlaster,MWood,MAsphalt,MStone,MDirt,MStone,MWood,MPainted,MAsphalt,MGlass,MGlass,MPainted,MPainted,MPlaster,MTile,MStone,MSnow,MDirt,MWood,MNothing,MPlaster,MDirt,MWood,MStone,MGlass,MTile,MSteel,MGravel};
+ if(M<0||M>=int32(UE_ARRAY_COUNT(T)))return MStone;if(M==16&&District==3)return MIce;if((M==5||M==22)&&District==6)return MMud;return T[M];
+}
+
+struct FScars {
+ static constexpr int32 Most=320,Keep=290;
+ struct FScar {TWeakObjectPtr<UDecalComponent> D;TWeakObjectPtr<USceneComponent> Host;float Age=0,Size=0,Heat=0,Fade=1;bool Live=false,Held=false,Going=false;int32 Kind=0,Cell=0;float Soot=1;};
+ TArray<FScar> All;TWeakObjectPtr<AGunFX> Owner;TWeakObjectPtr<ATrain> Train;FVector From=FVector::ZeroVector,Eye=From,Facing=FVector::ForwardVector;int32 Tool=2,Said=0;float Swept=0,Sought=0;
+ void Own(AGunFX* F){if(Owner.Get()!=F){All.Reset();Owner=F;Train=nullptr;Sought=0;}}
+ static void Hide(FScar& S){S.Live=S.Going=S.Held=false;S.Heat=0;if(auto D=S.D.Get()){D->SetVisibility(false);if(auto R=Cast<AActor>(D->GetOwner()))if(D->GetAttachParent()!=R->GetRootComponent())D->AttachToComponent(R->GetRootComponent(),FAttachmentTransformRules::KeepWorldTransform);}S.Host=nullptr;}
+ void Wipe(){for(auto& S:All)if(S.Live&&!(S.Host.IsValid()&&S.Host->GetOwner()->IsA<ATrain>()))Hide(S);} // the train takes its own along
+ void Dip(const FScar& S,bool Hot) const{ // gives a mark its paint
+  const auto D=S.D.Get();auto Paint=MarkPaint(Hot);const bool Old=!Paint;if(Old)Paint=Look(TEXT("M_HoleDecal"));const auto& L=MarkLooks[S.Kind];
+  auto M=Cast<UMaterialInstanceDynamic>(D->GetDecalMaterial());if(!M||M->Parent!=Paint){M=UMaterialInstanceDynamic::Create(Paint,D);D->SetDecalMaterial(M);}
+  const auto Put=[M](const TCHAR* N,float V){M->SetScalarParameterValue(N,V);};Put(TEXT("Cell"),Old?S.Cell%4:S.Cell);Put(TEXT("Fade"),S.Fade);
+  if(Old){M->SetVectorParameterValue(TEXT("Tone"),L.Bare*.65f);return;}
+  Put(TEXT("Soot"),L.Soot*S.Soot);Put(TEXT("Spread"),L.Spread);Put(TEXT("Hole"),L.Hole);Put(TEXT("Metal"),L.Metal);Put(TEXT("Rough"),L.Rough);Put(TEXT("Side"),S.Size*2);if(Hot)Put(TEXT("Heat"),S.Heat);
+  M->SetVectorParameterValue(TEXT("Bare"),L.Bare);M->SetVectorParameterValue(TEXT("Dust"),L.Dust);
+ }
+ // How little a mark would be missed: old, far off, behind the camera. Scorches and those on the wall in view stay longest.
+ float Spare(const FScar& S) const{const FVector To=S.D.IsValid()?S.D->GetComponentLocation()-Eye:FVector::ZeroVector;const double Far=To.Size();return S.Age*float(1+Far/900)*((To|Facing)<0&&Far>150?4:1)*(S.Size>40?.4f:1);}
+ bool Unseen(const FScar& S) const{const FVector To=S.D.IsValid()?S.D->GetComponentLocation()-Eye:FVector::ZeroVector;const double Far=To.Size();return Far>4000||(Far>S.Size*2&&(To|Facing)<Far*.2);}
+ // Grain: what V of the sheet runs along, or zero for any way round. Deep: how far the paint reaches in and out.
+ void Place(AGunFX* F,int32 Kind,const FVector& P,const FVector& N,float Size,float Deep,FVector Grain,float Soot,USceneComponent* Host){
+  if(Kind<0)return;Own(F);if(!Fresh()&&Kind==MScorch)return;int32 Pick=-1,Free=-1;
+  for(int32 i=0;i<All.Num();i++){auto& S=All[i];if(!S.D.IsValid()){All.RemoveAtSwap(i--);continue;}if(!S.Live){Free=i;continue;}
+   if(S.Host.Get()==Host&&(S.Size>40)==(Size>40)&&FVector::DistSquared(S.D->GetComponentLocation(),P)<FMath::Square(Size*.22f)){Pick=i;break;}} // the same spot again: one mark, not a pile
+  if(Pick<0)Pick=Free;
+  if(Pick<0&&All.Num()<Most){auto D=NewObject<UDecalComponent>(F);D->SetupAttachment(F->GetRootComponent());D->SetFadeScreenSize(.0015f);D->RegisterComponent();Pick=All.Num();All.AddDefaulted_GetRef().D=D;}
+  if(Pick<0){float Best=-1;for(int32 i=0;i<All.Num();i++)if(const float V=Spare(All[i]);V>Best){Best=V;Pick=i;}}
+  auto& S=All[Pick];Hide(S);auto D=S.D.Get();S.Age=0;S.Size=Size;S.Kind=Kind;S.Cell=Kind*4+FMath::RandRange(0,3);S.Fade=1;S.Soot=Soot;S.Live=true;S.Heat=Kind==MMelt&&MarkPaint(true)?1.f:0.f;
+  if(Grain.IsNearlyZero())Grain=FMath::VRand();else if(Kind==MWood)Grain=(FMath::RandBool()?Grain:-Grain).RotateAngleAxis(Any(-4,4),N);
+  Grain=(Grain-N*(Grain|N)).GetSafeNormal();if(Grain.IsZero()){FVector Unused;N.FindBestAxisVectors(Grain,Unused);}
+  static const bool Touring=FString(FCommandLine::Get()).Contains(TEXT("-MarkTour"));if(!Fresh()&&!Touring)Deep=FMath::Min(Deep,9.f); // the old hole cannot tell a corner, so it must not reach round one
+  D->DecalSize=FVector(Deep,Size,Size);D->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(-N,Grain).ToQuat(),P));if(Host){D->AttachToComponent(Host,FAttachmentTransformRules::KeepWorldTransform);S.Host=Host;S.Held=true;}
+  Dip(S,S.Heat>0);D->SetVisibility(true);
+ }
+ void Step(AGunFX* F,float D,const FVector& At,const FVector& Way){
+  Own(F);Eye=At;Facing=Way;int32 Up=0;
+  // Nobody wears a bullet hole meant for the wall behind them, and the gun in hand never does.
+  if((Swept-=D)<=0){Swept=.4f;for(TActorIterator<ACharacter> C(F->GetWorld());C;++C){TInlineComponentArray<UMeshComponent*> Parts(*C);for(auto M:Parts)if(M->bReceivesDecals)M->SetReceivesDecals(false);}}
+  for(auto& S:All){
+   if(!S.Live)continue;auto C=S.D.Get();if(!C||(S.Held&&!S.Host.IsValid())){S.Live=false;if(C)Hide(S);continue;}S.Age+=D;auto M=Cast<UMaterialInstanceDynamic>(C->GetDecalMaterial());
+   if(S.Heat>0){S.Heat=FMath::Max(0.f,1-S.Age/Molten);if(S.Heat<=0)Dip(S,false);else if(M)M->SetScalarParameterValue(TEXT("Heat"),S.Heat);}
+   if(S.Going){S.Fade-=D/2.5f;if(S.Fade<=0||Unseen(S)){Hide(S);continue;}if(M)M->SetScalarParameterValue(TEXT("Fade"),S.Fade);continue;}
+   Up++;}
+  if(Up>Keep){int32 Pick=-1;float Best=-1;for(int32 i=0;i<All.Num();i++)if(All[i].Live&&!All[i].Going)if(const float V=Spare(All[i]);V>Best){Best=V;Pick=i;}if(Pick>=0){if(Unseen(All[Pick]))Hide(All[Pick]);else All[Pick].Going=true;}}
+ }
+};
+static FScars& Scars(){static FScars S;return S;}
+static float ShotSize(int32 Tool){switch(Tool){case 3:return Any(5.6f,9.6f);case 4:return Any(15,19);case 5:return Any(9.4f,11.8f);case 0:return Any(6,7.5f);default:return Any(7.4f,8.8f);}} // half the width of the whole mark, the hole itself is a tenth of it
+void AGunFX::Aim(const FVector& From,int32 Tool){auto& S=Scars();S.Own(this);S.From=From;S.Tool=Tool;}
+static float ShotSoot(const FScars& S,const FVector& P){const float Near=1-FMath::Clamp(float(FVector::Dist(S.From,P)-150)/900,0.f,1.f);return S.Tool==0?.12f:(S.Tool==3?.62f:.72f)+(S.Tool==3?.5f:.42f)*Near;}
+// On something that moves by itself: a cabinet door or a knocked prop. Cap keeps it smaller than the thing.
+void AGunFX::Stick(USceneComponent* Host,const FVector& P,const FVector& N,ESurface Surface,float Thick,float Cap){
+ auto& S=Scars();S.Own(this);if(!Host)return;const int32 Kind=S.Tool==4?MMelt:MarkOf(Surface);S.Place(this,Kind,P,N,FMath::Min(ShotSize(S.Tool),FMath::Max(Cap,2.5f)),FMath::Clamp(Thick*.7f,2.5f,8.f),FVector::ZeroVector,ShotSoot(S,P),Host);
+}
+void AGunFX::Scar(const FVector& Point,const FVector& Normal,const FVector& Way,int32& Kind){
+ auto& S=Scars();S.Own(this);FVector P=Point,N=Normal.GetSafeNormal();USceneComponent* Host=nullptr;FHitResult H;FCollisionObjectQueryParams Hard;Hard.AddObjectTypesToQuery(ECC_WorldStatic);Hard.AddObjectTypesToQuery(ECC_WorldDynamic);const auto W=GetWorld();
+ // The train drives by this machine's own clock, so the mark is put where the shot meets it here.
+ if(Kind==MSteel){
+  if(!S.Train.IsValid())for(TActorIterator<ATrain> T(W);T;++T){S.Train=*T;break;}const auto T=S.Train.Get();if(!T||!T->Run)return;const double Reach=T->Moving()?220:14;bool Met=false;
+  for(FVector A=Point-Way*Reach;W->LineTraceSingleByObjectType(H,A,Point+Way*Reach,Hard);A=H.ImpactPoint+Way*2){if(H.GetActor()==T&&!H.bStartPenetrating&&!H.GetComponent()->ComponentHasTag(TEXT("Thin"))){Met=true;break;}if(((Point+Way*Reach-H.ImpactPoint)|Way)<3)break;}
+  if(Met){P=H.ImpactPoint;N=H.ImpactNormal;for(int32 i=0;i<T->Car.Num();i++)if(H.GetComponent()->GetAttachParent()==T->Car[i]){Host=T->Shell[i];if(N.Z>.7f)Kind=MAsphalt;}}else if(T->Moving())return; // the floor is worn rubber
+ }else W->LineTraceSingleByObjectType(H,P+N*7,P-N*7,Hard);
+ float Thick=40;FVector Grain=FVector::ZeroVector;const auto Box=Cast<UBoxComponent>(H.GetComponent());
+ if(Box){const FVector E=Box->GetUnscaledBoxExtent();const FQuat Q=Box->GetComponentQuat();const FVector L=Q.UnrotateVector(N).GetAbs();const int32 A=L.X>L.Y?(L.X>L.Z?0:2):(L.Y>L.Z?1:2);Thick=float(E[A]*2);const int32 B=(A+1)%3,C=(A+2)%3;FVector G=FVector::ZeroVector;G[E[B]>E[C]?B:C]=1;Grain=Q.RotateVector(G);}
+ bool Drawn=false;if(!Host&&Kind!=MNothing){ // what is drawn there knows better than the box behind it
+  double Off;const int32 M=Skins().Look(P,N,Off);const bool Told=Box&&(Box->ComponentHasTag(TEXT("Wood"))||Box->ComponentHasTag(TEXT("Metal")));const auto Town=W->GetGameState<AField>();
+  Drawn=M>=0;if(M>=0&&(!Told||Off<3))Kind=MarkOfSkin(M,Town?Town->District:0);}
+ static const bool Tell=FParse::Param(FCommandLine::Get(),TEXT("MarkLog"));if(Tell)UE_LOG(LogTemp,Display,TEXT("MARK kind %d tool %d at %s normal %s thick %.0f on %s"),Kind,S.Tool,*P.ToCompactString(),*N.ToCompactString(),Thick,Host?*Host->GetName():TEXT("the town"));
+ if(Kind==MNothing)return;const int32 Show=S.Tool==4?MMelt:Kind;const auto& L=MarkLooks[Show];
+ if(Show==MMelt)Grain=FMath::Abs(N.Z)<.8?FVector::DownVector:FVector::ZeroVector;else if(Show!=MWood)Grain=FVector::ZeroVector; // melt runs down, wood splits along itself
+ // Heaped ground and things with a mesh of their own are drawn some way off their boxes: reach further there.
+ const float Most=FMath::Max(L.Deep,MarkLooks[Kind].Deep);const bool Heap=N.Z>.5&&(Kind==MSnow||Kind==MDirt||Kind==MMud||Kind==MGravel);const float Deep=Heap?FMath::Max(Most,34.f):!Drawn&&!Host&&Box&&Thick>50?FMath::Max(Most,26.f):FMath::Clamp(Thick*.8f,4.f,Most);
+ S.Place(this,Show,P,N,ShotSize(S.Tool)*L.Wide,Deep,Grain,ShotSoot(S,P),Host);
+}
+// A blast or a fire: the floor under it, and whatever walls stand close around.
+void AGunFX::Burn(const FVector& Point,float Size,int32 Around){
+ if(!Fresh())return;auto& S=Scars();const FCollisionObjectQueryParams Hard(ECC_WorldStatic);FHitResult H;const auto Leave=[&](float Big){
+  USceneComponent* Host=nullptr;if(const auto T=Cast<ATrain>(H.GetActor()))for(int32 i=0;i<T->Car.Num();i++)if(H.GetComponent()&&H.GetComponent()->GetAttachParent()==T->Car[i])Host=T->Shell[i];
+  S.Place(this,MScorch,H.ImpactPoint,H.ImpactNormal,Big,FMath::Min(34.f,Big*.5f),FVector::ZeroVector,Any(.85f,1),Host);};
+ if(GetWorld()->LineTraceSingleByObjectType(H,Point+FVector(0,0,40),Point-FVector(0,0,160),Hard))Leave(Size);
+ for(int32 i=0;i<Around;i++){const float A=2*PI*(i+Any(0,.8f))/Around;const FVector From=Point+FVector(0,0,50);if(GetWorld()->LineTraceSingleByObjectType(H,From,From+FVector(FMath::Cos(A),FMath::Sin(A),Any(-.1f,.35f))*Size*1.6f,Hard)&&FMath::Abs(H.ImpactNormal.Z)<.6f)Leave(Size*Any(.45f,.7f)*(1-.4f*H.Time));}
+}
+// -MarkTour in a district, or -MarkTour=train with -LineTest: finds a wall or floor of every kind, shoots at it with each
+// gun and takes its picture from 1, 3 and 8 m. A row each, from the top: pistol, rifle, shotgun, ray gun.
+static void MarkTour(AGunFX* F,float D){
+ static FString Where;static const bool On=FParse::Param(FCommandLine::Get(),TEXT("MarkTour"))||FParse::Value(FCommandLine::Get(),TEXT("MarkTour="),Where);if(!On)return;
+ struct FStop {FVector P,N;int32 Kind;bool Floor;USceneComponent* On;FVector Local,Way;};static TArray<FStop> Stops;static float Clock=0;static int32 Stage=-1;const auto W=F->GetWorld();const auto Town=W->GetGameState<AField>();const auto PC=W->GetFirstPlayerController();const auto Me=PC?PC->GetPawn():nullptr;
+ if(!Town||!Me||Town->Constructed!=Town->District)return;ATrain* Train=nullptr;const bool Ride=Where==TEXT("train");if(Ride){for(TActorIterator<ATrain> T(W);T;++T)Train=*T;if(!Train||Train->Run!=2)return;}
+ if((Clock+=D)<(Stage<0?6.f:Stage%6%2?1.4f:.4f))return;Clock=0;const FCollisionObjectQueryParams Hard(ECC_WorldStatic);FHitResult H;
+ if(Stage<0){Stage=0;TMap<int32,double> Best;TInlineComponentArray<UBoxComponent*> All(Ride?static_cast<AActor*>(Train):Town);for(auto B:All){
+   if(B->ComponentHasTag(TEXT("Thin"))||B->GetCollisionEnabled()==ECollisionEnabled::NoCollision)continue;const FVector E=B->GetUnscaledBoxExtent();const FQuat Q=B->GetComponentQuat();
+   for(int32 A=0;A<3;A++)for(int32 s:{-1,1}){FVector L=FVector::ZeroVector;L[A]=s;const FVector N=Q.RotateVector(L);const bool Floor=N.Z>.9;if(FMath::Abs(N.Z)>.3&&!Floor)continue;if(FMath::Min(E[(A+1)%3],E[(A+2)%3])<(Ride?20:60))continue;
+    FVector P=B->GetComponentLocation()+N*E[A];if(!Floor){if(!W->LineTraceSingleByObjectType(H,P+N*90,P+N*90-FVector(0,0,900),Hard))continue;P.Z=FMath::Clamp(H.ImpactPoint.Z+(Ride?70:150),P.Z-E.Z+25,P.Z+E.Z-25);if(P.Z>H.ImpactPoint.Z+210)continue;}else if(FMath::Abs(P.Z)>700)continue;
+    FVector Way=Floor?FVector(1,0,0):N;if(Ride&&Floor)Way=Q.GetAxisX();if(!W->LineTraceSingleByObjectType(H,P+N*5,P-N*5,Hard)||H.GetComponent()!=B)continue;const FVector See=Floor?(Way*800+FVector(0,0,165)):Way*820;const bool Free=!W->LineTraceSingleByObjectType(H,P+N*6,P+See,Hard);if(!Free&&(!Ride||H.Distance<300))continue;
+    double Off;int32 K=Skins().Look(P,N,Off);K=Ride?MSteel:K>=0?MarkOfSkin(K,Town->District):B->ComponentHasTag(TEXT("Wood"))?MWood:B->ComponentHasTag(TEXT("Metal"))?MPainted:B->ComponentHasTag(TEXT("Snow"))?MSnow:B->ComponentHasTag(TEXT("Dirt"))?MDirt:FVector::DistSquared2D(P,FVector(-200,400,0))<22500&&P.Z>4?MPainted:MStone;if(K<0)continue;
+    const int32 Key=K*2+Floor;const double Score=(Free?2e4:0)-FVector::Dist2D(P,Me->GetActorLocation());if(const auto Was=Best.Find(Key))if(*Was>=Score)continue;Best.Add(Key,Score);Stops.RemoveAll([&](const FStop& S){return S.Kind*2+S.Floor==Key;});
+    Stops.Add({P,N,K,Floor,Ride?B->GetAttachParent():nullptr,FVector::ZeroVector,Way});}}
+  UE_LOG(LogTemp,Display,TEXT("MARK TOUR %d places of %d boxes"),Stops.Num(),All.Num());}
+ if(Stage>=Stops.Num()*6){if(Stage<100000){Stage=100000;int32 Riding=0,Lit=0;FString At;for(const auto& M:Scars().All)if(M.Live){Lit++;if(M.Host.IsValid()&&M.D.IsValid()){Riding++;if(At.IsEmpty())At=M.Host->GetName()+TEXT(" ")+M.D->GetRelativeLocation().ToCompactString()+TEXT(" in the world ")+M.D->GetComponentLocation().ToCompactString();}}UE_LOG(LogTemp,Display,TEXT("MARK TOUR %d marks up, %d on something that moves, first on %s"),Lit,Riding,*At);UE_LOG(LogTemp,Display,TEXT("MARK TOUR done"));FPlatformMisc::RequestExit(false);}return;}
+ const auto& S=Stops[Stage/6];const int32 Part=Stage%6;
+ if(!Part){FVector X=S.Floor?FVector::CrossProduct(FVector::UpVector,S.Way).GetSafeNormal():FVector::CrossProduct(FVector::UpVector,S.N),Y=S.Floor?-S.Way:FVector::UpVector;static const int32 Tools[]={2,5,3,4};
+  UE_LOG(LogTemp,Display,TEXT("MARK TOUR %d kind %d %s at %s"),Stage/6,S.Kind,S.Floor?TEXT("floor"):TEXT("wall"),*S.P.ToCompactString());
+  for(int32 r=0;r<4;r++){const int32 Num=Tools[r]==3?8:Tools[r]==4?2:3;for(int32 i=0;i<Num;i++){const FVector O=Tools[r]==3?X*Any(-24,24)+Y*(-14+Any(-11,11)):X*((i-(Num-1)*.5)*26)+Y*(44-r*26-(r==3?6:0));const FVector P=S.P+O;if(!W->LineTraceSingleByObjectType(H,P+S.N*20,P-S.N*12,Hard)||H.bStartPenetrating)continue;
+    F->Aim(P+S.N*300,Tools[r]);F->Strike(H.ImpactPoint,H.ImpactNormal,-S.N,Ride?ESurface::Steel:S.Kind==MWood?ESurface::Wood:S.Kind==MPainted?ESurface::Metal:S.Kind==MSnow?ESurface::Snow:S.Kind==MDirt||S.Kind==MMud?ESurface::Dirt:ESurface::Stone,true);}}}
+ if(Part%2)PC->ConsoleCommand(TEXT("shot"));
+ // The next picture's place, taken now so that the light has settled by then.
+ static const double Away[]={100,300,780};if(Part%2==0){const double Far=Away[Part/2];const FVector Spot=S.P+(S.Floor?S.Way*Far*.8+FVector(0,0,Part?165:110):S.Way*Far);FVector Eye;FRotator R;Me->GetActorEyesViewPoint(Eye,R);Me->SetActorEnableCollision(false);if(auto M=Cast<ACharacter>(Me))M->GetCharacterMovement()->DisableMovement();Me->SetActorLocation(Spot-(Eye-Me->GetActorLocation()),false,nullptr,ETeleportType::TeleportPhysics);PC->SetControlRotation((S.P-Spot).Rotation());}
+ Stage++;
+}
 
 AGunFX::AGunFX(){
  PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.TickGroup=TG_PostUpdateWork;
@@ -65,7 +236,7 @@ AGunFX* AGunFX::Get(const UObject* Owner){
  }
  F->MarkState.SetNum(BulletMarks+BloodMarks);
  for(int32 i=0;i<BulletMarks+BloodMarks;i++){
-  auto D=NewObject<UDecalComponent>(F);Own(D);D->SetDecalMaterial(UMaterialInstanceDynamic::Create(Look(i<BulletMarks?TEXT("M_HoleDecal"):TEXT("M_BloodDecal")),F));
+  auto D=NewObject<UDecalComponent>(F);Own(D);D->SetDecalMaterial(UMaterialInstanceDynamic::Create(Look(TEXT("M_BloodDecal")),F));
   D->SetFadeScreenSize(.004f);D->SetVisibility(false);F->Marks.Add(D);
  }
  return F;
@@ -78,10 +249,10 @@ USoundBase* AGunFX::Sound(const FString& Name){
  if(!S)UE_LOG(LogTemp,Error,TEXT("GUNFX missing sound %s"),*Name);
  Library.Add(Name,S);return S;
 }
-void AGunFX::Warm(){
+void AGunFX::Warm(){MarkPaint(false);MarkPaint(true);
  static const struct{const TCHAR* Name;int32 Takes;} All[]={{TEXT("Alert"),4},{TEXT("Case"),4},{TEXT("CaseWood"),2},{TEXT("Death"),3},{TEXT("Dry"),3},{TEXT("FarPistol"),3},{TEXT("FarRifle"),3},{TEXT("FarShotgun"),2},{TEXT("Feed"),3},{TEXT("HitDirt"),2},{TEXT("HitFlesh"),3},{TEXT("HitGlass"),1},{TEXT("HitHead"),2},{TEXT("HitMetal"),2},{TEXT("HitStone"),2},{TEXT("HitWood"),2},{TEXT("Idle"),4},{TEXT("Pain"),3},{TEXT("Pump"),3},{TEXT("Shell"),2},{TEXT("ShellIn"),4},{TEXT("RayShot"),4},{TEXT("ShotPistol"),5},{TEXT("ShotQuiet"),4},{TEXT("ShotMarksman"),5},{TEXT("ShotSnap"),5},{TEXT("FarMarksman"),3},{TEXT("FarSnap"),3},{TEXT("TailInMarksman"),2},{TEXT("TailInSnap"),2},{TEXT("TailOutMarksman"),2},{TEXT("TailOutSnap"),2},{TEXT("ShotRifle"),6},{TEXT("ShotShotgun"),4},{TEXT("TailInPistol"),2},{TEXT("TailInRifle"),2},{TEXT("TailInShotgun"),2},{TEXT("TailOutPistol"),2},{TEXT("TailOutRifle"),2},{TEXT("TailOutShotgun"),2},{TEXT("ZombieAttack"),4},{TEXT("ZombieGroan"),4}};
  for(const auto& E:All)for(int32 i=0;i<E.Takes;i++)Sound(FString::Printf(TEXT("%s%d"),E.Name,i));
- for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall"),TEXT("RayBurn"),TEXT("RayCell"),TEXT("Feat0"),TEXT("Feat1"),TEXT("Feat2"),TEXT("Feat3"),TEXT("Streak1"),TEXT("Streak2"),TEXT("Streak3"),TEXT("Streak4"),TEXT("Streak5"),TEXT("Pocket"),TEXT("Wreck"),TEXT("Hinge")})Sound(Name);
+ for(auto Name:{TEXT("BoltRifle"),TEXT("SlidePistol"),TEXT("MagInPistol"),TEXT("MagInRifle"),TEXT("MagOutPistol"),TEXT("MagOutRifle"),TEXT("Draw"),TEXT("HordeCall"),TEXT("RayBurn"),TEXT("RayCell"),TEXT("RewardRiff"),TEXT("RewardLong"),TEXT("Pocket"),TEXT("Wreck"),TEXT("Hinge")})Sound(Name);
 }
 // A different take from last time, so repeated sounds never machine-gun.
 FString AGunFX::Vary(const TCHAR* Name,int32 Count){
@@ -173,7 +344,7 @@ void AGunFX::Trace(const FVector& From,const FVector& To,int32 Tool){
  FMote M;const float Speed=26000;M.P=From+Way*FMath::Min(220.f,Length*.2f);M.V=Way*Speed;M.Life=FMath::Min((Length-240)/Speed,.11f);M.Size=.42f;M.Streak=true;M.C=FColor(255,196,120,Tool==5?150:105);if(M.Life>.004f)Emit(Spark,M);
 }
 void AGunFX::Mark(bool Red,const FVector& Point,const FVector& Normal,float Size,const FLinearColor& Tone,float Grow){
- const int32 Base=Red?BulletMarks:0;int32 i=Base+NextMark[Red]++%(Red?BloodMarks:BulletMarks);
+ const int32 Base=Red?BulletMarks:0;int32 i=Base+NextMark[Red]++%BloodMarks;
  if(Red)while(Vats.ContainsByPredicate([&](const FVat& V){return V.Mark==i;}))i=Base+NextMark[Red]++%BloodMarks; // acid keeps its mark while it burns
  auto D=Marks[i].Get();
  FRotator R=(-Normal).Rotation();R.Roll=Any(0,360);
@@ -182,14 +353,13 @@ void AGunFX::Mark(bool Red,const FVector& Point,const FVector& Normal,float Size
  if(auto M=Cast<UMaterialInstanceDynamic>(D->GetDecalMaterial())){M->SetScalarParameterValue(TEXT("Cell"),FMath::RandRange(0,3));M->SetScalarParameterValue(TEXT("Fade"),1);M->SetVectorParameterValue(TEXT("Tone"),Tone);}
 }
 void AGunFX::Strike(const FVector& Point,const FVector& Normal,const FVector& Way,ESurface Surface,bool Quiet){
- if(Surface>=ESurface::Flesh)return;
+ if(Surface>=ESurface::Flesh&&Surface<=ESurface::None)return;
  static const TCHAR* Names[]={TEXT("HitStone"),TEXT("HitMetal"),TEXT("HitDirt"),TEXT("HitWood"),TEXT("HitGlass")};static const int32 Takes[]={2,2,2,2,1};
- static const FColor Dust[]={FColor(120,114,106),FColor(74,76,80),FColor(62,50,38),FColor(112,88,60),FColor(150,160,165)};
- static const FLinearColor Tones[]={FLinearColor(.30,.28,.26),FLinearColor(.24,.25,.27),FLinearColor(.07,.055,.04),FLinearColor(.25,.17,.10),FLinearColor(.4,.45,.47)};
- const int32 S=int32(Surface);const FVector Bounce=(Way-2*(Way|Normal)*Normal).GetSafeNormal();
+ int32 Kind=MarkOf(Surface);Scar(Point,Normal,Way,Kind);
+ const FColor Dust[]={Kind==MSnow?FColor(208,218,230):Kind==MBrick?FColor(122,74,56):FColor(120,114,106),FColor(74,76,80),FColor(62,50,38),FColor(112,88,60),FColor(150,160,165)};
+ const int32 S=SoundsLike(Kind);const FVector Bounce=(Way-2*(Way|Normal)*Normal).GetSafeNormal();
  if(!Quiet)At(Vary(Names[S],Takes[S]),Point,.8f,Any(.93f,1.08f),0);
- Mark(false,Point,Normal,Any(3.4f,5.2f),Tones[S]);
- const int32 Sparks=S==1?13:S==0?5:0,Chips=S==1?2:S==4?14:S==3?11:12,Puffs=S==1?1:Quiet?2:4;const bool Splash=Wet&&S!=1&&S<4&&Normal.Z>.75;
+ const int32 Sparks=S==1?13:S==0?5:0,Chips=S==1?2:S==4?14:S==3?11:12,Puffs=S==1?1:Quiet?2:4;const bool Splash=Surface==ESurface::Water||(Wet&&S!=1&&S<4&&Normal.Z>.75);
  for(int32 i=0;i<Sparks;i++){FMote M;M.P=Point+Normal*2;M.V=(Bounce*.7f+Normal*.5f+FMath::VRand()*.7f)*Any(200,900);M.Life=Any(.12f,.45f);M.Size=Any(.22f,.42f);M.Drag=1.5f;M.Fall=980;M.Streak=true;M.C=FColor(255,190,96,235);Emit(Spark,M);}
  for(int32 i=0;i<Chips;i++){FMote M;M.P=Point+Normal*2;M.V=(Normal+FMath::VRand()*.8f)*Any(110,430);M.Life=Any(.35f,.8f);M.Size=Any(.3f,.95f);M.Fall=980;M.Drag=.6f;M.C=Dust[S];M.C.A=255;Emit(Drop,M);}
  // Metal also sheds a few slow, glowing flakes that fall away after the flash.
@@ -245,7 +415,7 @@ void AGunFX::Hush(){
  Arcs.Reset();Omens.Reset();Vats.Reset();Glows.Reset();Asks.Reset();
 }
 // The town these marks were on is gone.
-void AGunFX::Wipe(){Hush();for(int32 i=0;i<Marks.Num();i++){if(Marks[i])Marks[i]->SetVisibility(false);if(MarkState.IsValidIndex(i))MarkState[i].Age=1e6f;}}
+void AGunFX::Wipe(){Hush();Scars().Wipe();Skins().Wipe();for(int32 i=0;i<Marks.Num();i++){if(Marks[i])Marks[i]->SetVisibility(false);if(MarkState.IsValidIndex(i))MarkState[i].Age=1e6f;}}
 void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
  using namespace Night;const bool Hot=Size<0&&(Kind==FxLob||Kind==FxSplash||Kind==FxPool||Kind==FxMark);if(Hot)Size=-Size; // fire instead of acid
  const auto Smokes=[&](int32 N,const FVector& P,float Out,float Up,float Big,float Grow,float Life,FColor C){for(int32 i=0;i<N;i++){FMote M;const FVector W=FMath::VRand();M.P=P+W*Big;M.V=FVector(W.X*Out,W.Y*Out,FMath::Abs(W.Z)*Up);M.Life=Life*Any(.7f,1.3f);M.Size=Big*Any(.7f,1.2f);M.Grow=Grow*Any(.7f,1.3f);M.Drag=2.6f;M.Turn=Any(0,360);M.Spin=Any(-25,25);M.Seed=Any(0,1);M.C=C;Emit(Smoke,M);}};
@@ -256,12 +426,12 @@ void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
  const FVector Low=A+FVector(0,0,12);
  switch(Kind){
  case FxLob:{FArc Q;Q.From=A;Q.To=B;Q.Flight=FMath::Max(.15f,Size);Q.Fire=Hot;if(Arcs.Num()<40)Arcs.Add(Q);At(Vary(TEXT("ZombieAttack"),4),A,.9f,.7f);At(Vary(TEXT("HitFlesh"),3),A,1.f,.55f);break;}
- case FxSplash:if(Hot){Fires(7,Low,60,44,.2f,FColor(255,124,30,255));Sparks(22,Low,560,.7f,FColor(255,140,40,235));Smokes(6,Low,90,110,16,80,1.4f,FColor(36,32,30,130));Flare(A+FVector(0,0,40),FLinearColor(1,.42f,.08f),5200,650,.45f);At(TEXT("FarShotgun1"),A,.8f,.8f,1);break;}
+ case FxSplash:if(Hot){Burn(A,Any(60,85),3);Fires(7,Low,60,44,.2f,FColor(255,124,30,255));Sparks(22,Low,560,.7f,FColor(255,140,40,235));Smokes(6,Low,90,110,16,80,1.4f,FColor(36,32,30,130));Flare(A+FVector(0,0,40),FLinearColor(1,.42f,.08f),5200,650,.45f);At(TEXT("FarShotgun1"),A,.8f,.8f,1);break;}
   Drops(26,Low,430,1.7f,FColor(80,225,24,245));Smokes(7,Low,90,70,14,70,1.1f,FColor(84,150,30,120));Flare(A+FVector(0,0,40),FLinearColor(.25f,1,.08f),2600,520,.45f);At(Vary(TEXT("HitFlesh"),3),A,1.2f,.6f);break;
  case FxFire:case FxPool:{
   const bool Burns=Hot||Kind==FxFire;FVat V;V.P=A;V.Radius=Size;V.Fire=Burns;if(B.Z-A.Z>=1&&B.Z-A.Z<=30)V.Age=7-float(B.Z-A.Z); // To may sit as many cm above At as the patch lasts seconds
-  Mark(true,A+FVector(0,0,1),FVector::UpVector,Size*1.12f,Burns?FLinearColor(.12f,.5f,.6f):FLinearColor(3,75,10));V.Mark=BulletMarks+(NextMark[1]+BloodMarks-1)%BloodMarks;
-  if(Vats.Num()>19){const int32 Old=Vats[0].Mark;MarkState[Old].Age=FMath::Max(MarkState[Old].Age,79.f);Vats.RemoveAt(0);}Vats.Add(V);At(TEXT("RayBurn"),A,.5f,.6f);break;}
+  if(Burns&&Fresh())Burn(A,Size*1.15f);else{Mark(true,A+FVector(0,0,1),FVector::UpVector,Size*1.12f,Burns?FLinearColor(.12f,.5f,.6f):FLinearColor(3,75,10));V.Mark=BulletMarks+(NextMark[1]+BloodMarks-1)%BloodMarks;}
+  if(Vats.Num()>19){const int32 Old=Vats[0].Mark;if(MarkState.IsValidIndex(Old))MarkState[Old].Age=FMath::Max(MarkState[Old].Age,79.f);Vats.RemoveAt(0);}Vats.Add(V);At(TEXT("RayBurn"),A,.5f,.6f);break;}
  case FxBurst:{
   Drops(44,A,640,2.6f,FColor(70,6,3,250));Drops(24,A,520,2.f,FColor(150,170,24,240));Smokes(14,A,260,130,26,130,1.7f,FColor(128,132,40,150));Smokes(6,A,120,60,20,80,.8f,FColor(92,10,6,170));Fires(3,A,20,46,.09f,FColor(190,220,70,255));
   Flare(A+FVector(0,0,30),FLinearColor(.8f,1,.15f),9000,900,.35f);At(TEXT("FarShotgun0"),A,1.5f,.62f,2);At(TEXT("HitHead0"),A,1.7f,.6f);At(TEXT("HitHead1"),A,1.5f,.45f);
@@ -269,15 +439,15 @@ void AGunFX::Show(uint8 Kind,const FVector& A,const FVector& B,float Size){
   break;}
  case FxScream:for(int32 k=0;k<3;k++)Sparks(26,A,FMath::Max(500.f,Size*2.2f)*(1-.24f*k),.42f,FColor(200,215,255,120),true);Ring(16,A,Size*1.1f,.7f,10,60,FColor(190,196,210,60));Flare(A,FLinearColor(.75f,.86f,1),2600,800,.5f);At(TEXT("HordeCall"),A,1.3f,1.25f,2);break;
  case FxSlam:Ring(26,Low,Size*2.5f,1.1f,24,100,FColor(116,106,92,150));Smokes(10,Low,120,230,24,100,1.5f,FColor(110,100,88,130));Drops(30,Low,560,1.9f,FColor(84,72,56,255));At(TEXT("FarShotgun1"),A,1.7f,.5f,2);At(Vary(TEXT("HitStone"),2),A,1.6f,.45f);break;
- case FxNuke:Fires(10,Low,160,220,.22f,FColor(255,246,226,255));Sparks(60,A+FVector(0,0,60),2600,.7f,FColor(255,236,200,255));Ring(36,Low,2600,1.6f,40,190,FColor(210,204,196,120));Flare(A+FVector(0,0,220),FLinearColor(1,.96f,.88f),240000,7000,1.1f);At(TEXT("FarShotgun0"),A,2,.4f,2);break;
- case FxShock:Sparks(24,A,900,.25f,FColor(110,210,255,255));for(int32 i=0;i<5;i++)Trace(A,A+FMath::VRand()*FMath::Max(260.f,Size),7);Flare(A,FLinearColor(.25f,.7f,1),6000,FMath::Max(500.f,Size*2),.3f);At(Vary(TEXT("RayShot"),4),A,1.2f,.7f,2);break;
+ case FxNuke:Burn(A,300,8);Fires(10,Low,160,220,.22f,FColor(255,246,226,255));Sparks(60,A+FVector(0,0,60),2600,.7f,FColor(255,236,200,255));Ring(36,Low,2600,1.6f,40,190,FColor(210,204,196,120));Flare(A+FVector(0,0,220),FLinearColor(1,.96f,.88f),240000,7000,1.1f);At(TEXT("FarShotgun0"),A,2,.4f,2);break;
+ case FxShock:Burn(A,FMath::Clamp(Size*.35f,45.f,110.f),2);Sparks(24,A,900,.25f,FColor(110,210,255,255));for(int32 i=0;i<5;i++)Trace(A,A+FMath::VRand()*FMath::Max(260.f,Size),7);Flare(A,FLinearColor(.25f,.7f,1),6000,FMath::Max(500.f,Size*2),.3f);At(Vary(TEXT("RayShot"),4),A,1.2f,.7f,2);break;
  case FxChiefIn:Ring(20,Low,700,1.6f,30,120,FColor(70,66,64,150));Flare(A+FVector(0,0,150),FLinearColor(1,.12f,.05f),9000,1400,1.4f);Cue(TEXT("HordeCall"),1.4f,.55f);break;
  case FxChiefDown:Drops(50,A,760,3,FColor(70,6,3,250));Smokes(14,A,240,220,34,150,2.2f,FColor(80,30,26,160));Ring(24,Low,900,1.4f,30,130,FColor(110,100,92,130));Flare(A+FVector(0,0,80),FLinearColor(1,.6f,.25f),16000,1500,1.f);At(TEXT("Death0"),A,2,.5f,2);At(TEXT("HordeCall"),A,1.3f,.42f,2);break;
  case FxMark:{FOmen O;O.P=A+FVector(0,0,5);O.Life=FMath::Max(.1f,float(B.Z-A.Z)*.01f);O.Radius=Hot?-Size:Size;O.Roof=Overhead(A);if(Omens.Num()<96)Omens.Add(O);if(Hot){At(TEXT("RayBurn"),A,.7f,1.35f,1);break;}At(TEXT("MotorCharge"),A,Size>200?1.f:.7f,FMath::Clamp(1.25f/O.Life,.8f,2.f),1);break;}
  case FxStrike:{ // down out of the roof in one stroke, and out along the floor
   const FVector Roof=Overhead(A);for(int32 i=0;i<4;i++)Jolt(Roof+FVector(Any(-60,60),Any(-60,60),0),Low+FVector(Any(-24,24),Any(-24,24),0));Trace(Roof,Low,7);
   for(int32 i=0;i<9;i++){const float T=2*PI*(i+Any(0,.8f))/9;Jolt(Low,Low+FVector(FMath::Cos(T),FMath::Sin(T),0)*Size*Any(.6f,1));}
-  Sparks(26,Low,820,.4f,FColor(120,215,255,255));Ring(12,Low,Size*2.f,.7f,12,60,FColor(96,98,104,90));Flare(A+FVector(0,0,110),FLinearColor(.45f,.75f,1),26000,1100,.32f);At(Vary(TEXT("MotorStrike"),3),A,1.5f,Any(.94f,1.06f),2);break;}
+  Burn(A,Size*.55f);Sparks(26,Low,820,.4f,FColor(120,215,255,255));Ring(12,Low,Size*2.f,.7f,12,60,FColor(96,98,104,90));Flare(A+FVector(0,0,110),FLinearColor(.45f,.75f,1),26000,1100,.32f);At(Vary(TEXT("MotorStrike"),3),A,1.5f,Any(.94f,1.06f),2);break;}
  case FxBlink:{
   for(int32 k=0;k<2;k++){const FVector& P=k?B:A;for(int32 i=0;i<7;i++)Jolt(P+FVector(0,0,Any(-80,90)),P+FVector(Any(-150,150),Any(-150,150),Any(-85,130)));Sparks(18,P,700,.35f,FColor(120,215,255,255));Flare(P,FLinearColor(.4f,.72f,1),14000,900,.35f);}
   Trace(A,B,7);At(Vary(TEXT("MotorBlink"),2),B,1.6f,1,2);break;}
@@ -311,7 +481,7 @@ void AGunFX::StepHazards(float D,const FVector& Eye){
  }
  for(int32 i=Vats.Num()-1;i>=0;i--){
   FVat& V=Vats[i];V.Age+=D;
-  if(V.Age>=7){MarkState[V.Mark].Age=FMath::Max(MarkState[V.Mark].Age,79.5f);Vats.RemoveAt(i);continue;} // as long as the server's AcidStay
+  if(V.Age>=7){if(MarkState.IsValidIndex(V.Mark))MarkState[V.Mark].Age=FMath::Max(MarkState[V.Mark].Age,79.5f);Vats.RemoveAt(i);continue;} // as long as the server's AcidStay
   const float K=FMath::Min(1.f,(7-V.Age)*.8f);Glimmer(V.P+FVector(0,0,45),V.Fire?FLinearColor(1,.42f,.08f):FLinearColor(.22f,1,.07f),(V.Fire?1300:420)*K*(V.Fire?Any(.75f,1.2f):Any(.92f,1.08f)),V.Radius*2.6f);
   if((V.Fume-=D)>0||FVector::DistSquared(V.P,Eye)>FMath::Square(4500.))continue;V.Fume=.13f;
   const float T=Any(0,2*PI),R=V.Radius*FMath::Sqrt(Any(0,.85f));const FVector P=V.P+FVector(FMath::Cos(T)*R,FMath::Sin(T)*R,4);
@@ -337,7 +507,7 @@ void AGunFX::Tick(float D){
  Super::Tick(D);D=FMath::Min(D,.05f);
  for(int32 i=0;i<2;i++)if(Glow[i]>0){Glow[i]-=D*17;if(Glow[i]<=0){Glow[i]=0;Lights[i]->SetVisibility(false);}else Lights[i]->SetIntensity(Power[i]*Glow[i]*Glow[i]);}
  auto PC=GetWorld()->GetFirstPlayerController();const FVector Eye=PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;const FRotator Facing=PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraRotation():FRotator::ZeroRotator;
- StepHazards(D,Eye);
+ StepHazards(D,Eye);Skins().Sort();Scars().Step(this,D,Eye,Facing.Vector());MarkTour(this,D);
  for(int32 K=0;K<Kinds;K++){
   for(int32 i=Motes[K].Num()-1;i>=0;i--){FMote& M=Motes[K][i];M.Age+=D;if(M.Age>=M.Life){Motes[K].RemoveAtSwap(i,EAllowShrinking::No);continue;}M.V*=FMath::Exp(-M.Drag*D);M.V.Z-=M.Fall*D;M.P+=M.V*D;M.Turn+=M.Spin*D;}
   DrawSheet(K,Eye,Facing);

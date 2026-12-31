@@ -19,12 +19,13 @@ FString DifficultyNote(int32 D){return DifficultyDescription(D);}
 // ---- Transit
 static const TCHAR* const RebuiltNames[]={TEXT("Pistol"),TEXT("Shotgun"),TEXT("Assault rifle"),TEXT("Ray gun")};static const int32 RebuiltSlots[]={2,3,5,4};
 static FString Mark(int32 Tier){static const TCHAR* N[]={TEXT("I"),TEXT("II"),TEXT("III"),TEXT("IV"),TEXT("V"),TEXT("VI"),TEXT("VII"),TEXT("VIII"),TEXT("IX"),TEXT("X"),TEXT("XI"),TEXT("XII"),TEXT("XIII"),TEXT("XIV"),TEXT("XV"),TEXT("XVI")};return FString(TEXT("MK "))+N[FMath::Clamp(Tier,0,15)];}
-static FString DealName(int32 i){return i>=20?FString(SidearmOf(i-20).Name):i>=16?FString(RebuiltNames[i-16])+TEXT(" rebuild"):Deal(nullptr,i).Name;}
+static const TCHAR* const LoadTitles[]={TEXT("Fire rounds"),TEXT("Shock rounds"),TEXT("Frost rounds"),TEXT("Blast rounds"),TEXT("Lost luggage")};
+static FString DealName(int32 i){return i>=24?FString(LoadTitles[FMath::Min(i-24,4)]):i>=20?FString(SidearmOf(i-20).Name):i>=16?FString(RebuiltNames[i-16])+TEXT(" rebuild"):Deal(nullptr,i).Name;}
 TArray<int32> Shelf(const ARunner* P,int32 Page){
  const auto S=P?P->GetWorld()->GetGameState<AField>():nullptr;TArray<int32> A;
- if(!S||!S->Transit){for(int32 i=Page?7:0;i<(Page?16:7);i++)A.Add(i);return A;}
- static const int32 Front[]={1,2,3,0,4,5,6,20,21,22,23},Back[]={16,17,18,19,12,13,14,15,7,8,9,10,11};
- for(int32 i:Page?TArrayView<const int32>(Back):TArrayView<const int32>(Front))if(Stocked(P,i))A.Add(i);return A;
+ if(!S||(!S->Transit&&P->AtCrate()<3)){if(Page<2)for(int32 i=Page?7:0;i<(Page?16:7);i++)A.Add(i);return A;}
+ static const int32 Front[]={1,2,3,0,4,5,6,20,21,22,23},Back[]={16,17,18,19,12,13,14,15,7,8,9,10,11},Rare[]={24,25,26,27,28};
+ for(int32 i:Page>=2?TArrayView<const int32>(Rare):Page?TArrayView<const int32>(Back):TArrayView<const int32>(Front))if(Stocked(P,i))A.Add(i);return A;
 }
 TArray<int32>& ShelfShown(){static TArray<int32> A;return A;}
 FString StopName(int32 i){return MapName(LineOrder[FMath::Clamp(i,0,LineStops-1)]);}
@@ -32,13 +33,14 @@ FLine LineOf(const ARunner* P){
  FLine L;const auto S=P?P->GetWorld()->GetGameState<AField>():nullptr;if(!S||!S->Transit||S->District<0)return L;
  const ATrain* T=IsValid(S->Train)?S->Train.Get():nullptr;const ERun Run=T?T->Part():ERun::Away;L.On=true;L.Stops=S->Towns;L.Part=int32(Run);L.Aboard=T&&T->Inside(P->GetActorLocation());
  // The same train lets people off after a ride and comes for them later. The doors stay open longer when it takes them on.
- const bool Final=T&&T->Wait>45,Same=!T||T->From==T->To;
+ const bool Final=T&&T->Wait==BoardFor,Same=!T||T->From==T->To;
  L.Riding=Run==ERun::Tunnel||(Run==ERun::Coming&&!Same)||(Run==ERun::Leaving&&Final&&L.Aboard);L.Missed=Run==ERun::Leaving&&Final&&!L.Aboard;L.Arrived=(Run==ERun::Open||Run==ERun::Closing)&&!Final;
- L.Cleared=(Run==ERun::Coming&&Same)||((Run==ERun::Open||Run==ERun::Closing)&&Final)||(Run==ERun::Away&&S->Phase==0&&S->Wave>0&&S->Wave%LineRounds==0&&S->Clock>26);
+ L.Cleared=(Run==ERun::Coming&&Same)||((Run==ERun::Open||Run==ERun::Closing)&&Final)||(Run==ERun::Away&&S->Phase==0&&S->Wave>0&&S->Wave%LineRounds==0&&S->Finale!=2&&S->Clock>26);
  L.Here=LineIndex(L.Riding?T->From:S->District);
  // It turns back at both ends.
  int32 Way=T&&T->Way<0?-1:1;if(L.Here+Way<0||L.Here+Way>=LineStops)Way=-Way;L.Next=L.Riding?LineIndex(T->To):L.Here+Way;
  L.Round=L.Cleared?LineRounds:S->Phase==1?(FMath::Max(1,S->Wave)-1)%LineRounds+1:S->Wave%LineRounds+1;
+ if(L.Cleared&&Run<=ERun::Coming){const float Haul_=LineLead+HaulTime(S->District,S->District==4?1:S->District==3?-1:T&&T->Way>0?-1:1)+.4f;L.Eta=FMath::Max(0.f,Run==ERun::Coming?Haul_-T->Age():Haul_+S->Clock-CallHeld);}
  if(T){L.In=T->Aboard;if(Run==ERun::Open){L.Whole=T->Wait;L.Left=FMath::Max(0.f,T->Wait-T->Age());}
   if(L.Riding)L.Along=Run==ERun::Leaving?.04f:Run==ERun::Coming?.95f:FMath::Clamp(.07f+.85f*T->Age()/FMath::Max(10.f,T->Wait),0.f,.92f);}
  for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(R->Life>0&&(R->GetPlayerState()||*R==P))L.Up++;L.Up=FMath::Max(L.Up,L.In);
@@ -47,17 +49,17 @@ FLine LineOf(const ARunner* P){
 FString LineNews(const ARunner* P){
  const auto S=P->GetWorld()->GetGameState<AField>();const FLine L=LineOf(P);if(!L.On)return FString();
  if(L.Riding)return TEXT("On the night line. Next stop: ")+StopName(L.Next);
- if(L.Cleared)return L.Part==int32(ERun::Open)?FString::Printf(TEXT("The doors shut in %d s. Get on the train."),FMath::CeilToInt(L.Left)):FString(TEXT("The train is coming. Get to the platform."));
+ if(L.Cleared)return L.Part==int32(ERun::Open)?FString::Printf(TEXT("The doors shut in %d s. Get on the train."),FMath::CeilToInt(L.Left)):FString::Printf(TEXT("The train is here in %d s and leaves %.0f s later. Get to the platform."),FMath::CeilToInt(L.Eta),BoardFor);
  if(L.Missed)return TEXT("The train is gone. Another comes in three waves.");
  return FString::Printf(TEXT("Round %d of %d.  "),L.Round,LineRounds)+(S->Phase==1?FString::Printf(TEXT("%d infected left"),S->HordeRemaining):FString::Printf(TEXT("Next wave in %d s"),FMath::CeilToInt(S->Clock)));
 }
 // The rules only answer for the town the match is in, so the others are asked by standing there for a moment.
 static TArray<int32> StockAt(const ARunner* P,int32 Stop){
- auto S=P->GetWorld()->GetGameState<AField>();TArray<int32> A;const int32 Was=S->District;S->District=LineOrder[Stop];for(int32 i=1;i<Deals;i++)if(Stocked(P,i))A.Add(i);S->District=Was;return A;
+ auto S=P->GetWorld()->GetGameState<AField>();TArray<int32> A;const int32 Was=S->District;S->District=LineOrder[Stop];for(int32 i=1;i<Deals;i++)if(TownStock(P,i))A.Add(i);S->District=Was;return A;
 }
 static FString Names(const TArray<int32>& L,int32 Most){FString A;for(int32 i=0;i<L.Num()&&i<Most;i++)A+=(i?TEXT(", "):TEXT(""))+DealName(L[i]);return A;}
 // Guns first, then what is done to them, then the rest: the reason to look forward to a stop.
-static void Rank(TArray<int32>& L){const auto Key=[](int32 i){return i<4?i:i>=16&&i<20?i-10:i>=20?i:i>=12?i+20:i+40;};L.Sort([&](int32 A,int32 B){return Key(A)<Key(B);});}
+static void Rank(TArray<int32>& L){const auto Key=[](int32 i){return i<4?i:i>=24?i-19:i>=16&&i<20?i-6:i>=20?i:i>=12?i+20:i+40;};L.Sort([&](int32 A,int32 B){return Key(A)<Key(B);});}
 TArray<FShelfNote> OtherShelves(const ARunner* P){
  TArray<FShelfNote> Out;const FLine L=LineOf(P);if(!L.On)return Out;const TArray<int32> Here=StockAt(P,L.Here);static const int32 Slots[]={0,3,5,4};
  for(int32 i=0;i<LineStops;i++)if(i!=L.Here){TArray<int32> A=StockAt(P,i);A.RemoveAll([&](int32 j){return Here.Contains(j)||(j<4&&P->Owned&(1<<Slots[j]));});Rank(A);Out.Add({StopName(i),A.Num()?Names(A,4):FString(TEXT("Nothing you cannot get here")),i==L.Next});}
@@ -70,6 +72,9 @@ FString OnlyHere(const ARunner* P){
 FDeal Deal(const ARunner* P,int32 i){
  if(i>=16&&i<Deals){
   FDeal D;D.Name=DealName(i);if(!P)return D;const FOffer O=Offer(P,i);D.Price=O.Price;D.Open=O.Open;
+  if(i==28){D.Note=TEXT("Could be anything");return D;}
+  if(i>=24){const int32 Kind=i-23,Slot=P->Tool,Bits=Slot>=2&&Slot<=5?LoadBits(P->Loads,Slot):0,Tier=LoadTier(Bits);const bool Same=LoadKind(Bits)==Kind;static const TCHAR* Does[]={TEXT("burns"),TEXT("jumps, stuns"),TEXT("slows"),TEXT("explodes")};
+   if(Slot>=2&&Slot<=5)D.Name+=FString::Printf(TEXT(" %d"),FMath::Max(1,Same?FMath::Min(3,Tier+1):Tier));D.Owned=Bits!=0;D.Tag=!Bits?FString():Same?FString::Printf(TEXT("STRENGTH %d OF 3"),Tier):FString(TEXT("NOW "))+FString(LoadNames[LoadKind(Bits)]).ToUpper();D.Note=Slot<2||Slot>5?FString(TEXT("Hold a gun first")):FString(SlotNames[Slot]).Left(1).ToUpper()+FString(SlotNames[Slot]).Mid(1)+TEXT(": ")+Does[Kind-1];return D;}
   if(i>=20){const int32 k=i-20;const bool Held=P->Sidearm==k;D.Owned=Held||P->Sidearms>>k&1;D.Tag=Held?TEXT("IN HAND"):TEXT("OWNED");static const TCHAR* Short[]={TEXT("12 rounds, all-round"),TEXT("Hits 40% harder"),TEXT("Fires a third faster"),TEXT("Heard half as far")};D.Note=Short[k];return D;}
   const int32 k=i-16,Slot=RebuiltSlots[k],Tier=P->Tier(Slot);static const float Base[]={34,21,31,52};const float Each=Base[k]*(k==0&&!P->Modded(2)?SidearmOf(P->Sidearm).Power:1);const bool Have=(P->Owned&(1<<Slot))!=0,Top=Tier>=15;
   D.Name=FString(RebuiltNames[k])+TEXT(" ")+Mark(Top?Tier:Tier+1);D.Owned=Tier>0;D.Tag=Top?FString(TEXT("AS GOOD AS IT GETS")):TEXT("NOW ")+Mark(Tier);
@@ -82,16 +87,21 @@ FDeal Deal(const ARunner* P,int32 i){
   TEXT("You walk, sprint and crouch 12% faster."),TEXT("When you would go down, you get back up at 40 health with three seconds to get clear. It works once, and the next one costs $2,000 more."),TEXT("Health comes back after 3.5 seconds instead of six. You revive others twice as fast, to full health."),TEXT("Every kill pays 25% more, and your kills leave drops more often."),TEXT("Carry 50% more spare ammo, and get half as much again from every refill."),
   TEXT("For the pistol. Hold to fire three shots in the time of two, with less kick and 18 rounds."),TEXT("For the shotgun. Every pellet sets what it hits on fire for four seconds."),TEXT("For the assault rifle. A bullet goes through six bodies at full force, heavies included."),TEXT("For the ray gun. Each hit jumps to three more infected close by.")};D.Note=Notes[i];
  if(!P)return D;const FOffer O=Offer(P,i);D.Price=O.Price;D.Open=O.Open;
- if(i==0)D.Note=O.Open?FString::Printf(TEXT("%d of 100 health"),FMath::Max(0,P->Life)):FString(TEXT("Already at full health"));
+ if(i==0)D.Note=O.Open?FString::Printf(TEXT("%d of %d health"),FMath::Max(0,P->Life),MostLife(P)):FString(TEXT("Already at full health"));
  else if(i<4){if(P->Owned&(1<<Slots[i])){D.Owned=true;D.Tag=TEXT("OWNED");D.Note=O.Name;}else D.Note=i==1?TEXT("With 24 spare shells"):i==2?TEXT("With 120 spare rounds"):TEXT("With 160 spare cells");}
- else if(i==4){D.Owned=P->Rank>0;D.Tag=P->Rank>=4?FString(TEXT("MAXED")):FString::Printf(TEXT("RANK %d OF 4"),P->Rank);D.Note=P->Rank>=4?FString(TEXT("+100% damage")):FString::Printf(TEXT("+%d%% damage"),25*(P->Rank+1));}
+ else if(i==4){D.Owned=P->Rank>0;const bool More=Endless(P),Top=P->Rank>=4&&!More;const auto At=[](int32 Rank){return FString::Printf(TEXT("+%d%% damage"),FMath::RoundToInt(100*RankGain(Rank)-100));};D.Tag=Top?FString(TEXT("MAXED")):More?FString::Printf(TEXT("RANK %d, NO LIMIT"),P->Rank):FString::Printf(TEXT("RANK %d OF 4"),P->Rank);D.Note=P->Rank>=4&&More?At(P->Rank).LeftChop(7)+TEXT(" to ")+At(P->Rank+1):At(P->Rank+!Top);}
  else if(i>=12){static const int32 For[]={2,3,5,4};static const TCHAR* Short[]={TEXT("Hold to fire"),TEXT("Sets them alight"),TEXT("Goes through six"),TEXT("Jumps to three")};static const TCHAR* Need[]={TEXT(""),TEXT("Buy the shotgun first"),TEXT("Buy the assault rifle first"),TEXT("Buy the ray gun first")};D.Owned=P->Modded(For[i-12]);D.Tag=TEXT("FITTED");D.Note=D.Owned||D.Open?Short[i-12]:Need[i-12];}
  else if(i>=7){static const int32 Bits[]={QuickFeet,SecondWind,FieldMedic,Scavenger,DeepPockets};static const TCHAR* Short[]={TEXT("Move 12% faster"),TEXT("Get back up once"),TEXT("Faster healing"),TEXT("25% more a kill"),TEXT("50% more ammo")};D.Owned=P->Has(Bits[i-7]);D.Tag=i==8?TEXT("READY"):TEXT("OWNED");D.Note=Short[i-7];}
  else{D.Owned=(P->Perks&(i==5?1:2))!=0;D.Tag=TEXT("OWNED");D.Note=i==5?TEXT("Quicker reloads"):TEXT("35% less damage");}
+ // What the next rank of an owned perk changes.
+ if(i>=5&&i<=11)if(const int32 Rank=PerkRank(P,i-5);Rank>0&&(Rank>1||Deeper(P))){static const TCHAR* const Of[]={TEXT("Reload in %s of the time"),TEXT("%s less damage"),TEXT("Move %s faster"),TEXT("Get back up at %s health"),TEXT("Heals after %s s"),TEXT("%s more a kill"),TEXT("%s more ammo")};
+  static const TCHAR* const To[7][5]={{TEXT("62%"),TEXT("55%"),TEXT("49%"),TEXT("43%"),TEXT("38%")},{TEXT("35%"),TEXT("43%"),TEXT("50%"),TEXT("55%"),TEXT("60%")},{TEXT("12%"),TEXT("14%"),TEXT("16%"),TEXT("18%"),TEXT("20%")},{TEXT("40"),TEXT("55"),TEXT("70"),TEXT("85"),TEXT("100")},{TEXT("3.5"),TEXT("2.9"),TEXT("2.3"),TEXT("1.8"),TEXT("1.3")},{TEXT("25%"),TEXT("35%"),TEXT("45%"),TEXT("55%"),TEXT("65%")},{TEXT("50%"),TEXT("75%"),TEXT("100%"),TEXT("125%"),TEXT("150%")}};
+  const int32 Next=FMath::Min(5,Rank+1);D.Owned=true;D.Tag=Rank>=5?FString(TEXT("RANK 5, THE BEST")):FString::Printf(TEXT("RANK %d OF 5"),Rank);D.Note=FString(Of[i-5]).Replace(TEXT("%s"),To[i-5][Next-1]);}
  return D;
 }
 int32 ListPrice(int32 i){const int32 Price=::ListPrice(GetDefault<ARunner>(),i).Price;return Price?Price:300;}
 bool AtDepot(const ARunner* P){return P&&P->AtCrate()==2;}
+int32 ShopKind(const ARunner* P){return P?P->AtCrate():0;}
 FGun Gun(int32 i){
  static const TCHAR* Notes[]={TEXT("Silent and always sharp. For when the ammo is gone."),TEXT("Your sidearm. Its spare ammo never runs out."),TEXT("Twelve pellets a shell, loaded one at a time. Stops a rush in a doorway."),TEXT("Automatic and accurate. Climbs hard at first, then settles."),TEXT("Hold to fire. Every hit burns a small area. Too much and it overheats in your hand.")};
  static const float Damage[]={58,18,34,ShotHarm,52,31},Rate[]={.42f,.38f,.17f,.86f,.13f,.105f},Reload[]={0,0,1.85f,3.44f,1.7f,2.35f};static const TCHAR* Names[]={TEXT("Pickaxe"),TEXT("Wrench"),TEXT("SIG P320"),TEXT("Shotgun"),TEXT("Ray gun"),TEXT("Assault rifle")};

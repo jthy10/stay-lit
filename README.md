@@ -13,6 +13,20 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
+## The long night · v0.31.0
+
+- **Transit has an ending.** Survive the last stand at Harrow Street on wave 21, then vote: go home, or ride on for better pay.
+- **Your cash always has a use.** Perks have ranks, guns can be rebuilt further, and there are special rounds and lost luggage to open. After the last stand, damage can be raised without limit.
+- **Every ride counts.** Pick one of three boons on the train. Take bonus jobs. Fight rounds with a twist, such as thick fog or no light. Elite infected are harder to kill and pay three times as much.
+- **Bigger crews meet a bigger night:** more infected, faster ones and more elites.
+- **Thirty seconds to board.** Everyone gets the countdown, with bells and an arrow to the nearest door.
+- **New boss fights.** The Operator is a dead soldier with a machine gun and a laser that shows where he will shoot. Patient Zero hunts you, and gets faster the longer she sees you. Bosses you meet again have learned something new, and later a second one can join in.
+- **Achievements that hit.** An emblem slams together to a guitar riff, and the biggest ones take the whole screen when it is quiet. In a fight they stay at the side. There are 110 now.
+- **Shops at the far end of every map,** a fifth cheaper and always open. Blackridge has an armory at one end and a clinic at the other. The other maps have one of the two, by chance.
+- **Bullet marks** that match what you hit: wood, stone, metal, snow, and the train too.
+- **A new quarry in Pinewood,** rugged and round, with a real haul road. You can no longer see through the ground above the mine.
+- **Darkness on your hands.** Your gun and gloves are as dark as the place you stand in.
+
 ## Transit · v0.30.0
 
 - **A new mode: Transit.** You start at Harrow Street. Beat three rounds, the third with a boss, and the conductor calls the night train. Run for the station, get aboard before the doors close, and ride to the next town: Blackridge, Pinewood, Skybreak and all the way back, for as long as you last.
@@ -133,7 +147,7 @@ Guns kick, every hit counts, and one good bullet can take down two.
 
 Every menu has been rebuilt around the game's own 3D world.
 
-- **A live main menu.** The scene behind it is the map you picked, in its own weather. PLAY starts a solo game at once and remembers your map, mode and difficulty.
+- **A live main menu.** The scene behind it is the map you picked, in its own weather. Choose single player or multiplayer first, then the map or the lobby. The game remembers your map, mode and difficulty.
 - **Loadout.** Turn every gun and upgrade around in 3D, with its real damage, fire rate and price.
 - **Lobbies.** Survivors stand together with name plates and ready marks until the countdown. Private lobbies are now three clear steps.
 - **Settings for everything.** Resolution, window mode, VSync, frame limit, field of view, master and effects volume, key rebinding, text size, colorblind-safe colors and reduced motion.
@@ -259,7 +273,7 @@ Choose a display name on the main menu. It saves locally and appears to your tea
 ## Install and play
 
 1. [Download the Windows installer](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe) and run **Stay-Lit-Pine-Setup.exe**. Allow 4 GB of free disk space.
-2. Launch STAY LIT and select **Solo survival** or **Multiplayer**.
+2. Launch STAY LIT and select **Single player** or **Multiplayer**.
 3. In Multiplayer, pick a map to join its public lobby and press **Ready**.
 4. To play with one friend only, open **Multiplayer**, then **Private lobby**. The host copies the entire invitation and shares it privately. The guest copies it and selects **Join invite**. The host then selects the district, difficulty and mode.
 

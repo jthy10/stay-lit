@@ -73,15 +73,25 @@ struct FPinewoodBuilder:FPinewoodStop {
   if(!Blind&&!Baking()&&Air.IsValid()){const FVector Horn=At(FVector(0,0,600));auto L=Light(FVector(0,0,650),FColor(255,60,20),3200,0,2.6f);L->SetMobility(EComponentMobility::Movable);L->MaxDrawDistance=14000;L->MarkRenderStateDirty();TWeakObjectPtr<UPointLightComponent> W(L);Air->Live.Add([Horn,W,Next=0.f](AField* S,const FVector&,float D) mutable{if(W.IsValid())W->SetIntensity(S->Primed?26000*FMath::Pow(FMath::Abs(FMath::Sin(S->GetWorld()->GetTimeSeconds()*3.2f)),3.f):0);if(!S->Primed)return;if((Next-=D)<=0){Next=2.3f;if(auto K=MapSound(TEXT("Klaxon")))UGameplayStatics::SpawnSoundAtLocation(S,K,Horn,FRotator::ZeroRotator,.7f,1.15f,0,FAtmosphere::Spatial(S,9000));}});}
   Skeleton(FVector(-250,60,.6),30);Ladder(FVector(454,-10,-Z),90,Z,true);Grime(GArt+ARun,0,130,10,10,Gore);
  }
+ // The shaft was capped when the cage was parked: steel plate on heavy timber, boarded down to the roof of the hall, with lamps under it.
+ void ShaftLid(){
+  Solid(FVector(0,0,-30),FVector(284,284,62),0,TEXT("Metal"));FOwn Own(*this,FVector::ZeroVector);const FColor Tim(116,90,64),Pl(112,84,64);
+  for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,260,260),FaceYaw(s));for(int k=0;k<4;k++)Box(TWood,FVector(R.FRandRange(-2,2),-4,-68+k*22),FVector(290,13,21.5f),Shade(Tim,.72f),170);Box(TWood,FVector(0,11,-66),FVector(262,20,24),Shade(Tim,.85f),170);} // the lining, and a ring beam at the roof of the hall
+  for(int k=-1;k<=1;k++)Box(TWood,FVector(0,k*78,-28),FVector(276,26,28),Shade(Tim,.8f),170);for(int k:{-1,1})Box(TWood,FVector(k*66,0,-52),FVector(18,266,18),Shade(Tim,.7f),170);
+  for(int a:{-1,1})for(int b:{-1,1}){Box(TRust,FVector(a*68,b*68,-8-(a*b>0?0:1.5f)),FVector(142,142,9),Shade(Pl,.8f),150);for(int k=0;k<4;k++)for(int e:{-1,1})Tube(TRust,FVector(a*68+(k-1.5f)*36,b*68+e*60,-4),FVector(a*68+(k-1.5f)*36,b*68+e*60,1),3.6f,2.6f,7,Mix(Pl,.7f));}
+  for(int e:{-1,1}){Box(TRust,FVector(0,e*68,-1),FVector(20,136,4),Mix(Pl,.8f),140);Tube(TRust,FVector(e*40,0,-14),FVector(e*40,0,6),9,8,10,Mix(Pl,.6f));}Stain(GRust,FVector(0,0,2),240,240,30,Rusty);Stain(GAsh,FVector(30,-20,2.4f),200,170,70,FColor(40,38,36));
+  for(int e:{-1,1}){const FVector P(e*96,e*34,-68);Tube(TMetal,P+FVector(0,0,16),P,1.6f,1.6f,6,FColor(40,38,36),false);Tube(TRust,P,P-FVector(0,0,8),5,13,12,FColor(66,72,60));Tube(TGlow,P-FVector(0,0,18),P-FVector(0,0,7),4,5.5f,9,FColor(255,190,110));Light(P-FVector(0,0,34),FColor(255,178,98),1000,5200,.8f,e>0?2:0);}
+  FTurn S(*this,FVector(0,-112,-84),0);Board(FVector::ZeroVector,TEXT("SHAFT SEALED"),17,FColor(214,196,150),FColor(84,40,30),TWood,TEXT("USE THE CUTTING"));
+ }
  // Winding gear over the shaft hall: climb it for the view, or go down the cutting beside it.
  void Headframe(FVector P){
-  FTurn T(*this,P,0);const FColor C(104,74,54);const float H=640;Pit({-130,-130,130,130});for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,284,284),FaceYaw(s));Box(TWood,FVector(0,0,10),FVector(300,24,60),Beam);if(s)Rail(FVector(-150,-6,40),FVector(150,-6,40),C);Solid(FVector(0,6,18),FVector(290,14,44),0,TEXT("Wood"));}
+  FTurn T(*this,P,0);const FColor C(104,74,54);const float H=640;Pit({-130,-130,130,130});for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,284,284),FaceYaw(s));Box(TWood,FVector(0,0,10),FVector(300,24,60),Beam);if(s)Rail(FVector(-150,-6,40),FVector(150,-6,40),C);Solid(FVector(0,6,18),FVector(290,14,44),0,TEXT("Wood"));}ShaftLid();
   for(int a:{-1,1})for(int b:{-1,1}){Tube(TRust,FVector(a*300,b*300,0),FVector(a*150,b*150,H+300),16,13,8,C,false);Solid(FVector(a*282,b*282,110),FVector(44,44,220),0,TEXT("Metal"));}
   for(int k=0;k<4;k++)for(int s=0;s<4;s++){const float Z=140+k*200.f,Q=2*(300-150*Z/(H+300));FTurn W(*this,FacePoint(s,Q,Q),FaceYaw(s));Box(TRust,FVector(0,0,Z),FVector(Q,8,14),C,160);Box(TRust,FVector(0,0,Z+100),FVector(Q*1.02f,6,10),C,160,FRotator(k%2?28:-28,0,0));}
   for(const auto& Q:Minus({{-330,-330,330,330}},{{-120,-120,120,120}})){const FVector M((Q.X0+Q.X1)*.5,(Q.Y0+Q.Y1)*.5,H-5);Deck(M,FVector(Q.W(),Q.D(),10),TEXT("Metal"));Box(TRust,M,FVector(Q.W(),Q.D(),10),C,120);}
   for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,650,650),FaceYaw(s));Rail(FVector(-322,0,H),FVector(s?322:120,0,H),C);if(!s)Rail(FVector(260,0,H),FVector(322,0,H),C);FTurn I(*this,FVector::ZeroVector,0);}
   for(int s=0;s<4;s++){FTurn W(*this,FacePoint(s,244,244),FaceYaw(s));if(s!=2)Rail(FVector(-120,0,H),FVector(120,0,H),C);}
-  Model(TEXT("sheave"),FVector(0,0,H+205),90,1);for(float X:{-40.f,40.f})Tube(TDark,FVector(X,0,-Deep+240),FVector(X,0,H+230),1.6f,1.6f,4,FColor(20,18,16),false);
+  Model(TEXT("sheave"),FVector(0,0,H+205),90,1);for(float X:{-40.f,40.f})Tube(TDark,FVector(X,0,0),FVector(X,0,H+230),1.6f,1.6f,4,FColor(20,18,16),false);
   Swing(FVector(0,0,H+210),0,1.4f,.4f,[&](){Tube(TDark,FVector::ZeroVector,FVector(0,0,-560),2,2,5,FColor(20,18,16),false);for(int e:{-1,1})Box(TRust,FVector(e*70,0,-650),FVector(6,140,180),FColor(96,72,54),120);Box(TRust,FVector(0,0,-742),FVector(146,140,8),FColor(80,62,48));Box(TRust,FVector(0,0,-560),FVector(146,140,8),FColor(80,62,48));});Noise(FAtmosphere::Creak,FVector(0,0,H));
   Ladder(FVector(190,-336,0),0,H,true);Cache(FVector(-230,230,H));Check(FVector(230,200,H));Light(FVector(0,0,H+470),FColor(255,60,30),800,1300,1.2f,5);
  }
@@ -92,24 +102,129 @@ struct FPinewoodBuilder:FPinewoodStop {
   Words(FVector(B.Hand*220,-206,284),*FString::Printf(TEXT("BUNKHOUSE %d"),1+Seed%4),24,FColor(170,150,120));
  }
  void Pitch(float W,float D,float Z,float Rise){const float A=FMath::RadiansToDegrees(FMath::Atan2(Rise,D*.5f)),L=FMath::Sqrt(Rise*Rise+D*D*.25f);for(int S:{-1,1})Hull(FVector(0,S*D*.25f,Z+Rise*.5f),FVector(W,L+20,14),FRotator(0,0,S*A),TEXT("Wood"),false);}
+ // ---- the quarry: an open pit, dug by hand and by loader, with a shelf half way down and a haul road round the east wall ------
+ // Plain colliders (a ring of blocks, straight ramps) carry everyone; one skin of broken rock is drawn over each edge of them.
+ // Every line below runs with the open side on its right hand.
+ struct FWay {TArray<FVector> P;double L,Rt;};             // a way down: its middle line, and how far it reaches to the open side and to the wall
+ TArray<FVector2D> Brink,Ledge;TArray<FWay> Descents;       // edge of the pit, edge of the shelf, ways down
+ static FVector2D Right(const FVector2D& T){return FVector2D(T.Y,-T.X);}
+ static bool OnWay(const FWay& W,const FVector2D& P,double Pad,double& Z){ // height of a way at a point
+  bool In=false;double Best=1e18;for(int i=0;i+1<W.P.Num();i++){const FVector2D A(W.P[i]),D=FVector2D(W.P[i+1])-A;const double L=D.Size();const FVector2D T=D/L;const double U=(P-A)|T,V=(P-A)|Right(T);if(U<-24||U>L+24||V<-W.L-Pad||V>W.Rt+Pad)continue;const double Off=FMath::Max(0.,FMath::Max(-U,U-L));if(Off<Best){Best=Off;In=true;Z=FMath::Lerp(W.P[i].Z,W.P[i+1].Z,FMath::Clamp(U/L,0.,1.));}}return In;
+ }
+ double Within(const FVector2D& P) const{double D=1e9;for(int i=0;i<Brink.Num();i++){const FVector2D A=Brink[i],T=(Brink[(i+1)%Brink.Num()]-A).GetSafeNormal();D=FMath::Min(D,(P-A)|Right(T));}return D;} // how far inside the edge
+ double OnShelf(const FVector2D& P) const{double D=-1e9;for(int i=1;i+1<Ledge.Num();i++){const FVector2D A=Ledge[i],T=(Ledge[i+1]-A).GetSafeNormal();D=FMath::Max(D,-((P-A)|Right(T)));}return FMath::Min(D,Ledge[0].X-P.X);}
+ double Level(const FVector2D& P) const{double Z=0;for(const auto& W:Descents)if(OnWay(W,P,0,Z))return Z;return Within(P)<0?0:OnShelf(P)>0?-160:-Deep;}
+ // Rock from Top down to Foot along a line: ledges, leaning cracks, a crumbled lip that lies on the ground above and scree that runs out below.
+ // Bays are stretches of the line left open below -58, where a drift comes in.
+ void Rockface(const TArray<FVector2D>& L,bool Ring,TFunctionRef<double(const FVector2D&)> Top,TFunctionRef<double(const FVector2D&)> Foot,FColor C,const TArray<FVector2D>& Bays=TArray<FVector2D>()){
+  if(Blind)return;struct FStand {FVector2D P,N;double T=0,F=0;};TArray<double> Mark;TArray<FStand> Row;const int Legs=Ring?L.Num():L.Num()-1;double Len=0;Mark.Add(0);for(int i=0;i<Legs;i++)Mark.Add(Len+=(L[(i+1)%L.Num()]-L[i]).Size());
+  const auto Leg=[&](int k){k=Ring?(k+Legs)%Legs:FMath::Clamp(k,0,Legs-1);return (L[(k+1)%L.Num()]-L[k]).GetSafeNormal();};
+  const auto Stand=[&](double S){FStand O;int i=0;while(i<Legs-1&&Mark[i+1]<S)i++;const double E=Mark[i+1]-Mark[i],U=S-Mark[i],Bend=FMath::Min(110.,E*.5);const FVector2D T=Leg(i);O.P=L[i]+T*U;
+   FVector2D W=T;if(U<Bend)W=FMath::Lerp((Leg(i-1)+T)*.5,T,U/Bend);else if(E-U<Bend)W=FMath::Lerp((Leg(i+1)+T)*.5,T,(E-U)/Bend);O.N=Right(W.GetSafeNormal());O.T=Top(O.P);O.F=Foot(O.P+O.N*74);return O;};
+  TArray<FVector2D> Runs;double From=0;const bool Open=Bays.Num()>0;for(const auto& B:Bays){Runs.Add(FVector2D(From,B.X));Runs.Add(B);From=B.Y;}Runs.Add(FVector2D(From,Len));constexpr int Low=9,High=5,Lip=3;
+  for(int r=0;r<Runs.Num();r++){
+   const int Under=r%2?Low:0,Nu=FMath::Max(2,FMath::RoundToInt((Runs[r].Y-Runs[r].X)/34));Row.Reset();for(int i=0;i<=Nu;i++)Row.Add(Stand(FMath::Lerp(Runs[r].X,Runs[r].Y,double(i)/Nu)));if(Ring&&r==Runs.Num()-1)Row.Last()=Stand(0);
+   Drape(TRock,Nu,Low+High+Lip-Under,[&](int i,int j0){const FStand& Q=Row[i];const int j=j0+Under;const double Base=Q.F-34,Tall=FMath::Max(1.,Q.T-Base),Mid=FMath::Max(Base,Open?-58:Q.T-FMath::Min(58.,Tall*.36));
+     const double Z=j<=Low?FMath::Lerp(Base,Mid,double(j)/Low):FMath::Lerp(Mid,Q.T,FMath::Min(1.,double(j-Low)/High));const double Dn=FMath::Clamp((Q.T-Z)/Tall,0.,1.),X=Q.P.X+Z*.30,Y=Q.P.Y-Z*.22,Big=FMath::Clamp(Tall/170,.15,1.);
+     double Off=-10+20*Dn+34*double(Rough(X,Y,330))+17*(1-2*FMath::Abs(double(Rough(X+400,Y,190))))-9+9*double(Rough(X+90,Y+Z,75));const double Layer0=Z/74+1.3*double(Rough(Q.P.X,Q.P.Y+900,520)),Step=Layer0-FMath::FloorToDouble(Layer0);Off+=15*(1-FMath::SmoothStep(.12,.34,Step))-6;Off*=Big;
+     const double Up=Z-Q.F;if(Up<86){const double K=FMath::Clamp(1-Up/86,0.,1.3);Off+=Big*(20+46*FMath::Clamp(.5+1.5*double(Rough(Q.P.X+60,Q.P.Y,170)),0.,1.))*K*K;}
+     double Zz=Z;if(j>=Low+High){static const double Back[]={0,26,58,96},Rise[]={1,6,4,-7};const int b=j-Low-High;Off=FMath::Min(Off,14.)-Back[b]*(b>1?.75+1.1*FMath::Abs(double(Rough(Q.P.X+700,Q.P.Y,210))):1)-(b?26*FMath::Abs(double(Rough(Q.P.X,Q.P.Y+300,95))):0);Zz=Q.T+Rise[b]+(b==1?7*FMath::Abs(double(Rough(Q.P.X,Q.P.Y,90))):0);}
+     return FVector(Q.P+Q.N*Off,Zz);},C,340,TRock,FColor(122,113,103),.72f);
+  }
+ }
+ // A level sheet with its outline taken from a rule: cells poke under the rock, never out over an edge.
+ void Bed(const FTownRect& A,double Z,double Cell,int M,FColor C,float Tile,TFunctionRef<bool(const FVector2D&)> In,bool Burning){
+  if(Blind)return;const int Nx=FMath::CeilToInt(A.W()/Cell),Ny=FMath::CeilToInt(A.D()/Cell);const auto Knot=[&](int i,int j){return FVector2D(FMath::Lerp(A.X0,A.X1,double(i)/Nx),FMath::Lerp(A.Y0,A.Y1,double(j)/Ny));};
+  for(int j=0;j<Ny;j++)for(int i=0;i<Nx;i++){const FVector2D Q[4]={Knot(i,j),Knot(i+1,j),Knot(i+1,j+1),Knot(i,j+1)};if(!In(Q[0])||!In(Q[1])||!In(Q[2])||!In(Q[3]))continue;const FVector Mid((Q[0]+Q[2])*.5,Z);if(Spared(M,Mid))continue;
+   FBatch& O=Bin(M,Mid);const int S=O.P.Num();for(const auto& P:Q){O.P.Add(FVector(P,Z));O.N.Add(FVector::UpVector);FColor K=C;if(Burning)K.A=uint8(255*Burn(P.X,P.Y));else K=Mix(C,float(1+.30*Rough(P.X,P.Y,430)+.14*Rough(P.X,P.Y,120)));O.C.Add(K);O.UV.Add(P/Tile);}O.I.Append({S,S+2,S+1,S,S+3,S+2});Vertices+=4;}
+ }
+ // One way down: ramps and the fill below them, a rough surface, the broken edge on the open side and, on the haul road, a berm and ruts.
+ void Way(const FWay& W,FColor C,bool Haul){
+  const double Wide=W.L+W.Rt,Side=(W.Rt-W.L)*.5;double Run=0;const auto Holed=[](double S){return FMath::Fmod(S+60,560.)<150;};
+  for(int i=0;i+1<W.P.Num();i++){
+   const FVector A=W.P[i],B=W.P[i+1];const FVector2D T=FVector2D(B-A).GetSafeNormal();const double L=FVector::Dist2D(A,B),Yaw=FMath::RadiansToDegrees(FMath::Atan2(T.Y,T.X)),Fall=(B.Z-A.Z)/L;const FVector Off(Right(T)*Side,0),Dir(T,Fall);const double Ea=i?34:0,Eb=i+2<W.P.Num()?34:0;
+   if(FMath::Abs(Fall)<.001)Deck(FVector(FVector2D(A+B)*.5,(A.Z-Deep)*.5-8)+Off,FVector(L,Wide,A.Z+Deep+16),TEXT("Dirt"),Yaw);
+   else{Ramp(A+Off-Dir*Ea,B+Off+Dir*Eb,Wide,TEXT("Dirt"));for(int k=0;k<3;k++){const FVector P=FMath::Lerp(A,B,k/3.),Q=FMath::Lerp(A,B,(k+1)/3.);const double Hi=Q.Z-16+Deep;if(Hi>12)Solid(FVector(FVector2D(P+Q)*.5,Hi*.5-Deep)+Off,FVector(L/3+4,Wide-4,Hi),Yaw,TEXT("Stone"));}
+    if(Haul)for(double S=0;S<L-20;S+=84){const double E=FMath::Min(S+84,L);if(Holed(Run+S)||Holed(Run+E))continue;const FVector P=A+Dir*((S+E)*.5)-FVector(Right(T)*(W.L-28),0);Hull(P+FVector(0,0,27),FVector((E-S)*FMath::Sqrt(1+Fall*Fall)+2,44,80),FRotator(FMath::RadiansToDegrees(FMath::Atan(Fall)),Yaw,0),TEXT("Dirt"),false);}}
+   Run+=L;
+  }
+  if(Blind)return;
+  // The middle line again, in short steps with its corners rounded.
+  struct FStep {FVector P;FVector2D T;double S;};TArray<FStep> Path;Run=0;for(int i=0;i+1<W.P.Num();i++){const FVector A=W.P[i],B=W.P[i+1];const FVector2D T=FVector2D(B-A).GetSafeNormal(),Was=i?FVector2D(A-W.P[i-1]).GetSafeNormal():T,Next=i+2<W.P.Num()?FVector2D(W.P[i+2]-B).GetSafeNormal():T;const double L=FVector::Dist2D(A,B);const int N=FMath::Max(2,FMath::RoundToInt(L/36));
+   for(int k=0;k<N+(i+2==W.P.Num()?1:0);k++){const double U=double(k)/N;const FVector2D Q=U<.5?FMath::Lerp((Was+T)*.5,T,U*2):FMath::Lerp(T,(T+Next)*.5,U*2-1);Path.Add({FMath::Lerp(A,B,U),Q.GetSafeNormal(),Run+U*L});}Run+=L;}
+  constexpr int Nx=20;const auto Rut=[](double S,double At){return At+8+9*double(Rough(S,At,260));};
+  const auto Skin=[&](int i,int j){const auto& Q=Path[FMath::Clamp(j,0,Path.Num()-1)];const double V=FMath::Lerp(-W.L,W.Rt+26,double(i)/Nx)-(i<=0?12:0),X=Q.P.X+Right(Q.T).X*V,Y=Q.P.Y+Right(Q.T).Y*V,In=FMath::SmoothStep(0.,1.,FMath::Min(double(j),double(Path.Num()-1-j))/2);
+    double Z=2.2+(Haul?2.6:7)*Rough(X,Y,Haul?90:62)+(Haul?0:4*Rough(X,Y,28));const double Wall=V-(W.Rt-44);if(Wall>0&&Q.P.Z<-1)Z+=FMath::Square(Wall/70)*(30+34*Rough(X,Y+70,120));
+    if(Haul){for(double At:{-66.,66.})Z-=6*FMath::Exp(-FMath::Square((V-Rut(Q.S,At))/19));double Hole=1;for(double S:{Q.S-34,Q.S,Q.S+34})if(Holed(S))Hole-=.31;if(Q.P.Z<-1&&Q.P.Z>-Deep+1)Z+=(56+30*Rough(Q.S,40,70))*FMath::Max(.1,Hole)*FMath::Exp(-FMath::Square((V+W.L-28)/24));}
+    if(i<=0)Z=-26; // the outer edge turns down over the wall that carries the way, or the sky shows between them
+    return FVector(X,Y,Q.P.Z+Z*In-(1-In)*6);};
+  // The same ground as the camp, so the way grows out of it; paler where wheels and boots have ground the rock to dust.
+  for(int j=0;j+1<Path.Num();j++)for(int i=0;i<Nx;i++){const FVector V[4]={Skin(i,j),Skin(i+1,j),Skin(i+1,j+1),Skin(i,j+1)};const FVector Mid=(V[0]+V[2])*.5;if(Spared(TAsh,Mid))continue;FBatch& O=Bin(TAsh,Mid);const int S=O.P.Num();
+   for(int q=0;q<4;q++){const int I=i+(q==1||q==2),J=j+(q>1);const FVector N=FVector::CrossProduct(Skin(I+1,J)-Skin(I-1,J),Skin(I,FMath::Min(J+1,Path.Num()-1))-Skin(I,FMath::Max(J-1,0))).GetSafeNormal();O.P.Add(V[q]);O.N.Add(N);const double Drop=FMath::Clamp(-V[q].Z/90,0.,1.);
+    FColor K;const auto By=[](float A){return uint8(FMath::Clamp(A,0.f,255.f));};const FLinearColor Lc=FMath::Lerp(FLinearColor(142,139,137),FLinearColor(C.R,C.G,C.B),float(Drop*FMath::Clamp(.75+.6*Rough(V[q].X,V[q].Y,140),0.,1.)));K=FColor(By(Lc.R),By(Lc.G),By(Lc.B),uint8(FMath::Clamp(255*Burn(V[q].X,V[q].Y)+Drop*70,0.,255.)));
+    O.C.Add(K);O.UV.Add(FVector2D(V[q])/300);}O.I.Append({S,S+2,S+1,S,S+3,S+2});Vertices+=4;}
+  if(Haul){TGuardValue<int> G(Band,2);for(double At:{-66.,66.})for(int j=3;j+7<Path.Num();j+=6){const auto Pt=[&](int k,double V){const auto& Q=Path[k];return Q.P+FVector(Right(Q.T)*(Rut(Q.S,At)+V),2.4+1.6*FMath::Abs(V)/20);};FColor T(15,12,10);T.A=uint8(R.RandRange(0,255));Sheet(TGrime,Pt(j,-34),Pt(j,34),Pt(j+6,34),Pt(j+6,-34),T,FVector2D(GTyre+.004,GTyre+.996));}}
+  // The open side.
+  TArray<FVector2D> Verge;for(int j=Path.Num()-1;j>=0;j-=2){const FVector2D P=FVector2D(Path[j].P)-Right(Path[j].T)*(W.L-4);if(Within(P)<4||Path[j].P.Z<-Deep+6)continue;Verge.Add(P);}
+  const auto Height=[&](const FVector2D& P){double Z=-Deep;OnWay(W,P,16,Z);return Z;};if(Verge.Num()>2)Rockface(Verge,false,Height,[&](const FVector2D& P){double Z=0;for(const auto& O:Descents)if(&O!=&W&&OnWay(O,P,0,Z))return Z;return OnShelf(P)>0?-160.:-double(Deep);},FColor(98,88,79));
+ }
+ // A scanned block set into a wall whose open side is N, with something to stop at inside it.
+ void Crag(const TCHAR* Name,const FVector2D& P,const FVector2D& N,double Foot,float K,double Out){
+  FTurn T(*this,FVector(P,Foot),FMath::RadiansToDegrees(FMath::Atan2(N.Y,N.X))-90);const FVector S=PropSize(Name)*K;Model(Name,FVector(0,Out-S.Y*.5,-14),0,K,FColor(206,192,178));Solid(FVector(0,(Out-14-S.Y)*.5,S.Z*.42),FVector(S.X*.74,Out-14+S.Y,S.Z*.84),0,TEXT("Stone"));
+ }
+ // Stones that came down, large ones near the wall, small ones further out.
+ void Scree(const FVector2D& P,const FVector2D& N,double Foot,float W,int Count){
+  if(Blind)return;const FVector2D T(-N.Y,N.X);static const TCHAR* Kinds[]={TEXT("stone_a"),TEXT("stone_a"),TEXT("stone_a"),TEXT("boulder_c"),TEXT("boulder_b")};
+  for(int i=0;i<Count;i++){const double U=R.FRandRange(-.5f,.5f)*W,V=FMath::Square(R.FRand())*150;const float K=float(1-V/190);const int Kind=R.RandRange(0,V<60?4:3);const bool Small=Kind<3;
+   Model(Kinds[Kind],FVector(P+T*U+N*(V+6),Foot-(Small?3:8)),R.FRandRange(0,360),K*(Small?R.FRandRange(1.1f,2.6f):R.FRandRange(.16f,.42f)),Shade(FColor(196,182,168),.7f),FRotator(R.FRandRange(-22,22),0,R.FRandRange(-22,22)));}
+ }
+ // The heavy timber round the mouth of a drift. Local y=0 is the wall, +Y the pit.
+ void Portal(const FVector& P,float Yaw,const TCHAR* Name){
+  FTurn T(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);const FColor C(104,82,60),Stone0(88,79,71);const float H=Deep-Crust,Hw=130;
+  // Rock behind the frame, so the skin of the wall, the roof of the drift and the ground above are one piece.
+  for(int e:{-1,1})Box(TRock,FVector(e*(Hw+58),-22,H*.5f-14),FVector(112,64,H+22),Stone0,260);Box(TRock,FVector(0,-32,H+20),FVector(2*Hw+210,76,44),Stone0,260);
+  for(int k=0;k<2;k++){const float Y=8+k*62;for(int e:{-1,1}){Box(TWood,FVector(e*(Hw+9),Y,H*.5f-8),FVector(30,30,H+16),Shade(C,.8f),170,FRotator(0,0,k?R.FRandRange(-1.5f,1.5f):0));Box(TRock,FVector(e*(Hw+10),Y,4),FVector(48,46,20),FColor(108,98,88),150);}
+   Box(TWood,FVector(0,Y,H+15),FVector(2*Hw+96,34,34),Shade(C,.85f),170);for(int e:{-1,1}){Box(TRust,FVector(e*(Hw+9),Y+17,H+6),FVector(9,3,46),FColor(84,66,52),120);for(float Z:{H-8.f,H+20.f})Tube(TRust,FVector(e*(Hw+9),Y+18,Z),FVector(e*(Hw+9),Y+21,Z),3.4f,2.6f,7,FColor(70,54,44));}}
+  for(int i=0;i<9;i++)Box(TWood,FVector(-Hw-24+i*(2*Hw+48)/8,38,H+36+R.FRandRange(-1,1)),FVector(31,122+R.FRandRange(0,16),7),Shade(C,.68f),170); // boards on top catch what falls
+  for(int i=0;i<9;i++)Model(i%3?TEXT("stone_a"):TEXT("boulder_c"),FVector(R.FRandRange(-120,120),R.FRandRange(0,70),H+38),R.FRandRange(0,360),i%3?R.FRandRange(1.1f,2.f):.26f,FColor(190,176,162));
+  for(int e:{-1,1})Solid(FVector(e*(Hw+24),38,H*.5f),FVector(52,104,H),0,TEXT("Wood"));
+  {FTurn Out(*this,FVector(0,90,H+17),180);Board(FVector::ZeroVector,Name,20,FColor(214,196,150),FColor(74,60,46));}Tube(TMetal,FVector(-150,90,H+4),FVector(-150,90,H-12),1.4f,1.4f,5,FColor(50,46,42),false);Tube(TRust,FVector(-150,90,H-12),FVector(-150,90,H-20),4,11,10,FColor(74,60,44));Tube(TGlow,FVector(-150,90,H-28),FVector(-150,90,H-18),4,5,8,FColor(255,184,96));Light(FVector(-140,122,H-44),FColor(255,176,96),900,4200,.8f,2);
+ }
  void Quarry(const FTownRect& Q){
-  // Floor and rock were cut by Tunnels(); this adds the shelf, the ways down and the camp that failed at the bottom.
-  const double Sh=-160;const FColor Rock(92,82,74);FRandomStream Old=R;
-  Deck(FVector(Q.X0+170,(Q.Y0+Q.Y1)*.5,Sh-80),FVector(340,Q.D(),160),TEXT("Stone"));Box(TRock,FVector(Q.X0+170,(Q.Y0+Q.Y1)*.5,Sh-80),FVector(340,Q.D(),160),Rock,340);
-  Deck(FVector(Q.X0+920,Q.Y0+150,Sh-80),FVector(1160,300,160),TEXT("Stone"));Box(TRock,FVector(Q.X0+920,Q.Y0+150,Sh-80),FVector(1160,300,160),Rock,340);
-  auto Way=[&](FVector A,FVector Z,float W){Ramp(A,Z,W,TEXT("Dirt"));const FVector D=Z-A;const double L=D.Size();const FRotator T(FMath::RadiansToDegrees(FMath::Atan2(D.Z,D.Size2D())),D.Rotation().Yaw,0);Box(TRock,(A+Z)*.5-T.RotateVector(FVector::UpVector)*42,FVector(L+40,W,84),Rock,300,T);for(int s:{-1,1})for(int k=0;k<4;k++){const FVector P=FMath::Lerp(A,Z,(k+.5)/4)+T.RotateVector(FVector(0,s*(W*.5+6),0));Box(TRock,P-FVector(0,0,30),FVector(110,40,80),Shade(Rock,.5f),260,FRotator(R.FRandRange(-12,12),R.FRandRange(0,360),R.FRandRange(-12,12)));}};
-  {FOwn Own(*this,FVector(Q.X0,Q.Y0,Sh));for(int i=0;i<26;i++){const bool West=i<15;const FVector P=West?FVector(Q.X0+326+R.FRandRange(-14,10),FMath::Lerp(Q.Y0+320,Q.Y1-20,i/15.),Sh-6):FVector(FMath::Lerp(Q.X0+360,Q.X0+1470,(i-15)/11.),Q.Y0+290+R.FRandRange(-14,8),Sh-6);Boulder(P,R.FRandRange(18,44),TRock,Rock,TAsh,FColor(86,80,74));}} // the lip has crumbled
-  Way(FVector(Q.X0+240,Q.Y1+4,0),FVector(Q.X0+240,Q.Y1-330,Sh),200);                       // surface to the west shelf
-  Way(FVector(Q.X0+1480,Q.Y0+150,Sh),FVector(Q.X0+1830,Q.Y0+150,-Deep),220);              // south shelf to the floor
-  Way(FVector(Q.X1+4,Q.Y1-420,0),FVector(Q.X1-620,Q.Y1-420,-Deep),240);                   // haul road from the camp
-  for(int s=0;s<4;s++){FTurn T(*this,FVector((Q.X0+Q.X1)*.5,(Q.Y0+Q.Y1)*.5,0)+FacePoint(s,Q.W(),Q.D()),FaceYaw(s));const float L=s%2?Q.D():Q.W();
-   const FVector Mid=F.TransformPosition(FVector::ZeroVector);TArray<TPair<float,float>> Runs={{-L*.5f,L*.5f}};
-   for(const auto& M:Gates){const double Gx=(M.X0+M.X1)*.5,Gy=(M.Y0+M.Y1)*.5;const FVector P=F.InverseTransformPosition(FVector(Gx,Gy,0));if(FMath::Abs(P.Y)<60&&FMath::Abs(P.X)<L*.5f)Runs={{-L*.5f,float(P.X-140)},{float(P.X+140),L*.5f}};}
-   for(const auto& Q2:Runs){FTurn W(*this,FVector((Q2.Key+Q2.Value)*.5f,26,0),0);Cliff(Q2.Value-Q2.Key,-Deep-10,6,30,TRock,Rock,TAsh,FColor(86,80,74),s*977.f+Mid.X);for(float X=Q2.Key;X<Q2.Value;X+=330)if(R.FRand()<.5f)Boulder(FVector(X-(Q2.Key+Q2.Value)*.5f,R.FRandRange(0,30),-Deep),R.FRandRange(26,48),TRock,Rock,TAsh,FColor(86,80,74));}}
-  FTurn Floor(*this,FVector((Q.X0+Q.X1)*.5,(Q.Y0+Q.Y1)*.5,-Deep),0);
-  for(int i=0;i<4;i++){FTurn T(*this,FVector(-160+(i%2)*430,-150+(i/2)*440,0),i*76+20);Tent();}BurnBarrel(FVector(60,70,0),true);Skeleton(FVector(140,-10,.6),60);Sandbags(FVector(420,330,0),14,260);Wire(FVector(-300,560,0),FVector(60,590,0));Cache(FVector(-380,420,0));Cache(FVector(760,-120,0));Check(FVector(0,300,0));Entry(FVector(-420,-160,0));Entry(FVector(300,620,0));
-  Prop(TEXT("loader"),FVector(640,60,0),188,.82f,FColor(206,150,62));{FTurn C2(*this,FVector(-700,300,0),20);Prop(TEXT("compressor"),FVector::ZeroVector,0,1.1f,Worn());Model(TEXT("pick"),FVector(60,30,2),70,1,Worn(),FRotator(0,0,88));}
-  Heap(FVector(-60,-560,0),460,220,90,TRock,Rock);Strew({-900,-780,900,780},.6f,60,{LRubble,LRubble,LCans,LPaper,LBone});for(int i=0;i<9;i++)Stain(i%3?GAsh:GPuddle,FVector(R.FRandRange(-560,800),R.FRandRange(-440,700),0),420,320,i*40,i%3?FColor(24,23,22):FColor(16,14,12));Stain(GDrag,FVector(260,-240,0),200,560,-30,Gore);Floodlight(FVector(860,560,0),-140,true);
+  const FColor Rock(100,90,81),Dust(150,136,120);
+  Brink={{-3340,Q.Y1},{-2700,Q.Y1},{-2330,480},{-2130,150},{Q.X1,-300},{Q.X1,-900},{-2200,-1230},{-2380,Q.Y0},{-2900,Q.Y0},{-3560,-1400},{-4000,-1180},{-4280,-760},{Q.X0,-250},{-4200,200},{-3860,500}};
+  Ledge={{-3130,-1118},{-3130,-1060},{-3480,-960},{-3800,-760},{-3960,-420},{-3900,-60},{-3700,260},{-3480,590},{-3430,665}};
+  Descents.Reset();{ // the haul road keeps one gradient from the camp to the floor
+   FWay H;H.L=176;H.Rt=190;for(const FVector2D& P:{FVector2D(-1990,-1155),FVector2D(-2160,-965),FVector2D(-2245,-790),FVector2D(-2262,-560),FVector2D(-2262,-280),FVector2D(-2310,60),FVector2D(-2450,330),FVector2D(-2700,480)})H.P.Add(FVector(P,0));
+   double All=0,S=0;for(int i=2;i<H.P.Num();i++)All+=FVector::Dist2D(H.P[i],H.P[i-1]);for(int i=2;i<H.P.Num();i++){S+=FVector::Dist2D(H.P[i],H.P[i-1]);H.P[i].Z=-Deep*S/All;}Descents.Add(H);
+   FWay N;N.L=112;N.Rt=176;N.P={FVector(-3520,734,0),FVector(-3640,575,0),FVector(-3990,110,-160)};Descents.Add(N);             // a slide of earth from the north-west rim to the shelf
+   FWay O;O.L=150;O.Rt=186;O.P={FVector(-3330,-1270,-160),FVector(-3130,-1270,-160),FVector(-2720,-1270,-Deep)};Descents.Add(O);} // and from the shelf to the floor
+  // What everyone stands on and runs into: blocks behind each edge of the pit and of the shelf.
+  const auto Block=[&](FVector2D A,FVector2D B,double Ea,double Eb,double Depth,double Top,const TCHAR* Ground){const FVector2D T=(B-A).GetSafeNormal();A-=T*Ea;B+=T*Eb;const FVector2D M=(A+B)*.5-Right(T)*(Depth*.5);Deck(FVector(M,(Top-Deep-16)*.5),FVector((B-A).Size(),Depth,Top+Deep+16),Ground,FMath::RadiansToDegrees(FMath::Atan2(T.Y,T.X)));};
+  for(int i=0;i<Brink.Num();i++){const FVector2D A=Brink[i],B=Brink[(i+1)%Brink.Num()];if((A.Y==B.Y&&(A.Y==Q.Y0||A.Y==Q.Y1))||(A.X==B.X&&A.X==Q.X1))continue;Block(A,B,i==1?30:i==8?90:260,i==6?30:i==14?90:260,460,0,TEXT("Dirt"));} // short where a drift passes close by
+  for(int i=1;i+1<Ledge.Num()-1;i++)Block(Ledge[i],Ledge[i+1],i==1?0:200,i==Ledge.Num()-3?90:200,460,-160,TEXT("Stone"));
+  FOwn Own(*this,FVector(Q.X0,Q.Y0,0));for(int i=0;i<3;i++)Way(Descents[i],i?FColor(150,136,120):FColor(176,160,140),!i);
+  // The skin. Where a way leaves the ground the edge drops out of sight below it.
+  double South=0;for(int i=0;i<7;i++)South+=(Brink[i+1]-Brink[i]).Size();
+  Rockface(Brink,true,[&](const FVector2D& P){double Z=0;for(const auto& W:Descents)if(OnWay(W,P,-22,Z)&&Z>-26)return -16.;return 0.;},[&](const FVector2D& P){return Level(P);},Rock,{FVector2D(236,504),FVector2D(South+56,South+324)});
+  Rockface(Ledge,false,[](const FVector2D&){return -160.;},[&](const FVector2D& P){double Z=0;for(const auto& W:Descents)if(OnWay(W,P,0,Z))return FMath::Min(Z,-170.);return -double(Deep);},FColor(94,85,76));
+  Portal(FVector(-2970,Q.Y1,-Deep),180,TEXT("NORTH DRIFT"));Portal(FVector(-2570,Q.Y0,-Deep),0,TEXT("SOUTH DRIFT"));
+  Bed(Q,0,50,TAsh,FColor(142,139,137),300,[&](const FVector2D& P){return Within(P)<-34;},true);
+  Bed(Q,-159.4,42,TRock,Dust,360,[&](const FVector2D& P){return Within(P)>-70&&OnShelf(P)>30;},false);
+  Bed(Q,-Deep+.4,60,TRock,Dust,420,[&](const FVector2D& P){return Within(P)>-70;},false);
+  // Scanned blocks break the line of the walls; stones lie below every face.
+  Crag(TEXT("face_a"),FVector2D(-4312,-510),FVector2D(1,0),-160,.86f,96);Crag(TEXT("face_b"),FVector2D(-3760,-1300),FVector2D(.45,.89),-160,1.05f,80);Crag(TEXT("face_b"),FVector2D(-3410,606),FVector2D(.3,-.95),-Deep,1.2f,60);Crag(TEXT("face_b"),FVector2D(-3930,-240),FVector2D(.98,-.16),-Deep,.72f,74);Crag(TEXT("face_b"),FVector2D(-3640,-860),FVector2D(.53,.85),-Deep,.74f,70);Crag(TEXT("face_b"),FVector2D(-2215,-1250),FVector2D(-.94,.34),-Deep,1.24f,86);
+  const auto Below=[&](const TArray<FVector2D>& L,bool Ring,int Count){for(int i=0;i<(Ring?L.Num():L.Num()-1);i++){const FVector2D D=L[(i+1)%L.Num()]-L[i],T=D.GetSafeNormal(),N=Right(T);for(double S=75;S<D.Size();S+=150){const FVector2D P=L[i]+T*S;double Z=0;bool Used=false;for(const auto& W:Descents)Used|=OnWay(W,P+N*60,30,Z);if(Used||(P.Y>Q.Y1-60&&P.X>-3160&&P.X<-2780)||(P.Y<Q.Y0+60&&P.X>-2760&&P.X<-2380))continue;Scree(P,N,Level(P+N*70),150,Count);}}};
+  Below(Brink,true,9);Below(Ledge,false,8);{const FWay& H=Descents[0];for(int i=2;i+1<H.P.Num();i++){const FVector2D A(H.P[i]),B(H.P[i+1]),N=Right((A-B).GetSafeNormal());Scree((A+B)*.5+N*H.L,N,-Deep,220,15);}}
+  for(int i=0;i<Brink.Num();i++){const FVector2D A=Brink[i],D=Brink[(i+1)%Brink.Num()]-A,N=Right(D.GetSafeNormal());for(double S=60;S<D.Size();S+=135)Stain(i%3?GDirt:GAsh,FVector(A+D.GetSafeNormal()*S-N*R.FRandRange(96,128),1.4f),R.FRandRange(190,300),R.FRandRange(110,170),float(FMath::RadiansToDegrees(FMath::Atan2(D.Y,D.X)))+R.FRandRange(-16,16),i%3?FColor(22,18,13):FColor(44,41,38));}
+  // Spoil tipped in the corners the diggers left, and the sign nobody read.
+  for(const FVector4& M:{FVector4(-4190,-1330,420,-38),FVector4(-4200,520,440,40),FVector4(-2190,560,300,-48)}){FTurn T(*this,FVector(M.X,M.Y,0),M.W);Mound(M.Z,250,118,TRock,FColor(118,107,96),float(M.X));Solid(FVector(0,0,40),FVector(M.Z*.62,96,96),0,TEXT("Dirt"));for(int k=0;k<7;k++)Model(k%2?TEXT("boulder_c"):TEXT("stone_a"),FVector(R.FRandRange(-.4f,.4f)*M.Z,R.FRandRange(60,140)*(k&1?-1:1),-4),R.FRandRange(0,360),k%2?R.FRandRange(.3f,.6f):2,FColor(196,182,168));}
+  {FTurn T(*this,FVector(-1960,-760,0),70);for(int e:{-1,1}){Tube(TWood,FVector(e*70,4,-6),FVector(e*70,4,190),6,5,8,Beam);Solid(FVector(e*70,4,90),FVector(14,14,180),0,TEXT("Wood"));}Board(FVector(0,0,150),TEXT("OPEN PIT"),30,FColor(206,186,140),FColor(96,40,28),TWood,TEXT("KEEP TO THE HAUL ROAD"));}
+  Check(FVector(-4120,-500,-160));Check(FVector(-3500,-1200,-160));Check(FVector(-2290,-300,-150));
+  FTurn Floor(*this,FVector(-3210,-400,-Deep),0);
+  for(int i=0;i<4;i++){FTurn T(*this,FVector(-160+(i%2)*400,-150+(i/2)*400,0),i*76+20);Tent();}BurnBarrel(FVector(60,70,0),true);Skeleton(FVector(140,-10,.6),60);Sandbags(FVector(470,240,0),14,220);Wire(FVector(-300,540,0),FVector(20,560,0));Cache(FVector(-380,420,0));Cache(FVector(560,-60,0));Check(FVector(0,300,0));Entry(FVector(-420,-160,0));Entry(FVector(240,620,0));
+  Prop(TEXT("loader"),FVector(400,-420,0),160,.82f,FColor(206,150,62));{FTurn C2(*this,FVector(-440,60,0),20);Prop(TEXT("compressor"),FVector::ZeroVector,0,1.1f,Worn());Model(TEXT("pick"),FVector(60,30,2),70,1,Worn(),FRotator(0,0,88));}
+  Strew({-600,-620,640,780},.8f,60,{LRubble,LRubble,LCans,LPaper,LBone});for(int i=0;i<9;i++)Stain(i%3?GAsh:GPuddle,FVector(R.FRandRange(-460,560),R.FRandRange(-440,700),.6f),420,320,i*40,i%3?FColor(24,23,22):FColor(16,14,12));Stain(GDrag,FVector(260,-200,.6f),200,560,-30,Gore);for(int i=0;i<5;i++)Stain(GTyre,FVector(400-i*18,760-i*190,.7f),240,250,-8-i*3,FColor(15,12,10));Floodlight(FVector(-320,690,0),24,true);
  }
  TArray<FTownRect> Gates;                    // where tunnels leave the quarry
  void Floodlight(FVector P,float Yaw,bool On){
@@ -129,7 +244,7 @@ struct FPinewoodBuilder:FPinewoodStop {
   Shafts={{3100,-2630,3360,-2370}};Mouths={{-1101,2620,-1040,2880},{1040,2620,1101,2880},{-1221,-3160,-1160,-2900},{1160,-3160,1221,-2900},{2840,-2620,2901,-2380}};
   Burrow(Rooms,-Deep,Deep-Crust,S,TRock,FColor(92,84,76));Shafts.Reset();Mouths.Reset();
   FTurn Down(*this,FVector(0,0,-Deep),0);const FColor Amber(255,150,74),Red(255,64,34);
-  Drift(FVector(3370,-2340,0),90,5200,260,true,Amber);Drift(FVector(1110,2750,0),0,2100,260,true,Amber);Drift(FVector(-2830,2750,0),0,1700,260,false,Red);Drift(FVector(-2970,Q.Y1+10,0),90,2160,260,true,Amber);Drift(FVector(-2570,-2890,0),90,-2890<Q.Y0?Q.Y0+2880:0,260,false,Red);Drift(FVector(-2430,-3030,0),0,1200,260,true,Amber);Drift(FVector(1230,-3030,0),0,2000,260,true,Red);
+  Drift(FVector(3370,-2340,0),90,5200,260,true,Amber);Drift(FVector(1110,2750,0),0,2100,260,true,Amber);Drift(FVector(-2830,2750,0),0,1700,260,false,Red);Drift(FVector(-2970,Q.Y1+10,0),90,2610-Q.Y1,260,true,Amber);Drift(FVector(-2570,-2890,0),90,-2890<Q.Y0?Q.Y0+2880:0,260,false,Red);Drift(FVector(-2430,-3030,0),0,1200,260,true,Amber);Drift(FVector(1230,-3030,0),0,2000,260,true,Red);
   for(const FVector& P:{FVector(3370,-900,0),FVector(3370,1400,0),FVector(2200,2750,0),FVector(-2000,2750,0),FVector(-2970,1600,0),FVector(-2570,-2000,0),FVector(-1800,-3030,0),FVector(2400,-3030,0),FVector(3200,-2500,0)})Check(P);
   // It has been moving since the fire: props lean, the roof has come in at the sides, carts stand where they stopped.
   for(const FVector& P:{FVector(3420,-1500,0),FVector(3420,700,0),FVector(3420,2100,0),FVector(1700,2810,0),FVector(-3020,1900,0),FVector(-1500,-2980,0),FVector(2700,-2980,0)}){const bool Along=P.Y>2600||P.Y<-2900;FTurn T(*this,P,Along?0:90);Prop(TEXT("minecart"),FVector::ZeroVector,0,.86f,Worn(),TEXT("Metal"),.86f);FOwn Own(*this,FVector::ZeroVector);if(R.FRand()<.6f)for(int k=0;k<3;k++)Model(TEXT("stone_a"),FVector(R.FRandRange(-50,50),R.FRandRange(-20,20),62),R.FRandRange(0,360),1.5f,Worn());}
@@ -144,7 +259,7 @@ struct FPinewoodBuilder:FPinewoodStop {
  void Yard(){
   R.Initialize(505);
   auto Logs=[&](FVector P,float Yaw,float L){FTurn T(*this,P,Yaw);for(int k=0;k<6;k++){const float X=(k<3?k-1:k<5?k-3.5f:0)*52,Z=k<3?0:k<5?40:80;Model(TEXT("log"),FVector(R.FRandRange(-24,24),X,Z),90*0+(R.FRand()<.5f?180:0)+R.FRandRange(-1.6f,1.6f),L/305,Worn(.5f));}for(int e:{-1,1})for(int s:{-1,1})Tube(TWood,FVector(e*L*.3f,s*92,-6),FVector(e*L*.3f,s*88,118),6,5,7,Beam);Solid(FVector(0,0,60),FVector(L,166,120),0,TEXT("Wood"));Embers(FVector(L*.3f,110,0),120,5,false);};
-  Logs(FVector(-300,-980,0),8,460);Logs(FVector(620,900,0),-24,420);Logs(FVector(1500,-700,0),82,460);Logs(FVector(-1300,1250,0),14,420);Logs(FVector(-700,-2150,0),4,520);Logs(FVector(700,-2060,0),-7,480);Logs(FVector(1900,1500,0),62,420);
+  Logs(FVector(-300,-980,0),8,460);Logs(FVector(620,900,0),-24,420);Logs(FVector(1500,-700,0),82,460);Logs(FVector(-1300,1250,0),14,420);Logs(FVector(-1010,-2130,0),4,460);Logs(FVector(700,-2060,0),-7,480);Logs(FVector(1900,1500,0),62,420);
   Coach(FVector(-1620,-3650,0),68,900,FColor(222,158,54),TEXT("PINEWOOD CREW"),true);Stain(GTyre,FVector(-1500,-2900,1),260,1100,12,FColor(12,10,8));Coach(FVector(1750,-2050,0),-32,620,FColor(120,46,34),TEXT("FIRE  ENGINE 4"),true);
   Field->Exit=FVector(-1390,-3640,100);Field->ExitName=TEXT("The crew bus");Field->ExitTask=TEXT("The bus is running: get to the south road");
   {FTurn Bus(*this,FVector(-1620,-3650,0),68);for(int e:{-1,1})Model(TEXT("barrier_striped"),FVector(660,e*230,0),90+e*14,1,Worn());for(int k=0;k<5;k++){Tube(TGlow,FVector(300+k*70,-250-k*8,2),FVector(322+k*70,-250-k*8,3),1.8f,1.8f,6,FColor(255,40,20));}
@@ -156,14 +271,14 @@ struct FPinewoodBuilder:FPinewoodStop {
   const FVector Dp=Field->Depot,Lo(-3500,2900,0),Mi(3230,-2000,0),Sm(0,-2400,0),Lg(0,2200,0),Bu(-1500,-3300,0);
   const FColor Cream(224,208,170),Brown(84,60,40);
   const auto Post=[&](FVector P,FVector A,const TCHAR* Na,FVector B,const TCHAR* Nb){Pointer(P,A,Na,Cream,Brown);Pointer(P+FVector(-12,10,0),B,Nb,Cream,Brown,182);};
-  Post(FVector(-470,-300,0),Dp,TEXT("DEPOT"),Sm,TEXT("SAWMILL"));Post(FVector(-560,480,0),Lo,TEXT("LOOKOUT"),Lg,TEXT("LODGE"));Post(FVector(1900,-260,0),Dp,TEXT("DEPOT"),Mi,TEXT("MINE"));Post(FVector(-1900,2250,0),Lo,TEXT("LOOKOUT"),Bu,TEXT("SOUTH ROAD"));Post(FVector(-1750,-900,0),Bu,TEXT("SOUTH ROAD"),Lo,TEXT("LOOKOUT"));Post(FVector(3560,-1500,0),Dp,TEXT("DEPOT"),Mi,TEXT("MINE"));
+  Post(FVector(-470,-300,0),Dp,TEXT("DEPOT"),Sm,TEXT("SAWMILL"));Post(FVector(-560,480,0),Lo,TEXT("LOOKOUT"),Lg,TEXT("LODGE"));Post(FVector(1900,-260,0),Dp,TEXT("DEPOT"),Mi,TEXT("MINE"));Post(FVector(-1900,2250,0),Lo,TEXT("LOOKOUT"),Bu,TEXT("SOUTH ROAD"));Post(FVector(-1750,-900,0),Bu,TEXT("SOUTH ROAD"),Lo,TEXT("LOOKOUT"));Post(FVector(3560,-1500,0),Dp,TEXT("DEPOT"),Mi,TEXT("MINE"));Pointer(FVector(-2420,2140,0),FVector(-3150,2450,0),TEXT("FIRE WATCH STORES"),Cream,Brown);
   Hoist(FVector(1080,1180,0),200,Worn());for(const FVector& P:{FVector(-1500,320,0),FVector(1980,900,0),FVector(3350,-900,0)})Clutter(P,R.FRandRange(0,360));
   // Smoke standing over whatever is still burning.
   if(!Blind&&!Baking())if(auto M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Props/M_Smoke.M_Smoke"),nullptr,LOAD_NoWarn))for(const FVector4& S:{FVector4(3900,-300,0,1),FVector4(1750,3700,0,.8),FVector4(-560,2590,660,.9),FVector4(3700,2300,0,.9),FVector4(9000,1500,900,3.4),FVector4(7800,-6200,900,3),FVector4(6200,8200,800,2.8),FVector4(11500,-2400,1200,4)}){
    FBatch G;for(int j=0;j<=14;j++)for(int i=0;i<=18;i++){const double A=-i*2*PI/18,V=j/14.,Rd=(70+330*FMath::Pow(V,.8))*S.W,Z=V*2300*S.W;const FVector N(FMath::Cos(A),FMath::Sin(A),0);G.P.Add(FVector(S.X,S.Y,S.Z)+N*Rd+FVector(-620*V*V*S.W,-240*V*V*S.W,Z));G.N.Add(N);G.C.Add(FColor(255,255,255,255));G.UV.Add(FVector2D(i/18.*2,V));if(i&&j){const int J=j*19+i;G.I.Append({J-20,J,J-19,J-20,J-1,J});}}
    if(auto C=G.Draw(Root,14,FVector::ZeroVector,0,false,M))C->SetCastShadow(false);}
   if(!Blind&&!Baking()&&Air.IsValid())Air->Live.Add([Next=25.f](AField* S,const FVector& Eye,float D) mutable{if(S->District!=5||(Next-=D)>0)return;Next=FMath::FRandRange(38.f,85.f);const float A=FMath::FRandRange(-1.2f,1.2f);if(Eye.Z>-140)if(auto W=MapSound(TEXT("TreeFall")))UGameplayStatics::SpawnSoundAtLocation(S,W,Eye+FVector(FMath::Cos(A),FMath::Sin(A),0)*3400,FRotator::ZeroRotator,.75f,FMath::FRandRange(.85f,1.05f),0,FAtmosphere::Spatial(S,7000));});
-  Car(FVector(-1050,-2700,0),70,true);Car(FVector(-2000,-2250,0),20,true);Car(FVector(1200,-1500,0),-50,true);Car(FVector(1300,1900,0),110,true);Car(FVector(-3500,1700,0),35,true);
+  Car(FVector(-1510,-2390,0),97,true);Car(FVector(-2000,-2250,0),20,true);Car(FVector(1200,-1500,0),-50,true);Car(FVector(1300,1900,0),110,true);Car(FVector(-3500,1700,0),35,true);
   for(const FVector& P:{FVector(-520,820,0),FVector(900,-500,0),FVector(-1050,-760,0)})BurnBarrel(P,true);
   for(int i=0;i<3;i++){const FVector P(1500+i*290,-1150,0);Tube(TRust,P,P+FVector(0,0,340),120,120,16,FColor(128,112,96),true);Solid(P+FVector(0,0,170),FVector(214,214,340),0,TEXT("Metal"));{FTurn T(*this,P+FVector(0,-121,0),0);Grime(GRust,0,150,180,280,Rusty,1);if(i==1)Grime(GArt+AHazard,0,190,110,110,FColor(196,150,30),1.6f);}}Catwalk(FVector(1390,-1150,346),FVector(2190,-1150,346),150,3);Ladder(FVector(1384,-1150,0),90,346);Cache(FVector(2140,-1150,346));Check(FVector(1700,-1150,346));
   // Camp of tents by the lodge road, a shrine of helmets, the last stand at the exit.
@@ -171,7 +286,14 @@ struct FPinewoodBuilder:FPinewoodStop {
   for(int i=0;i<9;i++)Shroud(FVector(1080+(i%3)*84,340+(i/3)*210,0),R.FRandRange(-8,8));Noise(FAtmosphere::Flies,FVector(1160,520,30));Noise(FAtmosphere::Radio,FVector(-1700,-1700,60));Noise(FAtmosphere::Fire,FVector(-520,820,80));
   Fence(FVector(2150,-2050,0),FVector(2150,-2380,0),true);Fence(FVector(2700,-3300,0),FVector(4200,-3300,0),true,true);Fence(FVector(-4400,-1700,0),FVector(-2900,-1700,0),true,true);
   // Fallen trunks to vault and shoulder past.
-  for(const FVector& P:{FVector(-900,1700,0),FVector(2300,2050,0),FVector(-3400,-2500,0),FVector(1000,-3900,0),FVector(3900,1700,0),FVector(-400,3800,0)}){FTurn T(*this,P,R.FRandRange(0,360));Trunk(FVector(-330,0,24),FVector(330,0,30),29,19,true);Model(TEXT("roots"),FVector(-360,0,0),90,.62f,Worn());for(int k=0;k<9;k++)Trunk(FVector(-80+k*46,0,30),FVector(-50+k*48,R.FRandRange(-120,120),R.FRandRange(30,130)),5,2,true);Solid(FVector(0,0,22),FVector(650,44,44),0,TEXT("Wood"));Embers(FVector(-120,30,0),160,7,k_(P));}
+  for(const FVector& P:{FVector(-900,1700,0),FVector(2300,2050,0),FVector(-3400,-2500,0),FVector(1000,-3900,0),FVector(3900,1700,0),FVector(-400,3800,0)}){FTurn T(*this,P,R.FRandRange(0,360));Trunk(FVector(-330,0,24),FVector(330,0,30),29,19,true);Model(TEXT("roots"),FVector(-360,0,0),90,.62f,Worn());for(int k=0;k<9;k++)Trunk(FVector(-80+k*46,0,30),FVector(-50+k*48,R.FRandRange(-120,120),R.FRandRange(30,130)),5,2,true);Solid(FVector(0,0,22),FVector(650,44,44),0,TEXT("Wood"));Embers(FVector(-120,30,0),160,7,k_(P));for(float X:{-360.f,-180.f,0.f,180.f,340.f}){const FVector Q=At(FVector(X,0,0));Clear.Add({Q.X-10,Q.Y-10,Q.X+10,Q.Y+10});}}
+ }
+ // The fire watch had stores below its tower, the farthest corner from the yard. Tonight they hold guns or medicine; the lamp on the mast shows which.
+ void WatchStores(){
+  const FVector P(-3150,2450,0);Clear.Add({P.X-420,P.Y-430,P.X+520,P.Y+430});FOwn Own(*this,P);ChanceShop(P,90,EShop::Camp,460,true,520);FTurn T(*this,P,90);
+  Stain(GDirt,FVector(0,-60,.4f),620,420,8,Soil);Stain(GDirt,FVector(40,-330,.4f),420,460,30,Soil);Stain(GTyre,FVector(-60,-420,1),240,520,62,FColor(14,11,9));Stain(GAsh,FVector(180,-190,.8f),300,240,50,FColor(40,38,36));
+  Prop(TEXT("picnic"),FVector(-390,-250,0),24,.9f,Worn(),TEXT("Wood"));Crate(FVector(330,40,0),78,12);Crate(FVector(338,130,0),62,-9);Barrel(FVector(-335,70,0));Barrel(FVector(-345,134,0));Model(TEXT("jerrycan"),FVector(-296,30,0),30,1,Worn());BurnBarrel(FVector(330,-330,0),true);
+  Strew({-380,-420,380,-40},.8f,16,{LSplinter,LLeaf,LPaper,LCans});
  }
  static bool k_(const FVector& P){return P.X<0;}
  // Pines as the fire left them: green in the west, scorched along the line, bare black poles to the east.
@@ -221,13 +343,14 @@ struct FPinewoodBuilder:FPinewoodStop {
  void Make(){
   SootOn=.55f;Rusted=.6f;Grubby=.5f;
   Field->Entries.Append({FVector(-4200,3900,0),FVector(4200,3900,0),FVector(4200,-4100,0),FVector(-4200,-4000,0),FVector(0,-4300,0),FVector(0,4300,0)});
-  const FTownRect Q{-4300,-1250,-2300,450};Clear={{-1150,1250,1150,3400},{-1300,-3700,1300,-1850},{2300,-600,3100,1900},{-2750,1050,-1700,1950},{2150,2300,3300,3100},{1200,-1500,2500,-800},{-2150,-4500,-950,-800},{2100,-3100,3800,-1900},{-2150,650,-1300,1100},{Q.X0-60,Q.Y0-60,Q.X1+60,Q.Y1+60}};
+  const FTownRect Q{-4340,-1450,-2080,650};Clear={{-1150,1250,1150,3400},{-1300,-3700,1300,-1850},{2300,-600,3100,1900},{-2750,1050,-1700,1950},{2150,2300,3300,3100},{1200,-1500,2500,-800},{-2150,-4500,-950,-800},{2100,-3100,3800,-1900},{-2150,650,-1300,1100},{Q.X0-60,Q.Y0-60,Q.X1+60,Q.Y1+60}};
   R.Initialize(31);{FTurn T(*this,FVector(0,2750,0),0);Lodge();}R.Initialize(32);{FTurn T(*this,FVector(0,-3030,0),180);Sawmill();}R.Initialize(33);Lookout(FVector(-3500,3400,0));
   Pit(Q);Tunnels(Q);R.Initialize(34);Quarry(Q);Decline(FVector(2342,-2500,0),0,240,Deep,TRock,FColor(108,98,88));Headframe(FVector(3230,-2500,0));
   Bunkhouse(FVector(2700,1450,0),3,2);Bunkhouse(FVector(2700,440,0),5,1);Bunkhouse(FVector(2700,-500,0),7,2);
   R.Initialize(35);{FTurn T(*this,FVector(-2220,1500,0),0);FBuild B;B.W=920;B.D=640;B.Levels=2;B.Hand=1;Burnt(B);B.S.To=FColor(120,128,112);B.Rooms[0]=ROffice;B.Rooms[1]=RCamp;B.Ways[0][0].Add({-60,176,0,226,WayDoor});B.Ways[2][0].Add({-334,174,0,226,WayBreach});B.Ways[1][0].Add({-110,174,0,226,WayDoor});B.Ways[0][1].Add({-200,150,45,238,WayBroken});Structure(B);Scorch(B);FTurn Front(*this,FVector(0,-B.D*.5,0),0);Box(TWood,FVector(120,-10,272),FVector(460,12,50),FColor(54,66,44));Words(FVector(120,-20,272),TEXT("RANGER STATION"),36,FColor(214,196,150));}
   R.Initialize(36);{FTurn T(*this,FVector(2720,2720,0),0);FBuild B;B.W=1040;B.D=620;B.Levels=1;Burnt(B);B.Roof=2;B.Rooms[0]=RMess;B.Ways[0][0].Add({-200,360,0,290,WayGone});B.Ways[2][0].Add({260,176,0,226,WayDoor});B.Ways[1][0].Add({0,176,0,226,WayBreach});B.Hatches.Add({-420,-250,-60,120});Structure(B);Scorch(B);Charred(B.W,B.D,304,260);Embers(FVector(-240,-60,5),300,24,true);FTurn Front(*this,FVector(0,-B.D*.5,0),0);Words(FVector(250,-14,250),TEXT("COOKHOUSE"),34,FColor(200,176,136));}
-  Clear.Add(PineGrounds());StopPinewood();Yard();Land();Forest();Rim(Edge,TRock,FColor(132,122,114),880,TAsh,FColor(86,80,74));Finish();
+  Clear.Add(PineGrounds());StopPinewood();Yard();WatchStores();for(const FVector2D& P:{FVector2D(1300,1900),FVector2D(-3500,1700)})Clear.Add({P.X-190,P.Y-190,P.X+190,P.Y+190}); // nothing has grown through a car since it was parked
+ Land();Forest();Rim(Edge,TRock,FColor(132,122,114),880,TAsh,FColor(86,80,74));Finish();
  }
 };
 static void BuildPinewood(AField* Field){const double Start=FPlatformTime::Seconds();FPinewoodBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();B.Make();UE_LOG(LogTemp,Display,TEXT("PINEWOOD camp built in %.2fs"),FPlatformTime::Seconds()-Start);}

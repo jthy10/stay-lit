@@ -4,7 +4,7 @@
 // and marble stairs. It stands north of the highway, square on to the road where everybody starts; the platform lies behind it, 7.6 m down.
 struct FArchway {float X,W,Z0,Spring;int Kind;}; // 0 open, 1 a leaded window, 2 boarded over
 static const FTownRect StopBlackridgeGrounds={900,300,2600,2130}; // no pines here
-struct FBlackridgeStop:FStopKit {
+struct FBlackridgeStop:FShopKit {
  static constexpr float HeadX=1750,HeadY=1275,HeadW=1400,HeadD=1370,HeadZ=12,HeadH=640,HeadT=48; // middle of the head house, its size, floor, walls
  const FColor Lime_=FColor(186,176,152),LimeDark=FColor(150,140,120),Copper=FColor(84,138,116),Marble=FColor(196,190,174),Plaster_=FColor(206,192,160),Deep_=FColor(38,70,58);
  static double Hole(const TArray<FArchway>& A,double X,double Z,double Grow=0){double Best=-1e4;for(const auto& G:A){const double Hw=G.W*.5+Grow,D=Z<=G.Spring?FMath::Min(Hw-FMath::Abs(X-G.X),Z-G.Z0+Grow):Hw-FMath::Sqrt(FMath::Square(X-G.X)+FMath::Square(Z-G.Spring));Best=FMath::Max(Best,D);}return Best;}

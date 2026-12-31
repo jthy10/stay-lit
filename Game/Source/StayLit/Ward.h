@@ -8,9 +8,11 @@
 #include "Infected.h"
 #include "TownNav.h"
 #include "Climb.h"
+#include "LongNight.h"
 #include "TransitLine.h"
 #include "Ward.generated.h"
 
+#define NIGHT_TARGET
 namespace Night {
  struct FAtmosphere; struct FTownNav; bool Hosting();
  struct FStash {FVector P;int8 Kind=-1,Tier=-1;TWeakObjectPtr<USceneComponent> Full;};
@@ -107,7 +109,7 @@ public:
  UPROPERTY(Replicated) bool Marathon=false;
  UPROPERTY(Replicated) bool FriendlyFire=false;
  UPROPERTY(Replicated) int32 Difficulty=1;
- int32 HordeTarget() const {return FMath::Min(Crowd()>10?200:150,Crowd()*((Difficulty==0?10:Difficulty==1?16:Difficulty==2?20:26)+Wave*(Difficulty==0?5:Difficulty==1?8:Difficulty==2?10:12))/10)*(BossWave(Wave)?11:20)/20;}
+ int32 HordeTarget() const; // Director.inl
  UPROPERTY(Replicated) int32 Points=0;
  UPROPERTY(Replicated) int32 Combo=0;
  UPROPERTY(Replicated) float Bonus=0; // seconds of double cash left
@@ -155,6 +157,17 @@ public:
  FString LeverName,LeverTask,ExitName=TEXT("EXIT"),ExitTask=TEXT("RUN TO THE EXIT");
  UPROPERTY(Replicated) bool Primed=false;
  bool Take(ARunner* Who,int32 Which);
+ // The long night (LongNight.inl): what is different about this round, the job on offer, and the end of the line.
+ UPROPERTY(Replicated) int32 Twist=0;                  // Night::ETwist, one bit each
+ UPROPERTY(Replicated) uint8 Job=0;UPROPERTY(Replicated) int32 JobDone=0;UPROPERTY(Replicated) int32 JobNeed=0;UPROPERTY(Replicated) float JobLeft=0;
+ UPROPERTY(Replicated) uint8 Finale=0;                 // 0 not yet, 1 under way, 2 won
+ UPROPERTY(Replicated) uint8 Vote=0;                   // the crew stays on after winning
+ // Two small shops far from the start, set by the map builder like Depot. Guns and their upgrades at one, perks at the other, both 20% cheaper.
+ FVector Armory=FVector::ZeroVector,Clinic=FVector::ZeroVector;float ArmoryYaw=0,ClinicYaw=0;
+ // The smaller maps have room for one of the two. Which one is open is drawn anew each night and at every stop of the line:
+ // 1 the armory, 2 the clinic. The builder sets Spot and draws both, tagged ShopArmory and ShopClinic; ShowShop() picks.
+ UPROPERTY(ReplicatedUsing=ShowShop) uint8 ShopRoll=0;FVector ShopSpot=FVector::ZeroVector;float SpotYaw=0;void RollShop();
+ UFUNCTION() void ShowShop();
  // Transit (Transit.inl): three waves at a stop, the third with a boss, then the train to the next town.
  UPROPERTY(Replicated) bool Transit=false;
  UPROPERTY(Replicated) int32 Towns=0; // stops cleared so far
@@ -203,9 +216,14 @@ public:
  UPROPERTY(Replicated) int32 Perks=0; // Night::EPerk
  UPROPERTY(Replicated) int32 Forge=0; // Transit: how often each gun was rebuilt, four bits a slot
  int32 Tier(int32 Slot) const {return (Forge>>(Slot*4))&15;}
+ // The long night: ranks past the first of each perk (four bits each, in the order of the crate), special rounds per gun
+ // (four bits a slot, Night::ELoad), boons picked on the train (two bits each) and the three on offer (five bits each, 0 for none).
+ UPROPERTY(Replicated) int32 PerkRanks=0;UPROPERTY(Replicated) int32 Loads=0;UPROPERTY(Replicated) int32 Boons=0;UPROPERTY(Replicated) int32 BoonOffer=0;
+ UPROPERTY(Replicated) int32 Streak=0;                 // kills since last hurt
+ UFUNCTION(Client,Reliable) void Medal(uint8 Kind,int32 A); // a big moment, told to one survivor (Rewards.inl)
  UPROPERTY(Replicated) uint8 Sidearms=0; // Transit: pistols bought along the line, one bit each
  UPROPERTY(Replicated) int32 Mods=0;  // one bit for each weapon slot whose special upgrade is owned
- int32 Holds(int32 Which) const {static const int32 Pistols[]={12,10,16,12};return Which!=2?Capacity(Which):Mods&4?18:Pistols[Sidearm<4?Sidearm:0];}int32 Carries(int32 Which) const {const int32 N=Which==3?64:Which==5?300:Which==4?240:0;return Perks&Night::DeepPockets?N*3/2:N;} bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
+ int32 Holds(int32 Which) const {static const int32 Pistols[]={12,10,16,12};return Which!=2?Capacity(Which):Mods&4?18:Pistols[Sidearm<4?Sidearm:0];}int32 Carries(int32 Which) const {const int32 N=Which==3?64:Which==5?300:Which==4?240:0;return Perks&Night::DeepPockets?N*(6+((PerkRanks>>24)&15))/4:N;} bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
  void Credit(AHollow* Z,bool Head); // everything a kill pays the one who made it
  // Permanent progress (Career.inl). It is kept by the player's own game and only shown to others.
  UPROPERTY(Replicated) int32 Level=1;
@@ -285,7 +303,7 @@ public:
  UPROPERTY(Replicated) float Aid=0;
  UPROPERTY() TObjectPtr<USceneComponent> Carry;
  int RemoteTool=-1,RainLevel=50,MusicLevel=55; float FootClock=0;
- bool Endless=false,Helping=false,LastAssist=false,GuideChecked=false;
+ bool Endless=true,Helping=false,LastAssist=false,GuideChecked=false;
  float Immunity=0,Recovery=0;bool Calling=false;
  FString PatchPath;
  FProcHandle Patch;

@@ -295,7 +295,7 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  }
  if(Run==2){
   if(Once(.6f))Ring(TEXT("DoorOpen"),1.2f);
-  if(From==To&&!Rest()){if(Once(1.6f)||Once(26))Say(FString::Printf(TEXT("Board_%d"),From),1.2f);if(Once(Wait-15))Say(FString::Printf(TEXT("Last_%d"),From),1.2f);if(Once(Wait-3))Ring(TEXT("DoorBell"),1.3f);}
+  if(From==To&&!Rest()){if(Once(1.6f))Say(FString::Printf(TEXT("Board_%d"),From),1.2f);if(Once(Wait-15))Say(FString::Printf(TEXT("Last_%d"),From),1.2f);if(Once(Wait-3))Ring(TEXT("DoorBell"),1.3f);}
  }
  if(Run==3){if(Once(.02f))Ring(TEXT("DoorBell"),1.2f);if(Once(.1f)&&In)Say(TEXT("Shut"),1,true);if(Once(1.f))Ring(TEXT("DoorClose"),1.3f);if(Once(2.4f))Ring(TEXT("Air1"),1);}
  if(Run==4){if(!Rest()&&!Aboard&&Once(2.5f))Say(TEXT("Lost"),1.1f);if(Once(.05f))Ring(TEXT("HornLong"),1.4f,1,Way>0?2:0,16000);if(Once(1.f)){Ring(TEXT("Lurch1"),1);Jolt(.4f);}if(Once(Gone_*.55f))Ring(TEXT("Whoosh1"),1);}

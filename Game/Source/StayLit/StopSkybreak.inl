@@ -2,7 +2,7 @@
 //
 // The hut stands between the crate and the second barracks with its mouth to the north. One straight way down: hut, eleven metres
 // of stairs with a landing, platform. The train comes in from the west; the east end is walled up behind the buffers.
-struct FSkyStop:FStopKit {
+struct FSkyStop:FShopKit {
  static constexpr float SkyW=300,SkyDeep=800;     // clear width of the stairs, platform below the snow
  static constexpr double SkyX=-2340,SkyFoot=-2700; // centre line of the stairs, and the y of their lowest step
  const FColor SRaw=FColor(136,140,140),SCold=FColor(168,196,212),SDrift=FColor(208,218,228),SPrefab=FColor(112,124,130),SHull=FColor(150,74,40);

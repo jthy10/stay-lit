@@ -255,9 +255,9 @@ struct FMetroTunnels:FMetroTrain {
 
  // ---- rooms ----------------------------------------------------------------------------------
  // Glazed tile to shoulder height with a coloured course on top. P is the middle of the wall; it faces -Y after the turn.
- void Dado(FVector P,float Yaw,float L,FColor Trim_){
+ void Dado(FVector P,float Yaw,float L,FColor Trim_,float Sink=0){ // Sink: puts the marks under the floor where a wall is open, without a change to the dice
   FTurn T(*this,P,Yaw);Quad(TSubway,FVector(-L*.5f,-1,0),FVector(L*.5f,-1,0),FVector(L*.5f,-1,138),FVector(-L*.5f,-1,138),Mix(White,.86f));Box(TSubway,FVector(0,-1.6f,143),FVector(L,4,10),Trim_,200,FRotator::ZeroRotator,8);
-  FOwn Own(*this,FVector::ZeroVector);Grime(GMold,0,30,L,70,FColor(30,32,24),1.6f);if(L>120){Grime(GStreak,R.FRandRange(-.3f,.3f)*L,200,130,170,R.FRand()<.5f?Streak:Rusty,1.4f);if(R.FRand()<.6f)Grime(GPeel,R.FRandRange(-.3f,.3f)*L,215,150,120,Mix(Dry,.6f),1.2f);if(R.FRand()<.4f)Grime(GCrack,R.FRandRange(-.3f,.3f)*L,90,130,150,Grout,1.9f);}
+  FOwn Own(*this,FVector::ZeroVector);Grime(GMold,0,30,L,70,FColor(30,32,24),1.6f);if(L>120){Grime(GStreak,R.FRandRange(-.3f,.3f)*L,200+Sink,130,170,R.FRand()<.5f?Streak:Rusty,1.4f);if(R.FRand()<.6f)Grime(GPeel,R.FRandRange(-.3f,.3f)*L,215+Sink,150,120,Mix(Dry,.6f),1.2f);if(R.FRand()<.4f)Grime(GCrack,R.FRandRange(-.3f,.3f)*L,90+Sink,130,150,Grout,1.9f);}
  }
  void Service(){ // between the tunnels: a corridor with the crew room, signal cabin, relays and batteries off it
   FSkin S;S.Out=TPlaster;S.To=FColor(150,156,140);S.Age=.7f;
@@ -293,18 +293,33 @@ struct FMetroTunnels:FMetroTrain {
   Prop(TEXT("desk_steel"),FVector(4490,125,0),180,.86f,Worn());Model(TEXT("receiver"),FVector(4470,125,68),160,.7f,Worn());Model(TEXT("chair"),FVector(4080,70,20),60,.95f,Worn(),FRotator(0,0,84));Noise(FAtmosphere::Radio,FVector(4480,125,80));Skeleton(FVector(4040,-90,1),200);Strew({4000,-140,4560,160},.8f,12,{LPaper,LPaper,LShard});
   for(const FVector& P:{FVector(4450,300,0),FVector(3700,60,0),FVector(4260,-60,0),FVector(3600,570,0),FVector(4387,520,0)})Check(P);
  }
+ // Throws the dice Draw would throw and builds nothing: for furniture that made way for something else, so all that is laid out after it stays put.
+ void Ghost(TFunctionRef<void()> Draw){
+  int32 Had[LITTERS];for(int k=0;k<LITTERS;k++)Had[k]=Litters[k].Num();
+  {TGuardValue<double> Near(Field->Cut,1.);TGuardValue<FVector> Away(Field->Focus,FVector(1e7,1e7,0));Draw();} // as far off as what the title screen leaves out
+  for(int k=0;k<LITTERS;k++)Litters[k].SetNum(Had[k],EAllowShrinking::No);
+ }
+ // The transit police kept a hatch at the dry end of the pump room. Armory or clinic, by lot. Two ways in: platform 4 and the tail tunnel.
+ // It says which it is over both doors, so nobody walks sixty metres of platform to find out.
+ void Hatch(){
+  {FTurn W(*this,FVector(-4700,1850,0),90);ShopCounter(EShop::Metro,400);ArmoryLook(400);ClinicLook(400);Field->ShopSpot=At(FVector(0,-NicheOut,0));Field->SpotYaw=ShopYaw(float(F.Rotator().Yaw));}
+  const auto Over=[&](bool Guns){const FColor C=Guns?FColor(255,176,84):FColor(80,255,160),Ink=Guns?FColor(255,214,130):FColor(206,255,232),Back=Guns?FColor(26,38,62):FColor(28,92,82);const TCHAR* Name=Guns?TEXT("ARMORY"):TEXT("CLINIC");
+   {FTurn D(*this,FVector(West,1900,0),90);Board(FVector(0,-4,318),Name,42,Ink,Back,TMetal,FString(),SLit);for(int e:{-1,1})Tube(TGlow,FVector(e*150,-16,300),FVector(e*150,-16,336),8,8,10,C);Light(FVector(0,-90,300),C,1500,Guns?9000:3400,1.2f);}
+   {FTurn D(*this,FVector(-4300,NorthEdge,0),0);Board(FVector(0,-6,306),Name,34,Ink,Back,TMetal,FString(),SLit);Light(FVector(0,-110,280),C,1300,Guns?7000:2600,1.1f);}};
+  Fitted(TEXT("ShopArmory"),[&](){Over(true);});Fitted(TEXT("ShopClinic"),[&](){Over(false);});
+ }
  void Pumps(){
   FSkin S;S.Out=TConcrete;S.To=FColor(126,128,120);S.Age=.8f;Mouths={{-3330,1812,-3295,1988},{-4388,NorthEdge,-4212,1630}};
   Burrow({{-4700,1630,-3330,2300}},0,330,S,TConcrete,FColor(86,84,76));Mouths.Reset();Roof({-4730,1600,-3300,2330},350);Deck(FVector(-4300,1615,-10),FVector(180,30,20));
-  Lining(FVector(-4015,2300,0),0,1360,330);Dado(FVector(-3770,1630,0),180,870,Navy);Dado(FVector(-4550,1630,0),180,310,Navy);Dado(FVector(-4700,1965,0),90,660,Navy);
+  Lining(FVector(-4015,2300,0),0,1360,330);Dado(FVector(-3770,1630,0),180,870,Navy);Dado(FVector(-4550,1630,0),180,310,Navy);Dado(FVector(-4700,1965,0),90,660,Navy,-600);
   // Three pumps in a row, one with its casing off, and the pit they never caught up with.
   for(int k=0;k<3;k++){FTurn T(*this,FVector(-4420+k*400,2130,0),k==1?4:0);Solid(FVector(0,0,64),FVector(172,104,128),0,TEXT("Metal"));Box(TConcrete,FVector(0,0,9),FVector(180,112,18),FColor(120,114,102));Model(TEXT("pump_set"),FVector(0,0,18),0,1,k==1?FColor(200,150,120):Worn());
    Tube(TRust,FVector(34,22,126),FVector(34,22,296),9,9,12,FColor(112,58,44));for(float Z:{131.f,240.f})Tube(TRust,FVector(34,22,Z-3),FVector(34,22,Z+3),15,15,12,FColor(90,50,40));Tube(TRust,FVector(34,22,296),FVector(34,150,296),9,9,12,FColor(112,58,44));Stain(GPuddle,FVector(20,-110,0),260,170,k*40,FColor(20,22,18));}
   Tube(TRust,FVector(-4650,2280,296),FVector(-3340,2280,296),18,18,12,FColor(106,56,42),false);Stain(GPuddle,FVector(-3700,1800,0),620,300,8,FColor(18,20,18));Stain(GPuddle,FVector(-4200,1860,0),700,300,-6,FColor(18,20,18));
   {FTurn W(*this,FVector(-3900,1630,0),180);Prop(TEXT("cabinet_elec"),FVector(120,-26,0),180,1.2f,Worn());Prop(TEXT("fusebox"),FVector(30,-30,0),180,1.1f,Worn());Board(FVector(-150,-1,200),TEXT("PUMP MUST NOT STOP"),18,FColor(214,206,184),FColor(110,36,32),TMetal);Bulkhead(FVector(-10,0,250),LRed,2600,3,900);}
   {FTurn W(*this,FVector(-4300,2300,0),0);Bulkhead(FVector(130,0,240),LCold,2700,1,1000);Grime(GArt+AWater,-120,190,170,120,FColor(190,60,30),17);}
-  {FTurn W(*this,FVector(-4700,1965,0),90);Dress({-325,-600,325,0},RWorks,{{-330,-620,330,-150}},3);}Cache(FVector(-4600,2060,0),1,1);Noise(FAtmosphere::Drip,FVector(-3800,1850,1));Noise(FAtmosphere::Drip,FVector(-4350,1900,1));Skeleton(FVector(-3450,2200,1),70);Strew({-4680,1650,-3350,2020},.8f,18,{LRubble,LCans,LPaper,LSplinter});
-  Check(FVector(-3450,1900,0));Check(FVector(-4550,1880,0));Check(FVector(-4300,1700,0));
+  {FTurn W(*this,FVector(-4700,1965,0),90);Ghost([&](){Dress({-325,-600,325,0},RWorks,{{-330,-620,330,-150}},3);});}Hatch();Cache(FVector(-4610,2190,0),1,1);Noise(FAtmosphere::Drip,FVector(-3800,1850,1));Noise(FAtmosphere::Drip,FVector(-4350,1900,1));Skeleton(FVector(-3450,2200,1),70);Strew({-4680,1650,-3350,2020},.8f,18,{LRubble,LCans,LPaper,LSplinter});
+  Check(FVector(-3450,1900,0));Check(FVector(-4300,1700,0));Check(FVector(-4590,2240,0)); // the last: the corner past the pumps, reached round their backs
  }
  void Stores(){ // two rooms off platform 4 that nobody has the key to any more
   for(int k=0;k<2;k++){
@@ -320,7 +335,7 @@ struct FMetroTunnels:FMetroTrain {
   void Finds(){Cache(FVector(5225,390,Bed),1,1);Cache(FVector(4590,-2000,Bed),0,1);} // off the main way: the junction and the far side of the loop
  void Hiding(){ // where they come from: behind piers, in chambers, round corners, in rooms
   const float Z=Bed;for(const FVector& P:{FVector(3700,-900,0),FVector(4450,-860,Z),FVector(5180,-880,Z),FVector(3720,1500,Z),FVector(4270,1500,Z),FVector(4270,860,Z),FVector(5120,1480,Z),FVector(5100,420,Z),FVector(4400,570,0),FVector(3610,85,0),FVector(3900,572,0),
-   FVector(1000,-3100,Z),FVector(1900,-2450,Z),FVector(2575,-3380,Z),FVector(3355,-2450,Z),FVector(4000,-2800,Z),FVector(4650,-2300,Z),FVector(4650,-1300,Z),FVector(-3730,1520,Z),FVector(-4530,900,Z),FVector(-5180,900,Z),FVector(-5270,1750,Z),FVector(-3500,2150,0),FVector(-4560,1800,0),FVector(-2100,2480,0),FVector(-2700,2520,0),FVector(1660,2520,0),FVector(2330,2480,0)})Entry(P);
+   FVector(1000,-3100,Z),FVector(1900,-2450,Z),FVector(2575,-3380,Z),FVector(3355,-2450,Z),FVector(4000,-2800,Z),FVector(4650,-2300,Z),FVector(4650,-1300,Z),FVector(-3730,1520,Z),FVector(-4530,900,Z),FVector(-5180,900,Z),FVector(-5270,1750,Z),FVector(-3500,2150,0),FVector(-4580,2240,0),FVector(-2100,2480,0),FVector(-2700,2520,0),FVector(1660,2520,0),FVector(2330,2480,0)})Entry(P);
  }
  void Tunnels(){Bores();Lines();EastTunnels();Crossing();Loop();Tail();Service();Pumps();Stores();Finds();Hiding();}
 };

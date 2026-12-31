@@ -1,7 +1,8 @@
 // Big moments under the crosshair: DOUBLE KILL, COLLATERAL x3. Called at the end of ALitHUD::DrawHUD.
 namespace Lit {
 static void DrawCallout(UCanvas* C,UFont* Plain,float W,float H){
- const FCallout Now=LastCallout();const int32 L=FMath::Clamp(Now.Level,1,5);const float Age=float(FPlatformTime::Seconds()-Now.At),Stay=1.35f+.16f*L;if(Now.Text.IsEmpty()||Age<0||Age>Stay)return;
+ const FCallout Now=NowCallout();const int32 L=Now.Step?FMath::Clamp(Now.Level,1,5):1; // the kills between two riffs stay small
+ const float Age=float(FPlatformTime::Seconds()-Now.At),Stay=1.35f+.16f*L;if(Now.Text.IsEmpty()||Age<0||Age>Stay)return;
  const bool Still=Calm();const float K=W/1920.f,A=FMath::Clamp((Stay-Age)/.4f,0.f,1.f),Drop=FMath::Clamp(Age/.13f,0.f,1.f),Hit=Still?0.f:FMath::Exp(-FMath::Max(0.f,Age-.09f)*9)*FMath::Clamp(Age/.09f,0.f,1.f);
  const FLinearColor Tone=L<=3?Mix(Cream(),Ember(),(L-1)*.42f):Mix(Ember(),Red(),(L-3)*.5f),Hot=Mix(Tone,FLinearColor::White,.6f);const auto Type=Font(EFace::Head,(34+8*L)*K,40+12*L);const FVector2D M(Measure(Now.Text,Type));
  // It is thrown at the screen from close by, lands, and gives a little.

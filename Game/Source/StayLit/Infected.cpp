@@ -6,12 +6,17 @@
 #include "TownNav.h"
 #include "UI/LitTheme.h"
 #include "Components/CapsuleComponent.h"
+#include "Camera/CameraComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "TimerManager.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -76,18 +81,20 @@ AHollow::AHollow(){
 }
 void AHollow::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+ DOREPLIFETIME(AHollow,Elite);DOREPLIFETIME(AHollow,Sight);DOREPLIFETIME(AHollow,Stance);
  DOREPLIFETIME(AHollow,Kind);DOREPLIFETIME(AHollow,Variation);DOREPLIFETIME(AHollow,Health);DOREPLIFETIME(AHollow,Mood);DOREPLIFETIME(AHollow,Take);
  DOREPLIFETIME(AHollow,Limbs);DOREPLIFETIME(AHollow,Wounds);DOREPLIFETIME(AHollow,Impact);DOREPLIFETIME(AHollow,Trick);DOREPLIFETIME(AHollow,Ride);DOREPLIFETIME(AHollow,Grip);DOREPLIFETIME(AHollow,Full);DOREPLIFETIME(AHollow,ImpactPart);
 }
 #include "Specials.inl"
 #include "Bosses.inl"
+#include "Elites.inl"
 void AHollow::BeginPlay(){Super::BeginPlay();Mesh->AddTickPrerequisiteActor(this);Seen=GetActorLocation();if(Kind>=0)Make();}
 void AHollow::Make(){
  if(Kind<0||Mesh->GetSkeletalMeshAsset()||Clips().IsEmpty())return;
  Kind=FMath::Clamp(Kind,0,KindCount-1);
  // Neighbouring seeds start out alike, so scramble them before the first pick.
  FRandomStream R(int32(HashCombine(GetTypeHash(Variation*2654435),GetTypeHash(Kind*977+5))));for(int32 i=0;i<4;i++)R.FRand();
- const int32 Body=Kind==Titan?(Variation==6?4:Variation==5?9:5):Heavy()?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
+ const int32 Body=Kind==Titan?(Variation==6?4:Variation==5?9:8):Heavy()?(R.FRand()<.5f?0:9):R.RandHelper(UE_ARRAY_COUNT(Bodies));
  auto Asset=BodyMesh(Body);if(!Asset)return;
  Mesh->SetSkeletalMeshAsset(Asset);Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());
  const float Size=Heavy()?1.24f:R.FRandRange(.94f,1.06f);Mesh->SetWorldScale3D(FVector(Size));
@@ -132,7 +139,7 @@ FVector AHollow::SkullPoint() const{
 float AHollow::Natural(int32 Clip) const{const FClip& C=Clips()[Clip];return FMath::Max(5.f,C.Distance*Leg*30/C.Frames);}
 int32 AHollow::PickClip(float Speed) const{
  if(Kind==Crawler||Limbs&Legless)return CrawlClip;
- if(Speed<7)return Gait[2];if(Kind==Titan&&Trick==Charging&&!Motorman())return 17;
+ if(Speed<7)return Gait[2];
  if(Limbs&(LeftLeg|RightLeg))return (Limbs&LeftLeg?4:5)+(Variation&1?2:0);
  return Mood==Roaming||(Mood==Searching&&!Loud)?Gait[0]:Gait[1];
 }
@@ -219,7 +226,7 @@ bool AHollow::Hanging() const{
 }
 // Hand over hand up a ladder or through a window: straight up, across, then gravity again.
 void AHollow::Scale(float D){
- const FVector F=Feet();const float Pull=Kind==Sprinter?230:Kind==Jogger?190:140;FVector P=GetActorLocation();
+ const FVector F=Feet();const float Pull=Kind==Titan&&Variation==6?430:Kind==Sprinter?230:Kind==Jogger?190:140;FVector P=GetActorLocation();
  const FVector Off=(Landing-F)*FVector(1,1,0);
  if(F.Z<Apex+3)P.Z+=FMath::Min(double(Pull*D),Apex+4-F.Z);
  else{P+=Off.GetSafeNormal()*FMath::Min(double(Pull*D*1.2f),Off.Size());if(Off.Size()<8){Climbing=false;Fall=0;Steer=0;}}
@@ -416,7 +423,7 @@ void AHollow::Act(float D,AField* S){
    if(Hunted){
     if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&Hunted->Immunity<=0&&Hunted->Life>0){
      static const int32 Bites[KindCount]={14,13,16,14,36,13,11,12,14,42};const float Skill[]={.7f,1,1.25f,1.55f};
-     Hunted->Hurt(FMath::RoundToInt(Bites[Kind]*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);
+     Hunted->Hurt(FMath::RoundToInt((Kind==Titan&&Variation==6?26:Bites[Kind])*Skill[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);if(Elite)FBossKit::EliteStruck(this,Hunted,S);
     }
    }
   }
@@ -428,16 +435,19 @@ void AHollow::Act(float D,AField* S){
 }
 void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
  if(Health<=0||!HasAuthority())return;
- if(Kind==Titan&&(Variation==4||Variation==5)&&Mood==Staggered)Damage=Damage*8/5; // shorted out, or the Foreman with his fire put out: the moment to pour it on
+ // Shorted out, his fire put out, changing the magazine, or her chest open: the moment to pour it on.
+ const bool Open=Kind==Titan&&((Variation==3&&Stance==GunHot)||(Variation==6&&Stance==HuntOpen));
+ if(Open||(Kind==Titan&&(Variation==4||Variation==5)&&Mood==Staggered))Damage=Damage*8/5;
+ if(Kind==Titan&&Variation==6&&Stance==HuntHolds&&Part==SHead){auto& M=FBossKit::Of(this);if(!M.Held.IsValid()||Bane!=M.Held)M.Popped=true;}
  Health-=Damage;Shock+=Damage;Notice=1;Loud=true;
  auto S=GetWorld()->GetGameState<AField>();
  if(Health<=0){
   Impact=Way.GetSafeNormal()*FMath::Clamp(150.f+Shock*4,220.f,900.f);if(Ride>=2&&S&&S->Train)Impact=Impact-S->Train->Car[1]->GetForwardVector()*(S->Train->Way>0?1200:-1200); // the tunnel takes it
  ImpactPart=Part;
-  if(S)S->Killed(this);if(Special()&&S)SpecialDeath(S);
+  if(S)S->Killed(this);if(Elite&&S)FBossKit::EliteEnd(this,S);if(Special()&&S)SpecialDeath(S);
   SetReplicateMovement(false);SetLifeSpan(Ride>=2?1.5f:26);ForceNetUpdate();Collapse();return;
  }
- const float Limit=Kind==Titan?(Trick?1e9f:Motorman()?1700.f:1100.f):Heavy()?170:Kind==Bloater?95:Kind==Sprinter?38:46;
+ const float Limit=Kind==Titan?(Trick||Open?1e9f:Motorman()?1700.f:Variation==5?1100.f:FMath::Max(1100.f,Full*.125f)):Heavy()?170:Kind==Bloater?95:Kind==Sprinter?38:46;
  if(Mood!=Rising&&Mood!=Lying&&Shock>Limit&&Mood!=Staggered&&!(Limbs&Legless)&&Kind!=Crawler){
   Push+=Way.GetSafeNormal2D()*FMath::Min(330.f,90+Shock*1.6f);Shock*=.3f;Become(Staggered,FMath::FRandRange(.5f,.85f));
  }else if(Mood<Alert)Rouse(GetActorLocation()-Way*900,true);
@@ -466,12 +476,13 @@ uint8 AHollow::Shot(const FHitResult& H,const FVector& Way,int32 Tool,float Dama
  }else if(ArmHit){
   Real*=.6f;const int32 s=Slot<=SHandL?0:1;ArmHurt[s]+=Damage;if(ArmHurt[s]>=48&&!Heavy()){Limbs|=s?RightArm:LeftArm;Lamed();}
  }
+ if(Elite==ElitePlated&&FBossKit::Armoured(this,uint8(Slot),Way,Damage)){Real=Damage*.15f;Head=false;}
  const int32 Dealt=FMath::Max(1,FMath::RoundToInt(Real));Hit(Dealt,Way,uint8(Slot));
  if(Health>0)Flinch(uint8(Slot),Way,uint8(FMath::Clamp(Damage*1.4f,8.f,90.f)));
  return uint8(Slot);
 }
 void AHollow::Flinch_Implementation(uint8 Part,FVector_NetQuantizeNormal Way,uint8 Force){
- if(Health<=0)return;
+ if(Health<=0)return;if(Elite==ElitePlated)FBossKit::Clang(this,Part,Way);
  const FVector L=GetActorRotation().UnrotateVector(Way);const float K=Force*(Heavy()?2.6f:6.5f);
  if(Part==SHead||Part==SNeck){Skull.Speed+=FVector3f(-L.X*K*1.2f,L.Y*K,L.Y*K*.6f);Torso.Speed+=FVector3f(-L.X*K*.35f,0,0);}
  else if(Part>=SThighL)Torso.Speed+=FVector3f(-K*.55f,0,(Part<SThighR?-1:1)*K*.5f);
@@ -571,7 +582,7 @@ void AHollow::Animate(float D){
  const bool Shade=Far<(Mesh->CastShadow?2300:2000);if(Shade!=bool(Mesh->CastShadow))Mesh->SetCastShadow(Shade);
 }
 void AHollow::Collapse(){
- if(Down>0)return;Down=.001f;Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ if(Down>0)return;Down=.001f;if(Elite)FBossKit::EliteOut(this);Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());
  if(auto F=AGunFX::Get(this)){if(ImpactPart!=SHead||FMath::FRand()<.3f)F->At(F->Vary(TEXT("Death"),3),Chest(),.8f,(Heavy()?.74f:1.f)*(1-.08f*Bias));}
  Mesh->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
@@ -592,5 +603,5 @@ void AHollow::Tick(float D){
  if(RideStep(D,S)){if(IsActorBeingDestroyed()||Health<=0)return;}
  else if(HasAuthority()){Think(D,S);if(!Special()||!SpecialStep(D,S))Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
  if(!Night::Hosting())Speak(D);
- Animate(D);if(Special())SpecialLook(D);
+ Animate(D);if(Special())SpecialLook(D);else if(Elite)FBossKit::EliteTick(this,D,S);
 }

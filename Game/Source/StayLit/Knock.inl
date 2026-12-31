@@ -20,17 +20,20 @@ void AField::Shove(FLoose& L,const FVector& Way,const FVector& At,float Force){
  if(F)F->At(F->Vary(L.Kind==2?TEXT("HitWood"):TEXT("HitMetal"),2),At,.9f,FMath::FRandRange(.9f,1.15f));
 }
 void AField::Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Marks){
- if(!Loose.Num()&&!Swings.Num())return;auto F=AGunFX::Get(this);const float Force=Weapon==3?250:Weapon==5?230:Weapon==0?190:200;TArray<int32,TInlineAllocator<8>> Moved;
+ auto F=AGunFX::Get(this);if(F)F->Aim(From,Weapon);if(!Loose.Num()&&!Swings.Num())return;const float Force=Weapon==3?250:Weapon==5?230:Weapon==0?190:200;TArray<int32,TInlineAllocator<8>> Moved;
  for(int32 m=0;m<Marks.Num();m++){
   const FVector Way=(FVector(Marks[m].Point)-From).GetSafeNormal(),End=FVector(Marks[m].Point)+Way*7;FVector At;
-  for(int32 i=0;i<Loose.Num();i++)if(!Moved.Contains(i)&&Crosses(From,End,Loose[i].P,Loose[i].Q,Loose[i].Size*.5+FVector(1),At)){Moved.Add(i);Shove(Loose[i],Way,At,Force);}
+  for(int32 i=0;i<Loose.Num();i++)if(!Moved.Contains(i)&&Crosses(From,End,Loose[i].P,Loose[i].Q,Loose[i].Size*.5+FVector(1),At)){
+   Moved.Add(i);auto& L=Loose[i];const FQuat Q=L.Q;const FVector P=Q.UnrotateVector(At-L.P)/L.Size.ComponentMax(FVector(1)); // the side it went in by
+   const int32 Side=FMath::Abs(P.X)>FMath::Abs(P.Y)?(FMath::Abs(P.X)>FMath::Abs(P.Z)?0:2):FMath::Abs(P.Y)>FMath::Abs(P.Z)?1:2;FVector N=FVector::ZeroVector;N[Side]=P[Side]<0?-1:1;const double Cap=FMath::Min(L.Size[(Side+1)%3],L.Size[(Side+2)%3])*.45;
+   Shove(L,Way,At,Force);if(F&&L.Body.IsValid()){L.Body->SetWorldTransform(FTransform(L.Q,L.P-L.Q.RotateVector(L.Mid),FVector(L.Scale)));F->Stick(L.Body.Get(),At,Q.RotateVector(N),L.Kind==2?ESurface::Wood:ESurface::Metal,float(L.Size[Side]),float(Cap));}}
   if(Weapon!=3&&m)continue; // one bullet through several bodies still pushes a door once
   for(int32 i=Swings.Num()-1;i>=0;i--){
    auto& D=Swings[i];const auto Door=D.Door.Get();if(!Door){Swings.RemoveAtSwap(i);continue;}
    const FTransform T=Door->GetComponentTransform();const FVector Mid(D.Size.X*.5,0,D.Size.Z*.5+2);if(!Crosses(From,End,T.TransformPosition(Mid),T.GetRotation(),D.Size*.5+FVector(0,1.5,0),At))continue;
    // Farther from the hinge it turns more easily.
    const float Turn=float(FVector::DotProduct(FVector::CrossProduct(At-T.GetLocation(),Way),T.GetUnitAxis(EAxis::Z))/D.Size.X);
-   D.Speed=FMath::Clamp(D.Speed+Turn*(Weapon==3?2.6f:7.5f),-12.f,12.f);D.Live=true;D.Hits++;if(F)F->At(F->Vary(TEXT("HitMetal"),2),At,1.f,FMath::FRandRange(.75f,.9f));
+   D.Speed=FMath::Clamp(D.Speed+Turn*(Weapon==3?2.6f:7.5f),-12.f,12.f);D.Live=true;D.Hits++;if(F){const FVector N=T.GetUnitAxis(EAxis::Y);F->Stick(Door,At,(N|Way)>0?-N:N,ESurface::Metal,float(D.Size.Y),float(FMath::Min(D.Size.X,D.Size.Z)*.45));}if(F)F->At(F->Vary(TEXT("HitMetal"),2),At,1.f,FMath::FRandRange(.75f,.9f));
    if(D.Hits<(Weapon==3?14:7))continue;
    FLoose L;L.Body=Door;L.Size=D.Size;L.Mid=Mid;L.Q=T.GetRotation();L.P=T.TransformPosition(Mid);Swings.RemoveAtSwap(i);Shove(L,Way,At,240);Loose.Add(L); // the hinges give
   }

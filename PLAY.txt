@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.30.1   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.31.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -20,12 +20,14 @@ DISTRICTS
 Most buildings have more than one way in. Look for stairs, ladders, broken windows,
 manholes, roof bridges and holes in the floor. Infected can follow you to every floor
 and jump down after you.
-Blackridge always uses Endless. The other three support Extraction and Endless.
-Select District on the title screen to pick a district, mode and difficulty. The
-game remembers your choice, and PLAY starts it straight away.
+Blackridge always uses Endless. The other three start on Endless and
+also offer Extraction.
+Select Single player on the title screen, pick a district, mode and difficulty,
+then select Deploy. The game remembers your choice.
 
 SOLO OR CO-OP
-On the title screen PLAY starts a solo game and Multiplayer opens the lobbies.
+The title screen asks first: Single player opens the districts, Multiplayer opens
+the lobbies.
 Everyone needs the same release. Set your saved display name on the title screen or inside a lobby.
 
 MULTIPLAYER
@@ -49,15 +51,22 @@ Only share the invitation with your teammate. Esc then Leave match closes it.
 
 TRANSIT
 Pick Transit instead of a district. The night starts at Harrow Street and the line
-runs to Blackridge, Pinewood and Skybreak, then back again, without an end.
+runs to Blackridge, Pinewood and Skybreak, then back again.
 At each stop you fight three rounds. The third brings a boss. Once it is down the
-conductor calls the train: you have about a minute to reach the station, go down
-and get aboard. The doors close early when everyone is inside. If at least one of
+conductor calls the train. Get to the station while it is on its way. Once it stands at
+the platform its doors stay open for 30 seconds, counted down for everyone, with an arrow
+to the nearest one. They close early when everyone is inside. If at least one of
 you makes it, the others are dragged aboard and lose a quarter of their cash. If
 nobody does, the train leaves without you and you fight three more rounds there.
 Your guns, cash and perks travel with you. Each town's crate sells other things, and
 rebuilds other guns: every step adds 35 percent damage and costs more than the last.
 Infected chase the train and hang on to its sides. Shoot them through the windows.
+On every ride you pick one of three boons, and you can hold the same one more than once.
+Rounds can have a twist, such as fog or darkness, that pays more, and a job for extra cash.
+Some infected are elites: plated, blazing, charged or leech. They pay three times as much.
+Crates also sell more ranks of your perks, special rounds for your guns, and lost luggage
+to open. Wave 21 is the last stand at Harrow Street. Survive it and vote: go home and win,
+or ride on for better pay. From then on damage can be raised without limit.
 
 YOUR GOAL
 Kill every infected in the wave, earn cash, buy better guns and go again. You lose
@@ -92,7 +101,7 @@ tablet. Others see your level, title and finish. A new pistol comes with your ne
 Your career is saved on this PC. Achievement points you already had give you a start.
 
 ACHIEVEMENTS
-There are 88, from Bronze through Silver and Gold to Blackout, worth 10 to 100 points.
+There are 110, from Bronze through Silver and Gold to Blackout, worth 10 to 100 points.
 Your points decide your survivor title. A few stay secret until you earn them.
 Challenges are about how you play a wave: only the pistol, no reloading, no healing,
 flashlight off. Break one and it starts again with the next wave. The tablet shows how
@@ -120,6 +129,10 @@ A second crate, the SUPPLY DEPOT, stands deep in every map. Its shutters are ope
 every other wave and it charges a quarter less. Follow the signs. Its beacon is
 green when open and red when shut.
 
+At the far end of every map stands a shop that never closes and charges a fifth less. An
+ARMORY sells guns, rebuilds and special rounds, a CLINIC healing and perks. Blackridge has
+both, one at each end of town. The other maps have one of them, and which one changes.
+
 STASHES
 Look for the small chemical lights: orange is ammunition, green is cash, blue is healing.
 Press E to take one. It is gone for everyone until the wave is cleared, then it refills.
@@ -135,15 +148,20 @@ Bloaters burst when they reach you or die. Shoot them early, next to the others.
 BOSSES
 Every fifth wave has a boss as well as a smaller horde. It shows its health at the top of
 the screen, gets faster at half health and pays everyone $3000, or more later on.
-Blackridge, PATIENT ZERO: spits acid, calls others and lunges. Keep moving.
+Blackridge, PATIENT ZERO: the longer she sees you, the faster she runs. Put something
+between you to slow her down. If she grabs you, tap Space, shoot her in the head or have a
+teammate hurt her. She takes extra damage when she misses.
 Pinewood, THE FOREMAN: when he stands still and glows, get something solid between you, or
 hurt him enough to put him out: he takes extra damage while he is cold. If the fire follows
 you, keep running and lead it somewhere useless. When a wall of fire comes, use the gap.
-Skybreak, THE OPERATOR: his scream knocks you back and slows you. Get behind something.
+Skybreak, THE OPERATOR: he has a machine gun. The laser shows where he will shoot: run
+across it or get behind something solid. He takes extra damage while he reloads.
 Harrow Street, THE MOTORMAN: he runs you down. Current fans out along the floor, and again
 through the gaps, so step twice. Jump his rings as they pass. Leave any ring marked on the
 ground before the strike lands, and expect him to vanish and come back beside you. After his
 rings and leaps he shorts out for a moment and takes extra damage: shoot then.
+
+Bosses you meet again know something new, and later a second one can join in.
 
 DROPS
 Now and then an infected leaves a drop, and a boss always does. Walk over it to take it.

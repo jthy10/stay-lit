@@ -2,9 +2,10 @@
 // One kind, Titan, whose Variation is the district it was made for: 6 PATIENT ZERO, 5 THE FOREMAN, 3 THE OPERATOR, 4 THE MOTORMAN.
 // Between moves it walks, climbs and strikes like any other infected (Act). A move takes over until it ends.
 //          first            second            third
-//   6      Volleying acid   Calling others    Charging: one lunge
 //   5      Raging furnace   Volleying: fire   Slamming: a wall of fire
-//   3      Slamming scream  Charging bursts   Calling others
+// The Operator (3) and Patient Zero (6) run on their own: BossOperator.inl and BossPatient.inl, with what they share in BossKit.inl.
+// A boss met again in the same match has changed, see Night::BossLap. The Motorman (violet) brings strikes down from the start. The Foreman
+// (red) is angry from the start: a shorter furnace, two walls, and fire that follows while he does something else.
 // The Motorman (4) has five: Raging, current in a fan along the floor, then again through the gaps. Slamming, rings to jump.
 // Charging, he turns to current and comes back right beside you. Volleying, strikes from above. Calling, the lights go and more come.
 // He runs, he hits fast, and below half health strikes follow you between his moves. Rings and leaps leave him shorted out for a moment.
@@ -50,18 +51,18 @@ static bool FireSees(const AHollow* Z,const ARunner* R){
  FHitResult H;for(const double Up:{0.,R->bIsCrouched?20.:50.})if(Z->GetWorld()->LineTraceSingleByObjectType(H,From,To+FVector(0,0,Up),FCollisionObjectQueryParams(ECC_WorldStatic)))return false;return true;
 }
 namespace Night {
-int32 BossMoves(int32 Map){return Map==4?5:3;}
+int32 BossMoves(int32 Map){return Map==4||Map==3?5:3;}
 uint8 BossMove(int32 Map,int32 Turn){
- static const uint8 Moves[3][3]={{Volleying,Calling,Charging},{Raging,Volleying,Slamming},{Slamming,Charging,Calling}},Motor[5]={Raging,Slamming,Charging,Volleying,Calling};
- return Map==4?Motor[Turn%5]:Moves[Map==6?0:Map==5?1:2][Turn%3];
+ static const uint8 Foreman[3]={Raging,Volleying,Slamming},Patient[3]={Charging,Slamming,Raging},Motor[5]={Raging,Slamming,Charging,Volleying,Calling},Gunner[5]={Volleying,Raging,Charging,Slamming,Calling};
+ return Map==4?Motor[Turn%5]:Map==3?Gunner[Turn%5]:Map==6?Patient[Turn%3]:Foreman[Turn%3];
 }
 }
 // Seconds of warning before a move does anything.
 static float TitanWarning(int32 Map,uint8 Move,bool Angry=false){
  if(Map==5)return Move==Raging?(Angry?StokeLate:StokeTime):Move==Slamming?WallWait:.8f;
- if(Map==4)return Move==Raging?.95f:Move==Slamming?1.f:Move==Charging?LeapMark:Move==Volleying?.7f:1.2f;
- switch(Move){case Volleying:return 1.f;case Calling:return 1.4f;case Slamming:return 1.15f;case Charging:return Map==6?.65f:.8f;}return 1;
+ return Move==Raging?.95f:Move==Slamming?1.f:Move==Charging?LeapMark:Move==Volleying?.7f:1.2f;
 }
+#include "BossKit.inl"
 // The Motorman's strikes. The mark goes out at once and the current comes down on it later, whatever he is doing by then.
 void AHollow::CallDown(const FVector& At,float Wait,AField* S){
  FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,70),At-FVector(0,0,400),FCollisionObjectQueryParams(ECC_WorldStatic)))return;
@@ -79,13 +80,14 @@ void AHollow::StepStrikes(AField* S){
  }
 }
 bool AHollow::TitanStep(float D,AField* S){
+ if(Variation==3)return FBossKit::OperatorStep(this,D,S);if(Variation==6)return FBossKit::PatientStep(this,D,S);const bool Again=BossLap(S)>0;
  const bool Late=Health*2<Full;const int32 Map=Variation;const float Skill=TitanHarm[FMath::Clamp(S->Difficulty,0,3)];auto Hunted=Cast<ARunner>(Prey.Get());const FVector Pos=GetActorLocation();
  if(Late&&!Wrath){
   Wrath=true;Pace*=1.4f;TrickCool=.6f;S->Effect(FxScream,Pos+FVector(0,0,90),Pos,900);UE_LOG(LogTemp,Display,TEXT("BOSS second phase with %d of %d"),Health,Full);
  }
  const auto End=[&](float Rest){Trick=NoTrick;TrickFor=0;TrickStep=0;TrickCool=Rest*(Late?.62f:1.f);Struck=false;Stuck=0;Steer=0;};
  if(Map==4){ // angry, he brings it down on them while he is still running
-  StepStrikes(S);if(Late&&Mood>=Hunting&&Mood!=Staggered&&!Trick&&(NextStrike-=D)<=0){NextStrike=FMath::FRandRange(3.2f,4.6f);for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000)CallDown(R->GetActorLocation()-FVector(0,0,60)+R->GetVelocity()*FVector(1,1,0)*.35,StrikeWait,S);}
+  StepStrikes(S);if((Late||Again)&&Mood>=Hunting&&Mood!=Staggered&&!Trick&&(NextStrike-=D)<=0){NextStrike=FMath::FRandRange(3.2f,4.6f)*(Late?1.f:1.5f);for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<4000)CallDown(R->GetActorLocation()-FVector(0,0,60)+R->GetVelocity()*FVector(1,1,0)*.35,StrikeWait,S);}
  }
  const auto Flame=[&](const FVector& At,float Left,float Radius){AField::FAcid A;A.P=At;A.Left=Left;A.Radius=Radius;A.Harm=FMath::Max(1,FMath::RoundToInt(5*Skill));S->Acids.Add(A);S->Effect(FxFire,At,At+FVector(0,0,Left),Radius);};
  if(Map==5){ // the following fire goes on by itself. Burnt holds who it follows and until when, Embers each spot and when it goes up.
@@ -128,16 +130,16 @@ bool AHollow::TitanStep(float D,AField* S){
   for(int32 i=0;i<Many;i++){
    const uint8 Move=BossMove(Map,NextMove+i);bool Fits=false;
    switch(Move){
-   case Volleying:if(Map==5){Fits=Burnt.IsEmpty()&&Gap<(View?2800:1400);break;}Fits=Map==4?Gap<3000:View&&Gap>420&&Gap<2700;break;
+   case Volleying:if(Map==5){Fits=Burnt.IsEmpty()&&Gap<(View?2800:1400);break;}Fits=Gap<3000;break;
    case Raging:Fits=Map==5?View&&Gap<StokeReach-300&&Burnt.IsEmpty():View&&Gap>260&&Gap<1650&&High<230;break; // nobody has to find cover with fire at their heels
    case Calling:Fits=Gap<3500&&S->Extra<FMath::Min(30,6+2*S->Wave);break;
-   case Slamming:if(Map==5){Fits=High<150&&Gap>300&&Gap<1500&&Open()&&Gaps();break;}Fits=High<190&&Gap<(Map==3?640:760)&&View;break;
-   case Charging:if(Map==4){Fits=Gap>380&&Gap<4200;break;}Fits=Gap>(Map==6?230:330)&&Gap<(Map==6?760:1700)&&Open();break;}
+   case Slamming:if(Map==5){Fits=High<150&&Gap>300&&Gap<1500&&Open()&&Gaps();break;}Fits=High<190&&Gap<760&&View;break;
+   case Charging:Fits=Gap>380&&Gap<4200;break;}
    if(!Fits)continue;
    NextMove=(NextMove+i+1)%Many;Trick=Move;TrickFor=0;TrickStep=0;Struck=false;TrickAt=Hunted->GetActorLocation();ForceNetUpdate();
    if(Move==Calling)S->Effect(FxScream,Pos+FVector(0,0,90),Pos,1200);
    if(Map==5){
-    Landed=Late;Crash=Health-Full*StokeShare; // Landed: how angry he was as it began, so no warning grows shorter while it runs. Crash: the health that breaks the furnace.
+    Landed=Late||Again;Crash=Health-Full*StokeShare; // Landed: how angry he was as it began, so no warning grows shorter while it runs. Crash: the health that breaks the furnace.
     if(Move==Volleying){TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&FVector::Dist(R->GetActorLocation(),Pos)<3000)Up.Add(*R);
      Burnt.Reset();Burnt.Add(Up.Num()?Up[FMath::RandHelper(Up.Num())]:Hunted,float(GetWorld()->GetTimeSeconds())+.8f+(Late?5.5f:4.f));NextStrike=.3f;}
     UE_LOG(LogTemp,Display,TEXT("BOSS %s from %.0f away%s"),Move==Raging?TEXT("stokes the furnace"):Move==Volleying?TEXT("sends following fire"):TEXT("sends a fire line"),Gap,Late?TEXT(", angry"):TEXT(""));
@@ -153,19 +155,6 @@ bool AHollow::TitanStep(float D,AField* S){
  const FVector Mark_=Hunted?Hunted->GetActorLocation():TrickAt;FVector Way=FVector::ZeroVector;float Speed=0;
  const auto Face=[&](const FVector& To,float Rate){const FVector W=(To-Pos).GetSafeNormal2D();if(!W.IsNearlyZero())SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,W.Rotation().Yaw,0),D,Rate));};
  const auto Sole=[](const ARunner* R){return R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());};
- // Running into someone: hurts once for each rush and throws them aside.
- const auto Ram=[&](int32 Harm,const FVector& Along){
-  if(Struck)return;
-  for(TActorIterator<ARunner> R(GetWorld());R;++R){
-   if(R->Life<=0||R->Immunity>0||!R->GetController())continue;const FVector To=R->GetActorLocation()-GetActorLocation();
-   if(To.Size2D()>135||FMath::Abs(To.Z)>170||(To.GetSafeNormal2D()|Along)<.1||!Clear(R->GetActorLocation()))continue;
-   Struck=true;R->Hurt(FMath::RoundToInt(Harm*Skill),Pos);if(R->Life>0){const FVector Side(-Along.Y,Along.X,0);R->LaunchCharacter(Along*360+Side*((To|Side)>0?320:-320)+FVector(0,0,190),true,true);}
-  }
- };
- const auto Lead=[&](float Flight,float Loose){ // where they will be, give or take
-  FVector At=Hunted?Sole(Hunted)+Hunted->GetVelocity()*FVector(1,1,0)*Flight*.55:TrickAt-FVector(0,0,90);const float A=FMath::FRandRange(0.f,2*PI);At+=FVector(FMath::Cos(A),FMath::Sin(A),0)*Loose*FMath::Sqrt(FMath::FRand());
-  FHitResult Floor;if(GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,70),At-FVector(0,0,400),FCollisionObjectQueryParams(ECC_WorldStatic)))At=Floor.ImpactPoint;return At;};
- const FVector Mouth=Pos+FVector(0,0,75*Reach)+GetActorForwardVector()*45;
  switch(Trick){
  case Volleying:{
   if(Map==4){ // it comes down on where each of them is going and on a way out besides, and he keeps walking
@@ -183,9 +172,7 @@ bool AHollow::TitanStep(float D,AField* S){
    if(Hunted&&T>0&&FVector::Dist2D(Pos,Mark_)>240&&S->TownNav.IsValid()&&S->TownNav->Sight(Feet(),Sole(Hunted))){Way=(Mark_-Pos).GetSafeNormal2D();Speed=150;}
    if(Angry?T>.5f:T>0&&Burnt.IsEmpty())End(Angry?1.f:3.6f);break;
   }
-  Face(Mark_,5);const int32 Shots=Late?5:3;
-  if(T>=.3f*TrickStep&&TrickStep<Shots){const float Flight=FMath::Clamp(float(FVector::Dist2D(Pos,Mark_))/1150,.7f,1.7f);S->Lob(Mouth,Lead(Flight,TrickStep?210:60),Flight,165,FMath::RoundToInt(15*Skill),TrickStep%2==0);TrickStep++;}
-  if(T>.3f*Shots+.5f)End(5);break;}
+  End(4);break;}
  case Raging:{
   if(Map==4){ // a fan, then a second one through the gaps of the first; angry, he does it twice. The line is set a moment before it runs.
    const int32 Count=ArcCount(Late);
@@ -243,14 +230,7 @@ bool AHollow::TitanStep(float D,AField* S){
      R->Hurt(FMath::RoundToInt(30*Skill),From);UE_LOG(LogTemp,Display,TEXT("BOSS fire line %d caught one"),k+1);}}
    if(T>(Walls-1)*WallNext+ArcMost*ArcStep/WallPace+.1f)End(4);break;
   }
-  if(T>=0&&!TrickStep){
-   TrickStep=1;
-   {
-    const float Wide=Late?820:680;const FVector At=Pos+FVector(0,0,40);S->Effect(FxShock,At,At,Wide);S->Blast(At,Wide,FMath::RoundToInt(24*Skill),0,nullptr,this);
-    for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->Immunity<=0&&FVector::Dist(R->GetActorLocation(),Pos)<Wide&&Clear(R->GetActorLocation())){R->Shaken=1.6f;R->LaunchCharacter((R->GetActorLocation()-Pos).GetSafeNormal2D()*620+FVector(0,0,210),true,true);}
-   }
-  }
-  if(T>.8f)End(4.5f);break;
+  End(4);break;
  case Charging:{
   if(Map==4){ // each leap: the place is marked, he is gone, he is there, and then it hits
    const int32 Leaps=Late?4:2,Leap=TrickStep/3,Part=TrickStep%3;const float In=T-Leap*LeapGap;
@@ -278,21 +258,7 @@ bool AHollow::TitanStep(float D,AField* S){
    }
    break;
   }
-  const int32 Rushes=Map==3?(Late?5:3):1;const float Run=Map==3?.27f:.55f,Rest=Map==3?.36f:.4f,Part=Run+Rest,In=T-TrickStep*Part;
-  // The line is set a moment before it runs, so a late sidestep works.
-  if(In<-.2f){Face(Mark_,7);TrickAt=(Mark_-Pos).GetSafeNormal2D();
-   if(Map==3&&TrickStep<Rushes-1)TrickAt=FRotator(0,TrickStep%2?-34:34,0).RotateVector(TrickAt);Struck=false;break;}
-  if(TrickAt.SizeSquared()>1.5)TrickAt=GetActorForwardVector(); // knew no line yet
-  if(In<0){Face(Pos+TrickAt*300,9);break;}
-  if(In<Run){
-   SetActorRotation(FRotator(0,TrickAt.Rotation().Yaw,0));Speed=Map==3?1500:1000;
-   Walk(TrickAt,Speed,D,S);if(IsActorBeingDestroyed())return true;Stuck=0;Ram(Map==6?28:20,TrickAt);
-   return true;
-  }
-  // Between rushes he picks the next line.
-  if(In<Part-.12f&&TrickStep+1<Rushes){Face(Mark_,12);TrickAt=(Mark_-Pos).GetSafeNormal2D();if(TrickStep+1<Rushes-1)TrickAt=FRotator(0,TrickStep%2?34:-34,0).RotateVector(TrickAt);}
-  if(In>=Part){if(++TrickStep>=Rushes)End(Map==6?4.2f:5);else Struck=false;}
-  break;}
+  End(4);break;}
  }
  if(!Trick)ForceNetUpdate();
  Walk(Way,Speed,D,S);return true;
@@ -315,16 +281,17 @@ static void MotorCap(AHollow* Z){
 }
 static const FLinearColor ForemanFlesh(.17f,.11f,.09f);
 void AHollow::TitanDress(){
- const int32 Map=Variation;const float Was=Mesh->GetComponentScale().X,Size=1.42f;Mesh->SetWorldScale3D(FVector(Size));Leg*=Size/FMath::Max(.1f,Was);Reach=Size;Bias*=.3f;
+ const int32 Map=Variation;const float Was=Mesh->GetComponentScale().X,Size=Map==3?1.2f:1.42f;const bool Again=BossLap(GetWorld()->GetGameState<AField>())>0;Mesh->SetWorldScale3D(FVector(Size));Leg*=Size/FMath::Max(.1f,Was);Reach=Size;Bias*=.3f;
  if(Map==4){Gait[1]=15;Pace=FMath::Clamp(365/Natural(15),.5f,1.9f);NextStrike=2;TrickCool=1.2f;} // the only one of them that runs
- const FLinearColor Flesh=Map==4?FLinearColor(.34f,.36f,.42f):Map==6?FLinearColor(.62f,.86f,.50f):Map==5?ForemanFlesh:FLinearColor(.58f,.74f,.95f),Cloth=Map==4?FLinearColor(.10f,.13f,.24f):Map==6?FLinearColor(.55f,.66f,.60f):Map==5?FLinearColor(.16f,.12f,.10f):FLinearColor(.16f,.20f,.28f);
+ const FLinearColor Flesh=Map==4?Again?FLinearColor(.40f,.30f,.50f):FLinearColor(.34f,.36f,.42f):Map==6?FBossKit::PatientFlesh(Again):Map==5?ForemanFlesh:FLinearColor(.50f,.54f,.52f),Cloth=Map==4?Again?FLinearColor(.17f,.08f,.22f):FLinearColor(.10f,.13f,.24f):Map==6?Again?FLinearColor(.22f,.10f,.10f):FLinearColor(.08f,.10f,.09f):Map==5?Again?FLinearColor(.05f,.03f,.03f):FLinearColor(.16f,.12f,.10f):Again?FLinearColor(.13f,.10f,.17f):FLinearColor(.20f,.23f,.17f);
  for(auto M:Skins){M->SetVectorParameterValue(TEXT("Flesh"),Flesh);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetScalarParameterValue(TEXT("Gore"),Map==6?.55f:.6f);}
- if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){A->Want.Girth=Map==3?1.05f:Map==4?1.18f:1.36f;A->Want.Limbs=Map==3?1.12f:Map==4?1.38f:1.3f;}
+ if(auto A=Cast<UInfectedAnim>(Mesh->GetAnimInstance())){A->Want.Girth=Map==3?1.05f:Map==4?1.18f:1.36f;A->Want.Limbs=Map==3?1.08f:Map==4?1.38f:1.3f;}
  if(Map==4)MotorCap(this);
  if(!Night::Hosting()&&!FindComponentByClass<UPointLightComponent>()){
-  auto L=NewObject<UPointLightComponent>(this);L->SetupAttachment(Hull);L->SetRelativeLocation(FVector(95,0,70));L->SetLightColor(Map==4?FLinearColor(.42f,.70f,1):Map==6?FLinearColor(.45f,1,.2f):Map==5?FLinearColor(1,.38f,.08f):FLinearColor(.25f,.65f,1));
-  L->SetAttenuationRadius(620);L->SetSourceRadius(20);L->SetCastShadows(false);L->SetIntensity(500);L->RegisterComponent();
+  auto L=NewObject<UPointLightComponent>(this);L->SetupAttachment(Hull);L->SetRelativeLocation(FVector(95,0,70));L->SetLightColor(Map==4?Again?FLinearColor(.72f,.30f,1):FLinearColor(.42f,.70f,1):Map==6?FLinearColor(.45f,1,.2f):Map==5?Again?FLinearColor(1,.13f,.04f):FLinearColor(1,.38f,.08f):Again?FLinearColor(.45f,.12f,1):FLinearColor(1,.16f,.08f));
+  L->SetAttenuationRadius(620);L->SetSourceRadius(20);L->SetCastShadows(false);L->SetIntensity(Map==3?90:500);L->RegisterComponent();
  }
+ if(Map==3)FBossKit::OperatorDress(this);if(Map==6)FBossKit::PatientDress(this);
 }
 // What the Motorman's current looks like. Drawn from where he stands and faces, so nothing extra is sent.
 static void MotorLook(AHollow* Z,AGunFX* F,uint8 Trick,float T,bool Late,float D,float& Next){
@@ -404,13 +371,14 @@ static void ForemanLook(AHollow* Z,AGunFX* F,uint8 Trick,float T,float Wind,bool
  }
 }
 void AHollow::TitanLook(float D){
+ if(Variation==3){FBossKit::OperatorLook(this,D);return;}if(Variation==6){FBossKit::PatientLook(this,D);return;}
  auto F=AGunFX::Get(this);const int32 Map=Variation;const FVector At=GetActorLocation()+FVector(0,0,70);
  if(TitanSeen!=Trick){
-  TitanSeen=Trick;TrickSeen=0;if(Map==5){Scrape=0;if(!HasAuthority())Landed=Health*2<Full;for(auto M:Skins)M->SetVectorParameterValue(TEXT("Flesh"),ForemanFlesh);}
+  TitanSeen=Trick;TrickSeen=0;if(Map==5){Scrape=0;if(!HasAuthority())Landed=Health*2<Full||BossLap(GetWorld()->GetGameState<AField>())>0;for(auto M:Skins)M->SetVectorParameterValue(TEXT("Flesh"),ForemanFlesh);}
   if(F)switch(Trick){
-  case Volleying:if(Map==4){F->At(TEXT("MotorCharge"),At,1.5f,1,2);F->At(TEXT("MotorRoar1"),At,1.3f,1,2);break;}if(Map==5){F->At(F->Vary(TEXT("ZombieAttack"),4),At,1.5f,.5f,2);F->At(TEXT("RayBurn"),At,1.4f,.6f,2);break;}F->At(F->Vary(TEXT("Feed"),3),At,1.3f,.6f,2);break;
-  case Charging:if(Map==4){F->At(F->Vary(TEXT("MotorRoar"),2),At,1.3f,1.12f,2);break;}F->At(F->Vary(TEXT("Alert"),4),At,1.4f,Map==3?.85f:.58f,2);break;
-  case Slamming:if(Map==4){F->At(TEXT("MotorCharge"),At,1.6f,1.15f,2);F->At(TEXT("MotorRoar0"),At,1.3f,1,2);break;}F->At(Map==3?TEXT("HordeCall"):*F->Vary(TEXT("ZombieAttack"),4),At,1.4f,Map==3?1.45f:.55f,2);break;
+  case Volleying:if(Map==4){F->At(TEXT("MotorCharge"),At,1.5f,1,2);F->At(TEXT("MotorRoar1"),At,1.3f,1,2);break;}if(Map==5){F->At(F->Vary(TEXT("ZombieAttack"),4),At,1.5f,.5f,2);F->At(TEXT("RayBurn"),At,1.4f,.6f,2);break;}break;
+  case Charging:if(Map==4){F->At(F->Vary(TEXT("MotorRoar"),2),At,1.3f,1.12f,2);break;}break;
+  case Slamming:if(Map==4){F->At(TEXT("MotorCharge"),At,1.6f,1.15f,2);F->At(TEXT("MotorRoar0"),At,1.3f,1,2);break;}F->At(F->Vary(TEXT("ZombieAttack"),4),At,1.4f,.55f,2);break;
   case Raging:if(Map==5){F->At(F->Vary(TEXT("MetalGroan"),3),At,2.f,.6f,2);F->At(TEXT("HordeCall"),At,1.4f,.5f,2);break;}if(Map==4)F->At(TEXT("MotorCharge"),At,1.4f,1.25f,2);F->At(F->Vary(TEXT("ZombieAttack"),4),At,1.4f,.62f,2);break;}
  }
  // SpecialLook has counted this frame on TrickSeen already. Counting it here as well drew every warning at twice the speed of what hits.
@@ -428,11 +396,9 @@ void AHollow::TitanLook(float D){
   // Bent under a ceiling: the cap and shoulders drag along it, throwing sparks.
   if(F&&Crouch>.3f&&LastTravel>60&&(Scrape-=D)<=0){Scrape=FMath::FRandRange(.05f,.16f);FHitResult H;const FVector Back=GetActorLocation()+GetActorForwardVector()*FMath::FRandRange(0.f,60.f)+GetActorRightVector()*FMath::FRandRange(-35.f,35.f);if(GetWorld()->LineTraceSingleByObjectType(H,Back+FVector(0,0,20),Back+FVector(0,0,190),FCollisionObjectQueryParams(ECC_WorldStatic)))F->Jolt(H.ImpactPoint-FVector(0,0,3),H.ImpactPoint-GetActorForwardVector()*40-FVector(0,0,16));}
  }
- // Scream: each player's own game slows its own survivor, so the server and the client agree.
- if(!HasAuthority()&&Map==3&&Trick==Slamming&&T>=0&&T-D<0)if(auto PC=GetWorld()->GetFirstPlayerController())if(auto R=Cast<ARunner>(PC->GetPawn()))if(R->Life>0&&FVector::Dist(R->GetActorLocation(),GetActorLocation())<(Late?820:680)&&Clear(R->GetActorLocation()))R->Shaken=1.6f;
  const float Now=GetWorld()->GetTimeSeconds(),Wind=Trick?FMath::Clamp(TrickSeen/Warn,0.f,1.f):0;
  if(auto L=FindComponentByClass<UPointLightComponent>()){
-  const float Beat=Map==5?Mood==Staggered?.1f:.8f+.2f*FMath::Sin(Now*17)*FMath::Sin(Now*7.3f):Map==3?(FMath::Sin(Now*23)>.92f?.3f:1.f):Map==4?(Mood==Staggered?(FMath::FRand()<.7f?.05f:.8f):FMath::Sin(Now*31)*FMath::Sin(Now*12.7f)>.3f?.35f:1.f):.85f+.15f*FMath::Sin(Now*3);
+  const float Beat=Map==5?Mood==Staggered?.1f:.8f+.2f*FMath::Sin(Now*17)*FMath::Sin(Now*7.3f):(Mood==Staggered?(FMath::FRand()<.7f?.05f:.8f):FMath::Sin(Now*31)*FMath::Sin(Now*12.7f)>.3f?.35f:1.f);
   float Near=1;if(Map==5)if(auto PC=GetWorld()->GetFirstPlayerController())if(PC->PlayerCameraManager)Near=FMath::Clamp(float(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation()))/600,.15f,1.f); // his furnace must not bleach the gun of whoever stands next to him
   L->SetIntensity((Late?900:500)*Beat*Near*(1+(Map==5&&Trick==Raging?6.f:2.5f)*Wind*Wind));
  }
