@@ -12,7 +12,7 @@ struct FActRow {const TCHAR *Id,*Name;FKey Default;};
 static const TArray<FActRow>& Table(){
  static const TArray<FActRow> T={
   {TEXT("Forward"),TEXT("Move forward"),EKeys::W},{TEXT("Backward"),TEXT("Move back"),EKeys::S},{TEXT("Left"),TEXT("Move left"),EKeys::A},{TEXT("Right"),TEXT("Move right"),EKeys::D},
-  {TEXT("Sprint"),TEXT("Sprint"),EKeys::LeftShift},{TEXT("Crouch"),TEXT("Crouch, slide"),EKeys::LeftControl},{TEXT("Jump"),TEXT("Jump"),EKeys::SpaceBar},
+  {TEXT("Sprint"),TEXT("Sprint"),EKeys::LeftShift},{TEXT("Crouch"),TEXT("Crouch"),EKeys::LeftControl},{TEXT("Slide"),TEXT("Slide (while sprinting)"),EKeys::LeftAlt},{TEXT("Jump"),TEXT("Jump"),EKeys::SpaceBar},
   {TEXT("Fire"),TEXT("Fire"),EKeys::LeftMouseButton},{TEXT("Aim"),TEXT("Aim"),EKeys::RightMouseButton},{TEXT("Reload"),TEXT("Reload"),EKeys::R},{TEXT("Torch"),TEXT("Flashlight"),EKeys::F},
   {TEXT("Crate"),TEXT("Supply crate"),EKeys::E},{TEXT("Revive"),TEXT("Revive (hold)"),EKeys::V},{TEXT("CallWave"),TEXT("Start the wave"),EKeys::N},
   {TEXT("Slot1"),TEXT("Pickaxe"),EKeys::One},{TEXT("Slot2"),TEXT("Pistol"),EKeys::Two},{TEXT("Slot3"),TEXT("Shotgun"),EKeys::Three},{TEXT("Slot4"),TEXT("Assault rifle"),EKeys::Four},{TEXT("Slot5"),TEXT("Ray gun"),EKeys::Five}};
@@ -34,6 +34,12 @@ void FPrefs::Load(){
  Int(TEXT("FrameLimit"),FrameLimit,0,240);Int(TEXT("TextSize"),TextSize,90,130);Int(TEXT("ColorSet"),Colors,0,2);
  GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++){FString Name;if(GConfig->GetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),Name,GGameUserSettingsIni)){const FKey K(*Name);if(K.IsValid()&&Bindable(K))Keys[i]=K;}}
+ // Slide got its own key in v0.32.1. Whoever already used that key for something else keeps it there, except for crouch, which used to be the slide.
+ FString Had;if(!GConfig->GetString(Section,TEXT("KeySlide"),Had,GGameUserSettingsIni)){
+  const auto Taken=[&](const FKey& K,int32 But){for(int32 i=0;i<Acts;i++)if(i!=But&&Keys[i]==K)return true;return false;};
+  if(Keys[Crouching]==Keys[Gliding])for(const FKey& K:{EKeys::LeftControl,EKeys::C,EKeys::X})if(!Taken(K,Crouching)){Keys[Crouching]=K;break;}
+  if(Taken(Keys[Gliding],Gliding))for(const FKey& K:{EKeys::C,EKeys::X,EKeys::Z,EKeys::RightAlt})if(!Taken(K,Gliding)){Keys[Gliding]=K;break;}
+ }
 }
 void FPrefs::Save() const{
  const auto Int=[](const TCHAR* Name,int32 V){GConfig->SetInt(Section,Name,V,GGameUserSettingsIni);};

@@ -1936,9 +1936,9 @@ void ARunner::Tick(float Dt){
   if(Want!=GaitMode)ApplyGait(Want);else if(Boons)ApplyGait(Want); // adrenaline comes and goes
  }
  {
-  // Crouch in a run is a slide. Pressed in the air and still held, it waits for the ground. Pressed again, it gets you up.
-  const bool Low=Held(Lit::Key(Lit::Crouching)),Floor=GetCharacterMovement()->IsMovingOnGround();if(Low)Crouch();else UnCrouch();
-  if(Press(Lit::Key(Lit::Crouching))){SlideAsk=Floor?.2f:0;SlideAir=!Floor;}if(!Low)SlideAir=false;else if(SlideAir&&Floor){SlideAir=false;SlideAsk=.12f;}
+  // Slide has its own key. Pressed in the air and still held, it waits for the ground. Held, it slides to the end; let go, you run on. Pressed again, it gets you up.
+  const bool Go=Held(Lit::Key(Lit::Gliding)),Low=Held(Lit::Key(Lit::Crouching))||(Go&&Sliding()),Floor=GetCharacterMovement()->IsMovingOnGround();if(Low)Crouch();else UnCrouch();
+  if(Press(Lit::Key(Lit::Gliding))){SlideAsk=Floor?.2f:0;SlideAir=!Floor;}if(!Go)SlideAir=false;else if(SlideAir&&Floor){SlideAir=false;SlideAsk=.12f;}
   if(auto Move=Legs()){if(Move->Slide.On&&Move->Slide.Time<.25f)SlideAsk=0;Move->Ask=SlideAsk>0;}SlideAsk=FMath::Max(0.f,SlideAsk-Dt);
  }
  if(Press(Lit::Key(Lit::Jumping)))Jump();if(!Held(Lit::Key(Lit::Jumping)))StopJumping();

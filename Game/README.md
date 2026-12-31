@@ -247,7 +247,7 @@ The walk, run, sprint, backward run and crouched steps are one stride each, cut 
 
 ## Sliding
 
-Sprint and press crouch. URunnerMove in Climb.cpp is the whole of the movement: a small push, a quarter of a second of glide, then friction. Height at the soles becomes speed and speed becomes height, so stairs count as a slope. It is predicted and replayed like any other move (one flag and the pace in the saved move), and jump carries the speed on. Slide.inl is the view, sound and dust, Survivor.inl the pose. With -LitTest each slide logs its length, drop and speeds.
+Sprint and press the slide key (Alt). URunnerMove in Climb.cpp is the whole of the movement: a small push, a quarter of a second of glide, then friction. Height at the soles becomes speed and speed becomes height, so stairs count as a slope. It is predicted and replayed like any other move (one flag and the pace in the saved move), and jump carries the speed on. Slide.inl is the view, sound and dust, Survivor.inl the pose. With -LitTest each slide logs its length, drop and speeds.
 
 To see every pose on any map, run the packaged game with `-Arena=4 -LitTest -Vista -SurvivorStudy -Side=40`. It saves a picture of each one and closes. `-Film=7 -benchmark -fps=60` takes one of them (here the sprint) in 14 pictures a twentieth of a second apart. `-Look=0` to `-Look=3` picks a survivor for a test run.
 

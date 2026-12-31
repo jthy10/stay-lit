@@ -15,12 +15,13 @@ Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a 
 
 ## The slide · v0.32.0
 
-- **Slide.** Crouch while you sprint: leg out, gun up, and you can shoot the whole way. You keep your speed, stairs down carry you further, and you come up running.
+- **Slide.** Press Alt while you sprint: leg out, gun up, and you can shoot the whole way. You keep your speed, stairs down carry you further, and you come up running.
 - **Other players move like people.** Walking, running, sprinting and sliding come from motion capture and fit the speed they really move at.
 - **A fairer Motorman.** Recruit is much easier: fewer strikes, more warning and longer openings to shoot. Normal plays the way Recruit used to. He gets harder every time you come back down the line.
 - **Bosses you can hear coming.** No more beeping alarms: each one has their own sounds, which build up before a big attack.
 - **Bloater gas** slows you, blurs and doubles your sight, and makes you lower your gun to cough.
 - **Real fire.** Burning infected and the Foreman leave flames that catch, spread and die down to embers. They hurt as much as before.
+- **Slide and crouch have their own keys** (v0.32.1): Alt slides, Ctrl crouches. Change either under Settings, Controls.
 - **Lost luggage shows its time.** You see how long you have left to buy it, and you always see what you got.
 
 ## The long night · v0.31.0
@@ -297,7 +298,7 @@ Requires 64-bit Windows and a DirectX 12 GPU with Shader Model 6 support. The fi
 
 | Input | Action | Input | Action |
 | --- | --- | --- | --- |
-| WASD / Mouse | Move / Look | Shift / Ctrl / Space | Sprint / Crouch (slide from a sprint) / Jump |
+| WASD / Mouse | Move / Look | Shift / Ctrl / Alt / Space | Sprint / Crouch / Slide from a sprint / Jump |
 | Left click | Fire | Right click | Aim |
 | R / F | Reload / Flashlight | E | Supply crate |
 | 1 / 2 | Pickaxe / Pistol | 3 / 4 | Shotgun / Rifle |

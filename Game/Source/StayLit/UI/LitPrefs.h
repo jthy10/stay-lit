@@ -5,7 +5,7 @@ class APlayerController;class UWorld;
 // Player settings added with the new menus, next to the older ones that ARunner still owns.
 // All of them live in [NightShift] of the user settings file.
 namespace Lit {
-enum EAct:int32 {Forward,Backward,StepLeft,StepRight,Sprint,Crouching,Jumping,Fire,Aiming,Reload,Torch,Crate,Revive,CallWave,Slot1,Slot2,Slot3,Slot4,Slot5,Acts};
+enum EAct:int32 {Forward,Backward,StepLeft,StepRight,Sprint,Crouching,Gliding,Jumping,Fire,Aiming,Reload,Torch,Crate,Revive,CallWave,Slot1,Slot2,Slot3,Slot4,Slot5,Acts};
 enum EColors:int32 {Standard,RedGreen,BlueYellow};
 constexpr int32 FovLow=104,FovHigh=140;
 struct FPrefs {
