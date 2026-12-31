@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.30.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.30.1   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -136,8 +136,9 @@ BOSSES
 Every fifth wave has a boss as well as a smaller horde. It shows its health at the top of
 the screen, gets faster at half health and pays everyone $3000, or more later on.
 Blackridge, PATIENT ZERO: spits acid, calls others and lunges. Keep moving.
-Pinewood, THE FOREMAN: charges, slams the ground and throws fire. Dodge his charge near a
-wall and he stuns himself.
+Pinewood, THE FOREMAN: when he stands still and glows, get something solid between you, or
+hurt him enough to put him out: he takes extra damage while he is cold. If the fire follows
+you, keep running and lead it somewhere useless. When a wall of fire comes, use the gap.
 Skybreak, THE OPERATOR: his scream knocks you back and slows you. Get behind something.
 Harrow Street, THE MOTORMAN: he runs you down. Current fans out along the floor, and again
 through the gaps, so step twice. Jump his rings as they pass. Leave any ring marked on the

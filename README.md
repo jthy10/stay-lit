@@ -21,7 +21,7 @@ Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a 
 - **Every town sells something else.** Harrow Street has the shotgun, Blackridge the pistols and the rifle, Pinewood the modifications, Skybreak the ray gun. Each town can also rebuild one kind of gun, stronger and dearer every time.
 - **A station in every town,** each with the old line map on its wall.
 - **A new icon and a loading picture** the moment you start the game, so you can see that it is on its way.
-- **Less flicker on Low and High.** Failing lamps used to shine through walls on these settings and made floors and ceilings pulse. Now they only flicker where you can see them.
+- **Steadier light on Low and High.** The lighting on these settings could not see the buildings, so walls brightened and dimmed as you looked around. Now it sees the big walls, floors and roofs, and on newer graphics cards the lamps closest to you cast real shadows (v0.30.1).
 
 ## Current and dread · v0.29.0
 
@@ -82,7 +82,7 @@ A fourth map: an abandoned subway terminal, with a train standing at the platfor
 
 Every fifth wave belongs to a boss, the infected have new tricks, and the nights you survive now count for good.
 
-- **Three bosses.** Patient Zero in Blackridge spits acid and calls the others. The Foreman in Pinewood is still burning and charges you: make him hit a wall and he stuns himself. The Operator in Skybreak screams hard enough to knock you back. One comes every fifth wave, each has a second phase at half health, and everyone gets $3000 or more when it falls.
+- **Three bosses.** Patient Zero in Blackridge spits acid and calls the others. The Foreman in Pinewood is still burning: get out of his sight when he glows or hurt him enough to put him out, run from the fire that follows you, and find the gap in his wall of flame. The Operator in Skybreak screams hard enough to knock you back. One comes every fifth wave, each has a second phase at half health, and everyone gets $3000 or more when it falls.
 - **Three special infected.** Spitters hit you from a distance and leave acid on the ground. Screamers call more in unless you stop them first. Bloaters burst beside you, or beside their friends if you shoot them early.
 - **Five new perks.** Quick feet, Second wind, Field medic, Scavenger and Deep pockets, on a second page of the supply crate.
 - **An upgrade for every gun.** The pistol goes fully automatic, the shotgun sets infected alight, the rifle shoots through heavies and the ray gun arcs from body to body.

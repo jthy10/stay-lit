@@ -4,6 +4,7 @@
 // - Entries may be put straight into Acids (P, Left, Radius, Harm for each half second); show those with FxFire, which burns for 7 s,
 //   or for as many seconds as To is centimetres above At: Effect(FxFire,At,At+FVector(0,0,Left),Radius).
 // - A negative Size on FxLob, FxSplash and FxPool means fire instead of acid. Lob does this by itself for the boss of district 5.
+//   On FxMark it is the ring of the Foreman's following fire, which also licks at whoever stands in it.
 // - Lob: a direct hit does Harm at the middle of Radius and 35% at its edge. With Pool it leaves acid of the same
 //   radius for 7 s that does 30% of Harm twice a second. Overlapping pools do not add up. It bursts on the first wall it meets.
 //   The game draws the lob, the splash and the pool itself, so do not call Effect for those.
@@ -29,6 +30,7 @@ void AField::Effect_Implementation(uint8 Kind,FVector_NetQuantize At,FVector_Net
  case FxNuke:if(Air.IsValid())Air->Flash=1;Flat(TEXT("Thunder0"),3.f,.7f);Flat(TEXT("Thunder1"),3.f,.8f);Shake(1e6,1);break;
  case FxShock:Shake(1200,.4f);break;
  case FxStrike:Shake(900,.75f);break;
+ case FxMark:if(Size<0)for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&FVector::Dist2D(R->GetActorLocation(),At)<150&&FMath::Abs(R->GetActorLocation().Z-At.Z)<260)F->Blaze(R->GetActorLocation());break;
  case FxBlink:Shake(1100,.4f);break;
  case FxDark:if(Air.IsValid()){Air->Flash=1;Air->Dark=Size;}Flat(TEXT("Blackout"),1.5f,1.f);break; // To the last lamp, for Size seconds
  case FxChiefIn:if(Air.IsValid())Air->Flash=1;Flat(TEXT("Thunder1"),3.f,.7f);Flat(TEXT("Klaxon"),.55f,.6f);Shake(1e6,.35f);break;
