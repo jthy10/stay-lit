@@ -162,6 +162,7 @@ static const FTownRect TownCamps[]={{-3300,-700,-2350,500},{1500,-1100,2500,-420
 static bool TownPine(const FVector& P){
  if(!TownInWoods(P.X,P.Y))return false;
  for(const auto& C:TownCamps)if(C.Has(P.X,P.Y,60))return false;
+ if(StopBlackridgeGrounds.Has(P.X,P.Y,60))return false;
  for(const auto& L:TownPlan().Lots)if(FMath::Abs(P.X-L.C.X)<L.H.X+190&&FMath::Abs(P.Y-L.C.Y)<L.H.Y+190)return false;
  return true;
 }
@@ -172,7 +173,7 @@ static bool TownRoad(double X,double Y){
  return TownSquare.Has(X,Y)||TownMarket.Has(X,Y);
 }
 
-struct FTownBuilder:FMapBuilder {
+struct FTownBuilder:FBlackridgeStop {
  static constexpr double Sewer=320; // floor of the drains and of every cellar joined to them
  static const TCHAR* Family(int I){static const TCHAR* N[]={TEXT("HOLLIS"),TEXT("PIKE"),TEXT("ASHDOWN"),TEXT("MERCER"),TEXT("VANCE"),TEXT("TULLY"),TEXT("GRADY"),TEXT("OSWALD"),TEXT("BECK"),TEXT("LARKIN"),TEXT("MOSS"),TEXT("HARGROVE"),TEXT("DUNNE"),TEXT("CALLOWAY"),TEXT("REED"),TEXT("STROUD"),TEXT("KESSLER"),TEXT("WHITLOCK"),TEXT("NASH"),TEXT("ORR"),TEXT("PRUITT"),TEXT("SAYER"),TEXT("TATE"),TEXT("WYNN"),TEXT("ABBOTT"),TEXT("COLE"),TEXT("FENN"),TEXT("GARNER"),TEXT("IVES")};return N[I%29];}
  static FString ShopName(const FTownLot& L){
@@ -748,7 +749,7 @@ static void BuildTown(AField* Field){
  const double Start=FPlatformTime::Seconds();FTownBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;B.WetOn=.75f;B.Grubby=.45f;TownRooms.Reset();
  for(const auto& L:TownPlan().Lots)B.Lot(L);
  for(const auto& P:TownPlan().Bridges)B.PlankBridge(P.Key,P.Value);
- B.Drains();B.Camps();B.Places();B.Streets();B.Woodland();
+ B.Drains();B.Camps();B.Places();B.StopBlackridge();B.Streets();B.Woodland();
  for(const auto& T:TownPlan().Trees)if(FMath::Max(FMath::Abs(T.X),FMath::Abs(T.Y))<12000)B.Solid(FVector(T.X,T.Y,180),FVector(46,46,360),0,TEXT("Wood"));
  B.Earth({-12000,-12000,12000,12000},0,TEXT("Stone"));B.Finish();
  int Kinds[7]={},Enter=0;for(const auto& L:TownPlan().Lots){Kinds[L.Kind]++;Enter+=L.Enter;}

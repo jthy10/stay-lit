@@ -8,6 +8,7 @@
 #include "Infected.h"
 #include "TownNav.h"
 #include "Climb.h"
+#include "TransitLine.h"
 #include "Ward.generated.h"
 
 namespace Night {
@@ -124,7 +125,7 @@ public:
  // Reinforcements a screamer or boss calls in, out of sight. They count towards the wave.
  int32 Summon(const FVector& Near,int32 Count);int32 Extra=0; // Extra: summoned this wave
  // Bosses (BossWave.inl).
- bool BossWave(int32 W) const {return W>0&&W%5==0;}bool BossDue=false;float BossIn=0;int32 BossTries=0,ChiefHealth=0,ChiefFull=0;void BossCheck(float D);void StepBoss(float D);void ChiefFell(AHollow* Z);
+ bool BossWave(int32 W) const {return W>0&&W%(Transit?Night::LineRounds:5)==0;}bool BossDue=false;float BossIn=0;int32 BossTries=0,ChiefHealth=0,ChiefFull=0;void BossCheck(float D);void StepBoss(float D);void ChiefFell(AHollow* Z);
  // Drops (Upgrades.inl).
  int32 DropsLeft=0;void MaybeDrop(AHollow* Z);void Collect(ARunner* Who,class ADrop* D);
  // ----
@@ -154,6 +155,11 @@ public:
  FString LeverName,LeverTask,ExitName=TEXT("EXIT"),ExitTask=TEXT("RUN TO THE EXIT");
  UPROPERTY(Replicated) bool Primed=false;
  bool Take(ARunner* Who,int32 Which);
+ // Transit (Transit.inl): three waves at a stop, the third with a boss, then the train to the next town.
+ UPROPERTY(Replicated) bool Transit=false;
+ UPROPERTY(Replicated) int32 Towns=0; // stops cleared so far
+ UPROPERTY(Replicated) TObjectPtr<class ATrain> Train;
+ float Trickle=0,LineSaid=0;int32 LineCue=0;bool Swapping=false;bool LineBusy() const;void StepLine(float D);void Chasers(int32 Part);int32 Rushed=0;void LineCleared();void ChangeTown(int32 Which);bool Demolish();
  TSharedPtr<Night::FAtmosphere> Air;
  void CheckRoutes();
 };
@@ -195,6 +201,9 @@ public:
  // Money for the supply crate. Each survivor earns and spends their own.
  UPROPERTY(Replicated) int32 Cash=0;
  UPROPERTY(Replicated) int32 Perks=0; // Night::EPerk
+ UPROPERTY(Replicated) int32 Forge=0; // Transit: how often each gun was rebuilt, four bits a slot
+ int32 Tier(int32 Slot) const {return (Forge>>(Slot*4))&15;}
+ UPROPERTY(Replicated) uint8 Sidearms=0; // Transit: pistols bought along the line, one bit each
  UPROPERTY(Replicated) int32 Mods=0;  // one bit for each weapon slot whose special upgrade is owned
  int32 Holds(int32 Which) const {static const int32 Pistols[]={12,10,16,12};return Which!=2?Capacity(Which):Mods&4?18:Pistols[Sidearm<4?Sidearm:0];}int32 Carries(int32 Which) const {const int32 N=Which==3?64:Which==5?300:Which==4?240:0;return Perks&Night::DeepPockets?N*3/2:N;} bool Has(int32 Perk) const {return (Perks&Perk)!=0;}bool Modded(int32 Slot) const {return (Mods&(1<<Slot))!=0;}
  void Credit(AHollow* Z,bool Head); // everything a kill pays the one who made it
@@ -224,7 +233,7 @@ public:
  void FeatSave();
  struct FMedal {FString Name;float At=0;};
  TArray<FMedal> Medals;int32 XpSum=0;float XpAt=-9;
- void Buy(int32 Which);
+ void Buy(int32 Which);int32 Built=-1; // Built: which town this player's own game has standing, for the train
  int32 AtCrate() const; // 0 no, 1 the crate at the start, 2 the open depot
  FString LootSaid;float LootFor=0;
  UPROPERTY(Replicated) int32 Tool=2;

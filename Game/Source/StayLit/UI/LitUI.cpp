@@ -123,7 +123,7 @@ void ULitUI::SetStage(ARunner* P,AField* S,float D){
  }
  if(Screen==Loading||!PC)return;
  const auto Link=ULobbyLink::Get(P);
- const int32 Map=Screen==Crew&&Link&&Link->Lobby?Link->Lobby:Screen==Online||Screen==MapSelect?MapAt(P->PreviewChoice):Prefs().Map;
+ const int32 Asked_=Screen==Crew&&Link&&Link->Lobby?Link->Lobby:Screen==Online||Screen==MapSelect?MapAt(P->PreviewChoice):Prefs().Map,Map=WholeLine(Asked_)?Night::LineOrder[0]:Asked_; // the line starts on Harrow Street
  if(Map!=WantMap){WantMap=Map;WantFor=0;}WantFor+=D;
  const bool Right=Stage.IsValid()&&Stage->District==Map;
  Curtain=FMath::FInterpConstantTo(Curtain,Right&&Stage->GetGameTimeSinceCreation()>.25f?0.f:1.f,D,Right?1.6f:Calm()?20.f:5.f);
@@ -218,7 +218,8 @@ void ULitUI::Step(AField* S,float Part_,const TCHAR* What){
  auto U=Get();if(!U||Hosted()||!U->Root.IsValid()||!S||S->GetGameInstance()!=U->GetGameInstance())return;
  if(auto V=S->GetWorld()->GetGameViewport())if(!U->Root->GetParentWidget().IsValid())V->AddViewportWidgetContent(U->Root.ToSharedRef(),50);
  if(U->Screen!=Loading){
-  U->LoadMap=S->District;U->LoadEndless=S->Marathon||EndlessOnly(S->District);U->LoadDifficulty=S->Difficulty;U->TipIndex=FMath::Rand();U->LoadStart=FPlatformTime::Seconds();U->Screen=Loading;U->Entered=FPlatformTime::Seconds();U->Age=1;U->Root->Page(Build(Loading),Loading);
+  if(S->Swapping)return; // the next town is built around a train that is already under way
+  U->LoadMap=S->Transit?Night::TransitMap:S->District;U->LoadEndless=S->Marathon||EndlessOnly(S->District);U->LoadDifficulty=S->Difficulty;U->TipIndex=FMath::Rand();U->LoadStart=FPlatformTime::Seconds();U->Screen=Loading;U->Entered=FPlatformTime::Seconds();U->Age=1;U->Root->Page(Build(Loading),Loading);
  }
  U->Part=U->ShownPart=Part_;U->Doing=What;U->Pump();
 }

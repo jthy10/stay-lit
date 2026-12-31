@@ -130,8 +130,8 @@ struct FMetroTunnels:FMetroTrain {
   // Doors and mouths: where a wall is left out.
   Mouths={{East-5,-1000,East+30,-300},{East-5,IsleN,East+30,NorthEdge},Junction,{4500,-3250,5000,-2600},{4050,-300,4500,-270},{3472,720,3648,IsleN}};
   Burrow({{East+30,-1000,JunctionW,-300},{East+30,IsleN,JunctionW,NorthEdge},{4500,-2600,5000,-1000}},Bed,Bore,S,TBallast,FColor(114,107,98));
-  Mouths={{East+30,-1000,JunctionW,-300},{East+30,IsleN,JunctionW,NorthEdge},{4500,-2600,5000,-1000},{4570,212,4600,388},{4570,-138,4600,38}};
-  Burrow({{JunctionW,-1000,TunnelE,NorthEdge}},Bed,Cave,S,TBallast,FColor(110,103,94));
+  Mouths={{East+30,-1000,JunctionW,-300},{East+30,IsleN,JunctionW,NorthEdge},{4500,-2600,5000,-1000},{4570,212,4600,388},{4570,-138,4600,38},{TunnelE-5,LineY-210,TunnelE+40,LineY+210}};
+  Burrow({{JunctionW,-1000,TunnelE,NorthEdge}},Bed,Cave,S,TBallast,FColor(110,103,94));Burn(6); // one stretch of wall less than before the night line was dug out
   // The loop is older: brick, with chambers where the gangs once kept their tools.
   FSkin O;O.Out=TBrick;O.To=OldBrick;O.Age=.8f;Mouths={{VaultE-40,-3250,VaultE,-2600},{4500,-2600,5000,-1000}};
   Burrow({{VaultE,-3250,5000,-2600},{1700,-2600,2100,-2280},{3150,-2600,3560,-2250},{2350,-3560,2800,-3250}},Bed,Bore,O,TBallast,FColor(108,99,87));
@@ -143,8 +143,8 @@ struct FMetroTunnels:FMetroTrain {
   for(const FVector2D& P:{FVector2D(-650,700),FVector2D(1175,850)}){FTurn T(*this,FVector(4602,P.X,Bed+Bore),90);Box(TConcrete,FVector(0,-10,16),FVector(P.Y,26,34),FColor(134,128,116),300);Grime(GStreak,40,70,300,130,Lime,2);Grime(GSoot,-60,80,420,120,FColor(20,18,16),2.4f);}
  }
  void Lines(){
-  Track({{East+30,TrackA},{5560,TrackA}},1);Track({{East+30,TrackB},{5560,TrackB}},-1);Track({{East+30,TrackC},{5560,TrackC}},1);
-  Track({{4620,TrackB+10},{4760,TrackB+60},{5180,TrackC-60},{5330,TrackC-8}},0,.3f);Track({{TailW+30,TrackB},{West-30,TrackB}},-1);Track({{TailW+30,TrackC},{West-30,TrackC}},1);
+  Track({{East+30,TrackA},{5560,TrackA}},1);Track({{East+30,LineY},{TunnelE,LineY}},-1,.02f);Track({{East+30,TrackC},{5560,TrackC}},1);
+  Track({{4620,LineY+10},{4760,LineY+60},{5180,TrackC-60},{5330,TrackC-8}},0,.3f);Track({{TailW+30,TrackB},{West-30,TrackB}},-1);Track({{TailW+30,TrackC},{West-30,TrackC}},1);
   TArray<FVector2D> L;L.Add({VaultE,-2925});Bend(L,{4100,-2275},650,-90,0);Bend(L,{5330,-1163},580,180,97);L.Add({5540,TrackA-50});Track(L,0,.22f);
  }
  void EastTunnels(){
@@ -157,31 +157,59 @@ struct FMetroTunnels:FMetroTrain {
   Signal(FVector(4084,-982,Bed),-90,0);Skeleton(FVector(3420,-880,1),40);Model(TEXT("suitcase"),FVector(3500,-930,0),20,1,Worn());Model(TEXT("suitcase_b"),FVector(3560,-900,12),70,1,Worn(),FRotator(0,0,82));Stain(GDrag,FVector(3640,-800,1),110,420,90,Gore);
   Prop(TEXT("trolley"),FVector(3830,-935,0),8,1,Worn());Strew({3340,-990,3890,-700},.8f,10,{LPaper,LCans,LRubble,LShard});Strew({3920,-990,4580,-700},Bed+.8f,14,{LRubble,LSplinter,LShard,LBone});
   // Tunnel B: two tracks, with stretches of wall between them to come round.
-  Pier(3560,3860,MidWall,Bore,true);Pier(4120,4420,MidWall,Bore,false);Pillar(3990,MidWall,Bore);Ribs({East+30,IsleN,JunctionW,NorthEdge},Bed+Bore,310,false);
+  Pier(3560,3860,MidWall,Bore,true);Pier(4120,4420,MidWall,Bore,false);Pillar(3990,MidWall,Bore);Ribs({East+30,MidWall-20.,JunctionW,NorthEdge},Bed+Bore,310,false);
+  for(float X=3420;X<4560;X+=310)Box(TRust,FVector(X,(IsleN+MidWall-20)*.5f,Bed+Bore-2),FVector(34,MidWall-20-IsleN,4),FColor(82,62,50),240); // flat straps: a train needs the height
   Lining(FVector(4125,IsleN,Bed),180,930,Bore);Lining(FVector(3400,IsleN,Bed),180,130,Bore);Lining(FVector(3965,NorthEdge,Bed),0,1250,Bore);
   Rungs(FVector(3560,IsleN+3,0),180);Scramble(3525,IsleN,-1);BurnFlight(); // the relay room door, over the track
   {FTurn W(*this,FVector(3700,NorthEdge,Bed),0);Bulkhead(FVector(-220,0,240),LCold,2700,3);Words(FVector(0,-2,376),TEXT("TUNNEL B"),42,Mix(White,.8f));Grime(GArt+AArrow,60,190,130,80,FColor(190,150,60),2);}
   {FTurn W(*this,FVector(4350,NorthEdge,Bed),0);Bulkhead(FVector(0,0,240),LRed,2600,0,1000);}{FTurn W(*this,FVector(4200,IsleN,Bed),180);Bulkhead(FVector(0,0,240),LDead);Grime(GArt+ATally,-130,150,240,120,FColor(200,196,180),2);}
-  Signal(FVector(4438,1142,Bed),-90,0);Signal(FVector(4438,1208,Bed),-90,1,false);Stack(FVector(3960,1010,Bed),6);Strew({3340,760,4590,1590},Bed+.8f,34,{LRubble,LPaper,LCans,LSplinter,LBone,LRubble});Shroud(FVector(4240,1520,Bed),86);Shroud(FVector(4330,1515,Bed),94);
+  Signal(FVector(4438,1160,Bed),-90,0);Signal(FVector(4438,1208,Bed),-90,1,false);Stack(FVector(3960,1420,Bed),6);Strew({3340,760,4590,1590},Bed+.8f,34,{LRubble,LPaper,LCans,LSplinter,LBone,LRubble});Shroud(FVector(4240,1520,Bed),86);Shroud(FVector(4330,1515,Bed),94);
   for(const FVector& P:{FVector(3450,-850,1),FVector(4250,-880,Bed),FVector(4000,1420,Bed),FVector(4300,900,Bed)})Check(P);
  }
+ // Where the night line leaves. Somebody dug it out of the fall, bricked a new face round the hole and hung lamps in it.
+ // The hole is 420 wide and 450 high; what lies behind TunnelE the train draws itself.
+ void Portal(){
+  const float X0=5284,X1=TunnelE,Z=Bed,A=LineY-210,B=LineY+210,Top=Z+Bore,L=X1+40-X0;const FColor Face(134,100,84),Stone(142,136,122);
+  // The face with the fall banked against both ends of it, and the lined throat behind.
+  const auto Mass=[&](double Y0,double Y1,double Z0,double Z1){const FVector C(X0+L*.5,(Y0+Y1)*.5,(Z0+Z1)*.5),S(L,Y1-Y0,Z1-Z0);Solid(C,S,0,TEXT("Stone"));Box(TBrick,C,S,Face,300,FRotator::ZeroRotator,2|8|4);};
+  Mass(560,A,Z,Z+Cave);Mass(B,1410,Z,Z+Cave);Mass(A,B,Top,Z+Cave);
+  if(Blind)return;FOwn Own(*this,FVector(X0,LineY,Z));
+  for(int s:{-1,1}){FTurn W(*this,FVector((X0+X1)*.5f,LineY+s*210,Z),s<0?180:0);const float H=(X1-X0)*.5f;Quad(TConcrete,FVector(-H,0,0),FVector(H,0,0),FVector(H,0,Bore),FVector(-H,0,Bore),Mix(Wall,.8f),240);
+   Grime(GMold,0,46,H*2,110,FColor(24,26,20),1);Grime(GStreak,-40,Bore-120,190,240,Mix(Lime,.5f),1.3f);Grime(GSoot,60,Bore-90,260,190,FColor(14,13,12),1.6f);
+   for(float X:{-110.f,20.f,140.f})Box(TRust,FVector(X,-3,Bore*.5f),FVector(26,6,Bore),FColor(82,62,50),200);
+   for(int k=0;k<3;k++)Tube(TDark,FVector(-H,-7,Bore-96-k*13),FVector(H,-7,Bore-96-k*13),2.3f,2.3f,6,k==1?FColor(60,34,28):FColor(24,24,24),false);}
+  Quad(TConcrete,FVector(X0,A,Top-.2f),FVector(X0,B,Top-.2f),FVector(X1,B,Top-.2f),FVector(X1,A,Top-.2f),Mix(Wall,.55f),240);
+  FTurn W(*this,FVector(X0,LineY,Z),-90);
+  // Dressed stone round the hole, long and short, and a flat arch with its key.
+  for(int e:{-1,1})for(int k=0;k<10;k++){const float D=k%2?64.f:44.f;Box(TConcrete,FVector(e*(210+D*.5f),-5,k*45+22.5f),FVector(D,14,43.6f),Shade(Stone,.72f,1.02f),160,FRotator::ZeroRotator,8);if(k<4)for(int q=0;q<2;q++)Quad(TPlaster,FVector(e*(210+D*.5f)-D*.5f,-12.4f,k*45+q*22.5f),FVector(e*(210+D*.5f)+D*.5f,-12.4f,k*45+q*22.5f),FVector(e*(210+D*.5f)+D*.5f,-12.4f,k*45+q*22.5f+22),FVector(e*(210+D*.5f)-D*.5f,-12.4f,k*45+q*22.5f+22),q?Mix(Mustard,.62f):FColor(26,25,23),90);}
+  for(int k=-5;k<=5;k++)Box(TConcrete,FVector(k*46,k?-6:-9,Bore+32),FVector(44.6f,k?16:24,k?62:82),Shade(Stone,.72f,1.02f),160,FRotator(k*-2.2f,0,0),8);
+  Box(TConcrete,FVector(0,-10,Bore+86),FVector(850,26,16),Mix(Stone,.8f),200,FRotator::ZeroRotator,8);
+  Board(FVector(0,-13,Bore+118),TEXT("NIGHT LINE   ALL TRAINS SOUND HORN"),20,FColor(228,220,196),FColor(24,34,58),TMetal);
+  for(int e:{-1,1}){Grime(GStreak,e*300,330,170,330,Mix(Streak,1.3f),1.4f);Grime(GSoot,e*150,Bore+60,300,190,FColor(14,13,12),17);Grime(GMold,e*320,50,200,120,Mould,1.6f);
+   // Timbers that held the roof while they worked, left standing against the brick.
+   for(int k=0;k<2;k++)Box(TWood,FVector(e*(296+k*66),-11,Bore*.5f+10+k*40),FVector(21,20,Bore+20+k*80),Shade(FColor(112,88,64),.7f),180,FRotator(e*(k?2.f:-1.f),0,0));Box(TWood,FVector(e*330,-28,236),FVector(150,14,24),Shade(FColor(104,82,60),.7f),180,FRotator(e*4.f,0,0));Box(TWood,FVector(e*330,-28,402),FVector(140,14,24),Shade(FColor(104,82,60),.7f),180,FRotator(e*-3.f,0,0));
+   for(int k=0;k<9;k++){const float X=e*R.FRandRange(262,440),S=R.FRandRange(26,64);Box(k%3?TConcrete:TBrick,FVector(X,-R.FRandRange(18,54),S*.3f),FVector(S*1.4f,S,S*.8f),Shade(FColor(124,114,100),.65f),200,FRotator(R.FRandRange(-24,24),R.FRandRange(0,180),R.FRandRange(-24,24)));}
+   Tube(TMetal,FVector(e*236,-14,300),FVector(e*236,-34,300),3,3,6,Iron);Tube(TGlow,FVector(e*236,-34,300),FVector(e*236,-40,300),10,9,16,e<0?FColor(255,34,22):FColor(255,176,70));Tube(TRust,FVector(e*236,-30,300),FVector(e*236,-33,300),15,15,16,FColor(30,30,28));}
+  Light(FVector(236,-70,300),FColor(255,170,80),1500,4600,1.5f,0);Light(FVector(-236,-70,300),FColor(255,40,24),1200,3000,1.5f,0);
+  Light(FVector(0,190,Bore-70),Tungsten,900,2600,1.f,1);Strew({-420,-260,420,-30},.8f,16,{LRubble,LSplinter,LRubble});Noise(FAtmosphere::Drip,FVector(60,120,4));
+ }
  void Crossing(){ // the junction
-  const float Z=Bed;for(const FVector2D& P:{FVector2D(5070,-870),FVector2D(5300,-700),FVector2D(5200,-230),FVector2D(4960,250),FVector2D(5270,560),FVector2D(4870,MidWall),FVector2D(5230,MidWall)})Pillar(P.X,P.Y,Cave);
-  Collapse(FVector(TunnelE,300,Z),-90,2600,Cave);TrackSteps(FVector(JunctionW+RunOf(-Bed),300,0),180,190);TrackSteps(FVector(JunctionW+RunOf(-Bed),-50,0),180,190);
+  const float Z=Bed;for(const FVector2D& P:{FVector2D(5070,-870),FVector2D(5300,-700),FVector2D(5200,-230),FVector2D(4960,250),FVector2D(5270,560),FVector2D(4870,MidWall),FVector2D(5090,1240)})Pillar(P.X,P.Y,Cave);
+  Collapse(FVector(TunnelE,-200,Z),-90,1600,Cave);Collapse(FVector(TunnelE,1490,Z),-90,220,Cave);Portal();TrackSteps(FVector(JunctionW+RunOf(-Bed),300,0),180,190);TrackSteps(FVector(JunctionW+RunOf(-Bed),-50,0),180,190);
   Ribs({4600,-1000,5300,NorthEdge},Z+Cave,330,false,true);Lining(FVector(4950,NorthEdge,Z),0,700,Cave);Lining(FVector(5160,-1000,Z),180,300,Cave);Lining(FVector(4600,560,Z),90,330,Cave);
   // A signal bridge over both tracks of tunnel B: every head has been red since the last night.
-  {const float X=4700,H=360;for(float Y:{790.,1560.}){Tube(TRust,FVector(X,Y,Z),FVector(X,Y,Z+H+40),9,8,8,Iron);Solid(FVector(X,Y,Z+H*.5),FVector(26,26,H),0,TEXT("Metal"));}for(float a:{0.f,44.f})for(int e:{-1,1})Box(TRust,FVector(X+e*22,1175,Z+H+a),FVector(7,790,7),Iron,200);
-   for(int k=0;k<11;k++){const float Y=800+k*75;for(int e:{-1,1})Tube(TRust,FVector(X+e*22,Y,Z+H+(k%2?44:0)),FVector(X+e*22,Y+75>1560?1560:Y+75,Z+H+(k%2?0:44)),2.4f,2.4f,5,Iron,false);}
-   for(float Y:{TrackB,TrackC}){FTurn T(*this,FVector(X-30,Y,Z+H-10),-90);Box(TMetal,FVector(0,0,20),FVector(36,16,96),FColor(30,30,28),160);for(int k=0;k<3;k++){const bool On=k==0;Tube(On?TGlow:TGlass,FVector(0,-8,50-k*29),FVector(0,-12,50-k*29),10,10,12,On?FColor(255,34,22):FColor(26,20,18));}Light(FVector(0,-54,40),FColor(255,38,24),1500,3600,1.7f,0);}}
+  {const float X=4700,H=500;for(float Y:{764.,1560.}){Tube(TRust,FVector(X,Y,Z),FVector(X,Y,Z+H+40),9,8,8,Iron);Solid(FVector(X,Y,Z+H*.5),FVector(26,26,H),0,TEXT("Metal"));}for(float a:{0.f,44.f})for(int e:{-1,1})Box(TRust,FVector(X+e*22,1175,Z+H+a),FVector(7,816,7),Iron,200);
+   for(int k=0;k<11;k++){const float Y=776+k*75;for(int e:{-1,1})Tube(TRust,FVector(X+e*22,Y,Z+H+(k%2?44:0)),FVector(X+e*22,Y+75>1560?1560:Y+75,Z+H+(k%2?0:44)),2.4f,2.4f,5,Iron,false);}
+   for(float Y:{LineY,TrackC}){FTurn T(*this,FVector(X-30,Y,Z+H-2),-90);Box(TMetal,FVector(0,0,20),FVector(36,16,96),FColor(30,30,28),160);for(int k=0;k<3;k++){const bool On=k==0;Tube(On?TGlow:TGlass,FVector(0,-8,50-k*29),FVector(0,-12,50-k*29),10,10,12,On?FColor(255,34,22):FColor(26,20,18));}Light(FVector(0,-54,40),FColor(255,38,24),1500,3600,1.7f,0);}}
   Signal(FVector(4982,-1012,Z),-90,0);
   // Daylight has not reached here in years, but a street grate still lets the city glow through.
   {const FVector P(5130,-10,Z+Cave);Box(TDark,P-FVector(0,0,3),FVector(250,190,6),FColor(8,9,11),200);for(int k=0;k<12;k++)Box(TRust,P+FVector(-116+k*21,0,-8),FVector(5,186,9),Iron,120);for(int e:{-1,1}){Box(TConcrete,P+FVector(0,e*102,-12),FVector(270,18,24),Dry);Box(TConcrete,P+FVector(e*132,0,-12),FVector(18,222,24),Dry);}
    if(!Blind&&!Baking()){auto L=Part<USpotLightComponent>(Root,At(P-FVector(0,0,16)));L->SetRelativeRotation(FRotator(-84,30,0));L->SetLightColor(FLinearColor(.50f,.68f,1));L->SetIntensity(26000);L->SetAttenuationRadius(1100);L->SetInnerConeAngle(9);L->SetOuterConeAngle(21);L->SetVolumetricScatteringIntensity(3.2f);L->SetCastShadows(false);L->MaxDrawDistance=6000;L->MarkRenderStateDirty();}
    Stain(GPuddle,FVector(5140,0,Z),340,280,20,FColor(18,20,20));Noise(FAtmosphere::Drip,FVector(5130,0,Z+3));Strew({5000,-120,5260,120},Z+.8f,14,{LLeaf,LPaper,LCans,LLeaf});}
-  Stack(FVector(5080,800,Z),82);Strew({4620,-980,5280,1580},Z+.8f,60,{LRubble,LRubble,LSplinter,LPaper,LBone,LCans});
+  Stack(FVector(5080,640,Z),82);Strew({4620,-980,5280,1580},Z+.8f,60,{LRubble,LRubble,LSplinter,LPaper,LBone,LCans});
   {FTurn W(*this,FVector(4600,560,Z),90);Bulkhead(FVector(0,0,330),LRed,3000,2,1200);{FOwn Own(*this,FVector::ZeroVector);Board(FVector(0,-15,262),TEXT("HARROW JUNCTION"),24,Mix(White,.8f),Mix(Green,.8f),TMetal);}Grime(GArt+AGod,0,180,190,110,FColor(176,40,26),2);}
   {FTurn W(*this,FVector(5000,NorthEdge,Z),0);Bulkhead(FVector(0,0,330),LWarm,3000,1,1200);Pour(FVector(180,-8,300),70,300);}
-  {FTurn T(*this,FVector(5180,1010,Z),0);Drop(LBone,FVector(0,0,.6));Prop(TEXT("floodlight"),FVector(60,0,0),200,1,Worn());}Noise(FAtmosphere::Creak,FVector(4900,300,300));
+  {FTurn T(*this,FVector(4960,1330,Z),0);Drop(LBone,FVector(0,0,.6));Prop(TEXT("floodlight"),FVector(60,0,0),200,1,Worn());}Noise(FAtmosphere::Creak,FVector(4900,300,300));
   for(const FVector& P:{FVector(4800,460,Z),FVector(5150,1420,Z),FVector(5150,-560,Z)})Check(P);
  }
  void Loop(){

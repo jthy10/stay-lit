@@ -41,7 +41,7 @@ enum ETrick:uint8 {NoTrick,Calling,Swelling,Charging,Slamming,Volleying,Raging};
 enum EPerk:int32 {FastHands=1,BodyArmor=2,QuickFeet=4,SecondWind=8,FieldMedic=16,Scavenger=32,DeepPockets=64};
 // AField::Effect kinds. To is where a lob lands, Size its flight time; otherwise Size is a radius.
 enum EEffect:uint8 {FxLob,FxSplash,FxPool,FxBurst,FxScream,FxSlam,FxFire,FxNuke,FxShock,FxChiefIn,FxChiefDown,FxPickup,FxMark,FxStrike,FxBlink,FxDark}; /* the last four are the Motorman's: a mark on the floor (To is one centimetre above At for each hundredth of a second it waits), the strike, him leaving At for To, the lights going */ int32 BossMoves(int32 Map);uint8 BossMove(int32 Map,int32 Turn);inline float RingTime(int32 k){return (k/2)*2.1f+(k%2)*.95f;}constexpr float RingPace=950; // which ETrick a boss does on each turn (Bosses.inl)
-enum ENote:uint8 {NotePickup,NoteWind};
+enum ENote:uint8 {NotePickup,NoteWind,NoteDragged};
 // A healthy person made from one of the scanned bodies, and where their chest is right now.
 bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Cloth);
 FTransform ChestOf(const USkeletalMeshComponent* Mesh);
@@ -68,6 +68,7 @@ public:
  UPROPERTY(ReplicatedUsing=Tricked) uint8 Trick=0; // ETrick
  UPROPERTY(Replicated) int32 Full=0; // health it started with, for the boss bar
  UFUNCTION() void Tricked();
+ UPROPERTY(Replicated) uint8 Ride=0;UPROPERTY(Replicated) FVector_NetQuantize Grip=FVector::ZeroVector;float Dash=0;bool Tied=false,Thumped=false;bool RideStep(float D,AField* S); // chasing or hanging on to the train (Train.inl)
  UPROPERTY(ReplicatedUsing=Moved) uint8 Mood=Night::Waiting;
  UPROPERTY(Replicated) uint8 Take=0; // which attack, stagger or get-up
  UPROPERTY(ReplicatedUsing=Lamed) uint8 Limbs=0;

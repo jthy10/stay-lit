@@ -2,6 +2,15 @@
 // point wins, so underground and small places come before the ground around them.
 struct FPlace {int32 Map; const TCHAR* Name; FVector2D Min,Max; float Low,High;};
 static const FPlace Places[]={
+ // The night line's stations: the way in and down, then the platforms well below ground
+ {3,TEXT("NIGHT LINE STAIRS"),{-2560,-2720},{-2120,-1180},-800,320},
+ {5,TEXT("PINEWOOD HALT"),{0,-1940},{860,-790},-60,900},
+ {5,TEXT("PINEWOOD HALT"),{250,-2500},{610,-1150},-800,320},
+ {6,TEXT("BLACKRIDGE STATION"),{1040,580},{2460,1970},-60,1600},
+ {6,TEXT("BLACKRIDGE STATION"),{1350,1200},{2150,2500},-760,320},
+ {3,TEXT("NIGHT LINE STATION"),{-5300,-3700},{200,-2550},-1000,-440},
+ {5,TEXT("NIGHT LINE STATION"),{-2500,-3600},{3400,-2250},-1000,-440},
+ {6,TEXT("NIGHT LINE STATION"),{-1200,2250},{4700,3600},-1000,-440},
  // Skybreak
  {3,TEXT("MISSILE SILO"),{2050,-3600},{3350,-2300},-1300,600},
  {3,TEXT("LISTENING ROOM"),{3740,-1500},{4330,-650},-400,-60},

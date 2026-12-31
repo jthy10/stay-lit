@@ -1,0 +1,30 @@
+<body><img src="%%../../Art/infected.png|image/png%%"><script>/*FACE*/
+const save=(n,c)=>{const a=document.createElement('a');a.className='out';a.title=n;a.href=c.toDataURL('image/png');document.body.append(a);};
+const cv=(w,h=w)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+// One icon at S pixels a side, drawn at several times that and brought down in halves so the small ones stay crisp.
+function icon(m,S,o){
+ const K=Math.max(512,S*2)/512>1?2:1,Z=512*K,c=cv(Z),g=c.getContext('2d');g.imageSmoothingQuality='high';
+ const pad=o.pad*Z,R=o.round*Z,box=new Path2D();box.roundRect(pad,pad,Z-2*pad,Z-2*pad,R);
+ g.save();if(o.tile){g.clip(box);g.fillStyle='#03090b';g.fillRect(0,0,Z,Z);
+  let q=g.createRadialGradient(Z*1.02,Z*.36,0,Z*1.02,Z*.36,Z*.95);q.addColorStop(0,'rgba(255,176,74,.95)');q.addColorStop(.25,'rgba(214,112,30,.62)');q.addColorStop(.6,'rgba(96,44,14,.26)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,Z,Z);
+  q=g.createRadialGradient(0,Z*.3,0,0,Z*.3,Z*.6);q.addColorStop(0,'rgba(22,84,86,.62)');q.addColorStop(1,'rgba(8,30,33,0)');g.fillStyle=q;g.fillRect(0,0,Z,Z);}
+ const f=relight(m,Object.assign({alpha:true},o.face)),k=Z/o.w;g.drawImage(f,(0-o.x)*k,(0-o.y)*k,N*k,N*k);
+ if(o.bloom){const x=(219-o.x)*k,y=(219-o.y)*k;g.globalCompositeOperation='lighter';let q=g.createRadialGradient(x,y,0,x,y,o.bloom*k);q.addColorStop(0,`rgba(255,190,100,${o.hot||.55})`);q.addColorStop(.3,`rgba(240,130,40,${(o.hot||.55)*.42})`);q.addColorStop(1,'rgba(200,80,10,0)');g.fillStyle=q;g.fillRect(0,0,Z,Z);g.globalCompositeOperation='source-over';}
+ if(o.tile){let q=g.createLinearGradient(0,Z*.72,0,Z);q.addColorStop(0,'rgba(2,7,9,0)');q.addColorStop(1,'rgba(2,7,9,.8)');g.fillStyle=q;g.fillRect(0,0,Z,Z);
+  g.lineWidth=2*o.edge*Z/S;q=g.createLinearGradient(0,0,Z,0);q.addColorStop(0,'rgba(60,150,145,.55)');q.addColorStop(.5,'rgba(120,80,40,.35)');q.addColorStop(1,'rgba(255,196,110,.95)');g.strokeStyle=q;g.stroke(box);}
+ g.restore();
+ let a=c;while(a.width/2>=S){const b=cv(a.width/2),h=b.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(a,0,0,b.width,b.width);a=b;}
+ if(a.width!==S){const b=cv(S),h=b.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(a,0,0,S,S);a=b;}
+ return a;
+}
+// The big ones show the whole head; the small ones come closer, with harder light and a bigger glow, so 16 pixels still read as a face.
+const T={tile:1,pad:.012,round:.17,edge:1.1};
+const LOOK=s=>s>=96?{...T,edge:s/170,x:44,y:34,w:548,bloom:120,hot:.62,face:{contrast:1.3,power:1.95,rimPower:1.25,glow:1.25}}
+ :s>=40?{...T,x:74,y:74,w:488,bloom:120,hot:.85,face:{contrast:1.45,power:2.1,rimPower:.95,glow:1.4}}
+ :s>=24?{...T,edge:.8,x:100,y:104,w:436,bloom:120,hot:.95,face:{contrast:1.6,power:2.25,rimPower:.7,fill:.01,glow:1.5}}
+ :{...T,pad:0,edge:.5,x:92,y:104,w:456,bloom:84,hot:.9,face:{contrast:1.75,power:2.4,rimPower:.45,fill:0,glow:1.6}};
+onload=()=>{const m=maps(document.images[0],0),A={};for(const s of [16,20,24,32,40,48,64,128,256,512])save(`icon-${s}.png`,A[s]=icon(m,s,LOOK(s)));
+ const c=cv(1000,620),g=c.getContext('2d');g.fillStyle='#202124';g.fillRect(0,0,1000,620);g.fillStyle='#dfe6ee';g.fillRect(0,540,1000,80);
+ g.drawImage(A[512],10,10);let x=530;g.imageSmoothingEnabled=false;for(const s of [48,32]){g.drawImage(A[s],x,10,s*5,s*5);x+=s*5+10;}g.drawImage(A[16],530,260,160,160);g.drawImage(A[24],700,260,168,168);
+ for(const y of [440,550]){x=530;for(const s of [64,48,40,32,24,20,16]){g.drawImage(A[s],x,y);x+=s+10;}}save('icon-sheet.png',c);}
+</script>

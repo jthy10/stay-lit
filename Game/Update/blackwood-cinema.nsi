@@ -13,13 +13,15 @@ Name "${APP}"
 !endif
 OutFile "${RELEASE_DIR}\Stay-Lit-Pine-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\StayLitPine"
-BrandingText "STAY LIT    /    BLACKRIDGE    /    0.29.0"
-VIProductVersion "0.29.0.0"
+BrandingText "STAY LIT    /    BLACKRIDGE    /    0.30.0"
+VIProductVersion "0.30.0.0"
 VIAddVersionKey "ProductName" "STAY LIT"
 VIAddVersionKey "FileDescription" "STAY LIT - Blackridge Setup"
-VIAddVersionKey "FileVersion" "0.29.0"
+VIAddVersionKey "FileVersion" "0.30.0"
 VIAddVersionKey "LegalCopyright" "STAY LIT contributors. See CREDITS.txt."
 !define MUI_ABORTWARNING
+!define MUI_ICON "..\Build\Windows\Application.ico"
+!define MUI_UNICON "..\Build\Windows\Application.ico"
 !define MUI_WELCOMEPAGE_TITLE "STAY LIT$\r$\nBLACKRIDGE"
 !define MUI_WELCOMEPAGE_TEXT "Explore Blackridge Town with its market and well, plus Pinewood and Skybreak Relay. Hear the new menu theme and refined combat audio. Pick a map under Multiplayer and play with whoever is there, or create a private lobby for a friend.$\r$\n$\r$\nSetup installs the game for your Windows account and creates shortcuts on your desktop and in the Start menu.$\r$\n$\r$\nAllow 4 GB of space. Close the game before updating.$\r$\n$\r$\nHosting a private lobby opens a temporary public Cloudflare tunnel to the game relay. Only share your invite with your teammate."
 !define MUI_WELCOMEPAGE_BUTTON "Install"
@@ -38,10 +40,10 @@ Section
  File /r "${PACKAGE_DIR}\*.*"
  SetOutPath "$INSTDIR"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
- CreateShortCut "$DESKTOP\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe"
- CreateShortCut "$SMPROGRAMS\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe"
+ CreateShortCut "$DESKTOP\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe" "" "$INSTDIR\StayLit.exe" 0
+ CreateShortCut "$SMPROGRAMS\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe" "" "$INSTDIR\StayLit.exe" 0
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.29.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.30.0"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\StayLit.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -49,6 +51,8 @@ Section
  WriteRegDWORD HKCU "${KEY}" "EstimatedSize" 1224822
  WriteRegDWORD HKCU "${KEY}" "NoModify" 1
  WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
+ ; Windows remembers the old picture of a program that was replaced: tell it to look again.
+ System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 Section "Uninstall"
  Delete "$INSTDIR\StayLit\Binaries\Win64\Tools\StayUpdate.exe"
@@ -102,6 +106,7 @@ Section "Uninstall"
  Delete "$INSTDIR\StayLit\Binaries\Win64\Tools\Go-LICENSE.txt"
  Delete "$INSTDIR\StayLit\Binaries\Win64\Tools\StayRelay.exe"
  Delete "$INSTDIR\StayLit\Binaries\Win64\Tools\WebSocket-LICENSE.txt"
+ Delete "$INSTDIR\StayLit\Content\Splash\Splash.bmp"
  Delete "$INSTDIR\StayLit\Content\Paks\global.ucas"
  Delete "$INSTDIR\StayLit\Content\Paks\global.utoc"
  Delete "$INSTDIR\StayLit\Content\Paks\StayLit-Windows.pak"
@@ -146,6 +151,7 @@ Section "Uninstall"
  RMDir "$INSTDIR\Engine\Content\Renderer"
  RMDir "$INSTDIR\StayLit\Binaries\Win64"
  RMDir "$INSTDIR\Engine\Content\Slate"
+ RMDir "$INSTDIR\StayLit\Content\Splash"
  RMDir "$INSTDIR\StayLit\Content\Paks"
  RMDir "$INSTDIR\Engine\Plugins\NNE"
  RMDir "$INSTDIR\StayLit\Binaries"

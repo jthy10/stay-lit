@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.29.0   /   UE 5.9   /   WINDOWS
+STAY LIT   /   BLACKRIDGE v0.30.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -46,6 +46,18 @@ your friend is connected.
 Guest: open Multiplayer, then Join with invite, and paste it. Allow up to a minute.
 Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave match closes it.
+
+TRANSIT
+Pick Transit instead of a district. The night starts at Harrow Street and the line
+runs to Blackridge, Pinewood and Skybreak, then back again, without an end.
+At each stop you fight three rounds. The third brings a boss. Once it is down the
+conductor calls the train: you have about a minute to reach the station, go down
+and get aboard. The doors close early when everyone is inside. If at least one of
+you makes it, the others are dragged aboard and lose a quarter of their cash. If
+nobody does, the train leaves without you and you fight three more rounds there.
+Your guns, cash and perks travel with you. Each town's crate sells other things, and
+rebuilds other guns: every step adds 35 percent damage and costs more than the last.
+Infected chase the train and hang on to its sides. Shoot them through the windows.
 
 YOUR GOAL
 Kill every infected in the wave, earn cash, buy better guns and go again. You lose

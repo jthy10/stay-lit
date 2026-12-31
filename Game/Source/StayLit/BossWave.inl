@@ -11,7 +11,7 @@ static const FChief& ChiefOf(int32 Map){
 static int32 ChiefFullHealth(const AField* S){
  // About 60 to 100 seconds for one survivor at wave 5. The Motorman has less of it and is far harder to stay alive around. Each teammate adds 60%, each later boss 45% up to three times as much.
  int32 Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)Crew+=R->GetController()!=nullptr;
- static const float Skill[]={.75f,1,1.25f,1.6f};return FMath::RoundToInt((S->District==4?6600:8800)*Skill[FMath::Clamp(S->Difficulty,0,3)]*FMath::Min(3.f,1+.45f*FMath::Max(0,S->Wave/5-1))*(1+.6f*FMath::Max(0,Crew-1)));
+ static const float Skill[]={.75f,1,1.25f,1.6f};return FMath::RoundToInt((S->District==4?6600:8800)*Skill[FMath::Clamp(S->Difficulty,0,3)]*(S->Transit?S->Wave<=3?.65f:FMath::Min(3.f,1+.3f*(S->Wave/3-2)):FMath::Min(3.f,1+.45f*FMath::Max(0,S->Wave/5-1)))*(1+.6f*FMath::Max(0,Crew-1)));
 }
 void AField::StepBoss(float D){
  static const bool Test=FParse::Param(FCommandLine::Get(),TEXT("BossTest"));if(Test)BossCheck(D);
@@ -33,7 +33,7 @@ void AField::StepBoss(float D){
  UE_LOG(LogTemp,Display,TEXT("BOSS %s %s at %s with %d of %d"),ChiefOf(District).Name,Back?TEXT("returns"):TEXT("arrives"),*P.ToCompactString(),Z->Health,Z->Full);
 }
 void AField::ChiefFell(AHollow* Z){
- Chief=nullptr;BossDue=false;const int32 Pay=3000+500*FMath::Max(0,Wave/5-1);Points+=2000;
+ Chief=nullptr;BossDue=false;const int32 Pay=3000+500*FMath::Max(0,Wave/(Transit?3:5)-1);Points+=2000;
  for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()){R->Earn(Pay);R->Feat(Lit::NBoss,District,R->FeatIn&&!(R->FeatBits&Lit::MDown)?1:0);}
  PulseLeft=0;Reinforce=FMath::Max(Reinforce,6.f);Effect(FxChiefDown,Z->GetActorLocation(),Z->GetActorLocation(),0);ForceNetUpdate();
  UE_LOG(LogTemp,Display,TEXT("BOSS down, wave %d, $%d each"),Wave,Pay);

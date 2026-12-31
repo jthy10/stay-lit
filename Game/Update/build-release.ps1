@@ -12,10 +12,16 @@ $env:CGO_ENABLED='0';$env:GO111MODULE='off'
 Push-Location $PSScriptRoot;try{& $Go build -trimpath '-ldflags=-s -w -H windowsgui' -o "$root\Tools\StayUpdate.exe" main.go;if($LASTEXITCODE){throw 'Updater build failed'}}finally{Pop-Location}
 robocopy "$root\Tools" $tools /E /IS /IT /R:1 /W:2 |Out-Null
 if($LASTEXITCODE -ge 8){throw 'Tools copy failed'}
+# The program in the root is ours (splash, one start at a time), not Unreal's small starter that cooking puts there.
+& "$root\Launcher\build.ps1"|Out-Null
+$launcher="$root\Binaries\Launcher\StayLit.exe"
+if((Get-Item $launcher).VersionInfo.FileVersion -ne $number){throw "The launcher does not say $number"}
+Copy-Item $launcher "$root\Builds\Windows\StayLit.exe" -Force
 'PLAY.txt','CREDITS.txt','NOTICES.txt'|%{Copy-Item "$root\$_" "$root\Builds\Windows\$_" -Force}
 robocopy "$root\Builds\Windows" $dist /MIR /XF *.pdb Manifest_* /XD Saved /R:1 /W:2 |Out-Null
 if($LASTEXITCODE -ge 8){throw 'Distribution copy failed'}
 Get-ChildItem "$root\Tools" -File|%{if((Get-FileHash $_.FullName).Hash -ne (Get-FileHash "$dist\StayLit\Binaries\Win64\Tools\$($_.Name)").Hash){throw "$($_.Name) in the package is out of date"}}
+if((Get-FileHash $launcher).Hash -ne (Get-FileHash "$dist\StayLit.exe").Hash){throw 'The launcher in the package is out of date'}
 $installer="$out\Stay-Lit-Pine-Setup.exe"
 & $Nsis /V2 "/DRELEASE_DIR=$out" "/DPACKAGE_DIR=$dist" "$PSScriptRoot\blackwood-cinema.nsi"
 if($LASTEXITCODE){throw 'Installer build failed'}

@@ -126,14 +126,15 @@ static void StepUpgrades(AField* S,float D){
 struct FUpgradeNews {int32 Kind=-1;double At=-99;};
 static FUpgradeNews& News(){static FUpgradeNews N;return N;}
 void ARunner::Note_Implementation(uint8 Kind,int32 A){
- if(!IsLocallyControlled()||Hosting())return;News()={Kind==NoteWind?int32(DropCount):FMath::Clamp(A,0,DropCount-1),FPlatformTime::Seconds()};
+ if(!IsLocallyControlled()||Hosting())return;News()={Kind==NoteDragged?int32(DropCount)+1:Kind==NoteWind?int32(DropCount):FMath::Clamp(A,0,DropCount-1),FPlatformTime::Seconds()};if(Kind==NoteDragged){Trauma=.6f;return;}
  if(auto F=AGunFX::Get(this)){F->Cue(TEXT("Draw"),1.1f,Kind==NoteWind?.7f:1.25f);F->Cue(TEXT("RayCell"),.8f,Kind==NoteWind?.6f:1.3f);}
  if(Kind==NoteWind)Trauma=1;
 }
 template<class FT,class FC,class FR> static void DrawUpgradeHud(ARunner* P,AField* S,float W,float H,float F,const FT& Text,const FC& Centered,const FR& Rect){
  const FLinearColor Mint(.38f,.93f,.76f),Paper(.9f,.92f,.9f),Quiet(.62f,.68f,.7f);
  const float Age=float(FPlatformTime::Seconds()-News().At);
- if(News().Kind>=0&&Age<2.8f){
+ if(News().Kind>DropCount){if(Age<4){const float A=FMath::Clamp((4-Age)*2,0.f,1.f);Centered(TEXT("DRAGGED ABOARD"),.5,.462,2.6f,FLinearColor(1,.55f,.25f,A));Centered(TEXT("They hauled you through the last door. A quarter of your cash is still on the platform."),.5,.52,1.3f,Paper.CopyWithNewOpacity(A));}}
+ else if(News().Kind>=0&&Age<2.8f){
   const float A=FMath::Clamp((2.8f-Age)*2,0.f,1.f);const bool Wind=News().Kind==DropCount;const FLinearColor C=Wind?FLinearColor(1,.55f,.25f):DropTone(News().Kind);
   Centered(Wind?FString(TEXT("SECOND WIND")):FString(DropNames[News().Kind]),.5,.462,2.6f,C.CopyWithNewOpacity(A));Centered(Wind?FString(TEXT("Back on your feet. That one is used up.")):FString(DropLines[News().Kind]),.5,.52,1.3f,Paper.CopyWithNewOpacity(A));
  }

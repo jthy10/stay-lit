@@ -3,7 +3,7 @@
 // X runs along the tracks and the trains came from +X. Platform floors are at z 0, track beds at
 // -120, the mezzanine at 500. Each part of the terminal has a file of its own, a layer on top of
 // the one before; Make() at the bottom puts them together. Sizes that two parts share live here.
-struct FMetroBase:FMapBuilder {
+struct FMetroBase:FStopKit {
  // Heights: track bed, top of the rails, platform ceiling, mezzanine floor and ceiling, concourse
  // ceiling, and the ceiling and roof of a train car.
  static constexpr float Bed=-120,RailTop=-106,Lid=460,Mezz=500,MezzLid=820,HallLid=700,CarIn=225,CarTop=255;
