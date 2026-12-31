@@ -19,7 +19,7 @@ struct FTrainLook {
  TArray<TWeakObjectPtr<UPointLightComponent>> Lamps,Passing;TArray<float> Full;TArray<TWeakObjectPtr<USceneComponent>> Glows;TArray<TWeakObjectPtr<USpotLightComponent>> Beams;
  struct FLeaf {TWeakObjectPtr<USceneComponent> C;FVector Home;int32 Side,Way;};TArray<FLeaf> Leaves;
  TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Bore;TWeakObjectPtr<USceneComponent> Run;TWeakObjectPtr<USceneComponent> Shutter[2];
- TWeakObjectPtr<UAudioComponent> Idle,In,Out,Motor;TMap<TWeakObjectPtr<ARunner>,float> Astray;TSet<TWeakObjectPtr<ARunner>> Known;
+ TWeakObjectPtr<UAudioComponent> Idle,In,Out,Motor,Voice;FString Queued;float Volume=1,Waited=0,Hush=0,VoiceLeft=0,Cars[3]={1,1,1};bool Lost[3]={};int32 Weak=0;TMap<TWeakObjectPtr<ARunner>,float> Astray;TSet<TWeakObjectPtr<ARunner>> Known;
 };
 // ---- how it looks ----------------------------------------------------------------------------
 struct FNightCar:FMetroTunnels {
@@ -115,7 +115,10 @@ ATrain::ATrain(){
  for(int32 e=0;e<2;e++){auto B=CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Gate%d"),e));B->SetupAttachment(Base);B->SetBoxExtent(FVector(20,230,240),false);B->SetCollisionProfileName(TEXT("BlockAll"));B->SetGenerateOverlapEvents(false);B->SetCanEverAffectNavigation(false);B->ComponentTags.Add(TEXT("Metal"));Doors.Add(B);} // the last two
 }
 void ATrain::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps)const{Super::GetLifetimeReplicatedProps(OutLifetimeProps);DOREPLIFETIME(ATrain,Run);DOREPLIFETIME(ATrain,Since);DOREPLIFETIME(ATrain,From);DOREPLIFETIME(ATrain,To);DOREPLIFETIME(ATrain,Way);DOREPLIFETIME(ATrain,Trips);DOREPLIFETIME(ATrain,Aboard);DOREPLIFETIME(ATrain,Wait);}
-void ATrain::BeginPlay(){Super::BeginPlay();Look=MakeShared<FTrainLook>();}
+void ATrain::BeginPlay(){
+ Super::BeginPlay();Look=MakeShared<FTrainLook>();if(!Echoed()||Hosting()||!FApp::CanEverRender())return;
+ for(auto Q:Car){TArray<FTransform> At;for(auto B:Hard)if(B&&B->GetAttachParent()==Q&&!B->ComponentHasTag(TEXT("Thin")))At.Add(FTransform(FQuat::Identity,B->GetRelativeLocation(),B->GetUnscaledBoxExtent()/50));EchoBoxes(this,Q,At);} // see Echoes.inl
+}
 void ATrain::EndPlay(const EEndPlayReason::Type Why){if(Look)for(auto A:{Look->Idle,Look->In,Look->Out,Look->Motor})if(A.IsValid())A->Stop();Super::EndPlay(Why);}
 void ATrain::OnRun(){}
 double ATrain::Clock()const{return Late;}
@@ -222,7 +225,11 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
   LoadPackageAsync(Name,FLoadPackageAsyncDelegate::CreateWeakLambda(this,[this](const FName&,UPackage* P,EAsyncLoadingResult::Type R){if(P&&R==EAsyncLoadingResult::Succeeded)ForEachObjectWithPackage(P,[this](UObject* O){if(auto Q=Cast<UStaticMesh>(O))Ahead.Add(Q);return true;});}));}}
  if(Run==2&&Ahead.Num()){Ahead.Reset();}
  const auto Once=[&](float T){return L.WasRun==Run?L.Was<T&&A>=T:A>=T&&T<1.2f;};const float Loud=Me?FMath::Clamp(Me->RainLevel*.02f+.4f,.4f,1.4f):1;
- const auto Say=[&](const FString& Name,float V=1){if(auto Q=LineSound(Name)){UGameplayStatics::PlaySound2D(this,Q,V);UE_LOG(LogTemp,Display,TEXT("TRAIN says %s"),*Name);}};
+ // One announcement at a time, with a breath between. A new one waits for the last to finish; only the closing doors cut it short.
+ const auto Say=[&](const FString& Name,float V=1,bool Now=false){L.Queued=Name;L.Volume=V;L.Waited=0;if(Now&&L.VoiceLeft>0){if(auto Q=L.Voice.Get())Q->FadeOut(.2f,0);L.VoiceLeft=0;L.Hush=.3f;}};
+ L.VoiceLeft-=D;L.Hush-=D;if(!L.Queued.IsEmpty()&&(L.Waited+=D)>12)L.Queued.Empty();
+ if(!L.Queued.IsEmpty()&&L.VoiceLeft<=0&&L.Hush<=0){if(auto Q=LineSound(L.Queued)){auto C=UGameplayStatics::CreateSound2D(this,Q,L.Volume);if(C){C->bIsUISound=false;C->bAutoDestroy=true;C->Play();}L.Voice=C; // not a menu sound: it stops while the game is paused, like the rest of the train
+ L.VoiceLeft=Q->GetDuration()+.35f;UE_LOG(LogTemp,Display,TEXT("TRAIN says %s for %.1f s, waited %.1f"),*L.Queued,Q->GetDuration(),L.Waited);}L.Queued.Empty();}
  const auto Ring=[&](const FString& Name,float V=1,float Pitch=1,int32 At=1,float Range=6500){if(auto Q=LineSound(Name))UGameplayStatics::SpawnSoundAttached(Q,Shell[At],NAME_None,FVector(0,0,60),EAttachLocation::KeepRelativeOffset,false,V*Loud,Pitch,0,FAtmosphere::Spatial(this,Range));};
  const bool In=Me&&Inside(Me->GetActorLocation(),20);const float Fast=FMath::Abs(Speed);
  // ---- the tunnel: standing beyond the portals, or running past the windows
@@ -247,12 +254,27 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  for(int e=0;e<2;e++)if(auto C=L.Shutter[e].Get()){const auto& T=StopOf(S->District>2?S->District:4);const float X=e?T.Ahead:-T.Back;C->SetVisibility(X!=0,true);C->SetWorldTransform(FTransform(FVector(X+(e?14:-14),0,-120+L.Gate*446))*StopFrame(S->District>2?S->District:4));}
  if(!S->Transit)return;
  // ---- lamps: they sag with the load, die at the joints between the worlds and stutter in between
- L.Dip=FMath::Max(0.f,L.Dip-D);if((L.Next-=D)<0&&Run>=4){L.Dip=FMath::FRandRange(.12f,.7f);L.Next=FMath::FRandRange(2.4f,6.5f);if(In)Ring(TEXT("LampDie"),.5f,FMath::FRandRange(.9f,1.1f),1,3000);}
+ L.Dip=FMath::Max(0.f,L.Dip-D);if((L.Next-=D)<0&&Run>=4){L.Dip=FMath::FRandRange(.25f,1.1f);L.Next=L.Dip+FMath::FRandRange(.8f,3.f);L.Weak=FMath::RandHelper(Cars);if(In)Ring(TEXT("LampDie"),.4f,FMath::FRandRange(.9f,1.1f),L.Weak,3000);}
  const float Gone_=HaulTime(From,Way>0?1:-1)+1;bool Dark=false;if(Run==4)Dark=A>Gone_-.7f;if(Run==5)Dark=A<.45f||(A>8.4f&&A<10.6f)||S->Constructed!=S->District||A>Wait-.55f;if(Run==1&&From!=To)Dark=A<.45f;
- float Want=Dark?0.f:1.f;if(Run==4&&!Dark)Want=.82f+.18f*FMath::Sin(A*31);if(L.Dip>0&&!Dark)Want*=FMath::Frac(L.Dip*11)>.45f?.12f:.8f;
+ float Want=Dark?0.f:1.f;if(Run==4&&!Dark)Want=.82f+.18f*FMath::Sin(A*31);
  const float Before=L.Power;L.Power=Dark?0:FMath::FInterpTo(L.Power,Want,D,24);if(Before<=.01f&&L.Power>.01f&&In)Ring(TEXT("LampBack"),.6f);if(Before>.01f&&L.Power<=.01f&&In)Ring(TEXT("LampDie"),.7f);
- for(int32 i=0;i<L.Lamps.Num();i++)if(auto G=L.Lamps[i].Get()){const bool Odd=i%7==4;G->SetIntensity(L.Full[i]*L.Power*(Odd?.35f+.3f*FMath::PerlinNoise1D(float(W->GetTimeSeconds())*9+i):1.f));}
- for(auto& G:L.Glows)if(auto C=G.Get())if(C->GetVisibleFlag()!=(L.Power>.3f))C->SetVisibility(L.Power>.3f);
+ // The power fails car by car, from the front of the train to the back. A car stutters worse and worse for two seconds, goes out, and catches again
+ // with a few tries. The times follow the clock of the ride, so everyone aboard sees the same car go.
+ struct FCut {int32 Place;float Off,On;};TArray<FCut,TInlineAllocator<8>> Cuts; // Place 0 is the front car
+ if(Run==4){Cuts.Add({0,Gone_-3.4f,999});Cuts.Add({1,Gone_-1.9f,999});}
+ if(Run==5){Cuts.Add({0,4.6f,14.2f});Cuts.Add({1,6.6f,12.f});Cuts.Add({2,8.4f,11.1f});const int32 Q=Trips%3;Cuts.Add({Q,17.2f,20.4f});Cuts.Add({(Q+1)%3,22.6f,24.8f});Cuts.Add({0,Wait-4.6f,999});Cuts.Add({1,Wait-2.5f,999});}
+ if(Run==1&&From!=To){Cuts.Add({1,-1,1.1f});Cuts.Add({0,-1,2.3f});}
+ const bool Calm=Lit::Calm();const auto Dice=[](int32 a,int32 b){return FMath::Frac(FMath::Abs(FMath::Sin(a*12.9898f+b*78.233f))*43758.547f);};const int32 Tick_=int32(A*(Calm?3:13));
+ for(int32 c=0;c<Cars;c++){
+  const int32 Place=Way>0?Cars-1-c:c;float Bad=0;bool Out_=false;
+  for(const auto& Q:Cuts)if(Q.Place==Place){if(A>=Q.Off&&A<Q.On)Out_=true;else if(A<Q.Off&&A>Q.Off-2.2f)Bad=FMath::Max(Bad,FMath::Lerp(.75f,.15f,(Q.Off-A)/2.2f));else if(A>=Q.On&&A<Q.On+1.1f)Bad=FMath::Max(Bad,.7f*(1-(A-Q.On)/1.1f));}
+  if(L.Dip>0&&L.Weak==c)Bad=FMath::Max(Bad,.5f);if(Out_!=L.Lost[c]){L.Lost[c]=Out_;if(In&&!Dark)Ring(Out_?TEXT("LampDie"):TEXT("LampBack"),.8f,FMath::FRandRange(.92f,1.06f),c,4500);if(Run==5)UE_LOG(LogTemp,Display,TEXT("TRAIN car %d %s at %.1f"),c,Out_?TEXT("loses power"):TEXT("has power"),A);}
+  // Reduced motion: it sags and swells instead of flashing.
+  const float Lit_=Out_?0.f:Bad<=0?1.f:Calm?1-.6f*Bad:Dice(Tick_,c)<Bad?.04f:1-.3f*Bad*Dice(Tick_,c+7);L.Cars[c]=FMath::FInterpTo(L.Cars[c],Lit_,D,Calm?4.f:42.f);
+  for(int32 k=0;k<3;k++)if(L.Lamps.IsValidIndex(c*3+k))if(auto G=L.Lamps[c*3+k].Get()){const int32 i=c*3+k;const bool Odd=i%7==4,Late_=Bad>0&&!Calm&&!Out_&&Dice(Tick_/2,i+20)<Bad*.6f; // the tubes of one car do not all fail together
+    G->SetIntensity(L.Full[i]*L.Power*L.Cars[c]*(Late_?.15f:1.f)*(Odd?.35f+.3f*FMath::PerlinNoise1D(float(W->GetTimeSeconds())*9+i):1.f));}
+ }
+ for(auto& G:L.Glows)if(auto C=G.Get()){int32 c=0;while(c<Cars-1&&C->GetAttachParent()!=Shell[c])c++;const bool On=L.Power*L.Cars[c]>.3f;if(C->GetVisibleFlag()!=On)C->SetVisibility(On);}
  for(int32 i=0;i<L.Beams.Num();i++)if(auto B=L.Beams[i].Get())B->SetVisibility(Run!=0&&(i==1)==(Way>0)&&!(Run==5&&Dark));
  // The change of towns takes a moment to load. Nobody should watch a frozen picture.
  const float Veil=In&&Run==5&&(S->Constructed!=S->District||(A>8.6f&&A<10.2f))?.94f:In&&((Run==5&&(A<.3f||A>Wait-.35f))||(Run==1&&From!=To&&A<.3f))?.86f:0;
@@ -262,20 +284,20 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  const float T=W->GetTimeSeconds(),Rock=FMath::Clamp(L.Rate/1900,0.f,1.f)*(Run==5||Run==1||Run==4?1.f:0.f);
  for(int32 i=0;i<Cars;i++){const float Q=T-i*.35f;Shell[i]->SetRelativeLocationAndRotation(FVector(0,Rock*1.1f*FMath::PerlinNoise1D(Q*2.1f),Rock*(.5f*FMath::PerlinNoise1D(Q*3.3f+40)-.4f)),FRotator(Rock*.03f*FMath::Sin(Q*2.4f),0,Rock*(.34f*FMath::PerlinNoise1D(Q*1.3f+9)+.55f*Curve)));}
  // ---- what it sounds and feels like
- const auto Loop=[&](TWeakObjectPtr<UAudioComponent>& C,const TCHAR* Name,float V,float Pitch,bool Flat){auto Q=C.Get();if(!Q||!Q->IsPlaying()){if(V<.01f)return;auto N=LineSound(Name);if(!N)return;Q=Flat?Score(this,N,.001f):UGameplayStatics::SpawnSoundAttached(N,Shell[1],NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true,.001f,1,0,FAtmosphere::Spatial(this,7000));C=Q;if(!Q)return;}Q->SetVolumeMultiplier(FMath::Max(.001f,V*Loud));Q->SetPitchMultiplier(Pitch);if(V<.01f)Q->Stop();};
+ const auto Loop=[&](TWeakObjectPtr<UAudioComponent>& C,const TCHAR* Name,float V,float Pitch,bool Flat){auto Q=C.Get();if(!Q||!Q->IsPlaying()){if(V<.01f)return;auto N=LineSound(Name);if(!N)return;if(Flat){Q=UGameplayStatics::CreateSound2D(this,N,.001f);if(Q){Q->bIsUISound=false;Q->bAutoDestroy=true;Q->Play();}}else Q=UGameplayStatics::SpawnSoundAttached(N,Shell[1],NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true,.001f,1,0,FAtmosphere::Spatial(this,7000));C=Q;if(!Q)return;}Q->SetVolumeMultiplier(FMath::Max(.001f,V*Loud));Q->SetPitchMultiplier(Pitch);if(V<.01f)Q->Stop();};
  const float Gone=FMath::Clamp(L.Rate/1500,0.f,1.f)*(There_()?1:0);Loop(L.In,TEXT("RunIn"),In?.85f*Gone:0,.72f+.36f*Gone,true);Loop(L.Out,TEXT("RunOut"),!In&&Run!=5?1.5f*Gone:0,.7f+.35f*Gone,false);Loop(L.Idle,TEXT("Idle"),There_()?(Run==5?.25f:.8f):0,1,false);
  const bool Pulling=Run==4||(Run==5&&A<7);Loop(L.Motor,TEXT("Motor"),Pulling?.75f*FMath::Clamp(.35f+Gone,0.f,1.f):Run==1?.4f*Gone:0,.55f+.75f*Gone,false);
  if(Run&&L.Dist-L.Clack>Module){L.Clack=L.Dist;if(L.Rate>90){const float V=.35f+.5f*Gone;Ring(FString::Printf(TEXT("Clack%d"),FMath::RandHelper(4)),V,FMath::FRandRange(.94f,1.06f));if(In&&Me)Me->Trauma=FMath::Min(1.f,Me->Trauma+.02f+.035f*Gone);}}
  const auto Jolt=[&](float K){if(In&&Me)Me->Trauma=FMath::Min(1.f,Me->Trauma+K);};
  if(Run==1){
-  const float Pre=From==To?LineLead:0.f,End=Pre+HaulTime(To,-(Way>0?1:-1));if(From==To){if(Once(.4f))Say(FString::Printf(TEXT("Boss_%d"),To),1.2f);if(Once(5.6f))Say(TEXT("HornFar"),1.1f);if(Once(Pre+.6f))Ring(FString::Printf(TEXT("HornNear%d"),FMath::RandHelper(2)),1.6f,1,Way>0?2:0,14000);}else if(Once(1.2f))Ring(FString::Printf(TEXT("HornNear%d"),Trips%2),1.1f,1,Way>0?2:0,14000);
+  const float Pre=From==To?LineLead:0.f,End=Pre+HaulTime(To,-(Way>0?1:-1));if(From==To){if(Once(.4f))Say(FString::Printf(TEXT("Boss_%d"),To),1.2f);if(Once(5.6f))if(auto Q=LineSound(TEXT("HornFar")))if(auto C=UGameplayStatics::CreateSound2D(this,Q,.8f)){C->bIsUISound=false;C->bAutoDestroy=true;C->Play();}if(Once(Pre+.6f))Ring(FString::Printf(TEXT("HornNear%d"),FMath::RandHelper(2)),1.6f,1,Way>0?2:0,14000);}else if(Once(1.2f))Ring(FString::Printf(TEXT("HornNear%d"),Trips%2),1.1f,1,Way>0?2:0,14000);
   if(Once(End-5.4f))Ring(FString::Printf(TEXT("Brake%d"),FMath::RandHelper(3)),1.25f,FMath::FRandRange(.95f,1.05f),1,9000);if(Once(End-.05f)){Ring(TEXT("Air0"),1.2f);Ring(TEXT("Lurch0"),.8f);Jolt(.42f);}if(Once(2.2f)&&From!=To)Ring(TEXT("Whoosh0"),1);
  }
  if(Run==2){
   if(Once(.6f))Ring(TEXT("DoorOpen"),1.2f);
   if(From==To&&!Rest()){if(Once(1.6f)||Once(26))Say(FString::Printf(TEXT("Board_%d"),From),1.2f);if(Once(Wait-15))Say(FString::Printf(TEXT("Last_%d"),From),1.2f);if(Once(Wait-3))Ring(TEXT("DoorBell"),1.3f);}
  }
- if(Run==3){if(Once(.02f))Ring(TEXT("DoorBell"),1.2f);if(Once(.1f)&&In)Say(TEXT("Shut"),1);if(Once(1.f))Ring(TEXT("DoorClose"),1.3f);if(Once(2.4f))Ring(TEXT("Air1"),1);}
+ if(Run==3){if(Once(.02f))Ring(TEXT("DoorBell"),1.2f);if(Once(.1f)&&In)Say(TEXT("Shut"),1,true);if(Once(1.f))Ring(TEXT("DoorClose"),1.3f);if(Once(2.4f))Ring(TEXT("Air1"),1);}
  if(Run==4){if(!Rest()&&!Aboard&&Once(2.5f))Say(TEXT("Lost"),1.1f);if(Once(.05f))Ring(TEXT("HornLong"),1.4f,1,Way>0?2:0,16000);if(Once(1.f)){Ring(TEXT("Lurch1"),1);Jolt(.4f);}if(Once(Gone_*.55f))Ring(TEXT("Whoosh1"),1);}
  if(Run==5&&In){
   if(Once(2.4f))Ring(TEXT("Curve0"),.8f);if(Once(14.2f))Ring(TEXT("Curve1"),.75f);if(Once(22.5f))Ring(TEXT("Curve2"),.7f);for(float Q:{6.5f,12.5f,19.f,25.f})if(Once(Q))Ring(FString::Printf(TEXT("Whoosh%d"),FMath::RandHelper(3)),.9f);
@@ -334,13 +356,19 @@ bool AHollow::RideStep(float D,AField* S){
   if(Mood==Staggered||(Mood==Striking&&Hold<=0))Become(Hunting);
   // Hand over hand along the side, to the window of whoever is nearest.
   {double Close_=1e9,Near_=0,Spot_=Grip.X;bool Any_=false;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&T->Inside(R->GetActorLocation(),20)){const double X=Q.InverseTransformPosition(R->GetActorLocation()).X;if(FMath::Abs(X-Grip.X)<Close_){Close_=FMath::Abs(X-Grip.X);Near_=X;Any_=true;}}
-   // Only where there is a hole to reach through: the side windows and the two halves of each door. One to a hole.
+   // Only where there is a hole to reach through: the side windows and the two halves of each door. One to a hole, and it stays unless another is clearly nearer.
    static const double Holes_[]={-655,-535,-465,-340,-160,-35,35,160,340,465,535,655};double Best_=1e9;
-   if(Any_)for(int32 c=-1;c<=1;c++)for(double Hole_:Holes_){const double X=c*CarPitch_+Hole_,Cost_=FMath::Abs(X-Near_-Bias*40);if(Cost_>=Best_)continue;bool Full_=false;for(TActorIterator<AHollow> O(GetWorld());O;++O)Full_|=*O!=this&&O->Ride==2&&O->Health>0&&(O->Grip.Y>0)==(Grip.Y>0)&&FMath::Abs(O->Grip.X-X)<75&&FMath::Abs(O->Grip.X-X)<FMath::Abs(Grip.X-X);if(!Full_){Best_=Cost_;Spot_=X;}}
-   if(Mood!=Striking)Grip.X=FMath::Clamp(FMath::FInterpConstantTo(double(Grip.X),Spot_,double(D),240.),-2250.,2250.);}
+   if(Any_)for(int32 c=-1;c<=1;c++)for(double Hole_:Holes_){const double X=c*CarPitch_+Hole_,Cost_=FMath::Abs(X-Near_-Bias*40)-(FMath::Abs(X-Grip.X)<12?70:0);if(Cost_>=Best_)continue;bool Full_=false;for(TActorIterator<AHollow> O(GetWorld());O;++O)Full_|=*O!=this&&O->Ride==2&&O->Health>0&&(O->Grip.Y>0)==(Grip.Y>0)&&FMath::Abs(O->Grip.X-X)<75&&FMath::Abs(O->Grip.X-X)<FMath::Abs(Grip.X-X);if(!Full_){Best_=Cost_;Spot_=X;}}
+   if(Mood!=Striking)Grip.X=FMath::Clamp(FMath::FInterpConstantTo(double(Grip.X),Spot_,double(D),150.),-2250.,2250.);}
   if(Cool<=0)for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController()&&R->Immunity<=0&&FVector::Dist2D(R->GetActorLocation(),Q.TransformPosition(Grip))<128){Cool=FMath::FRandRange(1.5f,2.4f);Become(Striking,.8f);R->Hurt(9,GetActorLocation());UE_LOG(LogTemp,Display,TEXT("TRAIN a hanger struck %s"),*R->DisplayName);break;}
  }
- if(Ride==2){SetActorLocationAndRotation(Q.TransformPosition(Grip),FRotator(0,Q.Rotator().Yaw+(Grip.Y>0?-90:90),0));if(!Thumped){Thumped=true;if(!Hosting()&&FApp::CanEverRender()){auto C=Bulb(RootComponent,FVector(62,0,152-GripZ()),FColor(214,232,220),190,260);C->SetCastShadows(false);} // the car's light on its face
+ if(Ride==2){
+  // It leaps on: from where it was running up to the window in a short arc, turning as it goes. Every machine draws its own leap.
+  // Landing is where that began, seen from the grip, and Apex how much of it is left. Along the side it hauls itself, dipping between holds.
+  static constexpr float LeapFor=.42f;if(!Thumped){Landing=(Q.InverseTransformPosition(GetActorLocation())-FVector(Grip)).GetClampedToMaxSize(420);Apex=1;}
+  Apex=FMath::Max(0.f,Apex-D/LeapFor);const float Left=FMath::SmoothStep(0.f,1.f,Apex);
+  const FVector Hold_=FVector(Grip)+Landing*Left+FVector(0,0,34*FMath::Sin(PI*Left)-7*FMath::Abs(FMath::Sin(Grip.X*PI/70))*(1-Left));
+  const FRotator Turned(0,Q.Rotator().Yaw+(Grip.Y>0?-90:90),0);SetActorLocationAndRotation(Q.TransformPosition(Hold_),Apex>0?FMath::RInterpTo(GetActorRotation(),Turned,D,11):Turned);if(!Thumped){Thumped=true;if(!Hosting()&&FApp::CanEverRender()){auto C=Bulb(RootComponent,FVector(62,0,152-GripZ()),FColor(214,232,220),190,260);C->SetCastShadows(false);} // the car's light on its face
   if(!Hosting())if(auto N=LineSound(TEXT("Lurch0")))UGameplayStatics::PlaySoundAtLocation(this,N,GetActorLocation(),.7f,1.5f,0,FAtmosphere::Spatial(this,3000));}}
  return true;
 }

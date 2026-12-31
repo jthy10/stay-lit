@@ -1,4 +1,4 @@
-The night train and its conductor (v0.30.0). 48 kHz, 16 bit, mono. RunIn, RunOut, Idle and Motor are seamless loops.
+The night train and its announcer (v0.30.0, plain station voice in v0.30.1). 48 kHz, 16 bit, mono. RunIn, RunOut, Idle and Motor are seamless loops.
 
 RECORDINGS   every one is Creative Commons 0 (public domain) from Freesound, checked on its page; the MP3s are Freesound's own previews
 213891  London Underground: full train journey through tunnel, by peridactyloptrix       https://freesound.org/s/213891/  RunIn, Motor, Brake0, DoorOpen, DoorClose, Air0, Whoosh, lamp relay
@@ -17,11 +17,11 @@ RECORDINGS   every one is Creative Commons 0 (public domain) from Freesound, che
 254778  Train Pass By.wav, by GreekIrish                                                https://freesound.org/s/254778/  Whoosh0-2, RunOut
 Already in the project (Pipeline/Maps/Horn/sources.txt), also CC0:
 577321  by TRP (DoorBell: the crossing bell)   723526  by serøutōnin//deprivəd (RunOut)   846029  by modusmogulus and 537673  by Tim_Verberne (echoes)
-The tubes' buzz in LampDie and LampBack is made by hand, and so are the loudspeakers' hum, crackle and feedback. The loudspeaker switch is the project's own Breaker.wav.
+The tubes' buzz in LampDie and LampBack is made by hand, and so are the announcements' two-note chime and line hiss.
 
 VOICE   Kokoro-82M v1.0 speech model by hexgrad, Apache License 2.0   https://huggingface.co/hexgrad/Kokoro-82M
 run with kokoro-js (Apache 2.0) and its ONNX files   https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
-voices am_santa and am_onyx blended; calls drawn out, lowered, roughened, driven, compressed, then through horn loudspeakers (voices.mjs town) or the car's speaker (car)
+voices am_michael (65%) and am_onyx (35%) blended; phrases joined and lightly compressed, then through the station's loudspeakers after the chime (voices.mjs town) or the car's speaker (car)
 
 TO MAKE THEM AGAIN   plain Node, outside the repository, in a folder with npm packages kokoro-js and mpg123-decoder, the model in ../models
 decode.mjs <wav dir> <mp3s>      jobs.mjs; say.mjs lines.json <phrases dir>      voices.mjs, train.mjs (arguments at the top of each)      check.mjs <dir> prints the numbers

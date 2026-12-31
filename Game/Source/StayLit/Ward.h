@@ -192,7 +192,7 @@ public:
  UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> LensMaterial;
  UFUNCTION(Server,Reliable) void SetGait(uint8 Mode);
  void ApplyGait(uint8 Mode);
- void ShadowLights(AField* S=nullptr);
+ bool SolidLamps() const;void ShadowLights(AField* S=nullptr);
  FVector2D LensPoint(FVector2D Screen,FVector2D Size) const;
  UPROPERTY() TObjectPtr<USceneComponent> View;
  UPROPERTY() TObjectPtr<USceneComponent> Body;

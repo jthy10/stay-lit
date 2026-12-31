@@ -29,7 +29,8 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   // Something far off, now and then.
   if((Event-=.2f)<=0&&Loud>0){
    Event=FMath::FRandRange(11.f,27.f);TArray<FString> Pool;
-   if(Map==4)Pool={MapHas(TEXT("MetalGroan0"),TEXT("Creak0")),MapHas(TEXT("MetalGroan1"),TEXT("Creak1")),MapHas(TEXT("MetalGroan2"),TEXT("Creak2")),MapHas(TEXT("RailScreech1"),TEXT("Ping0")),MapHas(TEXT("PAVoice0"),TEXT("Radio0")),MapHas(TEXT("PAVoice1"),TEXT("Radio1")),MapHas(TEXT("PAChime"),TEXT("Ping1")),MapHas(TEXT("DoorHiss"),TEXT("Drip2"))};
+   if(Map==4&&(Field->Transit||(Field->Train&&Field->Train->Run)))Pool={MapHas(TEXT("MetalGroan0"),TEXT("Creak0")),MapHas(TEXT("MetalGroan2"),TEXT("Creak2"))}; // the old loudspeakers keep quiet where trains are announced
+   else if(Map==4)Pool={MapHas(TEXT("MetalGroan0"),TEXT("Creak0")),MapHas(TEXT("MetalGroan1"),TEXT("Creak1")),MapHas(TEXT("MetalGroan2"),TEXT("Creak2")),MapHas(TEXT("RailScreech1"),TEXT("Ping0")),MapHas(TEXT("PAVoice0"),TEXT("Radio0")),MapHas(TEXT("PAVoice1"),TEXT("Radio1")),MapHas(TEXT("PAChime"),TEXT("Ping1")),MapHas(TEXT("DoorHiss"),TEXT("Drip2"))};
    else if(CoverGoal>.7f)Pool={TEXT("Creak0"),TEXT("Creak1"),TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),Below?TEXT("Drip2"):TEXT("Creak2")};
    else if(Map==6)Pool={TEXT("Siren"),TEXT("Creak1"),TEXT("Wood1"),TEXT("Bell")};else if(Map==5)Pool={TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),TEXT("Creak0")};else Pool={TEXT("Ping0"),TEXT("Ping1"),TEXT("Creak0"),TEXT("Creak2"),TEXT("Radio1")};
    const float A=FMath::FRandRange(0.f,2*PI),R=Map==4?1500:CoverGoal>.7f?700:2600;if(auto Wave=MapSound(Pool[FMath::RandHelper(Pool.Num())]))UGameplayStatics::SpawnSoundAtLocation(Field,Wave,Eye+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,CoverGoal>.7f?180:300),FRotator::ZeroRotator,.5f*FMath::Min(Loud,1.5f),FMath::FRandRange(.86f,1.04f),0,Spatial(Field,5200));
@@ -70,7 +71,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  }
  // On Low and High most lamps throw no shadow, so a failing one next door shines through the wall and the plaster here pulses for no reason.
  // There it only flickers while you can see it, and otherwise burns at its average. Two lines of sight a frame are enough.
- const bool Solid=!Runner||Runner->GraphicsPreset>=2;
+ const bool Solid=!Runner||Runner->SolidLamps();
  if(!Solid)for(int32 i=0;i<2&&Flickers.Num();i++){
   auto& L=Flickers[Looked=(Looked+1)%Flickers.Num()];auto C=L.L.Get();if(!C)continue;const FVector At=C->GetComponentLocation();if(FVector::DistSquared(At,Eye)>FMath::Square(5600.))continue;
   L.Open=C->CastShadows||!World->LineTraceTestByObjectType(Eye,At+(Eye-At).GetSafeNormal()*30,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(NAME_None,false,Viewer));

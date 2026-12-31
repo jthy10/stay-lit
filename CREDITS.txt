@@ -341,8 +341,8 @@ Changes: cut, slowed and lowered, layered, filtered, evened out, played through 
 into loops. Every source, with its address and the sounds made from it, is listed in Pipeline/Transit/sources.txt.
 The buzz of the failing lamps is original synthesis.
 
-The conductor: spoken with the Kokoro-82M v1.0 speech model by hexgrad, Apache License 2.0,
+The train announcer: spoken with the Kokoro-82M v1.0 speech model by hexgrad, Apache License 2.0,
 run with kokoro-js. https://huggingface.co/hexgrad/Kokoro-82M
 https://www.apache.org/licenses/LICENSE-2.0
-Changes: two voices blended, words drawn out, lowered, roughened, compressed and played through
-simulated horn loudspeakers and a small speaker, with original hum, crackle and feedback.
+Changes: two voices blended, phrases joined, evened out and played through simulated station and
+car loudspeakers, with a light tunnel echo, an original two-note chime and a trace of line hiss.

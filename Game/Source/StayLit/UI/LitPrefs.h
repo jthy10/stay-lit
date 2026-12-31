@@ -7,11 +7,12 @@ class APlayerController;class UWorld;
 namespace Lit {
 enum EAct:int32 {Forward,Backward,StepLeft,StepRight,Sprint,Crouching,Jumping,Fire,Aiming,Reload,Torch,Crate,Revive,CallWave,Slot1,Slot2,Slot3,Slot4,Slot5,Acts};
 enum EColors:int32 {Standard,RedGreen,BlueYellow};
+constexpr int32 FovLow=104,FovHigh=140;
 struct FPrefs {
  int32 Map=6;               // last district chosen
  int32 Look=0;              // which survivor you are, see LookName; picked at random the first time
  int32 Master=100,Effects=100;
- int32 Fov=104;             // hip view with the body camera lens
+ int32 Fov=130;             // hip view with the body camera lens, FovLow to FovHigh
  int32 FrameLimit=90;       // 0 is unlimited
  int32 TextSize=100,Colors=Standard;
  bool VSync=false,Calm=false,MiniMap=true; // Calm is reduced motion

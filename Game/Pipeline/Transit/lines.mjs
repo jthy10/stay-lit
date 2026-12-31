@@ -1,29 +1,30 @@
-// What the old man says. Phrases are spoken one by one: [text, pause after in s, options]. ph: written in phonemes. call: how far the first words are drawn out.
-export const VOICE={am_santa:.5,am_onyx:.5}
-const AB=[['ˈɔːːl əbˈɔːːɹd! ˈɔːːl əbˈɔːːɹd! lˈæst kˈɔːl!',.2,{ph:1,call:[1.4,1.15]}]]
+// What the announcer says: plain station announcements, the kind everybody has heard. Phrases are spoken one by one: [text, pause after in s].
+// Keep each under about seven seconds; the game never lets two run at once (Say in Train.inl). No jokes: that was tried, and it did not sound like a station.
+export const VOICE={am_michael:.65,am_onyx:.35}
 export const LINES={
- Board_4:[...AB,['Leaving Harrow Street!',.16],["The last train out, and I do mean the last!",0]],
- Board_6:[...AB,['Leaving Blackridge!',.16],['Leave your umbrellas, and leave the slow ones!',0]],
- Board_5:[...AB,['Leaving Pinewood!',.16],['No smoking! This town has smoked enough!',0]],
- Board_3:[...AB,['Leaving Skybreak Relay!',.16],["Miss it, and we will find you in the spring!",0]],
- Boss_4:[['Harrow Street!',.3],['Your train is on its way!',.32],['Put the big one down, and I will stop for you!',0]],
- Boss_6:[['Blackridge!',.3],['Your train is on its way!',.32],['Get that big fellow off my line!',0]],
- Boss_5:[['Pinewood!',.3],['Your train is on its way!',.32],['Drop the big one, or I roll right through!',0]],
- Boss_3:[['Skybreak Relay!',.3],['Your train is coming up the mountain!',.32],['Finish the big one first!',0]],
- Last_4:[['Harrow Street! Fifteen seconds!',.26],['Move your feet!',0]],
- Last_6:[['Blackridge! Fifteen seconds!',.26],['Run like the rain is chasing you!',0]],
- Last_5:[['Pinewood! Fifteen seconds!',.26],['Run like it is still burning!',0]],
- Last_3:[['Skybreak! Fifteen seconds!',.26],['I do not wait for cold feet!',0]],
- Lost:[['Nobody?',.75],['Then I will come round again.',0]],
- Arrive_4:[['Now arriving at Harrow Street.',.42],['Mind the gap.',.34],['Mind everything else.',0]],
- Arrive_6:[['Now arriving at Blackridge.',.42],['It is raining.',.36],['That is the good news.',0]],
- Arrive_5:[['Now arriving at Pinewood.',.42],['If you smell smoke,',.18],['that is just Pinewood.',0]],
- Arrive_3:[['Now arriving at Skybreak Relay.',.42],['End of the line.',.34],['It bites, and so do they.',0]],
- Shut:[['Doors are closing.',.36],['Keep your fingers. You will need them.',0]],
- Ride0:[['There are no tickets tonight.',.42],['There is nobody left to check them.',0]],
- Ride1:[['If the lights go out, sit still.',.4],['They come back.',.5],['Usually.',0]],
- Ride2:[['Thirty years on this line.',.42],['Never once been early.',0]],
- Ride3:[['That bump was nothing.',.45],['It was somebody. But it was nothing.',0]],
- Ride4:[['The lost property is full.',.45],['It is mostly shoes.',0]],
- Ride5:[['The next stop is worse.',.45],['It is always worse.',0]]}
+ Board_4:[["This is Harrow Street.",0.32],["The train is now ready to board.",0.3],["All aboard, please.",0]],
+ Boss_4:[["Your attention, please.",0.22],["The train now approaching is for passengers at Harrow Street.",0.24],["Please stand clear of the platform edge.",0]],
+ Last_4:[["Your attention, please.",0.26],["The train now standing at Harrow Street will depart in fifteen seconds.",0]],
+ Arrive_4:[["Now arriving at Harrow Street.",0.36],["Please mind the gap.",0]],
+ Board_6:[["This is Blackridge.",0.32],["The train is now ready to board.",0.3],["All aboard, please.",0]],
+ Boss_6:[["Your attention, please.",0.22],["The train now approaching is for passengers at Blackridge.",0.24],["Please stand clear of the platform edge.",0]],
+ Last_6:[["Your attention, please.",0.26],["The train now standing at Blackridge will depart in fifteen seconds.",0]],
+ Arrive_6:[["Now arriving at Blackridge.",0.36],["Please mind the gap.",0]],
+ Board_5:[["This is Pinewood.",0.32],["The train is now ready to board.",0.3],["All aboard, please.",0]],
+ Boss_5:[["Your attention, please.",0.22],["The train now approaching is for passengers at Pinewood.",0.24],["Please stand clear of the platform edge.",0]],
+ Last_5:[["Your attention, please.",0.26],["The train now standing at Pinewood will depart in fifteen seconds.",0]],
+ Arrive_5:[["Now arriving at Pinewood.",0.36],["Please mind the gap.",0]],
+ Board_3:[["This is Skybreak Relay.",0.32],["The train is now ready to board.",0.3],["All aboard, please.",0]],
+ Boss_3:[["Your attention, please.",0.22],["The train now approaching is for passengers at Skybreak Relay.",0.24],["Please stand clear of the platform edge.",0]],
+ Last_3:[["Your attention, please.",0.26],["The train now standing at Skybreak Relay will depart in fifteen seconds.",0]],
+ Arrive_3:[["Now arriving at Skybreak Relay.",0.36],["Please mind the gap.",0]],
+ Lost:[["This train has now departed.",0.3],["Please wait for the next service.",0]],
+ Shut:[["Please stand clear of the closing doors.",0]],
+ Ride0:[["Please stand clear of the doors while the train is in motion.",0]],
+ Ride1:[["Please remain seated during any loss of lighting.",0]],
+ Ride2:[["Please report anything suspicious to a member of staff.",0]],
+ Ride3:[["This is the Night Line, calling at all stations.",0]],
+ Ride4:[["Please take all your belongings with you when leaving the train.",0]],
+ Ride5:[["We apologize for tonight's delay.",0]]}
+// spoken over the station's loudspeakers, after the two notes; the rest come from the small speaker in the car
 export const SHOUT=n=>/^(Board|Boss|Last|Lost)/.test(n)

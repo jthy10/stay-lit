@@ -428,7 +428,7 @@ void AHollow::Act(float D,AField* S){
 }
 void AHollow::Hit(int32 Damage,FVector Way,uint8 Part){
  if(Health<=0||!HasAuthority())return;
- if(Motorman()&&Mood==Staggered)Damage=Damage*8/5; // shorted out: the moment to pour it on
+ if(Kind==Titan&&(Variation==4||Variation==5)&&Mood==Staggered)Damage=Damage*8/5; // shorted out, or the Foreman with his fire put out: the moment to pour it on
  Health-=Damage;Shock+=Damage;Notice=1;Loud=true;
  auto S=GetWorld()->GetGameState<AField>();
  if(Health<=0){

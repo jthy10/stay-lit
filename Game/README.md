@@ -299,6 +299,8 @@ Starting up: Launcher/launcher.cpp is the StayLit.exe in the package. It shows t
 
 ## Current and dread v0.29.0
 
+Foreman: his three moves are in Bosses.inl. The furnace burns whoever FireSees() finds, and StokeShare (Infected.h) of his health breaks it. Following fire is held in AHollow::Burnt (who, until when) and Embers (where, when), and shown with FxMark at a negative size, then FxFire. The fire line is told by AHollow::Grip, so the damage on the server and the picture in ForemanLook() come from the same numbers. -BossTest with -Arena=5 runs each move and each way out of it.
+
 Motorman: Bosses.inl has his five moves. BossMove() gives the order, and ArcTime() and RingTime() are the clocks that the damage on the server and the picture on each client share. Strikes from above are held in AHollow::Embers with the time each one lands; AField::Effect sends FxMark first and FxStrike when it hits. -BossTest with -Arena=4 runs every move and checks that each way out works.
 
 Low ceilings: AHollow::Duck() looks up a few times a second and sets Crouch for anything Heavy: the torso bends, the hips come down over planted feet and the head comes up. AField::Lows lists ceilings that are drawn but not solid, such as the one over the train roofs. Route finding is unchanged.

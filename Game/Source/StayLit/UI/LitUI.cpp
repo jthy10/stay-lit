@@ -14,6 +14,10 @@
 #include "Dom/JsonObject.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/Console.h"
+#include "HAL/IConsoleManager.h"
+#include "GameFramework/InputSettings.h"
+#include "GameFramework/PlayerInput.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
@@ -39,7 +43,18 @@ static void KeepVolume(UWorld* W){
 ULitUI* ULitUI::Get(){return FApp::CanEverRender()&&FSlateApplication::IsInitialized()?One.Get():nullptr;}
 ULitUI* ULitUI::Get(const UObject*){return Hosted()?nullptr:Get();}
 // The engine puts the overall volume back to full with every level it loads, so the player's own is set again at once.
-void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);if(GEngine)GEngine->Exec(nullptr,TEXT("DisableAllScreenMessages")); /* the engine's red notices are not for players */ One=this;Entered=FPlatformTime::Seconds();Arrived=FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W){if(W&&!IsRunningDedicatedServer())KeepVolume(W);});}
+// The engine's console, wireframe views and free camera are for making the game, not for playing it. Also cleared here
+// because a line in a player's own Input.ini would bring them back. Test steps do not go through any of these keys.
+static void LockTools(){
+ GetMutableDefault<UInputSettings>()->ConsoleKeys.Reset();
+ if(UClass* Kind=UInputSettings::GetDefaultPlayerInputClass())GetMutableDefault<UPlayerInput>(Kind)->DebugExecBindings.Reset();
+ GetMutableDefault<UPlayerInput>()->DebugExecBindings.Reset();
+ // The engine's AI viewer hangs on the apostrophe key and has a free camera.
+ if(auto V=IConsoleManager::Get().FindConsoleVariable(TEXT("GameplayDebugger.AutoCreateGameplayDebuggerManager")))V->Set(0,ECVF_SetByCode);
+ // The engine puts its key back when its settings load again, so the console itself goes too.
+ if(auto V=GEngine?GEngine->GameViewport.Get():nullptr)if(UConsole* C=V->ViewportConsole){if(GLog)GLog->RemoveOutputDevice(C);V->ViewportConsole=nullptr;UE_LOG(LogTemp,Display,TEXT("CONSOLE removed"));}
+}
+void ULitUI::Initialize(FSubsystemCollectionBase& C){Super::Initialize(C);if(GEngine)GEngine->Exec(nullptr,TEXT("DisableAllScreenMessages")); /* the engine's red notices are not for players */ LockTools(); One=this;Entered=FPlatformTime::Seconds();Arrived=FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W){if(W&&!IsRunningDedicatedServer()){KeepVolume(W);LockTools();}});}
 void ULitUI::Deinitialize(){
  FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(Arrived);
  if(Root.IsValid()&&GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef());
