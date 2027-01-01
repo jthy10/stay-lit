@@ -117,7 +117,7 @@ private:
  float Whole=1; // how long the stand was when it began
  int32 Titled=-1; // the chapter whose title has been shown
 public: int32 Pushed=-1;int32 Milder() const;
-private: struct FLost {FVector At=FVector::ZeroVector;float Blind=0,Still=0,Bite=0,Out=0;int32 Had=0;bool Struck=false,Moved=false;};TMap<TWeakObjectPtr<AHollow>,FLost> Lost;float NetPoll=0;bool Netted=false;void StepNet(float D); // the net for the last one or two of a wave
+private: struct FLost {FVector At=FVector::ZeroVector;float Blind=0,Still=0,Bite=0,Out=0;int32 Had=0,Hid=0;bool Struck=false,Moved=false;};TMap<TWeakObjectPtr<AHollow>,FLost> Lost;float NetPoll=0;bool Netted=false;void StepNet(float D); // the net for the last one or two of a wave
  void StepFree(float D); // the net for somebody who pushes on and gets nowhere
  float Scare=0,Peace=99; // the stand: the push that goes on; how long something has been at the families, and how long nothing was
 public:

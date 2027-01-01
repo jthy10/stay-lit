@@ -190,6 +190,9 @@ void ACampaign::Enter(int32 Which,bool Again){
  case KEnd:Clear();Veil=2;break;
  default:break;}
  if(B.Floor>=12)Families=Families||Which>BeatOf(ChHotel,SReunion);
+#ifdef FOLK_READY
+ if(B.Kind==KScene&&B.Scene==SLastLight){Families=false;AFolk::Clear(GetWorld());} // they flew off in the scene before: left standing, they would hang in the air where their seats were
+#endif
  S->ForceNetUpdate();ForceNetUpdate();
 }
 void ACampaign::Advance(){
@@ -366,10 +369,12 @@ void ACampaign::StepNet(float D){
   if(Q->Struck&&Q->Moved){Q->Out+=Step;if(Looked||Q->Out>=6){UE_LOG(LogTemp,Display,TEXT("STORY NET: %s %.1f s after it was put into the open"),Looked?TEXT("a player looks at it"):TEXT("nobody looked at it"),Q->Out);Q->Struck=Q->Moved=false;Q->Blind=Q->Still=Q->Bite=Q->Out=0;Q->At=Me;}}
   if(!Q->Struck&&(Q->Blind>=8||Q->Still>=8||Q->Bite>=8)){Q->Struck=true;Q->Moved=false;Q->Out=0;UE_LOG(LogTemp,Display,TEXT("STORY NET strikes: kind %d at %s, without a free line %.1f s, still %.1f s, at the families %.1f s, mood %d, %d left"),Z->Kind,*Me.ToCompactString(),Q->Blind,Q->Still,Q->Bite,int32(Z->Mood),S->HordeRemaining);}
   if(Q->Struck&&!Q->Moved){
-   if(Looked&&!Test){Q->Struck=false;Q->Blind=Q->Still=Q->Bite=0;continue;} // found after all
+   if(Looked&&!Test){Q->Struck=false;Q->Blind=Q->Still=Q->Bite=0;Q->Hid=0;continue;} // found after all
    if(S->Reveal(*Z,Awake)){Q->Moved=true;Q->Out=0;Q->At=Z->GetActorLocation();double Gap=1e9,Dot=-1;bool F=false;for(auto R:Crew_){const FVector To=Q->At-R->GetActorLocation();Gap=FMath::Min(Gap,To.Size());Dot=FMath::Max(Dot,double(R->GetBaseAimRotation().Vector()|To.GetSafeNormal()));F|=Free(R,Q->At,Half);}
     UE_LOG(LogTemp,Display,TEXT("STORY NET put it to %s, %.0f from a player, free line %d, direction of looking %.2f"),*Q->At.ToCompactString(),Gap,int32(F),Dot);}
-   else if((Q->Out+=Step)>=10){Q->Out=0;const bool Done=S->Relocate(*Z,true);UE_LOG(LogTemp,Display,TEXT("STORY NET found no open place, hidden one instead: %d"),int32(Done));}}
+   // Hidden once and still no open place ten seconds later (everybody in a small closed room): the wave does not wait for it any longer.
+   else if((Q->Out+=Step)>=10&&Q->Hid>0){UE_LOG(LogTemp,Display,TEXT("STORY NET gives up on kind %d at %s: taken away, %d left before"),Z->Kind,*Me.ToCompactString(),S->HordeRemaining);Lost.Remove(*Z);Z->Destroy();continue;}
+   else if(Q->Out>=10){Q->Out=0;Q->Hid++;const bool Done=S->Relocate(*Z,true);UE_LOG(LogTemp,Display,TEXT("STORY NET found no open place, hidden one instead: %d"),int32(Done));}}
   Netted|=Q->Struck;}
 }
 void ACampaign::StepKin(float D){

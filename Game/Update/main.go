@@ -36,7 +36,7 @@ import (
 	"unsafe"
 )
 
-const current = "v0.33.0"
+const current = "v0.33.1"
 const file = "Stay-Lit-Pine-Setup.exe"
 const list = "Stay-Lit-Update.json"
 

@@ -27,11 +27,11 @@ InstallDir "${TRIAL}"
 !else
 InstallDir "$LOCALAPPDATA\Programs\StayLitPine"
 !endif
-BrandingText "STAY LIT    /    ROCKLEDGE    /    0.33.0"
-VIProductVersion "0.33.0.0"
+BrandingText "STAY LIT    /    ROCKLEDGE    /    0.33.1"
+VIProductVersion "0.33.1.0"
 VIAddVersionKey "ProductName" "STAY LIT"
 VIAddVersionKey "FileDescription" "STAY LIT - Rockledge Setup"
-VIAddVersionKey "FileVersion" "0.33.0"
+VIAddVersionKey "FileVersion" "0.33.1"
 VIAddVersionKey "LegalCopyright" "STAY LIT contributors. See CREDITS.txt."
 !define MUI_ABORTWARNING
 !define MUI_ICON "..\Build\Windows\Application.ico"
@@ -105,7 +105,7 @@ Section
  CreateShortCut "$DESKTOP\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe" "" "$INSTDIR\StayLit.exe" 0
  CreateShortCut "$SMPROGRAMS\STAY LIT - Pine Ridge.lnk" "$INSTDIR\StayLit.exe" "" "$INSTDIR\StayLit.exe" 0
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.33.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.33.1"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\StayLit.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
