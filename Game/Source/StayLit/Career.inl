@@ -66,7 +66,8 @@ struct FCareerBook {
   if(!Dirty)return;Dirty=false;if(!Paper)return;
   // Two games can be open on one computer. The higher total stands.
   int32 Theirs[CareerPicks]={};for(int32 k=0;k<CareerPicks;k++)Theirs[k]=Picks[k];
-  const bool Sound=Read(Path,Total,Theirs,Started);if(!Changed)for(int32 k=0;k<CareerPicks;k++)Picks[k]=Theirs[k];
+  int64 Unread=0;bool Ever=false;const bool Held=AccountHolds(),Sound=Held?Read(Path,Unread,Theirs,Ever):Read(Path,Total,Theirs,Started);if(!Changed&&!Held) // with an account this file is only a copy
+   for(int32 k=0;k<CareerPicks;k++)Picks[k]=Theirs[k];
   FString Out=FString(Head())+LINE_TERMINATOR+FString::Printf(TEXT("xp %lld"),Total)+LINE_TERMINATOR+FString::Printf(TEXT("started %d"),int32(Started))+LINE_TERMINATOR
    +FString::Printf(TEXT("finish %d"),Picks[0])+LINE_TERMINATOR+FString::Printf(TEXT("title %d"),Picks[1])+LINE_TERMINATOR+FString::Printf(TEXT("pistol %d"),Picks[2])+LINE_TERMINATOR;
   const FString Temp=Path+FString::Printf(TEXT(".%u.tmp"),FPlatformProcess::GetCurrentProcessId());auto& Files=IFileManager::Get();
@@ -139,20 +140,20 @@ void ARunner::SetCareer_Implementation(int32 InLevel,uint8 InTitle,uint8 InWrap,
  if(Shots==0&&ReloadTime<=0&&NextSidearm!=Sidearm&&(!SidearmSet||(S&&(S->District<0||S->Wave==0))))TakeSidearm();SidearmSet=true;
 }
 void ARunner::CareerGain(int32 Amount){
- using namespace Lit;if(Amount<=0||!IsLocallyControlled()||Hosting())return;
+ using namespace Lit;if(Amount<=0||!Ours()||Hosting())return;
  auto& B=Career();auto& M=Run();const int32 Was=LevelAt(B.Total);B.Total=FMath::Min(CareerMost,B.Total+Amount);M.Gained+=Amount;B.Touch(15);
  if(const int32 New=LevelAt(B.Total);New>Was){
   B.Touch(1);M.Rose=FPlatformTime::Seconds();Book().Say(FString::Printf(TEXT("LEVEL %d"),New),3);Chime(this,New%10?1:3);CareerAt=0;UE_LOG(LogTemp,Display,TEXT("CAREER level %d at %lld"),New,B.Total);}
 }
-static void CareerTest(ARunner* P);
+static void CareerTest(ARunner* P);static void AccountFrame(ARunner* P); // AccountBooks.inl
 void ARunner::CareerStep(float D){
- using namespace Lit;if(Hosting())return;const bool Mine=IsLocallyControlled();
+ using namespace Lit;if(Hosting())return;const bool Mine=Ours();
  if(FApp::CanEverRender()){
   USceneComponent* Gun=Mine?static_cast<USceneComponent*>(Arms.Get()):Carry.Get();const int32 Want=Mine?CareerChosen(Finishes):int32(Wrap);
   if(Gun&&(WornOn!=Gun||Worn!=Want)){
    WornOn=Gun;Worn=Want;if(auto Solid=Cast<UMeshComponent>(Gun))Wear(this,Solid,Want);TArray<USceneComponent*> Pieces;Gun->GetChildrenComponents(true,Pieces);for(auto C:Pieces)if(auto Solid=Cast<UMeshComponent>(C))Wear(this,Solid,Want);}
  }
- if(!Mine||!GetController())return;
+ if(!Mine||!GetController())return;AccountFrame(this);
  auto& B=Career();auto& M=Run();const auto S=GetWorld()->GetGameState<AField>();
  // Tell the server until it shows the same thing.
  if((CareerAt-=D)<=0){CareerAt=1;const int32 L=CareerLevel(),T=CareerChosen(Titles),W=CareerChosen(Finishes),G=CareerChosen(Pistols);if(Level!=L||Title!=T||Wrap!=W||SentSidearm!=G){SentSidearm=G;SetCareer(L,uint8(T),uint8(W),uint8(G));}}
@@ -166,7 +167,7 @@ void ARunner::CareerStep(float D){
  if(B.Dirty&&FPlatformTime::Seconds()>B.SaveAt)B.Save();
  if(S&&S->District>=0&&HasAuthority()&&GetNetMode()==NM_Standalone&&GetWorld()->GetTimeSeconds()>4)if(static const bool Test=FParse::Param(FCommandLine::Get(),TEXT("CareerTest"));Test)CareerTest(this);
 }
-static void CareerSave(const ARunner* P){if(P->IsLocallyControlled()&&!Hosting())Lit::Career().Save();}
+static void CareerSave(const ARunner* P){if(P->Ours()&&!Hosting())Lit::Career().Save();}
 // A slim bar under the match XP, at the bottom left. It lights up for a moment after a new level.
 template<class FT,class FC,class FR> static void DrawCareerHud(ARunner* P,AField* S,float W,float H,float F,const FT& Text,const FC& Centered,const FR& Rect){
  const float New=FMath::Clamp(1-float(FPlatformTime::Seconds()-Lit::Run().Rose-3)/1.5f,0.f,1.f);const FLinearColor C=Lit::Mix(FLinearColor(1,.86f,.22f,.8f),FLinearColor::White,New);

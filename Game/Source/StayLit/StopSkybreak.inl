@@ -2,7 +2,7 @@
 //
 // The hut stands between the crate and the second barracks with its mouth to the north. One straight way down: hut, eleven metres
 // of stairs with a landing, platform. The train comes in from the west; the east end is walled up behind the buffers.
-struct FSkyStop:FShopKit {
+struct FSkyStop:FStorySets {
  static constexpr float SkyW=300,SkyDeep=800;     // clear width of the stairs, platform below the snow
  static constexpr double SkyX=-2340,SkyFoot=-2700; // centre line of the stairs, and the y of their lowest step
  const FColor SRaw=FColor(136,140,140),SCold=FColor(168,196,212),SDrift=FColor(208,218,228),SPrefab=FColor(112,124,130),SHull=FColor(150,74,40);
@@ -98,10 +98,10 @@ struct FSkyStop:FShopKit {
   for(int s:{-1,1})Drape(TSnow,34,7,[&](int i,int j){const double U=i/34.,V=s<0?j/7.:1-j/7.,X=FMath::Lerp(X0,X1,U),Out=(s<0?96:54)*(.35+.65*U)*(1+.4*Rough(X+s*70,3,120)),Y=s*(D.Wide*.5-2-Out*V);const double Tip=FMath::Min(1.,FMath::Min(U,1-U)*6);return FVector(X,Y,Foot(X)-8+Tip*FMath::Pow(1-V,.7)*(20+26*U)*(1+.35*Rough(X,V*60+s*9,110)));},SDrift,260);
   for(int s:{-1,1}){FTurn W(*this,FVector(D.Run()+D.Rest*.5f,s*D.Wide*.5f,D.Half()),s<0?180:0);Icefall(s*70.f,250,80);}
  }
- // Canes with amber reflectors and a finger post, from the crate to the hut.
+ // Canes with amber reflectors and a finger post, from the crate to the hut. They go round the relay hut of the campaign (StorySetsRelay.inl), whose floor lies across the straight way.
  void SkyTrail(){
   const FVector Top(SkyX,-1200,0);Pointer(FVector(-660,-110,0),Top,TEXT("NIGHT LINE"),FColor(240,190,90),FColor(26,30,34));FOwn Own(*this,FVector(-700,-420,0));
-  const FVector A(-760,-420,0),B(SkyX+260,-1010,0);const float L=FVector::Dist2D(A,B);for(float X=0;X<=L;X+=230){const FVector P=FMath::Lerp(A,B,double(X/L));Tube(TWood,P,P+FVector(R.FRandRange(-7,7),R.FRandRange(-7,7),168),2.4f,1.8f,6,FColor(120,60,30),false);Tube(TGlow,P+FVector(0,0,152),P+FVector(0,0,166),3.2f,3.2f,6,FColor(255,176,60));}
+  const FVector A(-760,-420,0),B(SkyX+260,-1010,0);const float L=FVector::Dist2D(A,B);for(float X=0;X<=L;X+=230){FVector P=FMath::Lerp(A,B,double(X/L));if(P.X>-1700&&P.X<-790)P.Y=-320;Tube(TWood,P,P+FVector(R.FRandRange(-7,7),R.FRandRange(-7,7),168),2.4f,1.8f,6,FColor(120,60,30),false);Tube(TGlow,P+FVector(0,0,152),P+FVector(0,0,166),3.2f,3.2f,6,FColor(255,176,60));}
  }
  void SkyBuild(){
   const FStopLook L=SkyLook();const auto& Stop=Night::StopOf(3);const FDown D=SkyDown();FOwn Own(*this,FVector(SkyX,SkyFoot,0));SkyHall(Stop,L);

@@ -89,7 +89,9 @@ static int32 NightKind(AField* S){
  return N.PackLeft>0?FMath::FRand()<.6f?Sprinter:Jogger:-1;
 }
 static void MakeElite(AField* S,AHollow* Z,uint8 What){Z->Health=Z->Full=FMath::RoundToInt(Z->Health*(Z->Heavy()?1.f:FMath::Pow(1.3f,float(LapOf(S->Wave)))));Z->Elite=What;Long(S).Elites++;Z->ForceNetUpdate();}
+static void StorySpawned(AField* S,AHollow* Z); // Campaign.inl
 static void NightSpawned(AField* S,AHollow* Z){
+ if(S->InStory()){StorySpawned(S,Z);return;}
  auto& N=Long(S);if(!S->Transit)return;const int32 Lap=LapOf(S->Wave),Mates=FMath::Clamp(CrewOf(S)-1,0,3);const bool Fits=Z->Kind<=Crawler;
  if(S->Twist&TwistSwarm&&!Z->Heavy())Z->Health=Z->Full=FMath::Max(1,FMath::RoundToInt(Z->Health*.55f));if(!Z->Heavy())Z->Pace*=1+FMath::Min(.2f,.05f*Lap)+.03f*Mates; // no more than fifty can be alive at once, so a crew gets faster ones and more elites instead
  uint8 What=0;const bool Pack=N.PackLeft>0;if(Pack)N.PackLeft--;if(!Fits)return;
@@ -199,7 +201,7 @@ static void StepNight(AField* S,float D){
  for(int32 i=N.Wicks.Num()-1;i>=0;i--)if((N.Wicks[i].Left-=D)<=0){const FVector At=N.Wicks[i].P;N.Wicks.RemoveAt(i);static const float Skill[]={.7f,1,1.25f,1.55f};S->Effect(FxSplash,At,At,-150);S->Blast(At,210,FMath::RoundToInt(20*Skill[FMath::Clamp(S->Difficulty,0,3)]),FMath::RoundToInt(60*Toughness(S->Wave,true,false)),nullptr);}
  for(int32 i=N.Chills.Num()-1;i>=0;i--){auto& C=N.Chills[i];auto Z=C.Z.Get();if(!Z||Z->Health<=0){N.Chills.RemoveAtSwap(i);continue;}if((C.Left-=D)<=0){Z->Pace=C.Pace;N.Chills.RemoveAtSwap(i);}}
  for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()){auto& Q=Soul(S,*R);Q.Still=R->GetVelocity().Size2D()<60?Q.Still+D:0;}
- if((N.Poll-=D)<=0){N.Poll=.25f;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->Boons){if(BoonOf(*R,BoonAdrenaline)&&!R->IsLocallyControlled())R->ApplyGait(R->GaitMode);bool Mate=false;for(TActorIterator<ARunner> O(S->GetWorld());O;++O)Mate|=*O!=*R&&O->Life>0&&FVector::Dist(O->GetActorLocation(),R->GetActorLocation())<1200;Soul(S,*R).Mate=Mate;}}
+ if((N.Poll-=D)<=0){N.Poll=.25f;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->Boons){if(BoonOf(*R,BoonAdrenaline)&&!R->Ours())R->ApplyGait(R->GaitMode);bool Mate=false;for(TActorIterator<ARunner> O(S->GetWorld());O;++O)Mate|=*O!=*R&&O->Life>0&&FVector::Dist(O->GetActorLocation(),R->GetActorLocation())<1200;Soul(S,*R).Mate=Mate;}}
  if(S->Phase!=1)return;
  if(JobOpen(S,JobHold)){bool In=false;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)In|=R->GetController()&&InSpot(*R,S);if(In){N.Held+=D;JobCount_(S,FMath::FloorToInt(N.Held));}}
  if(S->Job==JobFast&&S->JobLeft>0)S->JobLeft=FMath::Max(0.f,S->JobLeft-D);
@@ -286,7 +288,7 @@ static void NightAir(AField* S,float D){
  if(S->District==3){A->FogPower=Now;A->FogSeen=-1;}else A->Fog->SetFogDensity(Now); // on Skybreak the blizzard keeps moving it, from this
 }
 static void NightStep(ARunner* P,AField* S,float D){
- if(!P->IsLocallyControlled()||Hosting()||S->District<0)return;NightAir(S,D);auto F=AGunFX::Get(P);const auto PC=Cast<APlayerController>(P->GetController());
+ if(!P->Ours()||Hosting()||S->District<0)return;NightAir(S,D);auto F=AGunFX::Get(P);const auto PC=Cast<APlayerController>(P->GetController());
  // A question opens its page by itself, once. The keys 1 to 3 answer it, and closing it leaves the crate key to bring it back.
  static int32 Was=0;const int32 Ask=Asked(P);if(Ask!=Was){Was=Ask;if(P->Menu==3)if(auto UI=ULitUI::Get())UI->Rebuild();if(Ask&&P->Menu==0)P->Menu=3;else if(!Ask&&P->Menu==3&&!P->AtCrate())P->Menu=0;}
  if(Ask&&P->Menu==3&&PC){static const FKey K[]={EKeys::One,EKeys::Two,EKeys::Three};for(int32 k=0;k<(Ask==1?3:2);k++)if(PC->WasInputKeyJustPressed(K[k]))P->Use(Ask==1?200+k:205+k,FRotator::ZeroRotator);}

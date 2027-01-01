@@ -1,4 +1,4 @@
-STAY LIT   /   BLACKRIDGE v0.32.2   /   UE 5.9   /   WINDOWS
+STAY LIT   /   ROCKLEDGE v0.33.0   /   UE 5.9   /   WINDOWS
 
 Extract the entire ZIP to a writable folder and open StayLit.exe. For an
 installed copy, open the game from the Desktop or Start menu shortcut.
@@ -12,7 +12,7 @@ DISTRICTS
                    A siren warns you before each whiteout. Get inside or stay close.
 2 PINEWOOD       - A logging camp the fire went through, still burning to the west. Burnt
                    lodge, sawmill, fire lookout and quarry, joined by an unsteady old mine.
-3 BLACKRIDGE     - A whole town in the rain, from the sewers to the rooftops, with a
+3 ROCKLEDGE      - A whole town in the rain, from the sewers to the rooftops, with a
                    sealed hospital, church, mill, market and 87 buildings to enter.
 4 HARROW STREET  - A subway terminal with its street exits buried in rubble. A train stands
                    at the platform with every door open: run through it or along its roof.
@@ -20,7 +20,7 @@ DISTRICTS
 Most buildings have more than one way in. Look for stairs, ladders, broken windows,
 manholes, roof bridges and holes in the floor. Infected can follow you to every floor
 and jump down after you.
-Blackridge always uses Endless. The other three start on Endless and
+Rockledge always uses Endless. The other three start on Endless and
 also offer Extraction.
 Select Single player on the title screen, pick a district, mode and difficulty,
 then select Deploy. The game remembers your choice.
@@ -49,8 +49,25 @@ Guest: open Multiplayer, then Join with invite, and paste it. Allow up to a minu
 Hosting creates a temporary public Cloudflare Quick Tunnel to the game relay.
 Only share the invitation with your teammate. Esc then Leave match closes it.
 
+CAMPAIGN
+One night, five chapters. Alan Fields and George Tompkins are in a pub in Rockledge when it
+begins, and their families are on the twelfth floor of a hotel far away. The way there leads
+through Rockledge, Harrow Street, Pinewood and Skybreak.
+Alone, the game plays the other man. With a friend, each of you plays one of them.
+Shotgun, rifle and ray gun are found on the way. Guns, cash and perks come with you from
+chapter to chapter. After a fight nothing comes for a while: reload and spend your cash.
+Your place is saved as you go. If you both go down, or your families are lost, you start again
+from the last checkpoint. Esc, then Restart from checkpoint, does the same.
+Hold SPACE to skip a scene. With a friend you both have to hold it.
+
+ACCOUNT AND LEADERBOARDS
+Make an account with a name and a password to keep your level, stats and achievements on the
+server and to appear on the leaderboards. Everything you have done on this PC so far is taken
+over. Log in on your own PC first, with the game open only once. Without an account everything
+works as before and counts on this PC only. You can do it later under Settings, Account.
+
 TRANSIT
-Pick Transit instead of a district. The night starts in Blackridge and the line
+Pick Transit instead of a district. The night starts in Rockledge and the line
 runs to Harrow Street, Pinewood and Skybreak, then back again.
 At each stop you fight three rounds. The third brings a boss. Once it is down the
 conductor calls the train. Get to the station while it is on its way. Once it stands at
@@ -65,7 +82,7 @@ On every ride you pick one of three boons, and you can hold the same one more th
 Rounds can have a twist, such as fog or darkness, that pays more, and a job for extra cash.
 Some infected are elites: plated, blazing, charged or leech. They pay three times as much.
 Crates also sell more ranks of your perks, special rounds for your guns, and lost luggage
-to open. Wave 21 is the last stand, back in Blackridge. Survive it and vote: go home and win,
+to open. Wave 21 is the last stand, back in Rockledge. Survive it and vote: go home and win,
 or ride on for better pay. From then on damage can be raised without limit.
 
 YOUR GOAL
@@ -133,7 +150,7 @@ there and press V to bring them back beside you at full health. It costs $1,500 
 for each wave so far.
 
 At the far end of every map stands a shop that never closes and charges a fifth less. An
-ARMORY sells guns, rebuilds and special rounds, a CLINIC healing and perks. Blackridge has
+ARMORY sells guns, rebuilds and special rounds, a CLINIC healing and perks. Rockledge has
 both, one at each end of town. The other maps have one of them, and which one changes.
 
 STASHES
@@ -151,7 +168,7 @@ Bloaters burst when they reach you or die. Shoot them early, next to the others.
 BOSSES
 Every fifth wave has a boss as well as a smaller horde. It shows its health at the top of
 the screen, gets faster at half health and pays everyone $3000, or more later on.
-Blackridge, PATIENT ZERO: the longer she sees you, the faster she runs. Put something
+Rockledge, PATIENT ZERO: the longer she sees you, the faster she runs. Put something
 between you to slow her down. If she grabs you, tap Space, shoot her in the head or have a
 teammate hurt her. She takes extra damage when she misses.
 Pinewood, THE FOREMAN: when he stands still and glows, get something solid between you, or
@@ -212,14 +229,19 @@ Master, effects, music and weather each have their own volume.
 Look speed, aim speed and vertical inversion are adjustable.
 Body motion FULL gives the camera weight and shake; REDUCED keeps it steady.
 Sensor noise and Camera lens can each be turned off in the graphics settings.
-Blackridge keeps its original layered ambience. Graphics presets are Low, High,
+Rockledge keeps its original layered ambience. Graphics presets are Low, High,
 Melt My GPU and Cinematic. High and Melt use adaptive resolution. If GPU
 memory runs low, the game temporarily lowers its active graphics quality.
 Recorded combat sounds now play spatially in all four districts, with weapon
 variations and distinct infected voices.
 
-UPDATE GAME
-Select Update game on the title screen. It checks GitHub, verifies the developer
-signature, closes the game, installs and restarts. Keep one instance open.
+UPDATES
+The game looks for a new version each time it starts, while the splash is up, and
+puts it in by itself. That needs about 5 GB of free space for a while. Press Esc
+on the splash to play the version you have and get the new one next time. Without
+internet the game simply starts. Your career, settings and login stay.
+Update game on the title screen does the same while the game is open.
+If an update does not work, or your line is slow: close the game, download the
+installer and run it over the old one. Everything of yours stays.
 The installer itself is unsigned by Windows. Use GitHub Releases for downloads:
 https://github.com/jthy10/stay-lit/releases/latest

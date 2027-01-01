@@ -48,7 +48,8 @@ struct FDread {
    UE_LOG(LogTemp,Verbose,TEXT("DREAD behind you at %.0f"),Close);}
  }
  void Tick(AField* S,ARunner* P,float D){
-  D=FMath::Min(D,.1f);const bool Calm=Lit::Calm();auto F=AGunFX::Get(S);const auto Flat=[&](const FString& Name,float Volume,float Pitch=1){if(F)F->Cue(Name,Volume,Pitch);};
+  D=FMath::Min(D,.1f);if(FilmScore::Beds()<.02f){Hush();Life=P->Life;return;} // a scene has the sound to itself: no heartbeat under it because something stood near
+  const bool Calm=Lit::Calm();auto F=AGunFX::Get(S);const auto Flat=[&](const FString& Name,float Volume,float Pitch=1){if(F)F->Cue(Name,Volume,Pitch);};
   for(float* T:{&Behind,&Ring,&Blow,&Sigh})*T=FMath::Max(0.f,*T-D);
   if(P->Life<Life){
    const int32 Took=Life-P->Life;Pain=FMath::Min(1.f,Pain+Took/55.f);
@@ -63,12 +64,17 @@ struct FDread {
   // And the breath let out when it is over.
   if(Fear>.62f)Peak=FMath::Min(6.f,Peak+D);if(Fear<.24f){if(Peak>3&&Sigh<=0&&P->Life>0){Sigh=30;Flat(TEXT("Relief"),.7f);}Peak=0;}
   const auto Rise=[&](float From,float To){return FMath::SmoothStep(From,To,Fear);};const float M=P->MusicLevel/55.f;
+#ifdef SCORE_READY
+  const float Q=M*FilmScore::Beds(); // they make room for the music of the campaign
+#else
+  const float Q=M;
+#endif
   const float Winded=FMath::Max(FMath::SmoothStep(.4f,1.f,Flee),.8f*FMath::SmoothStep(.55f,1.f,Pain));
   Quiet=FMath::FInterpConstantTo(Quiet,Last&&Fear<.3f?1.f:0.f,D,.4f);static const bool Beds_=*MapHas(TEXT("Boss4Low"),TEXT(""))!=0;const bool Own=Boss&&(Beds_||S->District==4);
-  Bed(S,TEXT("DreadLow"),M*.62f*Rise(.10f,.55f),D,true,.96f+.08f*Fear,nullptr,.5f);
-  Bed(S,TEXT("DreadStrings"),M*.32f*Rise(.38f,.85f),D,true,.97f+.08f*Fear,nullptr,.4f);
-  Bed(S,TEXT("DreadDrums"),M*.60f*(Own?0.f:FMath::Max3(Rise(.46f,.8f),Boss?.6f:0.f,.8f*Winded)),D,true,.9f+.24f*Fear,nullptr,.6f);
-  Bed(S,TEXT("DreadRise"),M*(Boss?0.f:.17f)*FMath::Max(Round,Low*.7f)*Rise(.35f,.7f),D,true,1,nullptr,.25f);
+  Bed(S,TEXT("DreadLow"),Q*.62f*Rise(.10f,.55f),D,true,.96f+.08f*Fear,nullptr,.5f);
+  Bed(S,TEXT("DreadStrings"),Q*.32f*Rise(.38f,.85f),D,true,.97f+.08f*Fear,nullptr,.4f);
+  Bed(S,TEXT("DreadDrums"),Q*.60f*(Own?0.f:FMath::Max3(Rise(.46f,.8f),Boss?.6f:0.f,.8f*Winded)),D,true,.9f+.24f*Fear,nullptr,.6f);
+  Bed(S,TEXT("DreadRise"),Q*(Boss?0.f:.17f)*FMath::Max(Round,Low*.7f)*Rise(.35f,.7f),D,true,1,nullptr,.25f);
   // Every boss has two beds. The low one is the place and what is wrong with it. The hot one comes up while he makes up his mind, is loudest
   // through his warnings, and in the second half never quite goes away, and is slower and heavier. When he is open to be hurt both drop: shoot.
   if(!Beds_)Bed(S,TEXT("BossBed"),M*(Own?.45f:0.f),D,true,1,nullptr,.5f);
@@ -78,7 +84,7 @@ struct FDread {
    const bool Late=Z&&Z->Health*2<Z->Full;const float Left=Open_?.35f:1.f;static const TCHAR* Names[][2]={{TEXT("Boss3Low"),TEXT("Boss3Hot")},{TEXT("Boss4Low"),TEXT("Boss4Hot")},{TEXT("Boss5Low"),TEXT("Boss5Hot")},{TEXT("Boss6Low"),TEXT("Boss6Hot")}};
    for(int32 i=0;i<4;i++){const bool Him=Z&&Z->Variation==i+3;Bed(S,Names[i][0],Him?M*Left*(.80f-.25f*Stir):0.f,D,true,1,nullptr,.6f);Bed(S,Names[i][1],Him?M*Left*(Late?.34f+.36f*Stir:.52f*Stir):0.f,D,true,Late?.92f:1.f,nullptr,.9f);}
   }
-  Bed(S,TEXT("LastOne"),M*.55f*Quiet,D,true,1,nullptr,.2f);
+  Bed(S,TEXT("LastOne"),Q*.55f*Quiet,D,true,1,nullptr,.2f);
   Bed(S,TEXT("HordeNear"),.85f*FMath::SmoothStep(.28f,.95f,Press),D,false,1,&Crowd,.9f);
   Bed(S,TEXT("HordeFar"),.34f*FMath::SmoothStep(.3f,1.f,Far)*(1-.7f*Press),D,false,1,nullptr,.3f);
   // Sixty beats a minute at rest, a hundred and fifty at the worst of it.

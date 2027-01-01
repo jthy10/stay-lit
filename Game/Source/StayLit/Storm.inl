@@ -1,4 +1,4 @@
-// The thunderstorm over Blackridge: rain in two depths that lamps and torches light up, and lightning
+// The thunderstorm over Rockledge: rain in two depths that lamps and torches light up, and lightning
 // that strikes in several strokes, lights the whole sky and leaves a channel you can see.
 // Included by Ward.cpp before Atmosphere.inl.
 static USceneComponent* Downpour(USceneComponent* Root,FAtmosphere* Air){
@@ -8,16 +8,17 @@ static USceneComponent* Downpour(USceneComponent* Root,FAtmosphere* Air){
   for(int i=0;i<Count;i++){
    const double A=R.FRandRange(0,2*PI),D=FMath::Sqrt(FMath::Lerp(In*In,Out*Out,double(R.FRand())));const FVector C(FMath::Cos(A)*D,FMath::Sin(A)*D,High);
    // Far streaks face the middle; close ones face anywhere, since you walk among them.
-   const double Turn=In>0?A+PI*.5:R.FRandRange(0,PI);const FVector X=FVector(FMath::Cos(Turn),FMath::Sin(Turn),0)*R.FRandRange(W0,W1),L=FVector(-.28,-.1214,1)*R.FRandRange(H0,H1);
-   const FColor Col(uint8(R.RandRange(0,255)),uint8(R.RandRange(0,255)),uint8(R.RandRange(60,255)));const int J=B.P.Num();
-   for(int k=0;k<4;k++){const int U=k&1,V=k>>1;B.P.Add(C+X*(2*U-1)+L*(2*V-1));B.UV.Add(FVector2D(U,V));B.N.Add(FVector::UpVector);B.C.Add(Col);}B.I.Append({J,J+1,J+2,J+2,J+1,J+3});
+   const double Turn=In>0?A+PI*.5:R.FRandRange(0,PI);const float Wide=R.FRandRange(W0,W1);const FVector X=FVector(FMath::Cos(Turn),FMath::Sin(Turn),0)*Wide,L=FVector(-.28,-.1214,1)*R.FRandRange(H0,H1);
+   const FColor Col(uint8(R.RandRange(0,255)),uint8(R.RandRange(0,255)),uint8(R.RandRange(60,255)),uint8(Wide*100));const int J=B.P.Num(); // the normal and alpha carry the side and width of the streak: M_Downpour widens what is thinner than a pixel
+   for(int k=0;k<4;k++){const int U=k&1,V=k>>1;B.P.Add(C+X*(2*U-1)+L*(2*V-1));B.UV.Add(FVector2D(U,V));B.N.Add(X.GetSafeNormal());B.C.Add(Col);}B.I.Append({J,J+1,J+2,J+2,J+1,J+3});
   }};
  FBatch Close;Streaks(Close,15000,0,1750,700,13,34,.20f,.42f);
+ FBatch Rings; // the rings on the ground are a piece of their own: Air.inl hides them while a scene looks down from high above
  for(int i=0;i<3000;i++){const FVector C(R.FRandRange(-1580,1580),R.FRandRange(-1580,1580),.86);const FColor Col(uint8(R.RandRange(0,255)),uint8(R.RandRange(0,255)),0);const float Rad=R.FRandRange(5,14);
-  for(int k=0;k<=8;k++){const double A=k*2*PI/8;const int J=Close.P.Num();Close.P.Add(C);Close.P.Add(C+FVector(FMath::Cos(A),FMath::Sin(A),0)*Rad);Close.UV.Add(FVector2D(0,0));Close.UV.Add(FVector2D(0,1));for(int n=0;n<2;n++){Close.N.Add(FVector::UpVector);Close.C.Add(Col);}if(k)Close.I.Append({J-2,J-1,J+1});}}
+  for(int k=0;k<=8;k++){const double A=k*2*PI/8;const int J=Rings.P.Num();Rings.P.Add(C);Rings.P.Add(C+FVector(FMath::Cos(A),FMath::Sin(A),0)*Rad);Rings.UV.Add(FVector2D(0,0));Rings.UV.Add(FVector2D(0,1));for(int n=0;n<2;n++){Rings.N.Add(FVector::UpVector);Rings.C.Add(Col);}if(k)Rings.I.Append({J-2,J-1,J+1});}}
  FBatch Away;Streaks(Away,7600,1500,4300,700,60,150,.7f,1.7f);
- auto M=Close.Draw(Root,14,FVector::ZeroVector,0,false,Dyn(70,Tune(TEXT("RainNear="),1.45f)));auto N=Away.Draw(M,14,FVector::ZeroVector,0,false,Dyn(420,Tune(TEXT("RainFar="),.95f)));
- for(auto C:{M,N})if(C){C->SetCastShadow(false);C->bAffectDynamicIndirectLighting=false;C->TranslucencySortPriority=C==N?-1:0;}return M;
+ auto M=Close.Draw(Root,14,FVector::ZeroVector,0,false,Dyn(70,Tune(TEXT("RainNear="),1.45f)));auto N=Away.Draw(M,14,FVector::ZeroVector,0,false,Dyn(420,Tune(TEXT("RainFar="),.95f)));auto O=Rings.Draw(M,14,FVector::ZeroVector,0,false,Dyn(70,Tune(TEXT("RainNear="),1.45f)));if(O)O->ComponentTags.Add(TEXT("Rings"));
+ for(auto C:{M,N,O})if(C){C->SetCastShadow(false);C->bAffectDynamicIndirectLighting=false;C->TranslucencySortPriority=C==N?-1:0;}return M;
 }
 // A channel from the cloud to the ground: a jagged line with a few branches that give up on the way.
 static UProceduralMeshComponent* Channel(AField* Field,const FVector& Foot,const FVector& Eye,float High,UMaterialInstanceDynamic*& Look){

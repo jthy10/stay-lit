@@ -31,6 +31,7 @@ bool ARunner::BuildArms(){
  if(Tool==0)Arms->SetRelativeLocationAndRotation(FVector(-3.8743,-.7147,4.2073),FQuat(-.5484722,.3263925,.0473962,.7683748));
  if(Tool==4){const int32 i=Arms->GetMaterialIndex(TEXT("checker"));if(i!=INDEX_NONE)Tubes=Arms->CreateDynamicMaterialInstance(i);}
  if(Tool==3)Arms->HideBoneByName(TEXT("slug"),PBO_None);
+ for(int32 i=0;i<Who;i++)Arms->ComponentTags.Add(TEXT("Who"));WearSleeves(this,Arms,GunLook()); // as many tags as the number of the person: another one, and the arms are built again
  DrawClock=0;StockAway=false;ShellShown=false;LoadTail=9;WasLoading=false;return true;
 }
 void ARunner::PoseArms(float T,float D){
@@ -67,7 +68,7 @@ void ARunner::AddHeat(){
  Heat=1;Burnt=HeatLock;Life=FMath::Min(Life,FMath::Max(1,Life-4));Recovery=0;ForceNetUpdate();if(GetController())Feat(Lit::NBurn,0,0); // a burnt hand, never a death
 }
 void ARunner::ShowHeat(float D){
- if(Hosting())return;const bool Mine=IsLocallyControlled(),Locked=Burnt>0;HotSeen=Mine&&SinceShot<.25f&&!Locked?FMath::Max(HotSeen,Heat):FMath::FInterpTo(HotSeen,Heat,D,9);
+ if(Hosting())return;const bool Mine=Ours(),Locked=Burnt>0;HotSeen=Mine&&SinceShot<.25f&&!Locked?FMath::Max(HotSeen,Heat):FMath::FInterpTo(HotSeen,Heat,D,9);
  const bool Out=Tool==4&&Life>0;auto M=Mine?Tubes.Get():CarryTubes.Get();if(Out&&M){M->SetScalarParameterValue(TEXT("Heat"),FMath::Clamp(HotSeen,0.f,1.f));M->SetScalarParameterValue(TEXT("Charge"),Mine?FMath::Exp(-SinceShot*9):0);}
  if(Locked!=WasBurnt){WasBurnt=Locked;if(Locked&&Out)if(auto F=AGunFX::Get(this)){
   if(Mine){F->Cue(TEXT("RayBurn"),.95f);Trauma=1;Back.Speed-=60;Rise.Speed+=130;Roll.Speed-=120;}else F->At(TEXT("RayBurn"),GetActorLocation()+FVector(0,0,40),.9f,1,1);}}

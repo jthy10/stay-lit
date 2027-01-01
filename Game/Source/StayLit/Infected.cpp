@@ -1,10 +1,19 @@
 #include "Infected.h"
+#include "Story.h"
 #include "Ward.h"
 #include "Train.h"
 #include "Mocap.h"
+#include "Beast.h"
 #include "GunFX.h"
 #include "Fire.h"
+#include "Folk.h"
+#include "Face.h"
 #include "TownNav.h"
+#include "PutBack.h"
+#include "ClimbLook.h"
+#include "Algo/Count.h"
+#include "Camera/CameraActor.h"
+#include "Kismet/GameplayStatics.h"
 #include "UI/LitTheme.h"
 #include "Components/CapsuleComponent.h"
 #include "Camera/CameraComponent.h"
@@ -44,7 +53,7 @@ bool MakePerson(USkeletalMeshComponent* Mesh,int32 Body,const FLinearColor& Clot
   auto M=UMaterialInstanceDynamic::Create(IsHair?Hair:Flesh,Mesh);Mesh->SetMaterial(i,M);
   if(auto T=BodyTexture(Body,IsHair?TEXT("opacity_D"):IsHead?TEXT("head_D"):TEXT("body_D")))M->SetTextureParameterValue(TEXT("Color"),T);if(IsHair)continue;
   if(auto T=BodyTexture(Body,IsHead?TEXT("head_N"):TEXT("body_N")))M->SetTextureParameterValue(TEXT("Normal"),T);
-  M->SetScalarParameterValue(TEXT("Gore"),0);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetVectorParameterValue(TEXT("Flesh"),FLinearColor(.94f,.90f,.86f));
+  M->SetScalarParameterValue(TEXT("Gore"),0);M->SetVectorParameterValue(TEXT("Cloth"),Cloth);M->SetVectorParameterValue(TEXT("Flesh"),FLinearColor(1.75f,1.12f,.84f));
   if(Rig){M->SetVectorParameterValue(TEXT("Forward"),FLinearColor(Rig->Face.GetForwardVector()));M->SetVectorParameterValue(TEXT("Right"),FLinearColor(Rig->Face.GetRightVector()));}
  }
  return true;
@@ -54,6 +63,8 @@ static USkeletalMesh* SurvivorMesh(int32 Look){
  const TCHAR* Name=Names[FMath::Clamp(Look,0,LookCount-1)];return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Survivors/SK_%s.SK_%s"),Name,Name));
 }
 bool MakeSurvivor(USkeletalMeshComponent* Mesh,int32 Look){
+ // The people of the campaign wear what they went out in, never a uniform.
+ if(Look>=LookCount){if(!MakeCast(Mesh,uint8(Look-LookCount+1)))return false;Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);Mesh->SetGenerateOverlapEvents(false);Mesh->SetBoundsScale(1.6f);return true;}
  auto Asset=SurvivorMesh(Look);if(!Asset||Clips().IsEmpty()||!FRig::For(Asset))return false;
  if(Mesh->GetSkeletalMeshAsset()!=Asset)Mesh->SetSkeletalMeshAsset(Asset);
  Mesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);Mesh->SetAnimInstanceClass(UInfectedAnim::StaticClass());Mesh->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
@@ -89,6 +100,10 @@ void AHollow::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 #include "Specials.inl"
 #include "Bosses.inl"
 #include "Elites.inl"
+#include "BossFree.inl"
+// lit.ClimbGap: nobody starts up a ladder while the one before is less than this above, and nobody climbs closer behind. Big ones never wait, and no one waits long. 0: as it was.
+static TAutoConsoleVariable<int32> ClimbGap(TEXT("lit.ClimbGap"),85,TEXT("centimetres between two on the same ladder"));
+#include "ClimbHollow.inl"
 void AHollow::BeginPlay(){Super::BeginPlay();Mesh->AddTickPrerequisiteActor(this);Seen=GetActorLocation();if(Kind>=0)Make();}
 void AHollow::Make(){
  if(Kind<0||Mesh->GetSkeletalMeshAsset()||Clips().IsEmpty())return;
@@ -131,7 +146,7 @@ void AHollow::Make(){
  if(Special())SpecialDress();
  Shown=255;ShowWounds();Animate(0);
 }
-FVector AHollow::Chest() const{return GetActorLocation()+FVector(0,0,Mood==Lying||Limbs&Legless||Kind==Crawler?-10:35);}
+FVector AHollow::Chest() const{if(BeastLow(this))return GetActorLocation()-FVector(0,0,35);return GetActorLocation()+FVector(0,0,Mood==Lying||Limbs&Legless||Kind==Crawler?-10:35);}
 FVector AHollow::SkullPoint() const{
  const auto Rig=FRig::For(Mesh->GetSkeletalMeshAsset());if(!Rig)return Chest();
  const FTransform T=Mesh->GetBoneTransform(Rig->Bone[SHead]),N=Mesh->GetBoneTransform(Rig->Bone[SNeck]);
@@ -211,7 +226,9 @@ void AHollow::Think(float D,AField* S){
  if(InView){Lost=0;Prey=Best;Mark=Best->GetActorLocation();if(Mood==Searching){Loud=true;Become(Hunting);}}
  else Lost+=Step;
  if(Mood==Hunting){
-  if(Horde||!Prey.IsValid()||Cast<ARunner>(Prey.Get())->Life<=0)Prey=Best;
+  if(Horde||!Prey.IsValid()||!PreyLives(Cast<ACharacter>(Prey.Get())))Prey=Best;
+  auto Folk=FolkNear(this,Near,InView);if(!Folk&&GetUniqueID()/8%2==0&&!Special()&&!Elite&&StoryAstray(GetWorld()->GetGameState<AField>())){double Least=1e18;for(TActorIterator<AFolk> F(GetWorld());F;++F)if(F->Kin()&&FVector::DistSquared(F->GetActorLocation(),Pos)<Least){Least=FVector::DistSquared(F->GetActorLocation(),Pos);Folk=*F;}} // the roof was left: every other one
+  if(Folk){Prey=Folk;Mark=Folk->GetActorLocation();Lost=0;} // or one of the families
   if(!Horde&&Lost>10){Loud=false;Lost=0;Become(Searching,FMath::FRandRange(5.f,10.f));}
   if(!Best&&!Horde)Become(Waiting,4);
  }
@@ -221,16 +238,29 @@ FVector AHollow::Feet() const{return GetActorLocation()-FVector(0,0,Hull->GetSca
 bool AHollow::Clear(const FVector& To) const{
  FHitResult H;return !GetWorld()->LineTraceSingleByObjectType(H,GetActorLocation()+FVector(0,0,Hull->GetScaledCapsuleHalfHeight()<50?0:40),To,FCollisionObjectQueryParams(ECC_WorldStatic));
 }
+// lit.RimFall 0: as it was, when one who got pushed over the edge of a hole made for the spot he stood on, and so stood there until the watch freed him.
+// Only on Harrow Street, the stop of the night train there and the chapter that plays there included: that is where the crowd got stuck at the edge of the platforms. Elsewhere hardly anybody did, and it made Skybreak no better.
+static TAutoConsoleVariable<int32> RimFall(TEXT("lit.RimFall"),1,TEXT("1: on Harrow Street whoever hangs over the edge of a hole lets himself slide off it. 2: everywhere. 0: nowhere"));
+static bool RimOn(const UWorld* W){const int32 How=RimFall.GetValueOnGameThread();if(How!=1)return How>1;const auto S=W->GetGameState<AField>();const bool On=S&&S->District==4;static int32 Told=-9;if(S&&Told!=S->District){Told=S->District;UE_LOG(LogTemp,Display,TEXT("RIM map %d: %d"),Told,int32(On));}return On;}
 // Over open air, whatever the shoulders may be resting on.
 bool AHollow::Hanging() const{
  FHitResult Under;const FVector Sole=Feet()+FVector(0,0,20);return !GetWorld()->LineTraceSingleByObjectType(Under,Sole,Sole-FVector(0,0,85),FCollisionObjectQueryParams(ECC_WorldStatic));
 }
 // Hand over hand up a ladder or through a window: straight up, across, then gravity again.
+double AHollow::Room_(const FVector& To,double Top,float* Pace_) const{
+ double Least=1e9;const double Mine=Feet().Z;
+ for(TActorIterator<AHollow> O(GetWorld());O;++O)if(*O!=this&&(O->Climbing||(!Climbing&&O->Await>0&&O->Mood==Hunting))&&O->Health>0&&FVector::DistSquared(O->Landing,To)<60*60){
+  if(!O->Climbing){if(O->Queued>Queued+.02f)return 0;continue;} // whoever has waited longest goes first
+  const double Z=O->Feet().Z;if(Z>=Top-4)continue; // over the edge already
+  const double G=Climbing?Z-Mine:FMath::Max(0.,Z-Mine);if(G<0||(!Climbing&&Z<Mine-60)||(Climbing&&G==0&&GetUniqueID()<O->GetUniqueID())||G>=Least)continue;Least=G;if(Pace_)*Pace_=O->Kind==Sprinter?230:O->Kind==Jogger?190:140;}
+ return Least;
+}
 void AHollow::Scale(float D){
- const FVector F=Feet();const float Pull=Kind==Titan&&Variation==6?430:Kind==Sprinter?230:Kind==Jogger?190:140;FVector P=GetActorLocation();
+ const FVector F=Feet();float Pull=Kind==Titan&&Variation==6?430:Kind==Sprinter?230:Kind==Jogger?190:140;FVector P=GetActorLocation();
+ if(const int32 Gap=ClimbGap.GetValueOnGameThread();Gap>0&&!Heavy()&&Queued<3&&F.Z<Apex-4){float Next=Pull;const double Up=Room_(Landing,Apex,&Next);if(Up<Gap){const float Slow=FMath::Min(Pull,Up<Gap-20?Next*.7f:Next);Queued+=D*(1-Slow/Pull);Pull=Slow;}} // the pace of the one before, a little less until there is room
  const FVector Off=(Landing-F)*FVector(1,1,0);
  if(F.Z<Apex+3)P.Z+=FMath::Min(double(Pull*D),Apex+4-F.Z);
- else{P+=Off.GetSafeNormal()*FMath::Min(double(Pull*D*1.2f),Off.Size());if(Off.Size()<8){Climbing=false;Fall=0;Steer=0;}}
+ else{P+=Off.GetSafeNormal()*FMath::Min(double(Pull*D*1.2f),Off.Size());if(Off.Size()<8){Climbing=false;Fall=0;Steer=0;Queued=0;}}
  SetActorLocation(P,false);if(!Off.IsNearlyZero(5))SetActorRotation(FRotator(0,Off.Rotation().Yaw,0));Stuck=0;
 }
 void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
@@ -268,12 +298,12 @@ void AHollow::Walk(const FVector& Way,float Speed,float D,AField* S){
  // Perched on the rim of a hole with nothing underneath: tip over the edge instead of hanging there.
  if(Floor.bBlockingHit&&!Floor.bStartPenetrating){
   const FVector Off=(GetActorLocation()-Floor.ImpactPoint)*FVector(1,1,0),Out=Off.GetSafeNormal();
-  if(Ledge&&Off.SizeSquared()>144&&Hanging())Slide(Out*(90*D+FMath::Max(0.,-(Move|Out))));
+  if(Ledge&&Off.SizeSquared()>(RimOn(GetWorld())?1:144)&&Hanging())Slide(Out*(90*D+FMath::Max(0.,-(Move|Out))));
  }
  if(Floor.bBlockingHit&&Floor.ImpactNormal.Z>.5)Fall=0;
  const float Gone=FVector::Dist2D(GetActorLocation(),Before);
  if(Speed>20){Stuck=Gone<Speed*D*.3f?Stuck+D:FMath::Max(0.f,Stuck-2*D);}
- if(GetActorLocation().Z<-1400){Rung=4;S->NoteStuck(this,4,false);if(S->Relocate(this,true)){Settle();S->NoteStuck(this,4,true);Rung=0;}else S->Withdraw(this);} // fell out of the map
+ if(const FVector Out=GetActorLocation();Out.Z<-1400||BesideTower(S->District,Out,5400)){UE_LOG(LogTemp,Display,TEXT("PUTBACK infected kind %d from %s"),int32(Kind),*Out.ToCompactString());Rung=4;S->NoteStuck(this,4,false);if(S->Relocate(this,true)){Settle();S->NoteStuck(this,4,true);Rung=0;}else S->Withdraw(this);} // fell out of the map, or over the edge of the hotel's roof
 }
 // ---- getting unstuck
 // Back to a clean start after being moved somewhere else.
@@ -282,7 +312,7 @@ void AHollow::Settle(){
 }
 // A short way along the route, to a clear piece of floor that leads to the prey.
 bool AHollow::Hop(AField* S){
- auto Nav=S->TownNav.Get();const auto Hunted=Cast<ARunner>(Prey.Get());if(!Nav||!Hunted||Nav->First.IsEmpty())return false;
+ auto Nav=S->TownNav.Get();const auto Hunted=Cast<ACharacter>(Prey.Get());if(!Nav||!Hunted||Nav->First.IsEmpty())return false;
  const FVector From=Feet(),Goal_=Hunted->GetActorLocation();const double Tall=Hull->GetScaledCapsuleHalfHeight(),Wide=Hull->GetScaledCapsuleRadius();
  const auto& Cost=Nav->Route(Hunted,Goal_-FVector(0,0,Hunted->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),GetWorld()->GetTimeSeconds());
  // Someone may be watching: then it is only a step or two.
@@ -314,9 +344,9 @@ void AHollow::Watch(float D,AField* S){
  const auto Free=[&]{if(Rung){S->NoteStuck(this,Rung,true);Rung=0;}};
  const auto Rest=[&]{Free();Idle=Laps=Retry=0;Closest=FTownNav::Far;Anchor=Pos;};
  if(!Climbing&&(Mood==Staggered||Mood==Rising||Mood==Alert))return;
- const auto Hunted=Cast<ARunner>(Prey.Get());
+ const auto Hunted=Cast<ACharacter>(Prey.Get());
  if(!Climbing&&Mood!=Hunting&&Mood!=Searching){Rest();return;}
- if(!Hunted||Hunted->Life<=0){Rest();return;}
+ if(!PreyLives(Hunted)){Rest();return;}
  const FVector To=Hunted->GetActorLocation()-Pos;const double Gap=To.Size2D();
  if(!Climbing&&Gap<118*Reach+60&&FMath::Abs(To.Z)<170&&Clear(Hunted->GetActorLocation())){Rest();return;}
  // Nearer along the route than ever before counts as progress, and so does ground covered.
@@ -357,7 +387,7 @@ void AHollow::Watch(float D,AField* S){
 void AHollow::Act(float D,AField* S){
  if(Climbing){Cool-=D;Age+=D;Shock=FMath::Max(0.f,Shock-70*D);Scale(D);return;}
  const FVector Pos=GetActorLocation();Cool-=D;Hold-=D;Age+=D;Shock=FMath::Max(0.f,Shock-70*D);
- const FVector Core=S->Generator();auto Hunted=Cast<ARunner>(Prey.Get());
+ const FVector Core=S->Generator();auto Hunted=Cast<ACharacter>(Prey.Get());
  auto Turn=[&](const FVector& Way,float Rate){if(!Way.IsNearlyZero())SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,Way.Rotation().Yaw,0),D,Rate));};
  FVector Way=FVector::ZeroVector;float Speed=0;
  switch(Mood){
@@ -386,20 +416,30 @@ void AHollow::Act(float D,AField* S){
    Steer=.15f+.05f*FMath::Abs(Bias);Heading=Diff.GetSafeNormal2D();FTownNav::FStep Go;const AActor* Field=Search||Hunted?static_cast<const AActor*>(Hunted):S;
    if(!Field)for(TActorIterator<ARunner> It(GetWorld());It;++It)if(It->GetController()){Field=*It;break;}
    auto Nav=S->TownNav.Get();const FVector From=Feet();
-   const auto Sole=[](const AActor* A){auto R=Cast<ARunner>(A);return R?R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()):A->GetActorLocation();};
+   const auto Sole=[](const AActor* A){auto R=Cast<ACharacter>(A);return R?R->GetActorLocation()-FVector(0,0,R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()):A->GetActorLocation();};
    // Jostled over a hole on the way past: let go if the floor below is the shorter way.
    if(!Ledge&&Nav&&Field&&Fall==0&&Hanging()){
     FHitResult Pit;const auto& Cost=Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds());
     if(GetWorld()->LineTraceSingleByObjectType(Pit,Pos,Pos-FVector(0,0,1300),FCollisionObjectQueryParams(ECC_WorldStatic))){
      const int32 Here=Nav->Find(From),Deep=Nav->Find(Pit.ImpactPoint);
-     if(Deep>=0&&Cost.IsValidIndex(Deep)&&Cost[Deep]!=FTownNav::Far&&(Here<0||Cost[Deep]<Cost[Here])){Ledge=true;Landing=Pos;}
+     if(Deep>=0&&Cost.IsValidIndex(Deep)&&Cost[Deep]!=FTownNav::Far&&(Here<0||Cost[Deep]<Cost[Here])){
+      Ledge=true;Landing=Pos;
+      if(RimOn(GetWorld())){ // away from the edge he still rests on, far enough to come free of it
+       FHitResult Rim;FCollisionQueryParams Mine(NAME_None,false,this);FVector Out=FVector::ZeroVector;
+       if(GetWorld()->SweepSingleByObjectType(Rim,Pos+FVector(0,0,2),Pos-FVector(0,0,14),FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),Hull->GetCollisionShape(-1),Mine))Out=(Pos-Rim.ImpactPoint)*FVector(1,1,0);
+       if(Out.SizeSquared()<.0004)Out=(Nav->Point(Deep)-Pos)*FVector(1,1,0);if(Out.SizeSquared()<1e-6)Out=GetActorForwardVector();Out=Out.GetSafeNormal2D();
+       // Only where his body has room on the way out and below it lies floor that leads on, no deeper than the one he would have come to anyway. Otherwise as before.
+       for(const double Away:{60.,45.}){FHitResult Wall,Below;const FVector To_=Pos+Out*Away;
+        if(GetWorld()->SweepSingleByObjectType(Wall,Pos+FVector(0,0,4),To_+FVector(0,0,4),FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),Hull->GetCollisionShape(-3),Mine)||!GetWorld()->LineTraceSingleByObjectType(Below,To_,To_-FVector(0,0,1300),FCollisionObjectQueryParams(ECC_WorldStatic)))continue;
+        const int32 Under=Nav->Find(Below.ImpactPoint,2,70);if(Under<0||!Cost.IsValidIndex(Under)||Cost[Under]==FTownNav::Far||Below.ImpactPoint.Z<Pit.ImpactPoint.Z-60)continue;Landing=To_;break;}}}
     }
    }
    // Once over the edge there is no changing its mind.
    if(Ledge&&Hanging())Heading=(Landing-Pos).GetSafeNormal2D();
    else if(Nav&&Field&&!(Gap<700&&Nav->Sight(From,Field==S?Core-FVector(0,0,90):Sole(Field)))&&Nav->Next(Nav->Route(Field,Field==S?Core-FVector(0,0,90):Sole(Field),GetWorld()->GetTimeSeconds()),From,Go)){
     Heading=(Go.To-Pos).GetSafeNormal2D();
-    if(Go.Move==FTownNav::Climb&&Fall==0&&Mood==Hunting){Climbing=true;Landing=Go.To;Apex=Go.Apex;return;}
+    if(Go.Move==FTownNav::Climb&&Fall==0&&Mood==Hunting&&(ClimbGap.GetValueOnGameThread()<=0||Heavy()||(Queued+=Await>-.06f?.05f:.001f)>3||Room_(Go.To,Go.Apex)>=ClimbGap.GetValueOnGameThread())){Queued=Await=0;Climbing=true;Landing=Go.To;Apex=Go.Apex;return;}
+    if(Go.Move!=FTownNav::Climb)Queued=0;else if(Queued>0){Steer=.05f;Await=.07f;Landing=Go.To;} // somebody is still too low on it
     Ledge=Go.Move==FTownNav::Drop;if(Ledge)Landing=Go.To;
    }else Ledge=false;
    // Shoulders keep a pack apart, and each one drifts a little off the straight line.
@@ -412,7 +452,7 @@ void AHollow::Act(float D,AField* S){
   Turn(Heading,Kind==Sprinter||Motorman()?6.f:Kind==Jogger?5.f:3.6f);const float Facing=float(GetActorForwardVector()|Heading);
   Way=(GetActorForwardVector()*.65+Heading*.35).GetSafeNormal2D();Speed*=FMath::GetMappedRangeValueClamped(FVector2f(-.2f,.8f),FVector2f(.15f,1.f),Facing);
   if(Ledge&&FVector::Dist2D(Landing,Pos)<20&&Hanging())Speed=0;
-  if(Speed<=0)Turn(Diff,6);
+  if((Await-=D)>0){Speed=0;Stuck=0;}else if(Speed<=0)Turn(Diff,6);
   break;}
  case Striking:{
   const float Rate=Kind==Sprinter?1.55f:Motorman()?1.3f:Heavy()?.95f:1.25f,Length=Clips()[HookClip+Take%3].Frames/(30*Rate);
@@ -422,9 +462,9 @@ void AHollow::Act(float D,AField* S){
   if(!Struck&&Still>=Length*.45f){
    Struck=true;
    if(Hunted){
-    if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&Hunted->Immunity<=0&&Hunted->Life>0){
+    if(To.Size2D()<158*Reach&&FMath::Abs(To.Z)<175&&(GetActorForwardVector()|To.GetSafeNormal2D())>.35&&Clear(Hunted->GetActorLocation())&&PreyBites(Hunted)){
      static const int32 Bites[KindCount]={14,13,16,14,36,13,11,12,14,42};const float Skill[]={.7f,1,1.25f,1.55f};
-     Hunted->Hurt(FMath::RoundToInt((Kind==Titan&&Variation==6?26:Bites[Kind])*(Motorman()?MotorHarm:Skill)[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);if(Elite)FBossKit::EliteStruck(this,Hunted,S);
+     PreyStruck(Hunted,FMath::RoundToInt((Kind==Titan&&Variation==6?26:Bites[Kind])*(Motorman()?MotorHarm:Skill)[FMath::Clamp(S->Difficulty,0,3)]*(Limbs&(LeftArm|RightArm)?.6f:1)),Pos);if(Elite)if(auto R=Cast<ARunner>(Hunted))FBossKit::EliteStruck(this,R,S);
     }
    }
   }
@@ -528,7 +568,8 @@ void AHollow::Animate(float D){
  const float Travelled=D>0?FMath::Max3(float(Step.Size()),Turned*.28f,Rise>.3f?float(FMath::Abs(Seen.Z-Was.Z))*.8f:0.f):0;LastTravel=FMath::FInterpTo(LastTravel,D>0?float(Step.Size())/D:0,D,9);
  Mesh->SetWorldLocationAndRotation(Seen-FVector(0,0,Hull->GetScaledCapsuleHalfHeight()+(Kind==Crawler||Limbs&Legless?-1:0)),FRotator(0,Face-(Rig?Rig->Face.Rotator().Yaw:0),0));
  // Going straight up means climbing, so the crawl cycle is turned to face the rungs.
- const float Lift=D>0?float(Seen.Z-Was.Z)/D:0;Rise=FMath::FInterpTo(Rise,Ride!=2&&Lift>70&&LastTravel<70?1.f:0.f,D,7);
+ // lit.Climb: hands and feet on the rungs instead (Scaled, at the end of Tick).
+ const float Lift=D>0?float(Seen.Z-Was.Z)/D:0;const bool OnRungs=Rungs(D,Lift);if(OnRungs)Rise=0;Rise=FMath::FInterpTo(Rise,!OnRungs&&Ride!=2&&Lift>70&&LastTravel<70?1.f:0.f,D,7);
  if(Rise>.02f){const FQuat Up(FRotator(0,Face,0).RotateVector(FVector::RightVector),-Rise*1.35f);const FVector Base=Mesh->GetComponentLocation();Mesh->SetWorldLocationAndRotation(Base+Ahead*(-12*Rise)+FVector(0,0,24*Rise),Up*Mesh->GetComponentQuat());}
  int32 Clip=0;bool Timed=false;float Rate=1;const bool Low=Kind==Crawler||Limbs&Legless||Rise>.5f;
  if(Mood==Lying||Mood==Rising){Clip=RiseClip+(Variation&1);Timed=true;Rate=Mood==Lying?0:1.35f;}
@@ -579,7 +620,7 @@ void AHollow::Animate(float D){
  W.Plant=Up&&Far<(Crouch>.02f?4200:1900);W.Drop=W.Plant&&Rig?Crouch*.46f*Rig->Leg:0; // down on bent knees, with both feet still on the floor
  // Far ones, and those nobody can see, need fewer poses. Anything close stays at full rate.
  const bool Hidden=View&&Far>500&&!Mesh->WasRecentlyRendered(.3f);
- Mesh->SetComponentTickInterval(Hidden?.12f:Far>4200?.066f:Far>2400?.033f:0);
+ Mesh->SetComponentTickInterval(W.Beast.IsValid()?0:Hidden?.12f:Far>4200?.066f:Far>2400?.033f:0);
  const bool Shade=Far<(Mesh->CastShadow?2300:2000);if(Shade!=bool(Mesh->CastShadow))Mesh->SetCastShadow(Shade);
 }
 void AHollow::Collapse(){
@@ -602,7 +643,7 @@ void AHollow::Tick(float D){
  }
  if(S->Phase>=3)return;
  if(RideStep(D,S)){if(IsActorBeingDestroyed()||Health<=0)return;}
- else if(HasAuthority()){Think(D,S);if(!Special()||!SpecialStep(D,S))Act(D,S);if(Health<=0||IsActorBeingDestroyed())return;Watch(D,S);if(IsActorBeingDestroyed())return;}
+ else if(HasAuthority()){if(!FBossKit::Free(this,D,S)){if(IsActorBeingDestroyed())return;Think(D,S);if(!Special()||!SpecialStep(D,S))Act(D,S);}if(Health<=0||IsActorBeingDestroyed())return;if(!Night::BossOwn(this))Watch(D,S);if(IsActorBeingDestroyed())return;}
  if(!Night::Hosting())Speak(D);
- Animate(D);if(Special())SpecialLook(D);else if(Elite)FBossKit::EliteTick(this,D,S);
+ Animate(D);if(Special())SpecialLook(D);else if(Elite)FBossKit::EliteTick(this,D,S);Scaled(D);
 }

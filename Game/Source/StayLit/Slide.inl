@@ -13,7 +13,7 @@ void ARunner::SlideStep(float D){
  SlideSeen=On?Slide:0;
  Skid=FMath::FInterpTo(Skid,On?1.f:0.f,D,On?14.f:9.f);
  if(Hosting())return;
- const bool Mine=IsLocallyControlled();const float Fast=GetVelocity().Size2D();const FVector Feet=GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-3),Way=GetVelocity().GetSafeNormal2D();auto F=AGunFX::Get(this);
+ const bool Mine=Ours();const float Fast=GetVelocity().Size2D();const FVector Feet=GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-3),Way=GetVelocity().GetSafeNormal2D();auto F=AGunFX::Get(this);
  if(New){SkidDust=0;
   if(Mine){DipSpeed-=62;Trauma=FMath::Min(1.f,Trauma+.18f);Rise.Speed-=40;Roll.Speed-=45;}
   // The scrape is one recording as long as the longest slide, let go of early when this one ends.

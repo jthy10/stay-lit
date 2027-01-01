@@ -2,7 +2,7 @@
 // The boss itself is in Bosses.inl. Add -BossTest to a run with -Arena=N to check all of it.
 struct FChief {const TCHAR *Name,*Line,*Tip;};
 static ESurface SurfaceOf(const FHitResult& H);
-namespace Night {int32 BossLap(const AField* S);void BossPace(AField* S,float D);int32 BossTimes(const AField* S,const AHollow* Z);bool BossHigh(const AField* S,const AHollow* Z,int32 k);float BossShare(const AHollow* Z);uint8 BossState(const AHollow* Z,const ARunner* Who);void BossTold(AHollow* Z,uint8 What);uint8 BossSurface(const FHitResult& H){return uint8(SurfaceOf(H));}} // the rest in BossKit.inl
+namespace Night {void BossStill(AHollow* Z,float Seconds);int32 BossLap(const AField* S);void BossPace(AField* S,float D);int32 BossTimes(const AField* S,const AHollow* Z);bool BossHigh(const AField* S,const AHollow* Z,int32 k);float BossShare(const AHollow* Z);uint8 BossState(const AHollow* Z,const ARunner* Who);void BossTold(AHollow* Z,uint8 What);uint8 BossSurface(const FHitResult& H){return uint8(SurfaceOf(H));}} // the rest in BossKit.inl
 // Met again in the same match a boss has learned something, and is introduced by it.
 static const FChief& ChiefOf(int32 Map,int32 Lap=0){
  static const FChief Six[3]={{TEXT("PATIENT ZERO"),TEXT("The first one never left the hospital. Run."),TEXT("Never stop. Corners slow her, and her chest opens when she misses.")},{TEXT("PATIENT ZERO"),TEXT("She remembers which way you ran."),TEXT("She leaps twice now. Turn off both marks, then hit her open chest.")},{TEXT("PATIENT ZERO"),TEXT("Nobody has outrun her this often."),TEXT("Three leaps, and she reaches twice. Slide under her arms and her chest opens.")}},
@@ -15,17 +15,18 @@ static const FChief& ChiefOf(const AHollow* Z){return ChiefOf(Z->Variation,BossL
 static float Punch(const ARunner* P,int32 Slot); // everything lasting that has been put into a gun (LongNight.inl)
 // How hard the crew hits next to one that has bought nothing: the best gun of each, averaged.
 static float CrewPower(const AField* S){
- float Sum=0;int32 Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()){float Best=1;for(int32 i=0;i<6;i++)if(R->Owned&(1<<i))Best=FMath::Max(Best,Punch(*R,i));Sum+=Best;Crew++;}
+ float Sum=0;int32 Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)if(R->GetController()&&!R->Bot){float Best=1;for(int32 i=0;i<6;i++)if(R->Owned&(1<<i))Best=FMath::Max(Best,Punch(*R,i));Sum+=Best;Crew++;}
  return Crew?Sum/Crew:1;
 }
+static float StoryBoss(const AField* S);static bool StoryBossAt(AField* S,FVector& P); // Campaign.inl
 static int32 ChiefFullHealth(const AField* S,int32 Map){
  // About 60 to 110 seconds of fighting, for one survivor or four, with a plain gun at wave 5 or one rebuilt four times at wave 30. The Motorman
  // has less of it and is far harder to stay alive around. It follows what the crew can deal: later waves add to it, but never past what
  // their guns can keep up with, and rebuilt guns always gain on it a little.
- int32 Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)Crew+=R->GetController()!=nullptr;
+ int32 Crew=0;for(TActorIterator<ARunner> R(S->GetWorld());R;++R)Crew+=R->GetController()&&!R->Bot;
  static const float Skill[]={.75f,1,1.25f,1.6f},Motor[]={.55f,.75f,1.15f,1.6f};const float Power=CrewPower(S),Wave=S->Transit?S->Wave<=3?(Map==4?.65f:.5f):FMath::Min(3.f,1+.3f*(S->Wave/3-2)):FMath::Min(3.f,1+.45f*FMath::Max(0,S->Wave/5-1));
  const float Grown=FMath::Clamp(Wave,FMath::Min(Wave,1.f)*FMath::Max(1.f,Power*.9f),1.9f*Power),Hands=Crew<=1?1.f:Crew==2?1.6f:1.6f+.8f*(Crew-2);
- return FMath::RoundToInt((Map==4?6600:8800)*(Map==4?Motor:Skill)[FMath::Clamp(S->Difficulty,0,3)]*Grown*Hands); // Motor: see MotorHarm in Bosses.inl
+ return FMath::RoundToInt((Map==4?6600:8800)*(Map==4?Motor:Skill)[FMath::Clamp(S->Difficulty,0,3)]*Grown*Hands*StoryBoss(S)*(Map==3?OperatorShare(S->District):1.f)); // Motor: see MotorHarm in Bosses.inl
 }
 // The other boss, for the one already known as Chief.
 static AHollow* OtherChief(const AField* S,const AHollow* But){for(TActorIterator<AHollow> Z(S->GetWorld());Z;++Z)if(*Z!=But&&Z->Kind==Titan&&Z->Health>0&&!Z->IsActorBeingDestroyed())return *Z;return nullptr;}
@@ -52,7 +53,7 @@ void AField::StepBoss(float D){
  if(!Joins&&(!BossDue||(BossIn-=D)>0))return;(Joins?PairIn:BossIn)=.25f;
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);if(Up.IsEmpty()||!TownNav.IsValid())return;
  ARunner* Target=Up[FMath::RandHelper(Up.Num())];const FVector Around=Target->GetActorLocation();FVector P;BossTries++;
- bool Found=FindSpawn(Around,Closest(),Closest()*FMath::Min(4.f,1.8f+.08f*BossTries),-1,P);
+ bool Found=InStory()&&ChiefHealth<=0&&StoryBossAt(this,P);if(!Found)Found=FindSpawn(Around,Closest(),Closest()*FMath::Min(4.f,1.8f+.08f*BossTries),-1,P);
  if(!Found&&BossTries>50){ // nowhere hidden for over ten seconds: anywhere he can walk from will do
   const auto& Cost=TownNav->Route(Target,Around-FVector(0,0,90),GetWorld()->GetTimeSeconds());
   for(int32 i=0;i<80&&!Found&&TownNav->Nodes.Num();i++){
@@ -65,12 +66,12 @@ void AField::StepBoss(float D){
  District=Which;auto Z=Spawn(P,Titan,Hunting,true);District=Home;if(!Z)return; // made for the town it comes from
  Z->Full=Back?ChiefFull:ChiefFullHealth(this,Which);if(Joins)Z->Full=Z->Full*45/100;Z->Health=Back?ChiefHealth:Z->Full;if(!Joins)ChiefHealth=DueVar=0;
  Z->SetActorRotation((Around-P).Rotation());Z->Prey=Target;Z->ForceNetUpdate();BossTries=0;if(Joins)Pair=nullptr;else{if(!Chief)Chief=Z;BossDue=false;}if(!Joins&&!Back&&Lap>=2&&(!Transit||Towns>=2*LineStops)){Pair=Z;PairIn=14;}ForceNetUpdate();
- if(!Back)Effect(FxChiefIn,P+FVector(0,0,95),P,0);
+ if(!Back&&!InStory())Effect(FxChiefIn,P+FVector(0,0,95),P,0);
  UE_LOG(LogTemp,Display,TEXT("BOSS %s %s at %s with %d of %d, lap %d"),ChiefOf(Z).Name,Back?TEXT("returns"):Joins?TEXT("joins"):TEXT("arrives"),*P.ToCompactString(),Z->Health,Z->Full,Lap);
 }
 void AField::ChiefFell(AHollow* Z){
  if(!Chief||Chief==Z)Chief=OtherChief(this,Z);BossDue=ChiefHealth>0;const int32 Pay=3000+500*FMath::Max(0,Wave/(Transit?3:5)-1);Points+=2000;
- for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()){R->Earn(Pay);R->Feat(Lit::NBoss,Z->Variation,R->FeatIn&&!(R->FeatBits&Lit::MDown)?1:0);}
+ for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()&&!R->Bot){R->Earn(InStory()?Pay/2:Pay);R->Feat(Lit::NBoss,Z->Variation,R->FeatIn&&!(R->FeatBits&Lit::MDown)?1:0);}
  PulseLeft=0;Reinforce=FMath::Max(Reinforce,6.f);Effect(FxChiefDown,Z->GetActorLocation(),Z->GetActorLocation(),0);ForceNetUpdate();
  UE_LOG(LogTemp,Display,TEXT("BOSS down, wave %d, $%d each"),Wave,Pay);
 }
@@ -103,12 +104,13 @@ template<class FT,class FC,class FR> static void DrawBossHud(ARunner* P,AField* 
   static float Need=-1;static uint8 Before=0;static float Since=0;const uint8 State=BossState(Z,P);if(State!=Before){Before=State;Since=Now;Need=-1;}if(Since>Now)Since=Now;
   const float Share=BossShare(Z);if(Share<=0)Need=-1;else{if(Need<0)Need=FMath::Max(0.f,float(Z->Health)/Z->Full-Share);if(K>Need){Rect(X+Wide*Need,Y,Wide*(K-Need),Tall,FLinearColor(1,.72f,.16f,(.65f+.35f*FMath::Sin(Now*14))*Shown));Rect(X+Wide*Need-.0012f,Y-.006f,.0024f,Tall+.012f,FLinearColor(1,.9f,.5f,Shown));}}
   // With two of them the more pressing word wins: held first, then reached for, then whatever the first one does.
-  uint8 Tell=State;if(Two){const uint8 Other=BossState(Two,P);if(Other==5||!Tell||(Other==4&&Tell!=5))Tell=Other;}
+  uint8 Tell=State;if(Two){const uint8 Other=BossState(Two,P);if(Other==5||!Tell||((Other==4||Other==12)&&Tell!=5))Tell=Other;}
   if(Tell){
    FString Say;const FLinearColor Warn(1,.72f,.2f,Shown),Good(.55f,1,.45f,Shown);
    switch(Tell){case 1:Say=BossLap(S)>0?TEXT("TAKING AIM AHEAD OF YOU. TURN BACK"):TEXT("TAKING AIM. RUN SIDEWAYS OR HURT HIM");break;case 2:Say=TEXT("FIRE ALONG YOUR COVER. LEAVE ON THE SIDE IT HAS PASSED");break;case 3:Say=TEXT("RELOADING. HIT HIM NOW");break;
-    case 4:Say=TEXT("SHE REACHES FOR YOU. RUN, OR HURT HER");break;case 5:Say=FString::Printf(TEXT("TAP %s TO FIGHT FREE"),*Lit::KeyName(Lit::Jumping).ToUpper());break;case 6:Say=TEXT("SHE HAS ONE OF YOU. SHOOT HER IN THE HEAD");break;case 7:Say=TEXT("HER CHEST IS OPEN. HIT HER NOW");break;case 8:Say=TEXT("RUN OFF THE MARK");break;}
-   Centered(*Say,.5f,Y+Tall+.012f,Tell==5?1.7f:1.25f,Tell==3||Tell==7?Good:Warn);}
+    case 4:Say=TEXT("SHE REACHES FOR YOU. RUN, OR HURT HER");break;case 5:Say=FString::Printf(TEXT("TAP %s TO FIGHT FREE"),*Lit::KeyName(Lit::Jumping).ToUpper());break;case 6:Say=TEXT("SHE HAS ONE OF YOU. SHOOT HER IN THE HEAD");break;case 7:Say=TEXT("HER CHEST IS OPEN. HIT HER NOW");break;case 8:Say=TEXT("RUN OFF THE MARK");break;
+    case 9:Say=TEXT("HE IS OFF BALANCE. HIT HIM NOW");break;case 10:Say=TEXT("HIS FISTS. STEP BACK OR HIT HIM FIRST");break;case 11:Say=TEXT("HE HAS ONE OF YOU DOWN. GET HIM OFF");break;case 12:Say=TEXT("HE LEAPS. OUT OF HIS WAY");break;}
+   Centered(*Say,.5f,Y+Tall+.012f,Tell==5?1.7f:1.25f,Tell==3||Tell==7||Tell==9?Good:Warn);}
   // The second one, smaller, under the first.
   if(Two&&Two->Full>0){const float Q=FMath::Clamp(float(Two->Health)/Two->Full,0.f,1.f),Y2=Y+.09f;Rect(X+.05f,Y2-.028f,Wide-.1f,.042f,FLinearColor(.006f,.008f,.01f,.55f*Shown));Centered(ChiefOf(Two).Name,.5f,Y2-.026f,1.05f,Paper.CopyWithNewOpacity(.9f*Shown));Rect(X+.055f,Y2,Wide-.11f,.008f,FLinearColor(.03f,.03f,.035f,.9f*Shown));Rect(X+.055f,Y2,(Wide-.11f)*Q,.008f,FLinearColor(.72f,.055f,.035f,Shown));}
  }
@@ -246,7 +248,7 @@ void AField::BossCheck(float D){
    if(At<.4f)return;if(Tries>=60){Done(TEXT(" (no open floor)"),false);return;}if(!P->GetCharacterMovement()->IsMovingOnGround())return;Tries++;if(!Put(Move<2?700:Move<5?650:Move==11?500:300,Move<2?2200:Move<5?1700:Move==11?1500:560))return;
    Held_=Chief->GetActorLocation();if(Move>1){Chief->NextMove=Turn_[Move];Chief->TrickCool=.1f;}Began=true;At=0;Mark_=0;return;}
   if(Move<2){ // held where she is, so that only what she sees changes
-   P->Immunity=9;Chief->TrickCool=9;Chief->SetActorLocation(Held_,false,nullptr,ETeleportType::TeleportPhysics);Chief->Stuck=0;
+   P->Immunity=9;Chief->TrickCool=9;Chief->SetActorLocation(Held_,false,nullptr,ETeleportType::TeleportPhysics);Chief->Stuck=0;Night::BossStill(Chief,1); // held on purpose: the rescue keeps off
    if(!Runs){Runs=true;Moved=false;if(Move==1)BossTold(Chief,4);At=0;return;}if(At<.2f){Mark_=Chief->Swift(false);return;}
    if(Move==1&&!Moved){const int32 i=Cover(3000);if(i<0){Done(TEXT(" (no cover near)"),false);return;}Jump(TownNav->Point(i));At=.3f;return;}
    if(At<(Move?3.4f:9.f))return;const float Now_=Chief->Swift(false);Done(FString::Printf(TEXT(", %.0f to %.0f"),Mark_,Now_),Move?Mark_>690&&Now_<430:Mark_<460&&Now_>690);return;}
@@ -255,7 +257,7 @@ void AField::BossCheck(float D){
   static FVector Ran;if(Move==3&&Moved&&St==4&&!Chief->Sight.IsZero()&&FVector::Dist2D(Ran,Chief->Sight)>100)Moved=false; // a new mark: run off that one too
   if(Move==3&&!Moved&&!Chief->Sight.IsZero()&&St==4){const FVector M=Chief->Sight;Ran=M;int32 Best=-1;double Close=1e9;for(int32 i=0;i<TownNav->Nodes.Num();i++){const FVector Q=TownNav->Point(i);const double G=FVector::Dist2D(Q,M);if(G>230&&G<Close&&FMath::Abs(Q.Z-M.Z)<80&&Free(Q)){Close=G;Best=i;}}if(Best>=0){Mark_=float(FMath::Sqrt(FVector::DistSquared2D(TownNav->Point(Best),P->GetActorLocation())));Jump(TownNav->Point(Best));}}
   if(Move==4&&St==1){const int32 Now_=Chief->Health;Chief->Hit(100,FVector::ForwardVector);const int32 Hurt_=Now_-Chief->Health;Chief->Health=Chief->Full;Done(FString::Printf(TEXT(", 100 hurts her %d"),Hurt_),Hurt_==160);return;}
-  if(St==3){if(!Caught){Caught=true;At=0;Mark_=P->GetCharacterMovement()->MaxWalkSpeed;}Freed=At;if(Move==5&&P->GetCharacterMovement()->IsMovingOnGround()&&At>.25f+Mash*.22f){Mash++;P->LaunchCharacter(FVector(0,0,170),false,true);}if(Move==6&&!Moved&&At>.6f){Moved=true;Chief->Killer()=nullptr;Chief->Hit(20,FVector::ForwardVector,5);}if(Move==7&&!Moved&&At>.6f){Moved=true;Chief->Hit(FMath::CeilToInt(Chief->Full*.031f),FVector::ForwardVector);}}
+  if(St==3){if(!Caught){Caught=true;At=0;Mark_=P->GetCharacterMovement()->MaxWalkSpeed;}Freed=At;if(Move==5&&P->GetCharacterMovement()->IsMovingOnGround()&&At>.25f+Mash*.22f){Mash++;Night::Tapped(P);P->LaunchCharacter(FVector(0,0,170),false,true);}if(Move==6&&!Moved&&At>.6f){Moved=true;Chief->Killer()=nullptr;Chief->Hit(20,FVector::ForwardVector,5);}if(Move==7&&!Moved&&At>.6f){Moved=true;Chief->Hit(FMath::CeilToInt(Chief->Full*.031f),FVector::ForwardVector);}}
   if(Move==9&&!Moved&&St==2&&At>.3f){Moved=true;Chief->Hit(FMath::CeilToInt(Chief->Full*.026f),FVector::ForwardVector);}
   if(Move==10&&St==2&&At>.4f){ // a plain sprint, 700 a second, over open floor and away from her
    static int32 Again=0;if(Again!=Chief->TrickStep){Again=Chief->TrickStep;Moved=false;} // she reaches once more on later laps: away again, from where they are now

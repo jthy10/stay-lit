@@ -9,7 +9,7 @@ UCLASS()
 class AMenuStage : public AActor {
  GENERATED_BODY()
 public:
- enum EShot:uint8 {Camp,Squad,Bench,Clear,Mirror}; // Mirror: you, head to toe
+ enum EShot:uint8 {Camp,Squad,Bench,Clear,Mirror,Pair}; // Mirror: you, head to toe. Pair: Fields and Tompkins
  struct FMate {bool In=false,Ready=false;int32 Look=-1;}; // Look: -1 when nobody has told us
  AMenuStage();
  virtual void Tick(float D) override;
@@ -22,7 +22,8 @@ public:
  FVector Crown(int32 i) const;      // just above a survivor's head, or above an open place
  int32 District=-1,Item=-1,Own=-1;EShot Shot=Camp;
 private:
- struct FSurvivor {TWeakObjectPtr<USkeletalMeshComponent> Mesh;TWeakObjectPtr<USceneComponent> Gun;FTransform Hold;float Seed=0,In=0,Gaze=0;int32 Look=-1,Weapon=5;bool Want=false,Ready=false;FVector At;float Yaw=0;};
+ static constexpr int32 Mates=8; // the squad; after them come Fields and Tompkins
+ struct FSurvivor {TWeakObjectPtr<USkeletalMeshComponent> Mesh;TWeakObjectPtr<USceneComponent> Gun;FTransform Hold;float Seed=0,In=0,Gaze=0;int32 Look=-1,Weapon=5;bool Want=false,Ready=false,Held=false;FVector At;float Yaw=0;};
  struct FLurker {TWeakObjectPtr<AHollow> Body;FVector At,Way;float Frame=0,Speed=0;};
  void Recruit(int32 i,int32 Look,int32 Weapon);
  void Dress(int32 i,int32 Look);

@@ -87,11 +87,11 @@ const TArray<FFeat>& Feats(){
   // ---- places
   Add(TEXT("tour3"),TEXT("SKYBREAK LOCAL"),TEXT("Visit every named area in Skybreak."),G::Places,T::Silver,Count(3),TEXT("snow"));
   Add(TEXT("tour5"),TEXT("PINEWOOD LOCAL"),TEXT("Visit every named area in Pinewood."),G::Places,T::Silver,Count(5),TEXT("tree"));
-  Add(TEXT("tour6"),TEXT("BLACKRIDGE LOCAL"),TEXT("Visit every named area in Blackridge."),G::Places,T::Silver,Count(6),TEXT("town"));
+  Add(TEXT("tour6"),TEXT("ROCKLEDGE LOCAL"),TEXT("Visit every named area in Rockledge."),G::Places,T::Silver,Count(6),TEXT("town"));
   Add(TEXT("tour4"),TEXT("END OF THE LINE"),TEXT("Visit every named area in Harrow Street."),G::Places,T::Silver,Count(4),TEXT("train"));
   Add(TEXT("ten3"),TEXT("COLD FRONT"),TEXT("Clear 10 waves in one match in Skybreak."),G::Places,T::Gold,10,TEXT("snow"));
   Add(TEXT("ten5"),TEXT("ASHES TO ASHES"),TEXT("Clear 10 waves in one match in Pinewood."),G::Places,T::Gold,10,TEXT("tree"));
-  Add(TEXT("ten6"),TEXT("LAST TOWN STANDING"),TEXT("Clear 10 waves in one match in Blackridge."),G::Places,T::Gold,10,TEXT("town"));
+  Add(TEXT("ten6"),TEXT("LAST TOWN STANDING"),TEXT("Clear 10 waves in one match in Rockledge."),G::Places,T::Gold,10,TEXT("town"));
   Add(TEXT("ten4"),TEXT("SERVICE SUSPENDED"),TEXT("Clear 10 waves in one match in Harrow Street."),G::Places,T::Gold,10,TEXT("train"));
   Add(TEXT("under50"),TEXT("SIX FEET UNDER"),TEXT("Kill 50 infected while you are below ground."),G::Places,T::Silver,50,TEXT("down"));
   Add(TEXT("exit3"),TEXT("OUT OF THE COLD"),TEXT("Escape from Skybreak."),G::Places,T::Silver,1,TEXT("exit"));
@@ -108,7 +108,7 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("full4"),TEXT("FULL HOUSE"),TEXT("Clear a wave with 4 or more survivors."),G::Team,T::Bronze,1,TEXT("team"));
   Add(TEXT("exitall"),TEXT("LEAVE NO ONE"),TEXT("Escape with a teammate and everyone on their feet."),G::Team,T::Silver,1,TEXT("team"));
   // ---- bosses and special infected
-  Add(TEXT("boss6"),TEXT("TIME OF DEATH"),TEXT("Help bring down Patient Zero in Blackridge."),G::Killing,T::Gold,1,TEXT("town"));
+  Add(TEXT("boss6"),TEXT("TIME OF DEATH"),TEXT("Help bring down Patient Zero in Rockledge."),G::Killing,T::Gold,1,TEXT("town"));
   Add(TEXT("boss5"),TEXT("PUT HIM OUT"),TEXT("Help bring down the Foreman in Pinewood."),G::Killing,T::Gold,1,TEXT("flame"));
   Add(TEXT("boss3"),TEXT("DEAD AIR"),TEXT("Help bring down the Operator in Skybreak."),G::Killing,T::Gold,1,TEXT("snow"));
   Add(TEXT("boss4"),TEXT("END OF SERVICE"),TEXT("Help bring down the Motorman in Harrow Street."),G::Killing,T::Gold,1,TEXT("train"));
@@ -136,7 +136,7 @@ const TArray<FFeat>& Feats(){
   Add(TEXT("loads4"),TEXT("PICK YOUR POISON"),TEXT("Load fire, shock, frost and blast rounds in one match."),G::Arsenal,T::Gold,4,TEXT("forge"));
   Add(TEXT("lap1"),TEXT("FULL CIRCLE"),TEXT("Finish a lap of the night line."),G::Survival,T::Gold,1,TEXT("lap"));
   Add(TEXT("lap3"),TEXT("NO LAST STOP"),TEXT("Finish 3 laps of the night line in one match."),G::Survival,T::Blackout,3,TEXT("lap"));
-  Add(TEXT("lastline"),TEXT("MORNING, FINALLY"),TEXT("Finish the night line: win the last stand in Blackridge."),G::Survival,T::Blackout,1,TEXT("dawn"));
+  Add(TEXT("lastline"),TEXT("MORNING, FINALLY"),TEXT("Finish the night line: win the last stand in Rockledge."),G::Survival,T::Blackout,1,TEXT("dawn"));
   Add(TEXT("guard10"),TEXT("GUARDIAN"),TEXT("Kill 10 infected that were on top of a badly hurt teammate."),G::Team,T::Silver,10,TEXT("shield"));
   // Standing back while the team does the work does not count, and the card says so.
   for(auto& F:L)for(const auto& O:Oaths)if(F.Id==FName(O.Id))F.Line+=FString::Printf(TEXT(" Needs %d kills of your own%s."),O.Kills,F.Goal>1?TEXT(" each wave"):TEXT(""));
@@ -173,7 +173,7 @@ struct FFeatBook {
  void Save(){
   if(!Dirty)return;Dirty=false;if(!Paper)return;
   // Two games can be open on one computer. Keep the better of what is there and what is here.
-  Read(Path(),Have,When,Seen);
+  if(!AccountHolds())Read(Path(),Have,When,Seen);
   FString Out=FString(Title())+LINE_TERMINATOR;for(int32 i=0;i<Have.Num();i++)if(Have[i]||When[i])Out+=FString::Printf(TEXT("%s %d %lld"),*Feats()[i].Id.ToString(),Have[i],When[i])+LINE_TERMINATOR;
   for(const auto& P:Seen)Out+=TEXT("place ")+P+LINE_TERMINATOR;
   const FString File=Path(),Temp=File+FString::Printf(TEXT(".%u.tmp"),FPlatformProcess::GetCurrentProcessId());auto& Files=IFileManager::Get();
@@ -191,10 +191,12 @@ struct FFeatBook {
  void Say(const FString& S,int32 Level,bool Step=true,int32 Count=0){Call={S,FMath::Clamp(Level,1,5),FPlatformTime::Seconds(),Step,Count};}
  // A medal of the same kind that is still waiting gives way to the newer one.
  void Tell(FMoment M){if(!Paper&&IsRunningDedicatedServer())return;M.At=FPlatformTime::Seconds();if(M.Size<3)Told.RemoveAll([&](const FMoment& O){return O.Kind==M.Kind&&O.Size<3;});if(Told.Num()<12)Told.Add(MoveTemp(M));}
+ // Rockledge had another name until v0.33.0. Files and accounts keep that one, so that no visit is lost.
+ static FString PlaceKey(int32 Map,const TCHAR* Name){return FString::Printf(TEXT("%d %s"),Map,*FString(Name).Replace(TEXT("ROCKLEDGE"),TEXT("BLACK") TEXT("RIDGE")));}
  void Visit(int32 Map,const TCHAR* Name){
-  bool New;Seen.Add(FString::Printf(TEXT("%d %s"),Map,Name),&New);if(New)return;
+  bool New;Seen.Add(PlaceKey(Map,Name),&New);if(New)return;
   if(!Dirty){Dirty=true;SaveAt=FPlatformTime::Seconds()+15;}
-  TSet<FString> Had;for(const auto& P:Places)if(P.Map==Map&&Seen.Contains(FString::Printf(TEXT("%d %s"),Map,P.Name)))Had.Add(P.Name);
+  TSet<FString> Had;for(const auto& P:Places)if(P.Map==Map&&Seen.Contains(PlaceKey(Map,P.Name)))Had.Add(P.Name);
   Reach(*FString::Printf(TEXT("tour%d"),Map),Had.Num());
  }
 };
@@ -295,7 +297,7 @@ bool TakeMoment(FMoment& Out){auto& B=Book();if(B.Told.IsEmpty())return false;Ou
 static void GrantFeat(const FString& Id){const int32 At=FeatIndex(FName(*Id));if(At>=0)Book().Reach(At,Feats()[At].Goal);else UE_LOG(LogTemp,Warning,TEXT("FEAT unknown %s"),*Id);}
 }
 // ---- the server's side
-void ARunner::Feat_Implementation(uint8 Kind,int32 A,int32 B){if(IsLocallyControlled()&&!Hosting())Lit::FeatNews(this,Kind,A,B,GetWorld()->GetTimeSeconds());}
+void ARunner::Feat_Implementation(uint8 Kind,int32 A,int32 B){if(Ours()&&!Hosting())Lit::FeatNews(this,Kind,A,B,GetWorld()->GetTimeSeconds());}
 void ARunner::FeatMark(int32 Bits){if(!HasAuthority()||!GetController()||(FeatBits&Bits)==Bits)return;FeatBits|=Bits;Feat(Lit::NMark,Bits,0);}
 void ARunner::FeatFresh(){FeatBits=0;FeatKills=0;FeatIn=false;if(HasAuthority()&&GetController())Feat(Lit::NFresh,0,0);}
 void ARunner::FeatHurt(){
@@ -341,7 +343,7 @@ void ARunner::FeatStep(float D){
  B.Reach(TEXT("cash25"),Cash);if((Owned&61)==61&&Rank>=4&&(Perks&3)==3)B.Reach(TEXT("loaded"),1);
  if(const auto Here=PlaceAt(S->District,FeetOf(this)+FVector(0,0,20)))B.Visit(S->District,Here->Name);
 }
-void ARunner::FeatSave(){if(IsLocallyControlled()&&!Hosting())Lit::Book().Save();}
+void ARunner::FeatSave(){if(Ours()&&!Hosting())Lit::Book().Save();}
 // -FeatTest: feeds a made-up match through the same path and checks what it earned. Nothing is saved.
 static void FeatTest(ARunner* P,AField* S){
  using namespace Lit;static bool Ran=false;if(Ran)return;Ran=true;int32 Bad=0;auto& B=Book();auto& M=Match();

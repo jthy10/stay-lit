@@ -1,6 +1,12 @@
 // Air you can see: dust, mist and embers whose motion lives in the vertex shader.
 // Nothing here costs game time once it is made. Included by Ward.cpp.
-static UMaterialInterface* AirLook(const TCHAR* Name){return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Surface/%s.%s"),Name,Name),nullptr,LOAD_NoWarn);}
+// Whether this town has the new air: lit.Air in Air.inl says what the numbers mean.
+static bool AirNew(int32 Map){static const auto Use=IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("lit.Air"));const int32 V=Use?Use->GetValueOnGameThread():0;return V==1||(V>=8&&Map>=3&&Map<31&&((V>>Map)&1));}
+static int32 AirTown(){const auto S=GWorld?GWorld->GetGameState<AField>():nullptr;return S?S->District:0;}
+static UMaterialInterface* AirLook(const TCHAR* Name){
+ // Smoke with a lit side and a shaded side (Pipeline/Air), where it has been made.
+ if(!FCString::Strcmp(Name,TEXT("M_Plume")))if(AirNew(AirTown()))if(auto Round=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Air/M_Vapour.M_Vapour"),nullptr,LOAD_NoWarn))return Round;
+ return LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Surface/%s.%s"),Name,Name),nullptr,LOAD_NoWarn);}
 // Count sprites, all at the origin; the material reads each one's place and seed from UV1 and UV2.
 static UProceduralMeshComponent* Sprites(USceneComponent* Root,const TCHAR* Look,int32 Count,float Reach,int32 Seed,UMaterialInstanceDynamic** Tune=nullptr){
  auto Base=AirLook(Look);if(!Base)return nullptr;
@@ -22,6 +28,7 @@ static void FireColumn(USceneComponent* Root,FVector P,float Size=1){
  for(int32 k=0;k<2;k++){
   UMaterialInstanceDynamic* D=nullptr;auto M=Sprites(Root,Kinds[k],k?14:46,k?520:360,900+k,&D);if(!M)continue;
   M->SetRelativeLocation(P);M->SetCullDistance(k?5200:3600);D->SetScalarParameterValue(TEXT("Height"),(k?430:270)*Size);D->SetScalarParameterValue(TEXT("Spread"),(k?22:26)*Size);D->SetScalarParameterValue(TEXT("Size"),k?32*Size:.85f);
+  if(k&&D->GetBaseMaterial()&&D->GetBaseMaterial()->GetName()==TEXT("M_Vapour")){D->SetScalarParameterValue(TEXT("Rate"),.13f);D->SetScalarParameterValue(TEXT("Thick"),.34f);D->SetVectorParameterValue(TEXT("Tint"),FLinearColor(.15f,.14f,.135f));} // soot: dark, and as warm as the fire below makes it
  }
 }
 struct FAirborne {

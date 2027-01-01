@@ -32,7 +32,7 @@ void FPrefs::Load(){
  // Everyone starts from the wider view once. 104 was the old default, and what was saved for anyone who never chose.
  int32 Range=0;GConfig->GetInt(Section,TEXT("FieldOfViewRange"),Range,GGameUserSettingsIni);if(Range<1){Fov=FMath::Max(Fov,130);GConfig->SetInt(Section,TEXT("FieldOfView"),Fov,GGameUserSettingsIni);GConfig->SetInt(Section,TEXT("FieldOfViewRange"),1,GGameUserSettingsIni);}
  Int(TEXT("FrameLimit"),FrameLimit,0,240);Int(TEXT("TextSize"),TextSize,90,130);Int(TEXT("ColorSet"),Colors,0,2);
- GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
+ GConfig->GetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("Subtitles"),Subtitles,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);GConfig->GetBool(Section,TEXT("CloseWhenHit"),AutoShut,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++){FString Name;if(GConfig->GetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),Name,GGameUserSettingsIni)){const FKey K(*Name);if(K.IsValid()&&Bindable(K))Keys[i]=K;}}
  // Slide got its own key in v0.32.1. Whoever already used that key for something else keeps it there, except for crouch, which used to be the slide.
  FString Had;if(!GConfig->GetString(Section,TEXT("KeySlide"),Had,GGameUserSettingsIni)){
@@ -44,7 +44,7 @@ void FPrefs::Load(){
 void FPrefs::Save() const{
  const auto Int=[](const TCHAR* Name,int32 V){GConfig->SetInt(Section,Name,V,GGameUserSettingsIni);};
  Int(TEXT("District"),Map);Int(TEXT("Survivor"),Look);Int(TEXT("Master"),Master);Int(TEXT("Effects"),Effects);Int(TEXT("FieldOfView"),Fov);Int(TEXT("FrameLimit"),FrameLimit);Int(TEXT("TextSize"),TextSize);Int(TEXT("ColorSet"),Colors);
- GConfig->SetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);
+ GConfig->SetBool(Section,TEXT("VSync"),VSync,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("MiniMap"),MiniMap,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("Subtitles"),Subtitles,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("ReducedMotion"),Calm,GGameUserSettingsIni);GConfig->SetBool(Section,TEXT("CloseWhenHit"),AutoShut,GGameUserSettingsIni);
  for(int32 i=0;i<Acts;i++)GConfig->SetString(Section,*(FString(TEXT("Key"))+Table()[i].Id),*Keys[i].ToString(),GGameUserSettingsIni);
  GConfig->Flush(false,GGameUserSettingsIni);
 }

@@ -6,7 +6,7 @@
 struct FStopLook {
  const TCHAR* Name;                    // on the walls
  const TCHAR *Back,*Ahead;             // the stops at the -X and the +X end of the hall, as read on the signs
- int Here=0;                           // 0 Harrow Street .. 3 Skybreak, for the line map
+ int Here=0;                           // 0 Rockledge, 1 Harrow Street, 2 Pinewood, 3 Skybreak, 4 Meridian, for the line map
  int Kind=0;                           // 0 a tiled vault, 1 rock and timber, 2 cast concrete
  FColor Stripe=FColor(38,84,66);
  float Depth=600,Spring=330,Crown=560; // platform, height of the walls, top of the ceiling (Kind 1 and 2 are flat at Spring+40)
@@ -126,7 +126,9 @@ struct FStopKit:FMapBuilder {
  }
 
  // ---- the line map -------------------------------------------------------------------------------
- // An enamelled case 5 m wide with what is left of the map inside. P is the middle of it on a wall that faces -Y after the turn. Here: 0 Harrow Street .. 3 Skybreak.
+ // An enamelled case 5 m wide with what is left of the map inside. P is the middle of it on a wall that faces -Y after the turn. Here: 0 Rockledge, 1 Harrow Street,
+ // 2 Pinewood, 3 Skybreak, 4 Meridian: the order the train calls in (LineOrder), not the one the track runs in. Meridian is on every map, but only the
+ // story goes there: everywhere else it is a stop without service, like the old ones.
  // Everything on the paper is cut by the same tears as the paper, and no tear crosses a stop or its name.
  void LineMap(FVector P,float Yaw,int Here,bool Lamp_=true){
   FTurn T(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);const float W=470,H=244;const FColor Case(58,78,68),Paper(240,232,204),Core(250,246,232),Night_(240,104,12),Gilt(255,196,84),Dead(150,142,124),Old(168,104,84),Sea(150,172,170),Park(158,170,126);
@@ -155,20 +157,22 @@ struct FStopKit:FMapBuilder {
   const auto Line=[&](std::initializer_list<FVector2D> V,float Wd,FColor C,float Off,bool Dash=false){TArray<FVector2D> Q(V);FTownRect A{1e9,1e9,-1e9,-1e9};for(auto& K:Q){A.X0=FMath::Min(A.X0,K.X-Wd);A.X1=FMath::Max(A.X1,K.X+Wd);A.Y0=FMath::Min(A.Y0,K.Y-Wd);A.Y1=FMath::Max(A.Y1,K.Y+Wd);}
    Ink(A,FMath::Max(1.6f,Wd*.3f),Off,C,[&](double U,double Z){double D=1e9,Run=0;for(int i=0;i+1<Q.Num();i++){const FVector2D E=Q[i+1]-Q[i];const double L=E.Size(),K=((FVector2D(U,Z)-Q[i])|E)/L;const double Here_=Cap(U,Z,Q[i],Q[i+1]);if(Here_<D){D=Here_;if(Dash&&FMath::Fmod(Run+FMath::Clamp(K,0.,L),14.)>9)D+=Wd;}Run+=L;}return Wd*.5-D;});};
   const auto Dot=[&](FVector2D Q,float Rd,FColor C,float Off){Ink(Span(Q.X-Rd,Q.Y-Rd,Q.X+Rd,Q.Y+Rd),FMath::Max(.9f,Rd*.2f),Off,C,[&](double U,double Z){return Rd*.98-FMath::Sqrt(FMath::Square(U-Q.X)+FMath::Square(Z-Q.Y));});};
-  static const FVector2D Stop[4]={{-176,-46},{-58,2},{66,2},{170,34}};
-  Line({{-176,-46},{-176,-72},{-150,-98},{-84,-98}},4.4f,Old,6.3f);Line({{-58,2},{-58,-40},{-30,-68},{40,-68}},4.4f,Dead,6.3f);Line({{-58,2},{-58,30},{-94,66},{-150,66}},4.4f,FColor(112,132,146),6.3f,true);Line({{66,2},{98,-30},{160,-30}},4.4f,Dead,6.3f,true);
-  for(const FVector2D& Q:{FVector2D(-128,-98),FVector2D(-84,-98),FVector2D(-10,-68),FVector2D(40,-68),FVector2D(-104,66),FVector2D(-150,66),FVector2D(160,-30)}){Dot(Q,3.6f,SInk,6.7f);Dot(Q,2.2f,Paper,6.9f);}
-  Say(-128,-108,TEXT("FISH MARKET"),6,SInk);Say(-66,-90,TEXT("GULL ISLAND"),6,SInk);Say(-10,-78,TEXT("TANNERY"),6,SInk);Say(40,-59,TEXT("GASWORKS"),6,SInk);Say(-98,75,TEXT("OPERA"),6,SInk);Say(-152,75,TEXT("NAVY YARD"),6,SInk);Say(164,-40,TEXT("OLD QUARRY"),6,SInk);
+  static const FVector2D Stop[5]={{-176,-46},{-58,2},{66,2},{170,34},{212,8}};const bool Onward=Here>3||Field->Chapter>=0||FParse::Param(FCommandLine::Get(),TEXT("StorySets"));
+  Line({{-176,-46},{-176,-72},{-150,-98},{-84,-98}},4.4f,Old,6.3f);Line({{-58,2},{-58,-40},{-30,-68},{40,-68}},4.4f,Dead,6.3f);Line({{-58,2},{-58,30},{-94,66},{-150,66}},4.4f,FColor(112,132,146),6.3f,true);Line({{66,2},{98,-30},{160,-30}},4.4f,Dead,6.3f,true);Line({{170,34},{186,34},{212,8}},4.4f,Dead,6.3f,true);
+  for(const FVector2D& Q:{FVector2D(-128,-98),FVector2D(-84,-98),FVector2D(-10,-68),FVector2D(40,-68),FVector2D(-104,66),FVector2D(-150,66),FVector2D(160,-30),Stop[4]}){Dot(Q,3.6f,SInk,6.7f);Dot(Q,2.2f,Paper,6.9f);}
+  Say(-128,-108,TEXT("FISH MARKET"),6,SInk);Say(-66,-90,TEXT("GULL ISLAND"),6,SInk);Say(-10,-78,TEXT("TANNERY"),6,SInk);Say(40,-59,TEXT("GASWORKS"),6,SInk);Say(-98,75,TEXT("OPERA"),6,SInk);Say(-152,75,TEXT("NAVY YARD"),6,SInk);Say(164,-40,TEXT("OLD QUARRY"),6,SInk);if(!Onward)Say(203,-17,TEXT("MERIDIAN"),6,SInk);
   Say(-36,-111,TEXT("HARBOR"),8,FColor(60,88,92));Say(66,-41,TEXT("THE PINES"),7,FColor(84,100,62));
   Line({{-176,-46},{-128,-46},{-80,2},{118,2},{150,34},{170,34}},17,SInk,6.4f);Line({{-176,-46},{-128,-46},{-80,2},{118,2},{150,34},{170,34}},11.5f,Night_,6.8f);
   for(int k=0;k<4;k++){const bool Change=k<2;Dot(Stop[k],Change?11.5f:8.5f,SInk,7.1f);if(Change)Dot(Stop[k],8.4f,FColor(240,236,222),7.4f);if(k==3)Dot(Stop[k],4.6f,FColor(240,236,222),7.4f);}
   // Stops the night train no longer calls at: a tick across the line.
-  for(const FVector2D& Q:{FVector2D(-138,-46),FVector2D(-104,-22)}){Line({Q+FVector2D(-3,6),Q+FVector2D(3,-6)},2.4f,FColor(240,236,222),7.2f);}Say(-134,-60,TEXT("COURT CLOSED"),5.4f,FColor(110,60,48));Say(-76,-30,TEXT("RESERVOIR CLOSED"),5.4f,FColor(110,60,48));
+  for(const FVector2D& Q:{FVector2D(-138,-46),FVector2D(-104,-22)}){Line({Q+FVector2D(-3,6),Q+FVector2D(3,-6)},2.4f,FColor(240,236,222),7.2f);}Say(-134,-60,TEXT("RESERVOIR CLOSED"),5.4f,FColor(110,60,48));Say(-76,-30,TEXT("COURT CLOSED"),5.4f,FColor(110,60,48));
   // The four that count stand on black plates, like the signs on the platforms: they read from across the hall.
   const auto Plate=[&](double U,double Z,const TCHAR* S,float Size){const double Hw=WordWidth(S,Size)*.5+5,Hh=Size*.72;Ink(Span(U-Hw,Z-Hh,U+Hw,Z+Hh),2.4f,7.f,SInk,[&](double A,double B){return FMath::Min(Hw-FMath::Abs(A-U),Hh-FMath::Abs(B-Z));});Say(U,Z,S,Size,FColor(246,240,222));};
-  Plate(-171,-20,TEXT("HARROW STREET"),13);Plate(-1,24,TEXT("BLACKRIDGE"),14);Plate(72,-20,TEXT("PINEWOOD"),14);Plate(162,59,TEXT("SKYBREAK RELAY"),13);
+  Plate(-171,-20,TEXT("ROCKLEDGE"),14);Plate(-1,24,TEXT("HARROW STREET"),13);Plate(72,-20,TEXT("PINEWOOD"),14);Plate(162,59,TEXT("SKYBREAK RELAY"),13);
+  // The story rides on to Meridian. That stretch goes into a batch of its own, over the dead one, so the baked map stays the same for everybody.
+  if(Onward){TGuardValue<int> Own_(SetBin,9);Line({{170,34},{186,34},{212,8}},17,SInk,6.45f);Line({{170,34},{186,34},{212,8}},11.5f,Night_,6.85f);Dot(Stop[4],8.5f,SInk,7.15f);Dot(Stop[4],4.6f,FColor(240,236,222),7.45f);Plate(203,-17,TEXT("MERIDIAN"),10);}
   // You are here: a red ring round the stop and a flag that points at it.
-  {const FVector2D S=Stop[FMath::Clamp(Here,0,3)],D=Here==0?FVector2D(8,50):Here==1?FVector2D(8,50):Here==2?FVector2D(6,40):FVector2D(-16,-34);const FColor Red(186,30,20);const FVector2D C=S+D;const float Hw=51,Hh=9.5f;const double E=D.Y>0?1:-1;
+  {const FVector2D S=Stop[FMath::Clamp(Here,0,4)],D=Here<2?FVector2D(8,50):Here==2?FVector2D(6,40):Here==3?FVector2D(-45.5,-34):FVector2D(-36,-50);const FColor Red(186,30,20);const FVector2D C=S+D;const float Hw=51,Hh=9.5f;const double E=D.Y>0?1:-1;
    Ink(Span(S.X-18,S.Y-18,S.X+18,S.Y+18),1.4f,7.6f,Red,[&](double U,double Z){return 1.9-FMath::Abs(FMath::Sqrt(FMath::Square(U-S.X)+FMath::Square(Z-S.Y))-14.4);});
    Ink(Span(C.X-Hw,C.Y-32,C.X+Hw,C.Y+32),1.4f,7.6f,Red,[&](double U,double Z){const double Flag=FMath::Min(Hw-1-FMath::Abs(U-C.X),Hh-FMath::Abs(Z-C.Y)),V=(Z-S.Y)*E-17;return FMath::Max(Flag,FMath::Min(FMath::Min(V,FMath::Abs(D.Y)-17-V),V*.42-FMath::Abs(U-S.X)));});
    Print(FVector(-C.X,-9.9f,C.Y),TEXT("YOU ARE HERE"),12,FColor(250,246,232));}

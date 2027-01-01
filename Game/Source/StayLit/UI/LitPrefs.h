@@ -15,7 +15,8 @@ struct FPrefs {
  int32 Fov=130;             // hip view with the body camera lens, FovLow to FovHigh
  int32 FrameLimit=90;       // 0 is unlimited
  int32 TextSize=100,Colors=Standard;
- bool VSync=false,Calm=false,MiniMap=true; // Calm is reduced motion
+ bool VSync=false,Calm=false,MiniMap=true,Subtitles=true; // Calm is reduced motion
+ bool AutoShut=false;       // a blow closes the page that is open; off, because in a crowd it would take the crate away in the middle of a purchase
  FKey Keys[Acts];
  FPrefs();
  void Load();

@@ -1,12 +1,27 @@
 #include "Mocap.h"
 #include "Infected.h"
+#include "Grip.h"
+#include "JointRules.inl"
+#include "JointCheck.h"
+#include "Takes.h"
+#include "Beast.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Serialization/MemoryReader.h"
 namespace Night {
+// -NewHinges: knees and elbows of everybody that moves by captured motion stay on their hinge. Off until it is approved; the hands have a switch of their own (Grip.cpp).
+static bool NewHinges(){static const bool On=FParse::Param(FCommandLine::Get(),TEXT("NewHinges"));return On;}
+// Level shoulders in a sprint, for everybody. -OldSprint leaves the clip as it was recorded; so does the grip test without -NewHinges, which shows how it used to be.
+static bool LevelSprint(){FString Show;static const bool On=!FParse::Param(FCommandLine::Get(),TEXT("OldSprint"))&&(NewHinges()||!FParse::Value(FCommandLine::Get(),TEXT("GripShow="),Show));return On;}
+#include "Gait.inl"
+// The knee bends forwards in every step of the walk, forwards and backwards, and the folded leg of the slide lies as a leg can lie. Hips and feet stay where they were.
+// -OldGait brings the old legs back; so does the grip test without -NewGait, which shows how it used to be.
+static bool NewGait(){FString Show;static const bool On=!FParse::Param(FCommandLine::Get(),TEXT("OldGait"))&&(FParse::Param(FCommandLine::Get(),TEXT("NewGait"))||!FParse::Value(FCommandLine::Get(),TEXT("GripShow="),Show));return On;}
 const TArray<FClip>& Clips(){
  static const TArray<FClip> All=[]{
   TArray<FClip> Out;TArray<uint8> Bytes;
@@ -23,7 +38,11 @@ const TArray<FClip>& Clips(){
    for(int32 f=0;f<C.Frames;f++)if((C.Feet[f]&1)&&!(C.Feet[(f+C.Frames-1)%C.Frames]&1)){C.Onset=f;break;}
    Out.Add(MoveTemp(C));
   }
-  UE_LOG(LogTemp,Display,TEXT("MOCAP %d clips"),Out.Num());return Out;
+  UE_LOG(LogTemp,Display,TEXT("MOCAP %d clips"),Out.Num());TakesInPlace(Out);
+  // Soldier_Sprint came with both collarbones straight up into the neck and turned over, so every change into or out of it flipped the shoulders.
+  if(LevelSprint())for(auto& C:Out)for(int32 f=0;f<C.Frames;f++)for(int32 s:{SClavicleL,SClavicleR}){const FQuat4f Chest=C.Turn[f*Slots+SSpine2];auto& Q=C.Turn[f*Slots+s];const FVector3f Side(0,s==SClavicleL?-1:1,0);if(((Chest.Inverse()*Q).RotateVector(Side)|Side)<.5f)Q=Chest;}
+  if(NewGait())for(const auto& G:Gaits)for(auto& C:Out)if(C.Name==G.Name&&C.Frames==G.Frames)for(int32 f=0;f<C.Frames;f++)for(int32 s=0;s<6;s++){const int16* Q=G.Turn+(f*6+s)*4;FQuat4f T(Q[0]/32767.f,Q[1]/32767.f,Q[2]/32767.f,Q[3]/32767.f);T.Normalize();C.Turn[f*Slots+SThighL+s]=T;}
+  return Out;
  }();
  return All;
 }
@@ -65,14 +84,24 @@ TSharedPtr<FRig> FRig::For(USkeletalMesh* Mesh){
   }
   Match(L,At(L+1),FVector(0,0,-1));Match(L+1,At(L+2),FVector(0,0,-1));
  }
+ for(int32 Side=0;Side<2;Side++){ // a hand without a mark for its palm is read from its knuckles
+  const int32 H=Side?SHandR:SHandL;for(int32 f=0;f<5;f++)for(int32 j=0;j<3;j++)R->Finger[Side][f][j]=Find(*FString::Printf(TEXT("%sFinger%d%s"),Side?TEXT("R"):TEXT("L"),f,j?*FString::FromInt(j):TEXT("")));
+  R->Grasp[Side]=R->Align[H];const int32 a=R->Finger[Side][1][0],b=R->Finger[Side][4][0];if(R->Palms||Knuckle[Side]<0||a<0||b<0)continue;
+  const FVector Out(0,Side?1:-1,0),X=R->Face.UnrotateVector(R->Rest[Knuckle[Side]].GetLocation()-At(H)),Across=R->Face.UnrotateVector(R->Rest[a].GetLocation()-R->Rest[b].GetLocation());FVector Z=FVector::CrossProduct(X,Across).GetSafeNormal();if(Z.Z>0||(FMath::Abs(Z.Z)<.25&&Z.Y*Out.Y>0))Z=-Z; // palms look down or to the body at rest
+  R->Grasp[Side]=FRotationMatrix::MakeFromXZ(Out,FVector(0,0,-1)).ToQuat()*FRotationMatrix::MakeFromXZ(X,Z).ToQuat().Inverse();
+ }
+ R->Name=Mesh->GetName();FillGrips(*R);
  R->Thigh=FVector::Dist(At(SThighL),At(SCalfL));R->Calf=FVector::Dist(At(SCalfL),At(SFootL));R->Leg=R->Thigh+R->Calf;R->Ankle=(At(SFootL).Z+At(SFootR).Z)*.5;
  R->Jaw=Find(TEXT("MJaw"));
- // Rest the fingers in a loose claw instead of the flat hands of the scan pose.
+ // Rest the fingers in a loose claw instead of the flat hands of the scan pose. Fields and Tompkins close them round a grip, the first finger at the trigger;
+ // the other people of the story let them hang. Scenes bend them themselves.
+ const FString Whose=Mesh->GetName();const bool Grips=Whose==TEXT("SK_Fields")||Whose==TEXT("SK_Tompkins"),Person=Mesh->GetPathName().StartsWith(TEXT("/Game/Night/Cast/"));
+ static constexpr float Hold[2][5][3]={{{26,20,18},{48,52,30},{52,56,32},{54,58,32},{56,60,34}},{{34,20,18},{28,30,14},{62,72,38},{68,76,40},{72,78,40}}};
  for(int32 Side=0;Side<2;Side++)for(int32 Finger=0;Finger<5;Finger++)for(int32 Joint=0;Joint<3;Joint++){
   const int32 B=Find(*FString::Printf(TEXT("%sFinger%d%s"),Side?TEXT("R"):TEXT("L"),Finger,Joint?*FString::FromInt(Joint):TEXT("")));if(B<0)continue;
   const FVector Along=R->Rest[B].GetLocation()-R->Rest[R->Parent[B]].GetLocation(),Palm=R->Face.RotateVector(FVector(0,0,-1));
-  FVector Hinge=FVector::CrossProduct(Along,Palm).GetSafeNormal();if(Hinge.IsNearlyZero())continue;
-  const float Bend=FMath::DegreesToRadians(Finger==0?14.f:Joint==1?46.f:26.f+3*Finger);
+  FVector Hinge=FVector::CrossProduct(Along,Person&&Finger==0?(Palm*.55-R->Face.RotateVector(FVector(.6,Side?-.3:.3,0))).GetSafeNormal():Palm).GetSafeNormal();if(Hinge.IsNearlyZero())continue;
+  const float Bend=FMath::DegreesToRadians(Grips?Hold[Side][Finger][Joint]:Person?(Finger==0?8.f:Joint==1?24.f:10.f+3*Finger):Finger==0?14.f:Joint==1?46.f:26.f+3*Finger);
   const FQuat Parent=R->Rest[R->Parent[B]].GetRotation();
   R->Local[B].SetRotation(Parent.Inverse()*FQuat(Hinge,Bend)*Parent*R->Local[B].GetRotation());
  }
@@ -82,14 +111,22 @@ TSharedPtr<FRig> FRig::For(USkeletalMesh* Mesh){
 }
 using namespace Night;
 struct FInfectedProxy : public FAnimInstanceProxy {
- FInfectedPose Want;TSharedPtr<FRig> Rig;
+ FInfectedPose Want;TSharedPtr<FRig> Rig;FArmState Arms;FJointWatch Watch;using FBones=TArray<FTransform,TInlineAllocator<128>>;
  FVector Planted[2],Drift[2]={FVector::ZeroVector,FVector::ZeroVector};bool Held[2]={false,false};int32 Stepping=-1;
  FInfectedProxy(UAnimInstance* I):FAnimInstanceProxy(I){}
  virtual void Initialize(UAnimInstance* I) override{FAnimInstanceProxy::Initialize(I);if(auto C=I->GetSkelMeshComponent())Rig=FRig::For(C->GetSkeletalMeshAsset());}
  virtual void PreUpdate(UAnimInstance* I,float D) override{FAnimInstanceProxy::PreUpdate(I,D);Want=CastChecked<UInfectedAnim>(I)->Want;Want.Step=D;}
  virtual bool Evaluate(FPoseContext& Out) override{
   Out.ResetToRefPose();
-  const auto& All=Clips();if(!Rig||!All.IsValidIndex(Want.Clip))return true;
+  FBones C;if(!Figure(C))return true;const FRig& R=*Rig;const FBoneContainer& Bones=Out.Pose.GetBoneContainer();
+  for(FCompactPoseBoneIndex i:Out.Pose.ForEachBoneIndex()){
+   const int32 M=Bones.MakeMeshPoseIndex(i).GetInt(),P=R.Parent[M];FTransform T=P<0?C[M]:C[M].GetRelativeTransform(C[P]);T.NormalizeRotation();Out.Pose[i]=T;
+  }
+  return true;
+ }
+ // The whole pose, every bone in the space of the component.
+ bool Figure(FBones& C){
+  const auto& All=Clips();if(!Rig||!All.IsValidIndex(Want.Clip))return false;
   const FRig& R=*Rig;FQuat4f D[Slots];FVector3f Hip;bool Contact[2];
   All[Want.Clip].Sample(Want.Frame,D,Hip,Contact);
   if(Want.Fade<1&&All.IsValidIndex(Want.Old)){
@@ -109,7 +146,7 @@ struct FInfectedProxy : public FAnimInstanceProxy {
   }
   // A ruined arm hangs from the shoulder.
   for(int32 s=0;s<2;s++)if(Want.Hang[s]>0){const FQuat4f Limp=D[SSpine2]*FQuat4f(FVector3f::ForwardVector,s?1.42f:-1.42f);const int32 A=s?SArmR:SArmL;for(int32 k=0;k<3;k++)D[A+k]=FQuat4f::Slerp(D[A+k],Limp,Want.Hang[s]*(k?.9f:.95f));}
-  const int32 N=R.Local.Num();TArray<FTransform,TInlineAllocator<128>> C;C.SetNumUninitialized(N);const FQuat Back=R.Face.Inverse();
+  const int32 N=R.Local.Num();C.SetNumUninitialized(N);const FQuat Back=R.Face.Inverse();
   for(int32 i=0;i<N;i++){
    const int32 P=R.Parent[i],S=R.Slot[i];if(P<0){C[i]=R.Local[i];continue;}
    FVector L=C[P].TransformPosition(R.Local[i].GetLocation());FQuat Q=S>=0?R.Face*FQuat(D[S])*R.Align[S]*Back*R.Rest[i].GetRotation():C[P].GetRotation()*R.Local[i].GetRotation();
@@ -120,11 +157,10 @@ struct FInfectedProxy : public FAnimInstanceProxy {
    const float G=S==SSpine||S==SSpine1?Want.Girth:S==SPelvis||S==SSpine2?FMath::Lerp(1.f,Want.Girth,.55f):S==SThighL||S==SThighR||S==SCalfL||S==SCalfR||S==SArmL||S==SArmR||S==SForearmL||S==SForearmR?Want.Limbs:1.f;
    C[i]=FTransform(Q,L,FVector(1,G,G));
   }
-  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*(Want.Steady?Want.Aim:FQuat(D[SSpine2])));if(Want.OneLeg)LegOnly(C,R);
-  const FBoneContainer& Bones=Out.Pose.GetBoneContainer();
-  for(FCompactPoseBoneIndex i:Out.Pose.ForEachBoneIndex()){
-   const int32 M=Bones.MakeMeshPoseIndex(i).GetInt(),P=R.Parent[M];FTransform T=P<0?C[M]:C[M].GetRelativeTransform(C[P]);T.NormalizeRotation();Out.Pose[i]=T;
-  }
+  Feet(C,R,Contact);if(Want.Hold)Hands(C,R,R.Face*(Want.Steady?Want.Aim:FQuat(D[SSpine2])));
+  if(NewHinges()&&!Want.OneLeg&&!Want.Beast.IsValid()){const uint64 T0=JointTest()?FPlatformTime::Cycles64():0;const int32 Put=Rules::Hinges(C,R,!Want.Hold);if(T0)JointTime(FPlatformTime::Cycles64()-T0,Put);}
+  if(JointTest()&&!Want.OneLeg&&!Want.Beast.IsValid())JointCheck(R.Name,C.GetData(),R,Watch,Want.Step,false);if(Want.OneLeg)LegOnly(C,R);
+  if(Want.Beast.IsValid())BeastPose(*Want.Beast,C,R,GetComponentTransform());
   return true;
  }
  // Shrinks all but the right leg, the one that is out in front in a slide, to a point in its hip.
@@ -132,10 +168,23 @@ struct FInfectedProxy : public FAnimInstanceProxy {
   const FVector Mid=C[R.Bone[SThighR]].GetLocation();TArray<bool,TInlineAllocator<128>> Leg;Leg.Init(false,R.Parent.Num());
   for(int32 i=0;i<R.Parent.Num();i++){const int32 P=R.Parent[i];Leg[i]=i==R.Bone[SThighR]||(P>=0&&Leg[P]);if(!Leg[i]&&P>=0)C[i]=FTransform(C[i].GetRotation(),Mid,FVector(.01));}
  }
+ // A gun carried as people do it: the butt goes with the shoulder, the head comes down to the sights, the elbows find a place where the wrists are straight, and the fingers lie on the metal.
+ void Carried(FBones& C,const FRig& R,const FQuat& Chest){
+  const auto& G=Want.Grips;const FVector Base=C[R.Bone[SSpine2]].GetLocation();const FQuat Torso=C[R.Bone[SSpine2]].GetRotation()*R.Rest[R.Bone[SSpine2]].GetRotation().Inverse()*R.Face*R.Align[SSpine2].Inverse();
+  FVector Shift=FVector::ZeroVector;if(G.Shoulder>0){
+   {const FBones Old=C;const int32 Cl=R.Bone[SClavicleR];C[Cl].SetRotation(FQuat(Torso.GetAxisX(),.3*G.Shoulder)*C[Cl].GetRotation());Rules::Follow(C,Old,R,Cl);} // the shoulder comes up to the gun
+   const FVector Pocket=C[R.Bone[SArmR]].GetLocation()+Torso.RotateVector(FVector(8,-9,5)),Off=Pocket-(Base+Chest.RotateVector(G.Butt));Shift=Off.GetClampedToMaxSize(7)*G.Shoulder;}
+  if(G.Cheek>0){const FVector Ahead=Chest.GetAxisX(),Eye=Rules::EyeOf(C,R);FVector Off=Base+Shift+Chest.RotateVector(G.Sight)-Eye;Off-=Ahead*(Off|Ahead);const FVector Goal=Eye+Off.GetClampedToMaxSize(14)*G.Cheek;for(int32 i=0;i<3;i++)Rules::Nestle(C,R,Goal,Ahead);}
+  for(int32 s=1;s>=0;s--)if(Want.Hands&(1<<s)){
+   Rules::Arm(C,R,s,Base+Shift+Chest.RotateVector(Want.Hand[s]),(Chest*Want.Palm[s]).GetNormalized(),Chest.RotateVector(G.Pole[s]),1-G.Free[s],Arms,Want.Step);
+   if(const auto Grip=G.Thing[s]<0?nullptr:GripOf(G.Thing[s],s,R)){if(!s&&G.Round>0)Rules::Fingers(C,R,s,FrontGrip(G.Thing[s],R,G.Round),G.Shut[s],G.Pull);else Rules::Fingers(C,R,s,*Grip,G.Shut[s],G.Pull);}
+  }
+ }
  // Two bone IK for both arms, so the hands stay on the gun however the body breathes.
  void Hands(TArray<FTransform,TInlineAllocator<128>>& C,const FRig& R,const FQuat& Chest){
+  if(Want.Grips.Thing[1]>=0&&NewGrips()){Carried(C,R,Chest);return;}Arms=FArmState();
   const FVector Base=C[R.Bone[SSpine2]].GetLocation();const FQuat Back=R.Face.Inverse();
-  for(int32 s=0;s<2;s++){
+  for(int32 s=0;s<2;s++)if(Want.Hands&(1<<s)){
    const int32 T=R.Bone[s?SArmR:SArmL],K=R.Bone[s?SForearmR:SForearmL],H=R.Bone[s?SHandR:SHandL];const TArray<FTransform,TInlineAllocator<128>> Was=C;
    const FVector Top=C[T].GetLocation(),Elbow=C[K].GetLocation(),Wrist=C[H].GetLocation();const double A=FVector::Dist(Top,Elbow),B=FVector::Dist(Elbow,Wrist);
    FVector Way=Base+Chest.RotateVector(Want.Hand[s])-Top;const double Span=FMath::Clamp(Way.Size(),12.,A+B-.4);Way.Normalize();const FVector Aim=Top+Way*Span;
@@ -184,3 +233,5 @@ struct FInfectedProxy : public FAnimInstanceProxy {
  }
 };
 FAnimInstanceProxy* UInfectedAnim::CreateAnimInstanceProxy(){return new FInfectedProxy(this);}
+
+#include "GripTest.inl"

@@ -132,6 +132,7 @@ enum class EForm:uint8 {None,Strip,Card,Centre,Whole};
 struct FPodium {
  TArray<FMoment> Queue,Owed;FMoment Now;TArray<FString> Also;EForm Form=EForm::None;FString Sting;float Age=0,End=0,Rest=0,Hit=0,Start=0;bool Cued=false,Mute=false;bool Struck=false;int32 Seed=1;
  float Poll=0,Near=1e9f,Quiet=0,Unhurt=99,PhaseFor=99;int32 Life=0,Phase=-1,Warm=0;bool Down=false;double Said=0,Shout=-99;TWeakObjectPtr<UAudioComponent> Voice;FVoiceRule Rule;double Time=0;TWeakObjectPtr<UWorld> World;
+ bool Held=false,Let=false;float Left=0;int32 Bell=0;TArray<FMoment> Given; // behind a scene: how long until the notices come, and what the full screen named besides its own
 };
 static FPodium& Podium(){static FPodium S;return S;}
 // When each sound lands, in seconds. RewardRiff is the one the owner picked: the emblem is put together on the chords that lead up to its
@@ -312,7 +313,7 @@ static bool PlaySting(ARunner* P,const FString& Name,float Volume=1){
 // Over sooner than planned. Hush: the sound stops as well; otherwise it rings on by itself.
 static void Finish(float Fade_,bool Hush){auto& T=Podium();T.End=FMath::Min(T.End,T.Age+Fade_);Duck(0,1);if(Hush){if(auto V=T.Voice.Get())V->FadeOut(.25f,0);T.Rule.RiffEnds=-1e9;}}
 static void Begin(ARunner* P,FMoment M,EForm Form){
- auto& T=Podium();T.Now=MoveTemp(M);T.Form=Form;T.Age=0;T.Struck=false;T.Seed=FMath::RandRange(1,9999);T.Sting=T.Now.Sting;if(Form!=EForm::Whole)T.Also.Reset();
+ auto& T=Podium();T.Now=MoveTemp(M);T.Form=Form;T.Age=0;T.Struck=false;T.Seed=FMath::RandRange(1,9999);T.Sting=T.Now.Sting;if(Form!=EForm::Whole){T.Also.Reset();T.Given.Reset();}
  // Earned while the riff was playing for something else, or too soon after the last cut: the picture only.
  const double Clock=T.Time;const bool Riff=T.Sting==TEXT("RewardRiff"),Black=Form==EForm::Whole&&T.Now.Plate==3;T.Mute=T.Sting.IsEmpty()||(Form!=EForm::Whole&&(!T.Rule.May(Riff,Clock)||(Riff&&T.Now.At<T.Rule.RiffEnds)));T.Cued=T.Mute;
  T.Start=Black?1.05f:0;const float Hit=T.Hit=T.Start+(T.Mute?.16f:HitTime(T.Sting));T.End=Hit+(Form==EForm::Strip?1.8f:Form==EForm::Card?3.7f:Form==EForm::Centre?2.9f:Black||T.Now.Kind==Night::MedalFinale?3.9f:3.2f);
@@ -328,9 +329,20 @@ static void WarmStage(){
 void StageStep(ULitUI* U,ARunner* P,AField* S,float D,TArray<int32>& Waiting){
  auto& T=Podium();const double Clock=T.Time+=FMath::Min(D,.06f);WarmStage();const bool Field_=U->Screen==ULitUI::None,Menu=U->Screen==ULitUI::CrateShop||U->Screen==ULitUI::Main;U->Toast=-1;
  int32 Best=-1;for(int32 i:Waiting)if(Feats().IsValidIndex(i)){T.Queue.Add(FeatMoment(i));Best=FMath::Max(Best,int32(Feats()[i].Tier));}Waiting.Reset();
- {FMoment M;while(TakeMoment(M)){M.At=Clock;T.Queue.Add(M);}T.Queue.RemoveAll([&](const FMoment& M_){return M_.Size==1&&Clock-M_.At>4;});}
+ {FMoment M;while(TakeMoment(M)){M.At=Clock;T.Queue.Add(M);}T.Queue.RemoveAll([&](const FMoment& M_){return M_.Size==1&&!M_.Late&&Clock-M_.At>4;});}
  // Another match: what was done in the last one is over. Achievements are still shown, and on the train it is all one night.
- if(T.World.Get()!=S->GetWorld()){T.World=S->GetWorld();if(!LineOf(P).On){if(T.Form!=EForm::None&&T.Now.Feat<0){Finish(0,true);T.Form=EForm::None;}for(auto* In:{&T.Queue,&T.Owed})In->RemoveAll([](const FMoment& M){return M.Feat<0;});}}
+ if(T.World.Get()!=S->GetWorld()){T.World=S->GetWorld();if(!LineOf(P).On){if(T.Form!=EForm::None&&T.Now.Feat<0){Finish(0,true);T.Form=EForm::None;}for(auto* In:{&T.Queue,&T.Owed})In->RemoveAll([](const FMoment& M){return M.Feat<0&&!M.Late;});}}
+ // A scene, the black before and after it, and the credits are left alone: everything waits, in order, and comes 1.5 s after play goes on.
+ if(SceneHold(P,S)||U->Screen==ULitUI::Credit){
+  if(!T.Held)UE_LOG(LogTemp,Display,TEXT("NOTICES wait, %d so far"),T.Queue.Num()+(T.Form!=EForm::None));T.Held=true;T.Let=false;T.Left=1.5f;
+  if(T.Form!=EForm::None){if(T.Age<T.Hit+1.5f){T.Given.Insert(T.Now,0);T.Queue.Insert(T.Given,0);}T.Given.Reset();Finish(0,true);T.Form=EForm::None;}
+  for(auto& M:T.Queue){M.Late=true;M.At=Clock;}for(auto& M:T.Owed)M.At+=FMath::Min(D,.06f);HudHold(P);return;}
+ if(T.Held&&(Field_||Menu)){
+  T.Left-=FMath::Min(D,.06f);T.Rest=FMath::Max(T.Rest,T.Left);
+  if(T.Left<=0){
+   if(!T.Let){T.Let=true;UE_LOG(LogTemp,Display,TEXT("NOTICES go on, %d waited"),T.Queue.Num());if(T.Bell)PlaySting(P,T.Bell>2?TEXT("RewardRiff"):TEXT("RewardLong"),.95f);T.Bell=0;}
+   TArray<FString> Levels;T.Held=!HudRelease(P,S->District<0,Levels);
+   for(const auto& L:Levels){FMoment M;M.Size=2;M.Over=TEXT("CAREER");M.Name=L;M.Line=TEXT("A new career level. CAREER shows what it opens.");M.Icon=TEXT("job");M.Plate=1;M.At=Clock;M.Late=true;T.Queue.Add(M);}}}
  // The results list what was earned, so nothing is left to show.
  if(U->Screen==ULitUI::Results){if(T.Form!=EForm::None){Finish(0,true);T.Form=EForm::None;}if(Best>=0)PlaySting(P,TEXT("RewardRiff"),.95f);T.Queue.Reset();T.Owed.Reset();return;}
  if(!Field_&&!Menu){if(T.Form!=EForm::None){if(T.Age<T.Hit+.6f&&T.Now.Size>1)T.Queue.Insert(T.Now,0);Finish(0,true);T.Form=EForm::None;}return;}
@@ -353,14 +365,15 @@ void StageStep(ULitUI* U,ARunner* P,AField* S,float D,TArray<int32>& Waiting){
  if((T.Rest-=D)>0)return;T.Rest=0;T.Owed.RemoveAll([&](const FMoment& M){return Clock-M.At>240;});
  // The greatest first; what is owed from the fight counts as soon as there is room.
  const auto Rank=[](const FMoment& M){return M.Size*10+(M.Plate==4?-1:M.Plate)+(M.Kind==Night::MedalFinale?5:0);};
- if(Room&&T.Rule.May(true,Clock)){auto& Q=T.Queue;int32 At=-1;bool Old=false;const auto Look=[&](TArray<FMoment>& In,bool Owed){for(int32 i=0;i<In.Num();i++)if(In[i].Size==3&&(In[i].Plate!=3||Night_)){const auto& Had=Old?T.Owed:Q;if(At<0||Rank(In[i])>Rank(Had[At])){At=i;Old=Owed;}}};Look(Q,false);Look(T.Owed,true);
-  if(At>=0){auto& From=Old?T.Owed:Q;FMoment M=From[At];From.RemoveAt(At);TArray<FString> Also;for(auto* In:{&Q,&T.Owed})for(int32 i=In->Num()-1;i>=0;i--)if((*In)[i].Size>1&&(*In)[i].Plate!=3&&(*In)[i].Kind!=Night::MedalFinale){Also.Add((*In)[i].Name);In->RemoveAt(i);}T.Also=Also;Begin(P,M,EForm::Whole);return;}}
- int32 At=-1;for(int32 i=0;i<T.Queue.Num();i++){const auto& M=T.Queue[i];const double Waited=Clock-M.At;const bool Ready=Menu?M.Size>1:M.Size==3?Waited>2.5&&(!Room||Waited>7):M.Size==2?Middle||Waited>1:Clock-T.Shout>.9||Waited>1.5;if(Ready&&(At<0||Rank(M)>Rank(T.Queue[At])))At=i;}
+ const int32 First=T.Queue.IndexOfByPredicate([](const FMoment& M){return M.Late;}); // what waited behind a scene comes first, one after the other
+ if(First<0&&Room&&T.Rule.May(true,Clock)){auto& Q=T.Queue;int32 At=-1;bool Old=false;const auto Look=[&](TArray<FMoment>& In,bool Owed){for(int32 i=0;i<In.Num();i++)if(In[i].Size==3&&(In[i].Plate!=3||Night_)){const auto& Had=Old?T.Owed:Q;if(At<0||Rank(In[i])>Rank(Had[At])){At=i;Old=Owed;}}};Look(Q,false);Look(T.Owed,true);
+  if(At>=0){auto& From=Old?T.Owed:Q;FMoment M=From[At];From.RemoveAt(At);TArray<FString> Also;T.Given.Reset();for(auto* In:{&Q,&T.Owed})for(int32 i=In->Num()-1;i>=0;i--)if((*In)[i].Size>1&&(*In)[i].Plate!=3&&(*In)[i].Kind!=Night::MedalFinale){Also.Add((*In)[i].Name);T.Given.Insert((*In)[i],0);In->RemoveAt(i);}T.Also=Also;Begin(P,M,EForm::Whole);return;}}
+ int32 At=First;if(At<0)for(int32 i=0;i<T.Queue.Num();i++){const auto& M=T.Queue[i];const double Waited=Clock-M.At;const bool Ready=Menu?M.Size>1:M.Size==3?Waited>2.5&&(!Room||Waited>7):M.Size==2?Middle||Waited>1:Clock-T.Shout>.9||Waited>1.5;if(Ready&&(At<0||Rank(M)>Rank(T.Queue[At])))At=i;}
  if(At<0)return;FMoment M=T.Queue[At];T.Queue.RemoveAt(At);
- if(!Menu&&M.Size==3&&T.Owed.Num()<8){FMoment O=M;O.At=Clock;if(!T.Owed.ContainsByPredicate([&](const FMoment& Q){return Q.Name==O.Name;}))T.Owed.Add(O);}
+ if(!Menu&&M.Size==3&&T.Owed.Num()<8){FMoment O=M;O.At=Clock;O.Late=false;if(!T.Owed.ContainsByPredicate([&](const FMoment& Q){return Q.Name==O.Name;}))T.Owed.Add(O);}
  // Between waves the countdown and the open shops are written in the middle, so it goes to the side.
  Begin(P,M,Menu||M.Size==3||(M.Size==2&&(!Middle||S->Phase!=1))||(M.Size==1&&T.Down)?EForm::Card:M.Size==2?EForm::Centre:EForm::Strip);
 }
 bool StageUp(){const auto U=ULitUI::Get();return U&&Podium().Form!=EForm::None&&(U->Screen==ULitUI::None||U->Screen==ULitUI::CrateShop||U->Screen==ULitUI::Main);}
 // Something was earned that has a page of its own, such as a career level.
-void Chime(AActor* Near,int32 Tier){PlaySting(Cast<ARunner>(Near),Tier>2?TEXT("RewardRiff"):TEXT("RewardLong"),.95f);}
+void Chime(AActor* Near,int32 Tier){if(auto& T=Podium();T.Held){T.Bell=FMath::Max(T.Bell,Tier);return;}PlaySting(Cast<ARunner>(Near),Tier>2?TEXT("RewardRiff"):TEXT("RewardLong"),.95f);}

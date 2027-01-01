@@ -57,6 +57,9 @@ void AField::Blast(const FVector& At,float Radius,int32 ToSurvivors,int32 ToInfe
  const auto Part=[&](double Gap){return FMath::Lerp(1.f,.35f,FMath::Clamp(float((Gap-60)/FMath::Max(1.f,Radius-60)),0.f,1.f));};
  if(ToSurvivors>0){TArray<ARunner*> All;for(TActorIterator<ARunner> R(GetWorld());R;++R)All.Add(*R);
   for(auto R:All){if(!R->GetController()||R->Life<=0||R->Immunity>0)continue;const double Gap=FVector::Dist(R->GetActorLocation(),At+FVector(0,0,60));if(Gap<Radius&&Open(R->GetActorLocation()))R->Hurt(FMath::Max(1,FMath::RoundToInt(ToSurvivors*Part(Gap))),At);}}
+#ifdef BREAK_LINKED
+ BreakBlast(this,At,Radius,Who); // red barrels near it
+#endif
  if(ToInfected<=0)return;
  TArray<AHollow*> All;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(*Z!=Skip&&Z->Health>0&&FVector::DistSquared(Z->GetActorLocation(),At)<FMath::Square(double(Radius)))All.Add(*Z);
  int32 Fell=0,Heavies=0;double Far=0;

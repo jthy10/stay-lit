@@ -3,10 +3,10 @@
 static constexpr int32 BuyBackAct=207; // what ARunner::Use gets for it
 static int32 BackPrice(const AField* S){return 1500+250*FMath::Max(1,S->Wave);}
 static bool AtDepotDoor(const ARunner* P,const AField* S){return !S->Depot.IsZero()&&FVector::Dist2D(P->GetActorLocation(),S->Depot)<330&&FMath::Abs(P->GetActorLocation().Z-S->Depot.Z)<180;}
-// Who would come back: the one who has been down the longest.
+// Who would come back: the one who has been down the longest. Never in the story: there the two get each other up, and whoever bleeds out sends both back to the checkpoint.
 static ARunner* FallenMate(const ARunner* P,const AField* S){
- if(!S||P->Life<=0||(S->Phase!=1&&S->Phase!=2))return nullptr;ARunner* Best=nullptr;
- for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(*R!=P&&R->Life<=0&&(R->GetController()||R->GetPlayerState())&&(!Best||R->Bleed<Best->Bleed))Best=*R;return Best;
+ if(!S||S->InStory()||P->Life<=0||(S->Phase!=1&&S->Phase!=2))return nullptr;ARunner* Best=nullptr;
+ for(TActorIterator<ARunner> R(P->GetWorld());R;++R)if(*R!=P&&!R->Bot&&R->Life<=0&&(R->GetController()||R->GetPlayerState())&&(!Best||R->Bleed<Best->Bleed))Best=*R;return Best;
 }
 // The same, for someone who stands at the depot. Not while a teammate bleeds within reach: the same key gets that one up for nothing.
 static ARunner* BuyBackReady(const ARunner* P,const AField* S){

@@ -80,7 +80,7 @@ template<class FT,class FC,class FR> static void DrawNightHud(ARunner* P,AField*
  const float Now=S->GetWorld()->GetTimeSeconds();const double Real=FPlatformTime::Seconds();const auto Paper=Cream(),Gold=Ember(),Mint=Teal();const FLinearColor Plate(.005f,.012f,.017f,.8f);const bool Still=Calm();
  // Which of the two shops this town has, while there is time to walk there.
  if(P->Life>0&&S->Phase==0&&!L.Cleared&&!L.Riding&&(!L.On||L.Round==1)&&S->Finale!=2&&MiddleFree(0)){float Y=.232f;for(int32 k=0;k<2;k++){const FVector& Q=k?S->Clinic:S->Armory;if(Q.IsZero())continue;Centered(FString(k?TEXT("CLINIC OPEN   "):TEXT("ARMORY OPEN   "))+WayTo(P,Q),.5f,Y,1.35f,k?Mint:Gold);Y+=.028f;}}
- if(L.On&&S->Wave==0&&S->Phase==0&&S->Clock<9.5f&&MiddleFree(0))Centered(TEXT("Ride to the end of the line and back. The last stand is back here, in Blackridge."),.5f,.42f,1.6f,Paper);
+ if(L.On&&S->Wave==0&&S->Phase==0&&S->Clock<9.5f&&MiddleFree(0))Centered(TEXT("Ride to the end of the line and back. The last stand is back here, in Rockledge."),.5f,.42f,1.6f,Paper);
  // The twist: said once, large, then kept as a line under the task.
  static int32 Seen=0,SeenWave=-1;static float Came=-99;if(S->Twist!=Seen||(S->Twist&&S->Wave!=SeenWave)){Seen=S->Twist;SeenWave=S->Wave;Came=Now;if(Seen)if(auto Q=AGunFX::Get(P))Q->Cue(TEXT("HordeCall"),.7f,.8f);}
  FString Names,Lines;for(int32 i=0;i<7;i++)if(S->Twist>>i&1){Names+=(Names.IsEmpty()?TEXT(""):TEXT("  +  "))+FString(TwistNames[i]);Lines+=(Lines.IsEmpty()?TEXT(""):TEXT("  "))+FString(TwistLines[i]);}
@@ -103,7 +103,7 @@ template<class FT,class FC,class FR> static void DrawNightHud(ARunner* P,AField*
  // ---- the last stand
  static int32 Stage=0;static float Turned=-99;const int32 Part=S->Finale==1?S->JobDone:0;if(Part!=Stage){Stage=Part;Turned=Now;}
  if(Part>0&&S->Phase==1){
-  static const TCHAR* const Name[]={TEXT(""),TEXT("THE LAST STAND"),TEXT("IT KNOWS YOU ARE HERE"),TEXT("THE LAST RUSH")};static const TCHAR* const Line[]={TEXT(""),TEXT("Hold Blackridge, and the line is yours."),TEXT("The boss, with elites around it."),TEXT("Everything that is left, all at once.")};const int32 k=FMath::Clamp(Part,1,3);
+  static const TCHAR* const Name[]={TEXT(""),TEXT("THE LAST STAND"),TEXT("IT KNOWS YOU ARE HERE"),TEXT("THE LAST RUSH")};static const TCHAR* const Line[]={TEXT(""),TEXT("Hold Rockledge, and the line is yours."),TEXT("The boss, with elites around it."),TEXT("Everything that is left, all at once.")};const int32 k=FMath::Clamp(Part,1,3);
   if(Now-Turned<4.5f&&(k!=1||Now-Turned>2.6f)&&MiddleFree(3)){const float A=FMath::Clamp((4.5f-(Now-Turned))*1.4f,0.f,1.f);Centered(Name[k],.5f,.425f,3.4f,Red().CopyWithNewOpacity(A));Centered(Line[k],.5f,.497f,1.6f,Paper.CopyWithNewOpacity(A));}
   Rect(.675f,Y,.303f,.032f,Plate);Rect(.675f,Y,.0026f,.032f,Red());Text(FString::Printf(TEXT("LAST STAND   %d OF 3"),k),.686f,Y+.005f,1.1f,Red());}
  // A question waits behind a closed page.

@@ -104,7 +104,10 @@ int32 SLitHot::OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSlateRec
   if(On.Get())Box(O,L+2,G,B.FadeUp,FVector2D(3,S.Y*.45),FVector2D(S.X-6,S.Y*.55-3),Fade(Mix(C,Ink(),.75f),.42f*A));
   Box(O,L+3,G,B.Grime,FVector2D(3,3),S-FVector2D(6,6),Fade(Ink(),.32f*A));break;}
  case ELook::Tab:
-  if(Set||Heat>.01f){const float K=FMath::Max(Heat*.6f,Set?1.f:0.f),X=S.X*.5*(1-K);Halo(Ember(),(Set?.10f:0)+.14f*Heat,14);Box(O,L+1,G,B.White,FVector2D(X,S.Y-4),FVector2D(S.X-2*X,4),Fade(Ember(),A));}break;
+  // the line is the open tab, the frame is where the mouse or the arrow keys are; a second, shorter line looked like two open tabs
+  if(Set||Heat>.01f)Halo(Ember(),(Set?.10f:0)+.14f*Heat,14);
+  if(Heat>.01f){Box(O,L+1,G,B.Plate,FVector2D::ZeroVector,S,Fade(Ink(),.45f*Heat*A));Box(O,L+2,G,B.Frame,FVector2D::ZeroVector,S,Fade(Ember(),.9f*Heat*A));}
+  if(Set)Box(O,L+3,G,B.White,FVector2D(0,S.Y-4),FVector2D(S.X,4),Fade(Ember(),A));break;
  case ELook::Quiet:
   if(Heat>.01f)Box(O,L+1,G,B.White,FVector2D(0,S.Y-2),FVector2D(S.X*Heat,2),Fade(Ember(),A));break;
  case ELook::Card:break;

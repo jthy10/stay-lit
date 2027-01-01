@@ -396,7 +396,7 @@ static void ForemanLook(AHollow* Z,AGunFX* F,uint8 Trick,float T,float Wind,bool
    F->Glimmer(Pos+FVector(0,0,70),Hot,1500+15000*Wind*Wind,900+1300*Wind);
    for(int32 i=0;i<1+int32(3*Wind);i++)F->Embers(Pos+FVector(Any(-34,34),Any(-34,34),Any(-80,70)),-(16+36*Wind));
    if((Puff-=.06f)<=0){Puff=FMath::Lerp(.55f,.22f,Wind);F->At(Night::BossSound(TEXT("FirePuff"),3,TEXT("RayBurn")),Core,.7f+.9f*Wind,.7f+.2f*Wind,2);}
-   for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(R->Life>0&&FireSees(Z,*R)){for(int32 i=0;i<2;i++)F->Embers(FMath::Lerp(Core,R->GetActorLocation(),double(Any(.08f,.92f))),.8f+Wind);if(R->IsLocallyControlled()&&!Lit::Calm())R->Trauma=FMath::Max(R->Trauma,.12f+.3f*Wind*Wind);}
+   for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(R->Life>0&&FireSees(Z,*R)){for(int32 i=0;i<2;i++)F->Embers(FMath::Lerp(Core,R->GetActorLocation(),double(Any(.08f,.92f))),.8f+Wind);if(R->Ours()&&!Lit::Calm())R->Trauma=FMath::Max(R->Trauma,.12f+.3f*Wind*Wind);}
   }else if(T<.7f){ // out from him in every direction, as far as the first wall
    const float Far=T*StokeReach/.7f;FHitResult H;F->Glimmer(Core,Hot,60000*(1-T/.7f),3200);
    for(int32 i=0;i<14;i++){const FVector P=Core+FRotator(0,Any(0,360),0).Vector()*Far*Any(.5f,1);if(!Z->GetWorld()->LineTraceSingleByObjectType(H,Core,P,FCollisionObjectQueryParams(ECC_WorldStatic)))F->Embers(P-FVector(0,0,70),-Any(60,100));}

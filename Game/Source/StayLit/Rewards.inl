@@ -32,7 +32,7 @@ static void ShotMedals(ARunner* P,const FFeatShot& T){
 }
 // ---- the survivor's own game shows it, and counts it towards the achievements
 void ARunner::Medal_Implementation(uint8 Kind,int32 A){
- using namespace Lit;if(!IsLocallyControlled()||Hosting())return;auto& B=Book();auto& M=Match();const int32 Low=A&255,High=(A>>8)&255;UE_LOG(LogTemp,Display,TEXT("MEDAL %d with %d"),Kind,A);
+ using namespace Lit;if(!Ours()||Hosting())return;auto& B=Book();auto& M=Match();const int32 Low=A&255,High=(A>>8)&255;UE_LOG(LogTemp,Display,TEXT("MEDAL %d with %d"),Kind,A);
  switch(Kind){
  case MedalStreak:for(const TCHAR* Id:{TEXT("streak25"),TEXT("streak50"),TEXT("streak100"),TEXT("streak200")})B.Reach(Id,A);
   B.Tell(Medal_(Kind,A>=100?3:1,TEXT("KILLING STREAK"),StreakName(A),FString::Printf(TEXT("%d kills without a scratch."),A),TEXT("flame"),A>=200?3:A>=100?2:A>=50?1:A>=25?0:4,A>=100?TEXT("RewardRiff"):TEXT("RewardLong")));break;

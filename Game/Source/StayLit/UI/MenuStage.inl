@@ -1,5 +1,6 @@
 // The scene behind the title screens. Included by Ward.cpp, because it builds with the same kit
 // as the districts themselves: what you see here is the real place, cut down to one corner.
+#include "../Story.h"
 struct FStageSpot {FVector2D At;float Yaw;FLinearColor Back;};
 static const FStageSpot& SpotFor(int32 Map){
  static const FStageSpot Town{{2475,4400},90,FLinearColor(.42f,.60f,1)},Camp{{-900,1300},55,FLinearColor(1,.44f,.16f)},Station{{0,0},45,FLinearColor(.56f,.84f,1)},Metro{{-480,-20},0,FLinearColor(.70f,.92f,.80f)};
@@ -57,6 +58,8 @@ void AMenuStage::Build(ARunner* Player,int32 Map){
  Spotlight(Out(2900,-120,420),Out(900,40,40),Spot.Back,150000,4200,42,3.f);
  for(int32 i=0;i<3;i++){static const FVector From[]={{70,-130,250},{60,190,150},{330,40,270}};Lights[i]=Spotlight(Out(From[i].X,From[i].Y,From[i].Z),Out(190,0,140),i==1?FLinearColor(.55f,.68f,1):i==2?Spot.Back:FLinearColor(1,.86f,.70f),i==2?9000:i==1?2200:6200,700,34,0);Lights[i]->SetVisibility(false);}
  static const int32 Guns[]={5,3,2,5,3,5,2,3};for(int32 i=0;i<8;i++)Recruit(i,(Lit::Prefs().Look+(i%4?4-i%4:0))%LookCount,Guns[i]);
+ // Fields and Tompkins wait out of sight from the start: their skin takes some seconds to get ready the first time.
+ for(int32 i=0;i<2;i++)Recruit(Mates+i,100+(i?Story::Tompkins:Story::Fields),Guns[i]);
  // Shapes a long way off, wandering.
  FRandomStream R(41+Map);const int32 Kinds[]={Shambler,Shambler,Limper,Shambler,Walker,Shambler,Limper};
  for(int32 i=0;i<UE_ARRAY_COUNT(Kinds);i++){
@@ -69,36 +72,42 @@ void AMenuStage::Build(ARunner* Player,int32 Map){
  Player->BlackwoodPresentation=true;Player->ApplyPresentation();Player->ShadowLights(Set);PresentationCVar(TEXT("r.Shadow.Virtual.AllowScreenOverflowMessages"),0);
  Frame(100);UE_LOG(LogTemp,Display,TEXT("STAGE %s ready in %.2fs"),Maps[Map],FPlatformTime::Seconds()-Start);
 }
-void AMenuStage::Dress(int32 i,int32 Look){auto& S=Crew[i];auto M=S.Mesh.Get();if(!M||S.Look==Look||Look<0)return;if(MakeSurvivor(M,Look)){const bool First=S.Look<0;S.Look=Look;Carry(S,Look);if(!First)Place(i,S.At,S.Yaw);}}
+// Works with and without Face.h having MakeCast.
+template<class T> static auto CastFor(T* M,uint8 Who,int)->decltype(MakeCast(M,Who)){return MakeCast(M,Who);}
+template<class T> static bool CastFor(T*,uint8,long){return false;}
+void AMenuStage::Dress(int32 i,int32 Look){auto& S=Crew[i];auto M=S.Mesh.Get();if(!M||S.Look==Look||Look<0)return;
+ // 100 and up are the people of the campaign. Nobody stands in for them: without their own model the place stays empty.
+ if(Look>=100?CastFor(M,uint8(Look-100),0):MakeSurvivor(M,Look)){const bool First=S.Look<0;S.Look=Look;Carry(S,Look);if(!First)Place(i,S.At,S.Yaw);}}
 void AMenuStage::Recruit(int32 i,int32 Look,int32 Weapon){
  auto& S=Crew.AddDefaulted_GetRef();const auto Root=Set->GetRootComponent();auto Mesh=Part<USkeletalMeshComponent>(Root);S.Mesh=Mesh;S.Weapon=Weapon;S.Seed=i*7.3f;Dress(i,Look);Mesh->SetVisibility(false,true);
  auto Gun=Part<USceneComponent>(Root);Read(FString::Printf(TEXT("Carry%d"),Weapon),Gun);Gun->SetVisibility(false,true);S.Gun=Gun;
 }
 // Held low across the body, muzzle down and to the left; a pistol sits closer in both hands.
 void AMenuStage::Carry(FSurvivor& S,int32 Look){
- S.Hold=LowHold(S.Weapon,Look>1);auto A=Cast<UInfectedAnim>(S.Mesh->GetAnimInstance());if(!A)return;auto& W=A->Want;W.Plant=false;W.Jaw=0;W.Clip=ClipNamed(TEXT("Soldier_Ready"));W.Fade=1;TakeHold(W,S.Hold,S.Weapon);
+ S.Hold=LowHold(S.Weapon,Look>1&&Look<100);auto A=Cast<UInfectedAnim>(S.Mesh->GetAnimInstance());if(!A)return;auto& W=A->Want;W.Plant=false;W.Jaw=0;W.Clip=ClipNamed(TEXT("Soldier_Ready"));W.Fade=1;TakeHold(W,S.Hold,S.Weapon);
 }
 void AMenuStage::Place(int32 i,const FVector& At,float Yaw){auto& S=Crew[i];S.At=At;S.Yaw=Yaw;if(auto M=S.Mesh.Get()){const auto Rig=FRig::For(M->GetSkeletalMeshAsset());M->SetWorldLocationAndRotation(At,FRotator(0,Yaw-(Rig?Rig->Face.Rotator().Yaw:0),0));}}
 void AMenuStage::Show(EShot To){
  if(Shot==To&&Clock>0)return;Shot=To;const bool Item_=To==Bench;
  for(auto L:Lights)if(L)L->SetVisibility(Item_);if(Piece&&!Item_)Piece->SetVisibility(false,true);if(!Item_)Item=-1;
- if(Fire)Fire->SetWorldLocation(To==Squad?Out(500,-330):Item_?Out(430,-150):To==Mirror?Out(470,-120):Out(305,14));
+ if(Fire)Fire->SetWorldLocation(To==Squad?Out(500,-330):Item_?Out(430,-150):To==Pair?Out(545,92):To==Mirror?Out(470,-120):Out(305,14));
  if(To==Camp||To==Clear){for(int32 i=0;i<Crew.Num();i++){Crew[i].Want=i==0;Crew[i].Ready=false;}Place(0,Out(278,78),Heading+180-20);}
  if(To==Mirror){for(int32 i=0;i<Crew.Num();i++)Crew[i].Want=i==0;Angle=FVector2D(24,0);Push=FVector2D::ZeroVector;Place(0,Out(330,70),Heading+180+Angle.X);}
  if(Item_)for(auto& S:Crew)S.Want=false;
+ for(int32 i=0;i<Crew.Num();i++){const int32 Man=i-Mates;if(To==Pair||Man>=0){Crew[i].Want=To==Pair&&Man>=0&&Crew[i].Look>=100;Crew[i].Ready=false;}if(To==Pair&&Man>=0)Place(i,Out(Man?396:384,Man?152:26),Heading+180+(Man?-13:9));}
  Frame(100);
 }
 void AMenuStage::Muster(const TArray<FMate>& Who){
  // Shoulder to shoulder from the middle outward, so a small group still stands together; the ends are a step further back.
- const int32 N=FMath::Min(Who.Num(),Crew.Num());
- for(int32 i=0;i<Crew.Num();i++){
+ const int32 N=FMath::Min(Who.Num(),Mates);
+ for(int32 i=0;i<Mates&&i<Crew.Num();i++){
   auto& S=Crew[i];const bool In=i<N&&Who[i].In;S.Ready=In&&Who[i].Ready;if(i>=N){S.Want=false;continue;}
   const int32 Slot=(N-1)/2+(i%2?(i+1)/2:-i/2);const double Side=N<=2?i*145-20:(Slot-(N-1)*.5)*94;const FVector At=N<=2?Out(430,Side):Out(640+FMath::Abs(Side)*.10+(Slot%2)*12,Side);
   if(Who[i].Look>=0)Dress(i,Who[i].Look);
   if(!S.At.Equals(At,1))Place(i,At,Heading+180-float(Side)*.05f+(i%3-1)*7);S.Want=In;
  }
 }
-FVector AMenuStage::Crown(int32 i) const{return Crew.IsValidIndex(i)?Crew[i].At+FVector(0,0,196):Mark;}
+FVector AMenuStage::Crown(int32 i) const{if(Shot==Pair)i+=Mates;return Crew.IsValidIndex(i)?Crew[i].At+FVector(0,0,196):Mark;}
 void AMenuStage::Exhibit(int32 Which){
  if(Which>13)Which-=13; // a gun upgrade is shown on its gun
  const int32 Pick=Lit::CareerChosen(Lit::Pistols)*100+Lit::CareerChosen(Lit::Finishes);if(Item==Which&&Own==Pick)return;Item=Which;Own=Pick;if(Piece){TArray<USceneComponent*> Old;Piece->GetChildrenComponents(true,Old);for(auto C:Old)C->DestroyComponent();Piece->DestroyComponent();}
@@ -141,7 +150,8 @@ void AMenuStage::Exhibit(int32 Which){
 void AMenuStage::Spin(FVector2D By){Push=FVector2D(-By.X*18,By.Y*14);}
 void AMenuStage::Pose(FSurvivor& S,float D){
  auto M=S.Mesh.Get();auto G=S.Gun.Get();if(!M||!G)return;
- S.In=FMath::FInterpConstantTo(S.In,S.Want?1.f:0.f,D,S.Want?4.f:8.f);const bool On=S.Want;if(M->IsVisible()!=On){M->SetVisibility(On,true);G->SetVisibility(On,true);}if(!On)return;
+ S.In=FMath::FInterpConstantTo(S.In,S.Want?1.f:0.f,D,S.Want?4.f:8.f);const bool On=S.Want;if(M->IsVisible()!=On)M->SetVisibility(On,true);
+ const bool Held=On&&M->SceneProxy;if(S.Held!=Held){S.Held=Held;G->SetVisibility(Held,true);}if(!On)return; // no gun hangs in the air before its man can be drawn
  if(auto A=Cast<UInfectedAnim>(M->GetAnimInstance())){
   auto& W=A->Want;const auto& All=Clips();if(All.IsValidIndex(W.Clip)){W.Frame+=D*30*.42f;if(W.Frame>=All[W.Clip].Frames)W.Frame-=All[W.Clip].Frames;}
   // Watching the dark: slow looks from side to side, held for a while, and steady breathing.
@@ -153,6 +163,7 @@ void AMenuStage::Pose(FSurvivor& S,float D){
 void AMenuStage::Frame(float D){
  const bool Still=Lit::Calm();const float T=Still?0:Clock;FVector At,To;float Wide=60;
  if(Shot==Squad){const bool Few=Crew.IsValidIndex(2)&&!Crew[2].Want&&Crew[1].At.Equals(Out(430,125),2);At=Out(Few?-10:-20,0,Few?138:142);To=Out(640,0,Few?122:116);Wide=62;}
+ else if(Shot==Pair){At=Out(-6,0,150);To=Out(390,0,106);Wide=60;}
  else if(Shot==Mirror){At=Out(-30,0,112);To=Out(330,0,92);Wide=60;}
  else if(Shot==Bench){At=Out(0,0,146);To=Out(190,0,139);Wide=60;}
  else{At=Out(0,0,146);To=Out(300,0,139);Wide=60;}
@@ -166,13 +177,13 @@ void AMenuStage::Frame(float D){
  Eye->SetFieldOfView(float(FMath::RadiansToDegrees(2*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Wide*.5))*Narrow))));
  if(auto P=Mine.Get()){
   auto& PP=Eye->PostProcessSettings;PP=P->Eye->PostProcessSettings;PP.WeightedBlendables.Array.Reset();PP.bOverride_VignetteIntensity=true;PP.VignetteIntensity=.35f;
-  PP.bOverride_DepthOfFieldFocalDistance=PP.bOverride_DepthOfFieldFstop=PP.bOverride_DepthOfFieldSensorWidth=true;PP.DepthOfFieldFocalDistance=P->GraphicsPreset==0?0.f:Shot==Squad?650.f:Shot==Bench?188.f:Shot==Mirror?366.f:284.f;PP.DepthOfFieldFstop=Shot==Bench?2.f:2.8f;PP.DepthOfFieldSensorWidth=Shot==Bench?48:36;
+  PP.bOverride_DepthOfFieldFocalDistance=PP.bOverride_DepthOfFieldFstop=PP.bOverride_DepthOfFieldSensorWidth=true;PP.DepthOfFieldFocalDistance=P->GraphicsPreset==0?0.f:Shot==Squad?650.f:Shot==Bench?188.f:Shot==Mirror?366.f:Shot==Pair?400.f:284.f;PP.DepthOfFieldFstop=Shot==Bench?2.f:2.8f;PP.DepthOfFieldSensorWidth=Shot==Bench?48:36;
   PP.MotionBlurAmount=0;PP.AutoExposureBias+=.25f;
  }
 }
 void AMenuStage::Tick(float D){
  Super::Tick(D);if(!Set)return;Clock+=FMath::Min(D,.1f);
- if(Shot!=Squad)Dress(0,Lit::Prefs().Look);
+ if(Shot!=Squad&&Shot!=Pair)Dress(0,Lit::Prefs().Look);
  if(Shot==Mirror&&Crew.Num()){Push*=FMath::Exp(-4*D);Angle.X+=Push.X*D*3.2;Place(0,Crew[0].At,Heading+180+Angle.X);}
  for(auto& S:Crew)Pose(S,D);
  for(auto& F:Far){
@@ -184,8 +195,9 @@ void AMenuStage::Tick(float D){
   Z->Mesh->SetWorldLocationAndRotation(F.At,FRotator(0,F.Way.Rotation().Yaw-Rig->Face.Rotator().Yaw,0));
  }
  const float Heat=Lit::Calm()?1.f:1+.13f*FMath::Sin(Clock*13)+.09f*FMath::Sin(Clock*29.7f)+.24f*FMath::PerlinNoise1D(Clock*4);if(Glow)Glow->SetIntensity((Shot==Squad?16000:9000)*Heat);
- if(Rim&&Face){const bool Wide=Shot==Squad;const bool Whole=Shot==Mirror;Rim->SetWorldLocation(Wide?Out(1120,260,420):Out(620,300,330));Rim->SetWorldRotation(((Wide?Out(620,0,110):Out(290,60,110))-Rim->GetComponentLocation()).Rotation());Rim->SetOuterConeAngle(Wide?58:38);Rim->SetIntensity(Wide?60000:26000);
-  Face->SetWorldLocation(Wide?Out(60,-120,330):Whole?Out(40,-190,230):Out(20,-160,210));Face->SetWorldRotation(((Wide?Out(640,0,110):Whole?Out(330,70,95):Out(300,70,120))-Face->GetComponentLocation()).Rotation());Face->SetOuterConeAngle(Wide?44:Whole?40:32);Face->SetAttenuationRadius(Wide?1300:700);Face->SetIntensity(Shot==Bench?0:(Wide?21000:Whole?15000:7000)*(.85f+.15f*Heat));}
+ // Fields and Tompkins: warm from between them, the side of the fire, as far from one face as from the other, and a cool edge from behind.
+ if(Rim&&Face){const bool Wide=Shot==Squad||Shot==Pair;const bool Whole=Shot==Mirror;Rim->SetWorldLocation(Shot==Pair?Out(700,300,330):Wide?Out(1120,260,420):Out(620,300,330));Rim->SetWorldRotation(((Shot==Pair?Out(392,110,150):Wide?Out(620,0,110):Out(290,60,110))-Rim->GetComponentLocation()).Rotation());Rim->SetOuterConeAngle(Wide?58:38);Rim->SetIntensity(Shot==Pair?40000:Wide?60000:26000);
+  Face->SetWorldLocation(Shot==Pair?Out(180,100,210):Wide?Out(60,-120,330):Whole?Out(40,-190,230):Out(20,-160,210));Face->SetWorldRotation(((Shot==Pair?Out(392,92,158):Wide?Out(640,0,110):Whole?Out(330,70,95):Out(300,70,120))-Face->GetComponentLocation()).Rotation());Face->SetOuterConeAngle(Wide?44:Whole?40:32);Face->SetAttenuationRadius(Wide?1300:700);Face->SetIntensity(Shot==Bench?0:(Shot==Pair?8800:Wide?21000:Whole?15000:7000)*(.85f+.15f*Heat));}
  if(Shot==Bench&&Piece){Push*=FMath::Exp(-4*D);Angle+=Push*D*3.2;if(Push.IsNearlyZero(4)&&!Lit::Calm())Angle.X+=D*9;Angle.Y=FMath::Clamp(Angle.Y,-55.,55.);Piece->SetWorldRotation(FRotator(0,Heading,0).Quaternion()*FQuat(FVector::RightVector,FMath::DegreesToRadians(Angle.Y))*FRotator(0,90+Angle.X,0).Quaternion());}
  Frame(D);
  if(auto P=Mine.Get())if(Set->Air.IsValid()){Set->Air->Watch=CamAt;Set->Air->Tick(Set,P,D);}

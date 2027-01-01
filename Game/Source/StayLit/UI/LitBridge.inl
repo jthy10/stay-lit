@@ -23,7 +23,7 @@ static const TCHAR* const LoadTitles[]={TEXT("Fire rounds"),TEXT("Shock rounds")
 static FString DealName(int32 i){return i>=24?FString(LoadTitles[FMath::Min(i-24,4)]):i>=20?FString(SidearmOf(i-20).Name):i>=16?FString(RebuiltNames[i-16])+TEXT(" rebuild"):Deal(nullptr,i).Name;}
 TArray<int32> Shelf(const ARunner* P,int32 Page){
  const auto S=P?P->GetWorld()->GetGameState<AField>():nullptr;TArray<int32> A;
- if(!S||(!S->Transit&&P->AtCrate()<3)){if(Page<2)for(int32 i=Page?7:0;i<(Page?16:7);i++)A.Add(i);return A;}
+ if(!S||(!S->Transit&&!S->InStory()&&P->AtCrate()<3)){if(Page<2)for(int32 i=Page?7:0;i<(Page?16:7);i++)A.Add(i);return A;}
  static const int32 Front[]={1,2,3,0,4,5,6,20,21,22,23},Back[]={16,17,18,19,12,13,14,15,7,8,9,10,11},Rare[]={24,25,26,27,28};
  for(int32 i:Page>=2?TArrayView<const int32>(Rare):Page?TArrayView<const int32>(Back):TArrayView<const int32>(Front))if(Stocked(P,i))A.Add(i);return A;
 }
