@@ -15,52 +15,68 @@ static void NightFresh(AField* S);static void NightKilled(AField* S,AHollow* Z);
 static void NightCredit(ARunner* P,AField* S,AHollow* Z,bool Head);static float NightPay(const AField* S);static float BoonPower(const ARunner* P,const AField* S);static int32 NightHarm(ARunner* P,int32 Damage);static void NightHurt(ARunner* P);
 static bool LineEnd(const AField* S){return S->Transit&&S->District==LineOrder[0]&&S->Towns>=FinaleTowns;}
 static bool LastStand_(const AField* S){return S->Finale==1;}
-void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks){
- auto F=AGunFX::Get(this);if(!F||Marks.IsEmpty())return;if(Weapon>=8){UpgradeLook(F,Origin,Weapon,Marks);return;}
- const bool Mine=Shooter&&Shooter->IsLocallyControlled();const FVector From=Shooter?Shooter->Muzzle():FVector(Origin);
- if(!Mine)F->Fire(Weapon,From,(FVector(Marks[0].Point)-From).GetSafeNormal(),false,Shooter&&Shooter->Indoors(),Shooter&&Weapon==2?int32(Shooter->Sidearm):0);
- int32 Flesh=0,Hard=0;Knock(Origin,Weapon,Marks);
- for(int32 i=0;i<Marks.Num();i++){
-  const FVector At=Marks[i].Point,Way=(At-FVector(Origin)).GetSafeNormal();const auto Surface=ESurface(Marks[i].Surface);
+void AField::Volley_Implementation(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Dents){
+#ifdef BREAK_READY
+ if(HasAuthority())BreakShots(this,Shooter,Weapon,Origin,Dents);
+#endif
+ auto F=AGunFX::Get(this);if(!F||Dents.IsEmpty())return;if(Weapon>=8){UpgradeLook(F,Origin,Weapon,Dents);return;}
+ const bool Mine=Shooter&&Shooter->Ours();const FVector From=Shooter?Shooter->Muzzle():FVector(Origin);
+ if(!Mine)F->Fire(Weapon,From,(FVector(Dents[0].Point)-From).GetSafeNormal(),false,Shooter&&Shooter->Indoors(),Shooter&&Weapon==2?int32(Shooter->Sidearm):0);
+ int32 Flesh=0,Hard=0;Knock(Origin,Weapon,Dents);
+ for(int32 i=0;i<Dents.Num();i++){
+  const FVector At=Dents[i].Point,Way=(At-FVector(Origin)).GetSafeNormal();const auto Surface=ESurface(Dents[i].Surface);
   // One bullet can leave several marks as it passes through bodies, but it draws one streak.
-  if(Weapon==3?i<3:i==Marks.Num()-1)F->Trace(From,At,Weapon);
+  if(Weapon==3?i<3:i==Dents.Num()-1)F->Trace(From,At,Weapon);
   if(Surface==ESurface::Flesh||Surface==ESurface::Head){
    F->Blood(At,Way,Surface,Weapon==3?.55f:1,Flesh++>1);
-  }else if(Surface!=ESurface::None)F->Strike(At,Marks[i].Normal,Way,Surface,Hard++>1);
+  }else if(Surface!=ESurface::None)F->Strike(At,Dents[i].Normal,Way,Surface,Hard++>1);
  }
 }
 void AField::Howl_Implementation(FVector_NetQuantize From){if(auto F=AGunFX::Get(this))F->At(TEXT("HordeCall"),From,1.2f,FMath::FRandRange(.93f,1.05f),2);}
 // ---- how many
-int32 AField::Crowd() const{int32 Crew=0;for(TActorIterator<ARunner> R(GetWorld());R;++R)Crew+=R->GetController()!=nullptr;return CrewScale(Crew);}
+static float StoryRest(const AField* S);static float StoryEdge(const AField* S);static int32 StoryNeed(const AField* S);static int32 StoryCap(const AField* S,int32 Cap);static float StoryFrom(const AField* S,const ARunner* R,float Angle); // Campaign.inl
+int32 AField::Crowd() const{int32 Crew=0;for(TActorIterator<ARunner> R(GetWorld());R;++R)Crew+=R->GetController()&&!R->Bot;return CrewScale(Crew);}
 // A guest cannot count the others, so it is told by what is left when the wave begins.
-int32 AField::HordeTarget() const{return HasAuthority()?HordeSize(Wave,Crowd(),Difficulty,Transit,BossWave(Wave)&&!LastStand_(this))*(Twist&TwistSwarm?3:2)/2:HordeRemaining;}
+int32 AField::HordeTarget() const{if(InStory()&&HasAuthority())return StoryNeed(this);return HasAuthority()?HordeSize(Wave,Crowd(),Difficulty,Transit,BossWave(Wave)&&!LastStand_(this))*(Twist&TwistSwarm?3:2)/2:HordeRemaining;}
 // ---- spawning
 // True only when no survivor, up or down, could see someone standing there or is close by.
 bool AField::Unseen(const FVector& Feet,double Min) const{
  for(TActorIterator<ARunner> R(GetWorld());R;++R){
-  if(!R->GetController())continue;const FVector Eyes=R->GetActorLocation()+FVector(0,0,72);const double Gap=FVector::Dist2D(Eyes,Feet);
-  if(Gap<Min)return false;
+  if(!R->GetController())continue;const FVector Eyes=R->GetActorLocation()+FVector(0,0,72);const double Gap=District==Story::HotelMap?FVector::Dist(Eyes,Feet+FVector(0,0,95)):FVector::Dist2D(Eyes,Feet);
+  if(Gap<(R->Bot?Min*.7:Min))return false;if(R->Bot)continue; // the partner is no spectator: only how near it is counts
   const FVector Side=FVector::CrossProduct((Feet-Eyes).GetSafeNormal2D(),FVector::UpVector)*46;FHitResult H;
   for(double Up:{185.,95.,22.})for(int32 s=-1;s<=1;s++)if(!GetWorld()->LineTraceSingleByObjectType(H,Eyes,Feet+Side*s+FVector(0,0,Up),FCollisionObjectQueryParams(ECC_WorldStatic)))return false;
  }
  return true;
 }
+static bool InStand(const AField* S);
+static TAutoConsoleVariable<float> StandEdge(TEXT("lit.StandEdge"),0,TEXT("the last stand: this share of all looks for a place to start goes to the cradles below the roof edge instead of the stairs. 0: as it was"));
 bool AField::FindSpawn(const FVector& Around,double Min,double Max,float Heading,FVector& Out){
- if(!TownNav.IsValid())return false;
+ if(!TownNav.IsValid())return false;const bool Tower=District==Story::HotelMap;if(Tower)Min*=.35; // the way counts there, not the straight line
+ // The campaign never stands still because nowhere is hidden: after some seconds of looking, far enough away has to do.
+ const bool Bare=InStory()&&Misses>60;const auto Away=[&](const FVector& P){for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()){const FVector Way=P-R->GetActorLocation();if(Way.Size()<Closest()*(R->Bot?.7:1.25)||(!R->Bot&&Misses<120&&(Way.GetSafeNormal2D()|R->GetBaseAimRotation().Vector().GetSafeNormal2D())>.3))return false;}return true;}; // and not before anybody's eyes, unless there is no end to the looking
  const AActor* Field=this;FVector Root=Gen;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->GetController()&&FVector::DistSquared2D(R->GetActorLocation(),Around)<100){Field=*R;Root=Around;}
- const auto& Cost=TownNav->Route(Field,Root-FVector(0,0,90),GetWorld()->GetTimeSeconds());
+ for(TActorIterator<AFolk> F(GetWorld());F&&Field==this;++F)if(FVector::DistSquared(F->GetActorLocation(),Around)<100){Field=*F;Root=Around;}
+ // In the story nobody starts within some eight seconds' run of the families: over the ground, not through the wall. Less only when nothing else is to be found.
+ const AFolk* Dear=nullptr;const double Berth=Misses>60?900:Misses>25?1600:2600,Now=GetWorld()->GetTimeSeconds();if(InStory()&&Tale&&Tale->Families)for(TActorIterator<AFolk> F(GetWorld());F&&!Dear;++F)if(F->Kin())Dear=*F;
+ if(Dear)TownNav->Route(Dear,Dear->Soles(),Now); // first, so that the list of routes does not grow under the one below
+ const auto& Cost=TownNav->Route(Field,Root-FVector(0,0,90),Now);const TArray<uint16>* Safe=Dear?&TownNav->Route(Dear,Dear->Soles(),Now):nullptr;
+ // Settled once for each of them: most looks for a place behind the stairs fail, so a share of the looks would send nearly all over the edge.
+ const float Edge=FMath::Max(StandEdge.GetValueOnGameThread(),InStand(this)?StoryEdge(this):0.f);const bool Over=Edge>0&&InStand(this)&&FMath::FRand()<Edge;
  for(int32 Try=0;Try<18;Try++){
   int32 C=-1;
   // Every third look goes to a drain, cellar or broken window, whichever floor it is on.
-  if(Try%3==0&&Entries.Num()){const FVector& E=Entries[FMath::RandHelper(Entries.Num())];const double G=FVector::Dist2D(E,Around);if(G>Min&&G<Max*1.25)C=TownNav->Find(E,2,80);}
+  if(Over&&Try<9){TArray<int32,TInlineAllocator<16>> Rim;const double Top=Tale->Spot.Z;for(int32 k=0;k<Entries.Num();k++)if(Entries[k].Z>Top-330&&Entries[k].Z<Top-100)Rim.Add(k);if(Rim.Num())C=TownNav->Find(Entries[Rim[FMath::RandHelper(Rim.Num())]],2,80);}
+  else if(Try%3==0&&Entries.Num()){const FVector& E=Entries[FMath::RandHelper(Entries.Num())];const double G=FVector::Dist2D(E,Around);if(G>Min&&G<Max*1.25&&(!Tower||FMath::Abs(E.Z-Around.Z)<700))C=TownNav->Find(E,2,80);}
   else{
    const float A=Heading<0?FMath::FRandRange(0.f,2*PI):Heading+FMath::FRandRange(-.6f,.6f);const double R=FMath::Sqrt(FMath::FRandRange(Min*Min,Max*Max));
    const FVector Spot=Around+FVector(FMath::Cos(A),FMath::Sin(A),0)*R;if(FMath::Max(FMath::Abs(Spot.X),FMath::Abs(Spot.Y))>FTownNav::Half)continue;
    const int32 Q=FTownNav::Cell(Spot),Floors=TownNav->First[Q+1]-TownNav->First[Q];if(Floors)C=TownNav->First[Q]+FMath::RandHelper(Floors);
+   if(Tower&&Floors){int32 Near[8],N=0;for(int32 k=0;k<Floors&&N<8;k++)if(FMath::Abs(TownNav->Nodes[TownNav->First[Q]+k].Z-Root.Z+90)<700)Near[N++]=TownNav->First[Q]+k;C=N?Near[FMath::RandHelper(N)]:-1;} // this storey, or one next to it
   }
-  if(C<0||Cost[C]==FTownNav::Far||Cost[C]*FTownNav::Unit>Max*2.4)continue;const FVector At=TownNav->Point(C);if(FVector::Dist2D(At,Around)<Min*.95)continue;
+  if(C<0||Cost[C]==FTownNav::Far||Cost[C]*FTownNav::Unit>Max*2.4)continue;if(Safe&&(*Safe)[C]!=FTownNav::Far&&(*Safe)[C]*FTownNav::Unit<Berth)continue;const FVector At=TownNav->Point(C);if((Tower?FVector::Dist(At,Around):FVector::Dist2D(At,Around))<Min*.95)continue;
   FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,60),At-FVector(0,0,60),FCollisionObjectQueryParams(ECC_WorldStatic))||Floor.ImpactNormal.Z<.65||Floor.bStartPenetrating)continue;
-  const FVector P=Floor.ImpactPoint;if(GetWorld()->OverlapBlockingTestByChannel(P+FVector(0,0,95),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87))||!Unseen(P,Closest()))continue;
+  const FVector P=Floor.ImpactPoint;if(GetWorld()->OverlapBlockingTestByChannel(P+FVector(0,0,95),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35,87))||!(Bare?Away(P):Unseen(P,Closest())))continue;
   Out=P;return true;
  }
  return false;
@@ -96,6 +112,25 @@ bool AField::Relocate(AHollow* Z,bool Force){
  Z->SetActorLocation(P+FVector(0,0,Z->Hull->GetScaledCapsuleHalfHeight()+4),false,nullptr,ETeleportType::TeleportPhysics);return true;
 }
 // Nothing could free it: take it away and let the wave send the same one again from somewhere better.
+// The nearest floor to where it is that leads to a player, in the open for one of them, 4 m or more from all of them and not where anybody looks.
+bool AField::Reveal(AHollow* Z,const TArray<ARunner*>& For){
+ TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&!R->Bot&&R->GetController())Up.Add(*R);if(!Z||!TownNav.IsValid()||Up.IsEmpty()||For.IsEmpty())return false;
+ const FVector From=Z->GetActorLocation();const double Tall=Z->Hull->GetScaledCapsuleHalfHeight(),Wide=Z->Hull->GetScaledCapsuleRadius();TArray<TPair<double,int32>> All;
+ const auto& Cost=TownNav->Route(For[0],For[0]->GetActorLocation()-FVector(0,0,For[0]->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),GetWorld()->GetTimeSeconds());
+ for(int32 i=0;i<TownNav->Nodes.Num();i++){if(Cost[i]==FTownNav::Far||Cost[i]*FTownNav::Unit>4000)continue;const FVector P=TownNav->Point(i)+FVector(0,0,90);double Near=1e9;for(auto R:Up)Near=FMath::Min(Near,FVector::Dist(P,R->GetActorLocation()));double Far=1e9;for(auto R:For)Far=FMath::Min(Far,FVector::Dist(P,R->GetActorLocation()));if(Near>=430&&Far<1500)All.Add({FVector::DistSquared(P,From),i});}
+ All.Sort([](const TPair<double,int32>& A,const TPair<double,int32>& B){return A.Key<B.Key;});int32 Looks=0;
+ for(const auto& Q:All){
+  if(Looks>400)break;const FVector At=TownNav->Point(Q.Value);bool Open=false,Seen=false;
+  for(auto R:Up){const FVector Eyes=R->GetActorLocation()+FVector(0,0,60);FHitResult H;Looks++;
+   const bool Free=!GetWorld()->LineTraceSingleByObjectType(H,Eyes,At+FVector(0,0,110),FCollisionObjectQueryParams(ECC_WorldStatic))&&!GetWorld()->LineTraceSingleByObjectType(H,Eyes,At+FVector(0,0,50),FCollisionObjectQueryParams(ECC_WorldStatic));
+   if((R->GetBaseAimRotation().Vector().GetSafeNormal2D()|(At-Eyes).GetSafeNormal2D())>.4)Seen=true;else Open|=Free&&For.Contains(R);}
+  if(!Open||Seen)continue;
+  FHitResult Floor;if(!GetWorld()->LineTraceSingleByObjectType(Floor,At+FVector(0,0,60),At-FVector(0,0,60),FCollisionObjectQueryParams(ECC_WorldStatic))||Floor.ImpactNormal.Z<.65||Floor.bStartPenetrating)continue;
+  const FVector P=Floor.ImpactPoint+FVector(0,0,Tall+6);if(GetWorld()->OverlapBlockingTestByChannel(P,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(Wide+6,Tall)))continue;
+  bool Full=false;for(TActorIterator<APawn> O(GetWorld());O&&!Full;++O)Full=FVector::Dist(O->GetActorLocation(),P)<150;for(TActorIterator<AHollow> O(GetWorld());O&&!Full;++O)Full=*O!=Z&&O->Health>0&&FVector::Dist(O->GetActorLocation(),P)<120;if(Full)continue;
+  Z->SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);Z->Settle();Z->Rung=0;Z->ForceNetUpdate();return true;}
+ return false;
+}
 void AField::Withdraw(AHollow* Z){
  NoteStuck(Z,5,true);if(Z->Kind==Titan){ChiefHealth=Z->Health;ChiefFull=Z->Full;Chief=nullptr;BossDue=true;BossIn=.5f;BossTries=0;}else if(Z->Horde&&Phase>0)Owed.Add({Z->Kind,Z->Health});Z->Destroy();
 }
@@ -146,19 +181,20 @@ void AField::Direct(float D){
 void AField::Siege(float D){
  if(Reinforce>0)return;
  int32 Alive=0;for(TActorIterator<AHollow> Z(GetWorld());Z;++Z)if(Z->Health>0)Alive++;
- const int32 Scale=Crowd();const bool Duel=Phase==1&&BossWave(Wave)&&(!LastStand_(this)||Chief);const int32 Cap=FMath::Min(52,HordeCap(Wave,Scale,Difficulty,Duel)*(Twist&TwistSwarm?23:20)/20);const float Hurry=30.f/(20+Scale); // fewer at once around a boss, and a larger crew is given less time between them
+ const int32 Scale=Crowd();const bool Duel=Phase==1&&BossWave(Wave)&&(!LastStand_(this)||Chief);const int32 Cap=StoryCap(this,FMath::Min(52,HordeCap(Wave,Scale,Difficulty,Duel)*(Twist&TwistSwarm?23:20)/20));const float Hurry=30.f/(20+Scale); // fewer at once around a boss, and a larger crew is given less time between them
  if(Alive>=Cap||(Phase==1&&Seed>=HordeTarget()&&Owed.IsEmpty())){Reinforce=.3f;return;}
  TArray<ARunner*> Up;for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life>0&&R->GetController())Up.Add(*R);if(Up.IsEmpty())return;
  ARunner* Target=Up[Seed%Up.Num()];
  if(PulseLeft<=0){
   // Let a struggling team breathe before the next push, but never for long.
-  if(Heat>.9f&&Alive>6&&Relax<3){Relax+=.5f;Reinforce=.5f;return;}
+  if(Heat>.9f&&Alive>6&&Relax<StoryRest(this)){Relax+=.5f;Reinforce=.5f;return;}
   if(Alive>Cap*.8f){Reinforce=.3f;return;}
-  Relax=0;Misses=0;PulseLeft=FMath::RoundToInt((FMath::RandRange(7,10)+FMath::Min(12,2*Wave))/Hurry);PulseAngle=FMath::FRandRange(0.f,2*PI);
+  Relax=0;Misses=0;PulseLeft=FMath::RoundToInt((FMath::RandRange(7,10)+FMath::Min(12,2*Wave))/Hurry);PulseAngle=StoryFrom(this,Target,FMath::FRandRange(0.f,2*PI));
   Howl(Target->GetActorLocation()+FVector(FMath::Cos(PulseAngle),FMath::Sin(PulseAngle),.1)*3000);Reinforce=.6f;return;
  }
- FVector P;const double Out=Closest()*(District==6?1.9:1.8);
- if(!FindSpawn(Target->GetActorLocation(),Closest(),Out,Misses>5?-1:PulseAngle,P)){Misses++;Reinforce=.12f;return;}
+ FVector P;const double Out=Closest()*(District==6?1.9:1.8);FVector Around=Target->GetActorLocation();if(Seed%2&&StoryAstray(this))for(TActorIterator<AFolk> F(GetWorld());F;++F)if(F->Kin()){Around=F->GetActorLocation();break;} // nobody holds the roof: every other one comes there
+ if(!FindSpawn(Around,Closest(),Out,Misses>5?-1:PulseAngle,P)){Misses++;Reinforce=.12f;return;}
+ if(Misses>60)Misses=42; // the next one looks for a hidden place again first
  // One that had to be withdrawn comes back first, just as hurt as it was.
  if(Owed.Num()){const FOwed Back=Owed.Last();if(auto Z=Spawn(P,Back.Kind,Hunting,true)){Owed.Pop();Z->Health=Back.Health;PulseLeft--;Z->SetActorRotation((Target->GetActorLocation()-P).Rotation());}Reinforce=.3f;return;}
  const bool Boss=Wave>=4&&!Duel&&((Seed==4&&Wave%2==0)||Seed%29==28);const int32 Told=NightKind(this);

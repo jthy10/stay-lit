@@ -24,6 +24,8 @@ void URunnerMove::UpdateCharacterStateBeforeMovement(float D){
  const auto L=Reach(74);if(!L)return;
  const double Feet=UpdatedComponent->GetComponentLocation().Z-CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
  const bool Onto=(Push|L->Into)>.45;
+ // Walking back over the top edge is climbing down. A run or a leap still goes over it.
+ if(MovementMode==MOVE_Falling&&!Slide.On&&Velocity.Z<=0&&Velocity.Z>=-250&&Feet>L->Top-90&&Feet<L->Top+6&&(Push|L->Into)<-.3)if(const auto R=Cast<ARunner>(CharacterOwner);!R||R->GaitMode!=1){SetMovementMode(MOVE_Custom,1);return;}
  // Pushing into the rungs takes hold; so does falling past them, which becomes a slide.
  if((Onto&&Feet<L->Top-25&&(MovementMode==MOVE_Walking||MovementMode==MOVE_NavWalking||Velocity.Z<260))||(MovementMode==MOVE_Falling&&Velocity.Z<-250&&(Push|L->Into)>-.3))SetMovementMode(MOVE_Custom,1);
 }
@@ -33,6 +35,7 @@ void URunnerMove::PhysCustom(float D,int32 Steps){
  const auto L=Reach(96);if(!L){SetMovementMode(MOVE_Falling);StartNewPhysics(D,Steps);return;}
  const FVector P=UpdatedComponent->GetComponentLocation(),Push=Acceleration.GetSafeNormal2D();const double Feet=P.Z-CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
  const double Way=Push|L->Into;
+ if(Way<-.3&&Feet<L->Foot.Z+4){SetMovementMode(MOVE_Walking);StartNewPhysics(D,Steps);return;} // at the foot, whatever slants there
  if(Feet>L->Top+34){ // over the edge: step onto the floor above
   Velocity=L->Into*330+FVector(0,0,60);SetMovementMode(MOVE_Falling);StartNewPhysics(D,Steps);return;
  }
@@ -40,6 +43,8 @@ void URunnerMove::PhysCustom(float D,int32 Steps){
  Velocity=L->Into*(-46-(Off|L->Into))*7-Across*(Off|Across)*7+FVector(0,0,Way>.3?ClimbSpeed:Way<-.3?-RungSpeed:Push.IsNearlyZero()?0:-60);
  FHitResult H;SafeMoveUpdatedComponent(Velocity*D,UpdatedComponent->GetComponentQuat(),true,H);
  if(H.bBlockingHit){
+  // a low ceiling over the top, as above the train in Harrow Street: high enough to step off all the same
+  if(Way>.3&&H.ImpactNormal.Z<-.7&&Feet>L->Top-2){Velocity=L->Into*330;SetMovementMode(MOVE_Falling);return;}
   if(Way<-.3&&H.ImpactNormal.Z>.7){SetMovementMode(MOVE_Walking);return;}
   SlideAlongSurface(Velocity*D,1-H.Time,H.Normal,H,true);
  }

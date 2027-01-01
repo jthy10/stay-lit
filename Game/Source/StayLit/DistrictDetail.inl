@@ -125,7 +125,7 @@ struct FDistrictDetail {
    Box(Metal,FVector(X,Lot.Y-Face*Size.Y*.32,Ground+Size.Z*.5),FVector(18,18,Size.Z-20),FColor(60,64,63));
   }
   if(Style%3==0){
-   const TCHAR* Names[]={TEXT("MILL & SUPPLY"),TEXT("GENERAL STORE"),TEXT("COUNTY PHARMACY"),TEXT("NIGHT MARKET"),TEXT("BAKERY"),TEXT("BLACKRIDGE INN"),TEXT("APOTHECARY"),TEXT("POST OFFICE")};
+   const TCHAR* Names[]={TEXT("MILL & SUPPLY"),TEXT("GENERAL STORE"),TEXT("COUNTY PHARMACY"),TEXT("NIGHT MARKET"),TEXT("BAKERY"),TEXT("ROCKLEDGE INN"),TEXT("APOTHECARY"),TEXT("POST OFFICE")};
    Box(Timber,FVector(Lot.X,Front+Face*10,Ground+245),FVector(Size.X*.55,20,64),FColor(123,104,82));
    Sign(FVector(Lot.X,Front+Face*25,Ground+245),Face,Names[(Style/3)%8]);
   }
@@ -209,7 +209,7 @@ struct FDistrictDetail {
     for(int Crate=0;Crate<3;Crate++)Box(Timber,Stall+FVector((Crate-1)*102,0,121),FVector(82,65,37),FColor(103,81,53));
     Details++;
    }
-   Sign(P+FVector(0,-915,235),-1,TEXT("BLACKRIDGE MARKET"),56);
+   Sign(P+FVector(0,-915,235),-1,TEXT("ROCKLEDGE MARKET"),56);
   }else{
    for(int Segment=0;Segment<8;Segment++){
     const float Angle=Segment*PI/4;const FVector At=P+FVector(FMath::Cos(Angle)*98,FMath::Sin(Angle)*98,52);
@@ -249,7 +249,7 @@ struct FDistrictDetail {
   Beacon->SetVolumetricScatteringIntensity(.75f);
   Details++;
  }
- void Finish(bool Blackridge){
+ void Finish(bool Rockledge){
   if(Masonry.P.Num())Masonry.Draw(Root,8,FVector::ZeroVector,0,false,Surface(TEXT("Concrete")));
   if(Timber.P.Num()){
    auto Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/NextIteration/M_weathered_planks.M_weathered_planks"),nullptr,LOAD_NoWarn);
@@ -262,10 +262,10 @@ struct FDistrictDetail {
    auto Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Blackwood/M_Asphalt.M_Asphalt"),nullptr,LOAD_NoWarn);
    Pavement.Draw(Root,12,FVector::ZeroVector,0,false,Material);
   }
-  UE_LOG(LogTemp,Display,TEXT("DISTRICT detail: %d buildings, %d utility props, Blackridge %d"),Buildings,Details,int32(Blackridge));
+  UE_LOG(LogTemp,Display,TEXT("DISTRICT detail: %d buildings, %d utility props, Rockledge %d"),Buildings,Details,int32(Rockledge));
  }
 };
 
 static void DressDistrict(AField* Field){
- if(Field->District==6)BuildTown(Field);else if(Field->District==5)BuildPinewood(Field);else if(Field->District==4)BuildMetro(Field);else BuildSkybreak(Field);
+ if(Field->District==Story::HotelMap)BuildHotel(Field);else if(Field->District==6)BuildTown(Field);else if(Field->District==5)BuildPinewood(Field);else if(Field->District==4)BuildMetro(Field);else BuildSkybreak(Field);
 }

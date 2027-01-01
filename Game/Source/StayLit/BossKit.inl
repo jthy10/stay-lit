@@ -1,12 +1,35 @@
 // What the Operator (BossOperator.inl), Patient Zero (BossPatient.inl) and the elites (Elites.inl) are built from. Included by Bosses.inl.
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "UI/LitPrefs.h"
+#include "Grip.h"
+#include "Takes.h"
+#include "Tactics.h"
+#include "Camera/CameraActor.h"
 // ---- what the Operator, Patient Zero and the elites share
 // The order of the Stance values each of them sends, so every machine can draw and sound what the server is doing.
 namespace Night {
 enum EGunStance:uint8 {GunMoves,GunSeeks,GunLocks,GunFires,GunHot,GunWide,GunButt,GunSmoke}; // the Operator
-enum EHuntStance:uint8 {HuntRuns,HuntOpen,HuntReaches,HuntHolds,HuntLeaps,HuntSheds};         // Patient Zero
+enum EHuntStance:uint8 {HuntRuns,HuntOpen,HuntReaches,HuntHolds,HuntLeaps,HuntSheds,HuntGallops,HuntProwls,HuntSniffs,HuntFreezes,HuntCalls,HuntStands};         // Patient Zero
 // How often this boss was met before in this match. From one on it comes back changed, and more so every time. On the line that is how often the
 // train has stopped here already, or how many times it has gone the length of the line: whichever is more, so it never gets easier on the way.
+// ---- held by a boss: how many presses of the jump key since he got hold. TapStart when he does (host). TapWatch every frame on the machine of whoever is held, it sends each press to the
+// host. TapFree: enough? First is what it takes at once, and it gets easier by Fall with every second, so that a slow hand gets out too. Holding the key down is one press, and two
+// presses closer than TapGap are one.
+struct FTapped {int32 N=0;double From=-99;};static TMap<TWeakObjectPtr<const ARunner>,FTapped> TapBook;static constexpr float TapGap=.08f;
+void TapStart(const ARunner* R){if(!R)return;for(auto It=TapBook.CreateIterator();It;++It)if(!It.Key().IsValid())It.RemoveCurrent();TapBook.Add(R,{0,R->GetWorld()->GetTimeSeconds()});}
+void Tapped(const ARunner* R){if(auto T=TapBook.Find(R))if(T->N<(R->GetWorld()->GetTimeSeconds()-T->From)/TapGap+1)T->N++;} // several may arrive together when the line is slow
+int32 Taps(const ARunner* R){const auto T=TapBook.Find(R);return T?T->N:0;}
+bool TapFree(const ARunner* R,float First,float Fall){const auto T=TapBook.Find(R);return T&&T->N>0&&T->N>=First-Fall*(R->GetWorld()->GetTimeSeconds()-T->From);}
+// Held in place right now? Pinned is said every frame by whatever holds him. Without it a change of gait (adrenaline, letting go of sprint) gave him his speed back for a frame.
+static TMap<TWeakObjectPtr<const ARunner>,double> PinBook;void Pinned(const ARunner* R){if(R)PinBook.Add(R,R->GetWorld()->GetTimeSeconds());}bool IsPinned(const ARunner* R){const auto T=PinBook.Num()?PinBook.Find(R):nullptr;return T&&FMath::Abs(R->GetWorld()->GetTimeSeconds()-*T)<.1;}
+void TapWatch(ARunner* R){
+ const auto PC=R?Cast<APlayerController>(R->GetController()):nullptr;if(!PC||!PC->IsLocalController())return;static double Last=-99,Seen=-99,Since=0;const double Now=R->GetWorld()->GetTimeSeconds();if(Now<Last)Last=Seen=-99;
+ // -PaceMash: held, he answers as a person does: the first press after .35 s, then six a second, or -PaceTaps=.
+ static const bool Mash=FParse::Param(FCommandLine::Get(),TEXT("PaceMash"));if(Mash){static bool Down=false;static float Rate=0;if(!Rate){Rate=6;FParse::Value(FCommandLine::Get(),TEXT("PaceTaps="),Rate);}if(Now-Seen>.25)Since=Now;const double Beat=(Now-Since-.35)*Rate;const bool Want=Beat>=0&&FMath::Frac(Beat)<.5;
+  if(Want!=Down){Down=Want;PC->InputKey(FInputKeyEventArgs::CreateSimulated(Lit::Key(Lit::Jumping),Down?IE_Pressed:IE_Released,Down?1.f:0.f));}}
+ Seen=Now;if(!PC->WasInputKeyJustPressed(Lit::Key(Lit::Jumping))||Now-Last<TapGap)return;Last=Now;if(R->HasAuthority())Tapped(R);else R->Use(TapAct,FRotator::ZeroRotator);
+}
 int32 BossTestLap=-1; // set by -BossPace as it goes
 int32 BossLap(const AField* S){
  if(BossTestLap>=0)return BossTestLap;
@@ -31,8 +54,9 @@ struct FMind { // kept beside the actor, so that the header stays as it is
  // Patient Zero
  float Chase=0,Blind=0,Swap=0,Open=0,OpenAt=0,Reached=-99,Shed=-99,Dropped=-99,Bite=0;int32 Mashed=0,Need=0,Bites=0,Foot=0;bool Air=false,Popped=false;TWeakObjectPtr<ARunner> Held;
  // elites
- float Charge=0,Heal=0,Plate[2]={0,0};FVector Lit=FVector(1e9);bool Dressed=false;TArray<TWeakObjectPtr<USceneComponent>> Parts[2];
+ float Charge=0,Heal=0,Plate[2]={0,0};FVector Lit=FVector(1e9);bool Dressed=false;TWeakObjectPtr<UAudioComponent> Hum;TArray<TWeakObjectPtr<USceneComponent>> Parts[2];
 };
+namespace Night {void BossStill(AHollow* Z,float Seconds);bool BossOwn(const AHollow* Z);} // BossFree.inl. BossStill: he stands here on purpose for so long, leave him alone
 struct FBossKit {
  static FMind& Of(const AHollow* Z){
   static TMap<TWeakObjectPtr<const AHollow>,TUniquePtr<FMind>> All;if(auto Found=All.Find(Z))return **Found;
@@ -93,6 +117,7 @@ struct FBossKit {
  static constexpr const TCHAR* Solid=TEXT("/Game/Night/M_Base.M_Base");static constexpr const TCHAR* Glow=TEXT("/Game/Night/M_Glow.M_Glow");
 #include "BossOperator.inl"
 #include "BossPatient.inl"
+#include "BossBeast.inl"
  // Whether a mark of the Motorman's may go there. Two never touch: there is always room to run between them, however many there are. And none
  // comes up close in front of someone who is running, whoever it is meant for: what is in the way is seen in time to turn, stop or slide past.
  static bool MarkFits(const AHollow* Z,const FVector& P,double Wide){
@@ -102,17 +127,28 @@ struct FBossKit {
    const FVector W=V/Fast,To=(P-R->GetActorLocation())*FVector(1,1,0);const double Along=To|W;if(Along>20&&Along-Wide<FMath::Max(MarkAhead,Fast*.55)&&FMath::Abs(To.X*W.Y-To.Y*W.X)<Wide+60)return false;}
   return true;}
  static void Pace(AField* S,float D);static float PaceLeap(const AField* S,const AHollow* Z){return MotorKit(S,Z->Health*2<Z->Full).Mark+LeapHit;}
+ // ---- BossFree.inl: a boss that gets nowhere frees himself
+ static bool Free(AHollow* Z,float D,AField* S);static bool FreeSpot(AHollow* Z,AField* S,const ARunner* R,double Near,double Most,bool Hidden,FVector& Out,float& Top);static void JamTest(AField* S,float D);static void WarnTest(AField* S,float D);static void PassTest(AField* S,float D);static bool UpTo(AHollow* Z,const ARunner* R,FVector& Out,float& Top);
  // ---- Elites.inl
  static void EliteTick(AHollow* Z,float D,AField* S);static bool Covered(const AHollow* Z,uint8 Slot,const FVector& Way);static bool Armoured(AHollow* Z,uint8 Slot,const FVector& Way,float Damage);static void Clang(AHollow* Z,uint8 Slot,const FVector& Way);static void EliteDress(AHollow* Z);static void EliteEnd(AHollow* Z,AField* S);static void EliteOut(AHollow* Z);static void EliteStruck(AHollow* Z,ARunner* R,AField* S);
 };
 // For tests only. 0: he has shot at nobody yet, 1: he has shot at everyone, 2: one burst from overheating, 3: she starts from a jog and may do anything, 4: she is at full speed.
-namespace Night {void BossTold(AHollow* Z,uint8 What);}
+namespace Night {void BossTold(AHollow* Z,uint8 What);bool BeastLow(const AHollow* Z){return FBossKit::Low(Z);}}
 void Night::BossTold(AHollow* Z,uint8 What){
  auto& M=FBossKit::Of(Z);if(What<2)for(TActorIterator<ARunner> R(Z->GetWorld());R;++R){auto& K=M.Known.FindOrAdd(*R);K.Shot=What?float(Z->GetWorld()->GetTimeSeconds()):-99;K.Since=Z->GetWorld()->GetTimeSeconds();}
- if(What<2)M.Bursts=0;if(What==2){M.Bursts=FBossKit::GunKit(Z).Bursts-1;for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)M.Known.FindOrAdd(*R).Shot=Z->GetWorld()->GetTimeSeconds();}if(What==3){M.Chase=M.Open=0;M.Reached=M.Shed=-99;}if(What==4){const auto S=Z->GetWorld()->GetGameState<AField>();M.Chase=FBossKit::HuntRise*FBossKit::HuntKit(BossLap(S)).Rise;}
+ if(What<2)M.Bursts=0;if(What==2){M.Bursts=FBossKit::GunKit(Z).Bursts-1;for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)M.Known.FindOrAdd(*R).Shot=Z->GetWorld()->GetTimeSeconds();}if(What>2&&Z->Variation==6)FBossKit::BeastTold(Z);if(What==3){M.Chase=M.Open=0;M.Reached=M.Shed=-99;}if(What==4){const auto S=Z->GetWorld()->GetGameState<AField>();M.Chase=(FBossKit::Fours(Z)?FBossKit::BeastRise:FBossKit::HuntRise)*FBossKit::HuntKit(BossLap(S)).Rise;}
+}
+bool Night::LiesUnder(const ARunner* R){return FBossKit::Floored(FBossKit::Sitter().Get(),R);}
+// On the back, looking up at him. Gentle on purpose: the head goes down and comes up again over a third of a second, and never rolls far.
+void Night::GroundEyes(ARunner* R,float D,float Half,USceneComponent* Eye,FRotator& Look){
+ static float Lies=0;static TWeakObjectPtr<ARunner> Whose;if(Whose.Get()!=R){Whose=R;Lies=0;}const bool On=LiesUnder(R);Lies=FMath::FInterpConstantTo(Lies,On?1.f:0.f,D,On?3.4f:2.2f);if(Lies<=0)return;
+ const float K=FMath::SmoothStep(0.f,1.f,Lies);FVector P=Eye->GetRelativeLocation();P.Z=FMath::Lerp(P.Z,double(30-Half),double(K));Eye->SetRelativeLocation(P);static FRotator Up(38,0,0);
+ if(auto Z=FBossKit::Sitter().Get();On&&Z){Up=(Z->GetActorLocation()+FVector(0,0,48)-Eye->GetComponentLocation()).Rotation();Up.Pitch=FMath::Clamp(Up.Pitch,12.,48.);}
+ Look=FMath::Lerp(Look.Quaternion(),FRotator(Up.Pitch+.3*FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch),-20.,20.),Up.Yaw,Lit::Calm()?0:9).Quaternion(),double(K)).GetNormalized().Rotator();
 }
 uint8 Night::BossState(const AHollow* Z,const ARunner* Who){
- if(!Z||Z->Kind!=Titan)return 0;if(Z->Variation==3)return Z->Stance==GunHot?3:Z->Trick==Raging&&Z->Stance!=GunWide?2:Z->Stance==GunSeeks||Z->Stance==GunLocks?1:0;
+ if(!Z||Z->Kind!=Titan)return 0;if(FBossKit::Soldiers(Z)){const int32 Hand=int32(Z->Grip.Y);if(Hand==FBossKit::HandOver)return FBossKit::Floored(Z,Who)?5:11;if(Hand==FBossKit::HandOpen)return 9;if(Hand==FBossKit::HandLunge)return 12;if(Hand>=FBossKit::HandJab&&Hand<=FBossKit::HandButt)return 10;}
+ if(Z->Variation==3)return Z->Stance==GunHot?3:Z->Trick==Raging&&Z->Stance!=GunWide?2:Z->Stance==GunSeeks||Z->Stance==GunLocks?1:0;
  if(Z->Variation==6)return Z->Stance==HuntOpen?7:Z->Stance==HuntReaches?4:Z->Stance==HuntHolds?FBossKit::Holding(Z,Who)?5:6:Z->Stance==HuntLeaps?8:0;return 0;
 }
 // -BossPace: how a fight feels in numbers. One survivor runs from place to place over open floor at a sprint while the boss does what he
@@ -155,7 +191,7 @@ void FBossKit::Pace(AField* S,float D){
    const FVector Side(-Way.Y,Way.X,0);Way=To.Size()<L.Wide?(-To).GetSafeNormal():(Way*.5+Side*(Off>0?1:-1)).GetSafeNormal();break;}
   if(Z->Variation==4&&Z->Trick==Slamming)for(int32 k=0;k<8;k++){const double G=FVector::Dist2D(Foot,Z->GetActorLocation());const float In=float(Z->TrickFor-1-RingTime(k)-G/RingPace+.34);if(k>=MotorKit(S,Late).Rings)break;if(RingHigh(Lap,Late,k)){static bool Low=false;const bool Want=In>=-.1f&&In<.5f;if(Want!=Low){Low=Want;if(auto PC=Cast<APlayerController>(P->GetController()))PC->InputKey(FInputKeyEventArgs::CreateSimulated(Lit::Key(Lit::Crouching),Low?IE_Pressed:IE_Released,Low?1.f:0.f));}if(Want)break;}
    else if(In>=0&&In<.06f&&P->GetCharacterMovement()->IsMovingOnGround()&&G<RingMost)P->LaunchCharacter(FVector(0,0,730),false,true);}}
- P->GetCharacterMovement()->MaxWalkSpeed=P->Shaken>0?385:700;P->AddMovementInput(Way,1);
+ P->GetCharacterMovement()->MaxWalkSpeed=IsPinned(P)?1:P->Shaken>0?385:700;P->AddMovementInput(Way,1);
  static const bool Shots=FParse::Param(FCommandLine::Get(),TEXT("PaceShots"));if(Shots)if(auto PC=Cast<APlayerController>(P->GetController())){
   static int32 Frame=0,Taken=0;PC->SetControlRotation((Z->GetActorLocation()-P->Eye->GetComponentLocation()).Rotation());bool High=false;
   if(Z->Variation==4&&Z->Trick==Slamming)for(int32 k=0;k<MotorKit(S,Late).Rings;k++){const float In=Z->TrickFor-1-RingTime(k);High|=RingHigh(Lap,Late,k)&&In>-.4f&&In<.9f;}if(High&&++Frame%6==0&&Taken<16){Taken++;PC->ConsoleCommand(TEXT("shot"));}}

@@ -83,7 +83,7 @@ static void CoughHand(ARunner* P,FLungs& L){
   FName Fore;for(FName M:L.Left)if(M.ToString().StartsWith(TEXT("L_elbow")))Fore=M;const FTransform Kept=H->GetBoneTransformByName(Fore,EBoneSpaces::ComponentSpace);FTransform Up=H->GetBoneTransformByName(N,EBoneSpaces::ComponentSpace);
   const FQuat Straight=FQuat::FindBetweenNormals((Up.GetLocation()-Bend).GetSafeNormal(),(Bend-Wrist).GetSafeNormal());Up.SetLocation(Bend+Straight.RotateVector(Up.GetLocation()-Bend));Up.SetRotation(Straight*Up.GetRotation());
   H->SetBoneTransformByName(N,Up,EBoneSpaces::ComponentSpace);H->SetBoneTransformByName(Fore,Kept,EBoneSpaces::ComponentSpace);break;}
- H->RefreshBoneTransforms();
+ H->RefreshBoneTransforms();WearSleeves(P,H,P->GunLook());
  // How far the hand has to turn: fingers across the face and up a little, palm to the mouth, thumb on top.
  L.Knuckle=Middle;L.Turn=FRotationMatrix::MakeFromXY(FVector(.10,.88,.46),FVector(.22,-.44,.87)).ToQuat()*FRotationMatrix::MakeFromXY(Middle-Wrist,First-Last).ToQuat().Inverse();L.Hand=H;
 }
@@ -92,7 +92,7 @@ static void CoughBare(ARunner* P,FLungs& L,bool Off){ // the arm that left is no
  if(Off&&P->Arms&&L.Hand.IsValid()){for(FName N:L.Left)P->Arms->HideBoneByName(N,PBO_None);L.Bare=P->Arms.Get();}
 }
 // Only the hand goes, for a menu or another gun. The fit itself runs on: the server counts it too, and takes no shots until it is over.
-static void CoughDrop(ARunner* P){auto& L=LungsOf(P);CoughBare(P,L,false);if(auto H=L.Hand.Get())H->DestroyComponent();L.Hand.Reset();}
+static void CoughDrop(ARunner* P){auto& L=LungsOf(P);CoughBare(P,L,false);if(auto H=L.Hand.Get()){DropSleeves(H);H->DestroyComponent();}L.Hand.Reset();}
 static void CoughEnd(ARunner* P){if(P->CoughAt<0)return;P->CoughAt=-1;CoughDrop(P);}
 // Called once the gun has its place for this frame: it goes down and away, and the hand comes up.
 static void CoughView(ARunner* P){
@@ -168,7 +168,7 @@ static void SmokePair(ARunner* P,AField* S,float D){
  if((Say-=D)<=0){Say=.5f;UE_LOG(LogTemp,Display,TEXT("PAIR host: guest breathed %.2f, may walk %.0f, walks %.0f, fit %.2f at %.0f"),A->Smoke,A->GetCharacterMovement()->MaxWalkSpeed,A->GetVelocity().Size2D(),A->CoughAt,A->GetActorLocation().X);}
 }
 void ARunner::SmokeStep(float D){
- auto S=GetWorld()->GetGameState<AField>();if(!S||GetWorld()->IsPaused())return;const bool Mine=IsLocallyControlled(),Boss=HasAuthority();
+ auto S=GetWorld()->GetGameState<AField>();if(!S||GetWorld()->IsPaused())return;const bool Mine=Ours(),Boss=HasAuthority();
  static float Hold=9;static const bool Told=[]{FParse::Value(FCommandLine::Get(),TEXT("CoughHold="),Hold);return FParse::Param(FCommandLine::Get(),TEXT("Breathe"));}(); // test steps make the survivor immune; -Breathe lets the smoke through all the same, -CoughHold=.5 stops the fit there for a picture
  // ---- how much is in the lungs: half a second to fill them, two and a half to clear them
  const bool In=(Boss||Mine)&&S->District>=0&&S->Phase<3&&Life>0&&SmokeAround(S,this);const auto Fill=[&](float X,bool Breathes){return Life<=0?0.f:Breathes?FMath::Min(1.f,X+2*D):FMath::Max(0.f,X-.4f*D);};

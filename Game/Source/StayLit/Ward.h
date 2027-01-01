@@ -10,11 +10,14 @@
 #include "Climb.h"
 #include "LongNight.h"
 #include "TransitLine.h"
+#include "Story.h"
 #include "Ward.generated.h"
 
 #define NIGHT_TARGET
 namespace Night {
+ bool StoryAstray(const AField* S); // the last stand: every player has been away from the roof too long, so the families are open to attack
  struct FAtmosphere; struct FTownNav; bool Hosting();
+ inline bool Rainy(int32 District){return District==6||District==Story::HotelMap;} // the storm hangs over the town and the city
  struct FStash {FVector P;int8 Kind=-1,Tier=-1;TWeakObjectPtr<USceneComponent> Full;};
 }
 USTRUCT()
@@ -62,13 +65,13 @@ public:
  UPROPERTY(Replicated) int32 HP=100;
  UPROPERTY(Replicated) int32 Kills=0;
  UFUNCTION() void OnDistrict();
- UFUNCTION(NetMulticast,Unreliable) void Volley(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Marks);
+ UFUNCTION(NetMulticast,Unreliable) void Volley(ARunner* Shooter,FVector_NetQuantize Origin,uint8 Weapon,const TArray<FShotMark>& Dents);
  UFUNCTION(NetMulticast,Unreliable) void Howl(FVector_NetQuantize From);
  // Things a bullet can move, see Knock.inl. Only for show, so every machine moves its own.
  struct FLoose {TWeakObjectPtr<class UInstancedStaticMeshComponent> Set,Body;int32 Id=0;FVector P=FVector::ZeroVector,V=FVector::ZeroVector,Spin=FVector::ZeroVector,Size=FVector::OneVector,Mid=FVector::ZeroVector;FQuat Q=FQuat::Identity,Was=FQuat::Identity,Goal=FQuat::Identity;FLinearColor Tint=FLinearColor::White;float Scale=1,Age=0,Still=0,Hiss=0,FromZ=0,ToZ=0;uint8 Kind=0;int32 Bounces=0;bool Live=false,Settling=false;};
  struct FSwing {TWeakObjectPtr<class UInstancedStaticMeshComponent> Door;FTransform Hinge;FVector Size=FVector::OneVector;float Angle=0,Speed=0;int32 Hits=0;bool Live=false;};
  TArray<FLoose> Loose;TArray<FSwing> Swings;
- void Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Marks);
+ void Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Dents);
  void Shove(FLoose& L,const FVector& Way,const FVector& At,float Force);
  void StepLoose(float D);
  void Fling(const FVector& P,const FQuat& Q,const FVector& V); // the wreck of the tablet
@@ -80,6 +83,7 @@ public:
  bool Unseen(const FVector& Feet,double Min) const;
  bool FindSpawn(const FVector& Around,double Min,double Max,float Heading,FVector& Out);
  bool Relocate(AHollow* Z,bool Force=false);
+ bool Reveal(AHollow* Z,const TArray<ARunner*>& For); // the last one or two that nobody finds: to where one of these players has a free line to them, outside what anybody is looking at
  void Withdraw(AHollow* Z);
  // Infected that got stuck: how many now, how often, what freed them and where it happens.
  struct FStuckSpot {FVector P;int32 Count;};struct FOwed {int32 Kind,Health;};
@@ -91,7 +95,7 @@ public:
  void Killed(AHollow* Z);
  void Fresh();
  FVector Generator() const;
- double Closest() const {return District==6?1700:1250;}
+ double Closest() const {return District==6?1700:District==Story::HotelMap?700:1250;} // the tower is small rooms and stairs
  float Heat=0,Relax=0,PulseAngle=0;
  int32 PulseLeft=0,Misses=0,Spawned=0,Exposed=0;
  UPROPERTY() TArray<TObjectPtr<UObject>> Loaded;
@@ -127,7 +131,7 @@ public:
  // Reinforcements a screamer or boss calls in, out of sight. They count towards the wave.
  int32 Summon(const FVector& Near,int32 Count);int32 Extra=0; // Extra: summoned this wave
  // Bosses (BossWave.inl).
- bool BossWave(int32 W) const {return W>0&&W%(Transit?Night::LineRounds:5)==0;}bool BossDue=false;float BossIn=0;int32 BossTries=0,ChiefHealth=0,ChiefFull=0;void BossCheck(float D);void StepBoss(float D);void ChiefFell(AHollow* Z);
+ bool BossWave(int32 W) const {return Chapter>=0?BossRound:W>0&&W%(Transit?Night::LineRounds:5)==0;}bool BossDue=false;float BossIn=0;int32 BossTries=0,ChiefHealth=0,ChiefFull=0;void BossCheck(float D);void StepBoss(float D);void ChiefFell(AHollow* Z);
  // Drops (Upgrades.inl).
  int32 DropsLeft=0;void MaybeDrop(AHollow* Z);void Collect(ARunner* Who,class ADrop* D);
  // ----
@@ -173,6 +177,18 @@ public:
  UPROPERTY(Replicated) int32 Towns=0; // stops cleared so far
  UPROPERTY(Replicated) TObjectPtr<class ATrain> Train;
  float Trickle=0,LineSaid=0;int32 LineCue=0;bool Swapping=false;bool LineBusy() const;void StepLine(float D);void Chasers(int32 Part);int32 Rushed=0;void LineCleared();void ChangeTown(int32 Which);bool Demolish();
+ // The campaign (Campaign.h). Chapter is -1 outside of it, and is known before a town is built: only then do the builders add what the story needs.
+ UPROPERTY(Replicated) int32 Chapter=-1;
+ UPROPERTY(Replicated) TObjectPtr<class ACampaign> Tale;
+ UPROPERTY(Replicated) bool BossRound=false;
+ UPROPERTY(Replicated) int32 StoryRoom=-1;             // in the room before the match: the chapter the host chose
+ UPROPERTY(Replicated) uint8 HostWho=Story::Fields;    // who the host plays; the guest is the other one
+ bool InStory() const {return Chapter>=0;}
+ // Places the story needs, named by the map builders: on the floor where a person stands, Yaw where they look, On what carries it if it moves: then both are in its space (MarkAt gives the world).
+ struct FMark {FVector P=FVector::ZeroVector;float Yaw=0;TWeakObjectPtr<USceneComponent> On;};TMap<FName,FMark> Marks;
+ bool MarkAt(const FString& Name,FVector& P,float& Yaw);
+ // Doors the story keeps shut: these parts are solid until the name is in Opened. The infected plan their ways as if they were open.
+ TMultiMap<FName,TWeakObjectPtr<UPrimitiveComponent>> Gates;TSet<FName> Opened;void OpenGate(FName Name);
  TSharedPtr<Night::FAtmosphere> Air;
  void CheckRoutes();
 };
@@ -182,6 +198,12 @@ class ARunner : public ACharacter {
 public:
  ARunner(const FObjectInitializer& Init);
  UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
+ // The campaign: whose body this is (Story::EWho, 0 outside of it), and whether nobody is behind it: the partner of someone who plays alone.
+ // The server drives him, so the engine calls him locally controlled; Ours() is what "me" means everywhere in the game code.
+ UPROPERTY(Replicated) uint8 Who=0;
+ UPROPERTY(Replicated) bool Bot=false;
+ UPROPERTY(Replicated) uint8 Rest=0;                   // what he does in a quiet moment (Partner.inl)
+ bool Ours() const {return !Bot&&IsLocallyControlled();}
  UPROPERTY() TObjectPtr<class USpotLightComponent> Lamp;
  UPROPERTY() TObjectPtr<class UPointLightComponent> WeaponFill;
  bool BlackwoodPresentation=false;

@@ -1,7 +1,7 @@
 // A floor plan drawn from the district's own colliders, for the corner of the screen and the
 // tablet. Included by Ward.cpp. North is +Y, which puts +X on the left, as seen from above.
 #include "Places.inl"
-static double SheetHalf(int32 Map){return Map==6?12500:Map==4?6000:Map==3?5300:5000;}
+static double SheetHalf(int32 Map){return Map==8?9800:Map==6?12500:Map==4?6000:Map==3?5300:5000;}
 static const FPlace* PlaceAt(int32 Map,const FVector& Feet){
  for(const auto& P:Places)if(P.Map==Map&&Feet.X>=P.Min.X&&Feet.X<=P.Max.X&&Feet.Y>=P.Min.Y&&Feet.Y<=P.Max.Y&&Feet.Z>=P.Low&&Feet.Z<=P.High)return &P;
  return nullptr;
@@ -119,6 +119,7 @@ bool MapSheet(const ARunner* P,FSheetView& Out){
  for(TActorIterator<ARunner> O(P->GetWorld());O;++O)if(*O!=P&&O->GetPlayerState())Out.Marks.Add({O->DisplayName,Q.UV(FVector2D(O->GetActorLocation())),4});
  return true;
 }
-FString PlaceName(const ARunner* P){const auto S=P?P->GetWorld()->GetGameState<AField>():nullptr;const auto A=S?PlaceAt(S->District,FeetOf(P)+FVector(0,0,20)):nullptr;return A?FString(A->Name):FString();}
+FString PlaceName(const ARunner* P){const auto S=P?P->GetWorld()->GetGameState<AField>():nullptr;const auto A=S?PlaceAt(S->District,FeetOf(P)+FVector(0,0,20)):nullptr;if(A&&S->InStory()&&S->District==6&&A->Min.X<=-4200&&A->Max.X>=4200)return TEXT("ROCKLEDGE"); // the story calls the woods by the town that stands in them
+ return A?FString(A->Name):FString();}
 bool Solo(const ARunner* P){return P&&P->GetNetMode()==NM_Standalone;}
 }

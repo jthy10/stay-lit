@@ -26,7 +26,7 @@ def legs(Q, off): # hip, knee, ankle, toe of both legs on a survivor's own bones
     for t, k, f in SIDE:
         h = off + rot(Q[:, 0], REST[t] - REST[0]); n = h + rot(Q[:, t], (0, 0, -TH)); a = n + rot(Q[:, k], (0, 0, -CA)); out.append((h, n, a, a + rot(Q[:, f], (.17, 0, -.12))))
     return out
-def reach(Q, off, s, goal, soft=.985, front=.02): # moves an ankle to goal and keeps the plane the knee bends in
+def reach(Q, off, s, goal, soft=.985, front=.02): # moves an ankle to goal and keeps the plane the knee bends in. front: how firmly the knee points ahead; too little and a nearly straight leg bends backwards
     t, k, f = SIDE[s]; h, n, a, _ = legs(Q, off)[s]; way = goal - h; d = np.linalg.norm(way, axis=1, keepdims=True); way = way / d; d = np.clip(d, .25, (TH + CA) * soft)
     bend = n - h; bend = bend - way * (bend * way).sum(1, keepdims=True) + np.array([front, 0, 0]); bend = bend - way * (bend * way).sum(1, keepdims=True); bend /= np.linalg.norm(bend, axis=1, keepdims=True)
     x = (TH * TH - CA * CA + d * d) / (2 * d); knee = h + way * x + bend * np.sqrt(np.maximum(0, TH * TH - x * x)); foot = h + way * d
@@ -93,6 +93,10 @@ def pose(bones, off): # one held pose. Each bone points along a direction, then 
         for t in turns: q = mul(arc(np.array([[0, 0, -1.]]), np.array([t], float)), q) if len(t) == 3 else mul(spin(t[0], [t[1]]), q)
         Q[:, b] = q
     return Q, np.array([off], float)
+def folded(Q, s, flex): # turns thigh and shin about themselves until the knee is a hinge between them, and the foot follows the shin
+    t, k, f = SIDE[s]; a, b = rot(Q[:, t], (0, 0, -1)), rot(Q[:, k], (0, 0, -1)); y = np.cross(a, b); y /= np.linalg.norm(y, axis=1, keepdims=True)
+    for bone, z in ((t, -a), (k, -b)): Q[:, bone] = quat(np.stack([np.cross(y, z), y, z], -1))
+    Q[:, f] = mul(Q[:, k], spin((0, 1, 0), np.full(len(Q), flex)))
 def slide():
     """Into second base: down on the left hip, the left leg folded under, the right leg straight out ahead with the toes up, the back
     laid back and curled so the eyes and the gun stay level. Two frames: skimming, and braced as it slows. No capture of this is free
@@ -101,7 +105,7 @@ def slide():
     for lean, lead, off in ((-32, (.97, .10, -.04), (0, 0, .29)), (-22, (.96, .12, .06), (0, 0, .33))):
         q, p = pose({0: [(Y, lean - 6), (X, -18), (Z_, 12)], 1: [(Y, lean), (X, -13), (Z_, 9)], 2: [(Y, lean * .8), (X, -8), (Z_, 5)], 3: [(Y, lean * .5), (X, -4)], 4: [(Y, 0)], 5: [(Y, 6)],
             14: [(.80, -.48, -.28)], 15: [(-.06, 1, .02)], 17: [lead], 18: [(lead[0], lead[1] * .5, -.27 - lead[2])], 16: [(Y, 60), (X, -70)], 19: [(Y, -58), (Z_, 6)]}, off); out.append((q, p))
-    Q, P = np.concatenate([q for q, _ in out]), np.concatenate([p for _, p in out]); A = legs(Q, P)
+    Q, P = np.concatenate([q for q, _ in out]), np.concatenate([p for _, p in out]); folded(Q, 0, 38); A = legs(Q, P)
     print('  Soldier_Slide   hips %.2f, lead ankle %s, folded knee %s ankle %s' % (P[0, 2], A[1][2][0].round(2), A[0][1][0].round(2), A[0][2][0].round(2))); return 'Soldier_Slide', 8, Q, P, np.zeros((2, 2), bool), 0.
 def save(clips):
     b = open(BIN, 'rb').read(); magic, count = struct.unpack('<ii', b[:8]); p, keep, new = 8, [], {c[0] for c in clips}
@@ -120,6 +124,6 @@ if __name__ == '__main__':
         'aim': cut(ST + '/Neutral_FR.bvh', S100, .6, 1.1, *style('Neutral', 'FR'), fps=60), 'back': cut(ST + '/Neutral_BR.bvh', S100, .5, 1.1, *style('Neutral', 'BR'), fps=60, back=True),
         'crouch': cut(ST + '/Crouched_FW.bvh', S100, .7, 1.5, *style('Crouched', 'FW'), fps=60), 'creep': cut(ST + '/Crouched_BW.bvh', S100, .7, 1.6, *style('Crouched', 'BW'), fps=60, back=True)}
     clips = [fit('Soldier_Run', 3, raw['jog'], 430, 2.92, .215, 6.4, 10, hold=-.10, twist=.8, ahead=.8), fit('Soldier_Sprint', 4, raw['sprint'], 700, 3.75, .138, 4.8, 15, knee=.92, hold=-.20, twist=.6, roll=.6, ahead=.7),
-        fit('Soldier_Walk', 2, raw['aim'], 250, 2.7, .39, 3.2, 8, hold=-.06, twist=.8), fit('Soldier_Back', 3, raw['back'], 380, 3.2, .23, 4.0, 5, hold=-.06, twist=.8),
+        fit('Soldier_Walk', 2, raw['aim'], 250, 2.7, .39, 3.2, 8, hold=-.06, twist=.8, front=.3), fit('Soldier_Back', 3, raw['back'], 380, 3.2, .23, 4.0, 5, hold=-.06, twist=.8, front=.3),
         fit('Soldier_Crouch', 2, raw['crouch'], 205, 2.8, .41, 2.2, 24, wide=17, hold=.02, high=.93, front=.6), fit('Soldier_Creep', 2, raw['creep'], 205, 3.0, .38, 2.2, 20, wide=17, hold=.02, high=.93, front=.6)]
     save(clips + [slide()])

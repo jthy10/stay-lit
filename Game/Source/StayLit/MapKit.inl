@@ -7,8 +7,10 @@
 // Building space: X runs along the facade, the front faces -Y, Z is up. Units are cm.
 // Only colliders tagged "Floor" can be walked on by the infected (see TownNav.h).
 
+#include "GeoDump.inl"
 enum ETown{TBrick,TPlaster,TSiding,TShingle,TCobble,TYard,TConcrete,TWood,TMetal,TAsphalt,TGlass,TLit,TDark,
- TRust,TPeel,TTile,TRock,TSnow,TAsh,TChar,TWater,TCloth,TForest,TBark,TGrime,TGlow,TSubway,TSteel,TBallast,TOWN_SURFACES};
+ TRust,TPeel,TTile,TRock,TSnow,TAsh,TChar,TWater,TCloth,TForest,TBark,TGrime,TGlow,TSubway,TSteel,TBallast,
+ TCarpet,TCarpetPlain,TPaper,TMarble,TMarbleInlay,TPanel,TBrass,TTerra,TCityBrick,TCityWin,TPane,TPool,TPoolWater,TCeil,TFine,TLino,TSteelB,TOWN_SURFACES}; // the second line is the hotel's
 // Kinds of grime drawn by M_Grime. From GArt on, cells of the Marks sheet.
 enum EGrime{GStreak,GBlood,GMold,GPuddle,GPeel,GRust,GCrack,GSoot,GDirt,GDrag,GMoss,GRing,GClaw,GFrost,GAsh,GTyre,GArt};
 enum EArt{ABelow,ANoExit,AArrow,ASearch,ATally,AGod,AStayLit,AHelp,AMissing,AQuarantine,AEvac,AHazard,AHands,ASymbol,AWater,ARun};
@@ -63,12 +65,17 @@ struct FMapBuilder {
  TMap<int32,FBatch> Batches;
  TMap<int32,FBatch>* Into=nullptr;            // set while drawing a loose or instanced piece
  TArray<FTransform> Litters[LITTERS];
+ struct FPane {FTransform F;float X,W,Z0,Z1,Front;int Kind,Wall;FColor Tint;};
+ TArray<FPane> Panes;                         // openings in outer walls and how far their boards stand out; the first scene of the story puts whole windows there
  TArray<FTownRect> Pits;                      // where the ground is open, world space
  FTransform F=FTransform::Identity;
  FRandomStream R{1};
  TArray<FTownRect> Shafts;                    // openings in the roofs of tunnels, building space
  TArray<FTownRect> Mouths;                    // where a tunnel wall is left out to meet another tunnel
  int Crowds=0;
+ int SetBin=-1;                               // a story set draws into batches of its own, see StorySets.inl
+ int Storey=0;                                // above 0: drawn and hidden with that storey of the hotel, see HotelLive.h
+ static FName StoreyTag(int S){return FName(TEXT("Storey"),S+1);}
  int Band=0;                                  // 0 always drawn, 1 rooms and props, 2 grime
  int32 Colliders=0,LightCount=0,Interiors=0,Vertices=0,Climbs=0;
  FColor Streak=FColor(34,30,24),Mould=FColor(26,34,20),Soil=FColor(44,38,29),Gore=FColor(64,5,3),Rusty=FColor(92,42,18);
@@ -76,11 +83,15 @@ struct FMapBuilder {
  // ---- primitives -------------------------------------------------------------
  // Harrow Street has panels centred exactly on a line between two cells, where two builds may round apart. This settles it.
  double Lean() const{return Field->District==4?12000.37:12000;}
+ // A storey of the hotel comes and goes as a whole, so each of its surfaces is one piece: fewer things to draw than cells would give.
+ int32 StoreyKey(int M) const{return (M*4+(Band==1?0:Band))*256+Storey*65536;}
  FBatch& Bin(int M,const FVector& Mid){
   if(Into)return Into->FindOrAdd(M);
+  if(SetBin>=0)return Batches.FindOrAdd(((M*4+Band)*16+12)*16+SetBin+Storey*65536);
+  if(Storey>0)return Batches.FindOrAdd(StoreyKey(M));
   const bool Fine=Band==1||Band==2;const double Cell=Fine?2000:4000;const int Most=Fine?11:5;
   const int CX=FMath::Clamp(int((Mid.X+Lean())/Cell),0,Most),CY=FMath::Clamp(int((Mid.Y+Lean())/Cell),0,Most);
-  return Batches.FindOrAdd(((M*4+Band)*16+CX)*16+CY);
+  return Batches.FindOrAdd(((M*4+Band)*16+CX)*16+CY+Storey*65536);
  }
  // The title screen shows one corner of a district, so it builds only what stands near the camera
  // and takes finished pieces as they are.
@@ -88,11 +99,11 @@ struct FMapBuilder {
  bool Far(const FVector& P) const{return Field->Cut>0&&!Into&&FVector::DistSquared2D(P,Field->Focus)>Field->Cut*Field->Cut;}
  bool Spared(int M,const FVector& Mid){
   if(Field->Cut<=0||Into)return false;if(Far(Mid))return true;
-  const double Cell=Band?2000:4000;const int Most=Band?11:5;const int32 Key=((M*4+Band)*16+FMath::Clamp(int((Mid.X+Lean())/Cell),0,Most))*16+FMath::Clamp(int((Mid.Y+Lean())/Cell),0,Most);
+  const double Cell=Band?2000:4000;const int Most=Band?11:5;const int32 Key=Storey>0?StoreyKey(M):((M*4+Band)*16+FMath::Clamp(int((Mid.X+Lean())/Cell),0,Most))*16+FMath::Clamp(int((Mid.Y+Lean())/Cell),0,Most)+Storey*65536;
   if(const bool* Was=Finished.Find(Key))return *Was;
   const bool Have=Bakery(Field->District).Known.Contains(FString::Printf(TEXT("SM_%d"),Key));if(Have)Batches.FindOrAdd(Key);return Finished.Add(Key,Have);
  }
- const bool Blind=!Baking()&&(Hosting()||!FApp::CanEverRender()); // a headless match needs the colliders, not the pictures
+ const bool Blind=!Baking()&&!GeoDumping()&&(Hosting()||!FApp::CanEverRender()); // a headless match needs the colliders, not the pictures
  uint32 Sum=0;                                // same on every machine, or players and server disagree about walls
  void Quad(int M,FVector A,FVector B,FVector C,FVector D,FColor T,float Tile=300){
   if(Blind)return;
@@ -210,7 +221,7 @@ struct FMapBuilder {
   if(Far(F.TransformPosition(P))){if(Flicker)R.FRand();if(!Spent.IsValid()){Spent=Bulb(Root,FVector::ZeroVector,C,1,0);Spent->SetVisibility(false);}return Spent.Get();}
   auto L=Bulb(Root,F.TransformPosition(P),C,Radius,Power);
   L->SetSourceRadius(20);L->SetVolumetricScatteringIntensity(Haze);
-  L->MaxDrawDistance=5600;L->MaxDistanceFadeRange=1500;L->MarkRenderStateDirty();LightCount++;
+  L->MaxDrawDistance=5600;L->MaxDistanceFadeRange=1500;L->MarkRenderStateDirty();LightCount++;if(Storey)L->ComponentTags.Add(StoreyTag(Storey));
   if(Flicker&&Air.IsValid())Air->Flickers.Add({L,Power,float(R.FRandRange(0,100)),uint8(Flicker)});
   return L;
  }
@@ -223,13 +234,18 @@ struct FMapBuilder {
  FVector At(FVector P) const{return F.TransformPosition(P);}
  void Entry(FVector P){Field->Entries.Add(At(P));}
  void Check(FVector P){Field->Checks.Add(At(P));}
+ // A place the story needs: P on the floor where a person stands, Yaw where they look. Tools-local/MARKS.md lists them.
+ void Mark(const TCHAR* Name,FVector P,float Yaw=0){auto& M=Field->Marks.Add(FName(Name));M.P=At(P);M.Yaw=FRotator::NormalizeAxis(F.Rotator().Yaw+Yaw);}
+ // Solid until the story opens it; the ways of the infected are planned as if it were open.
+ void Gate(const TCHAR* Name,UPrimitiveComponent* C){if(!C)return;C->ComponentTags.AddUnique(TEXT("Gate"));Field->Gates.Add(FName(Name),C);}
+ void Gate(const TCHAR* Name,FVector C,FVector S,float Yaw=0,const TCHAR* Surface=TEXT("Metal")){const int32 Was=Colliders;Hull(C,S,FRotator(0,Yaw,0),Surface,false);if(Colliders!=Was)Gate(Name,FindObjectFast<UBoxComponent>(Field,FName(*FString::Printf(TEXT("Town%d_%d"),Field->District,Was))));}
  void Pit(FTownRect A){const FVector P=At(FVector(A.X0,A.Y0,0)),Q=At(FVector(A.X1,A.Y1,0));Pits.Add(Span(P.X,P.Y,Q.X,Q.Y));}
  void Drop(int Kind,FVector P,float Size=1){if(Kind==LWeed&&Field->District==3)Kind=LSplinter;Litters[Kind].Add(FTransform(FRotator(0,R.FRandRange(0,360),0),At(P),FVector(Size*R.FRandRange(.75f,1.25f))));}
  // Several bits of litter over a rectangle at one height.
  void Strew(FTownRect A,float Z,int Count,std::initializer_list<int> Kinds){for(int i=0;i<Count;i++)Drop(*(Kinds.begin()+R.RandRange(0,int(Kinds.size())-1)),FVector(R.FRandRange(A.X0,A.X1),R.FRandRange(A.Y0,A.Y1),Z));}
  // Something loose that hangs from P and moves. The drawing happens around the hinge.
  void Swing(FVector P,float Yaw,float Amp,float Rate,TFunctionRef<void()> Draw,int Mode=0){
-  auto C=Part<USceneComponent>(Root,At(P));const FRotator Base(0,F.Rotator().Yaw+Yaw,0);C->SetRelativeRotation(Base);
+  auto C=Part<USceneComponent>(Root,At(P));const FRotator Base(0,F.Rotator().Yaw+Yaw,0);C->SetRelativeRotation(Base);if(Storey)C->ComponentTags.Add(StoreyTag(Storey));
   TMap<int32,FBatch> Loose;const FTransform Old=F;F=FTransform::Identity;Into=&Loose;Draw();Into=nullptr;F=Old;
   for(auto& Pair:Loose)if(auto M=Pair.Value.Draw(C,Layer(Pair.Key),FVector::ZeroVector,0,false,Paint(Pair.Key))){M->SetCullDistance(5200);M->SetCastShadow(Pair.Key!=TLit&&Pair.Key!=TGlow);}
   if(Air.IsValid())Air->Swings.Add({C,Base,Amp,Rate,float(R.FRandRange(0,60)),uint8(Mode)});
@@ -246,6 +262,7 @@ struct FMapBuilder {
  // ---- old facade kit: closed buildings and shared trim --------------------------
  // Openings are drawn on the plane y=0, facing -Y.
  void Window(float X,float Z,float W,float H,FColor Frame,bool Shutters){
+  if(!Blind&&Field->District==6)Panes.Add({F,X,W,Z-H*.5f,Z+H*.5f,-18,WayGlass,TBrick,FColor::White});
   const float Mood=R.FRand();
   const bool Lit=Mood<.13f,Boarded=Mood>.70f;
   const FColor Glow=Mood<.02f?FColor(34,52,78):Shade(FColor(132,62,18),.45f,1.f);
@@ -313,6 +330,7 @@ struct FMapBuilder {
  }
 
 #include "Props.inl"
+#include "BreakKit.inl"
  // ---- fences
  void Fence(FVector A,FVector B,bool Iron,bool Gate=false){
   const FVector Along=(B-A).GetSafeNormal();const double L=FVector::Dist(A,B);
@@ -382,6 +400,7 @@ struct FMapBuilder {
    if(!Out)return;Trim(TConcrete,FVector(X,-7,G.Z0-5),FVector(W+26,24,10),S.Trim);Trim(TConcrete,FVector(X,-4,G.Z1+10),FVector(W+34,14,20),S.Trim);
    if(G.Z0>70)Grime(GStreak,X,G.Z0-58,W*1.1f,R.FRandRange(80,120),Streak);
   };
+  if(Out&&!Blind&&Field->District==6)Panes.Add({F,X,W,G.Z0,G.Z1,-10,G.Kind,S.Out,S.To});
   switch(G.Kind){
    case WayGlass:case WayBoarded:case WayLit:{
     Box(G.Kind==WayLit?TLit:TGlass,FVector(X,16,Zm),FVector(W,3,Hh),G.Kind==WayLit?Shade(FColor(132,62,18),.45f,1.f):FColor(17,21,25),200,FRotator::ZeroRotator,1|2|16|32);
@@ -461,15 +480,16 @@ struct FMapBuilder {
   Piece(From,L*.5f,0,H);Wear(From,L*.5f,H,S,Where);Broken(From,L*.5f,H,S,Where);
  }
  // An unseen slope up to a low sill, so nobody catches a foot on it. Sides: 1 towards -Y, 2 towards +Y.
+ FVector RungsAt=FVector(1e7);                 // the upper ladder of the fire escape on the house being built: no slope may stick out into it
  void Sill(float X,float Y0,float Y1,float Z,float W,float H,int Sides,const TCHAR* Surface){
   const float Run=H*1.25f,A=FMath::RadiansToDegrees(FMath::Atan2(H,Run)),L=FMath::Sqrt(H*H+Run*Run);
-  for(int S:{-1,1})if(Sides&(S<0?1:2)){const FRotator Q(0,0,S*A);const FVector Mid(X,S<0?Y0-Run*.5f:Y1+Run*.5f,Z+H*.5f);Hull(Mid-Q.RotateVector(FVector::UpVector)*4,FVector(W,L,8),Q,Surface,false);}
+  for(int S:{-1,1})if(Sides&(S<0?1:2)){const FRotator Q(0,0,S*A);const FVector Mid(X,S<0?Y0-Run*.5f:Y1+Run*.5f,Z+H*.5f),Out=At(Mid);if(S<0&&Out.Z>RungsAt.Z+60&&FVector::DistSquared2D(Out,RungsAt)<FMath::Square(W*.5f+45))continue;Hull(Mid-Q.RotateVector(FVector::UpVector)*4,FVector(W,L,8),Q,Surface,false);}
  }
  // A floor or roof with holes. Top and underside have their own surfaces.
  void Slab(FTownRect A,float Z,const TArray<FTownRect>& Holes,int Top,FColor Ct,int Under,FColor Cu,float Thick=20){
   for(const auto& P:Minus({A},Holes)){
    const FVector C((P.X0+P.X1)*.5,(P.Y0+P.Y1)*.5,Z-Thick*.5),S(P.W(),P.D(),Thick);
-   Box(Top,C,S,Ct,220,FRotator::ZeroRotator,31);Box(Under,C,S,Cu,300,FRotator::ZeroRotator,32);Deck(C,S,Ring(Top));
+   Box(Top,C,S,Ct,220,FRotator::ZeroRotator,31);Box(Under,C,S,Cu,300,FRotator::ZeroRotator,47);Box(Under,C,S-FVector(1,1,0),Cu,300,FRotator::ZeroRotator,48);Deck(C,S,Ring(Top)); // the edges half a centimetre in: flush with the wall they flickered
   }
  }
  void Rail(FVector A,FVector B,FColor C=FColor(96,74,56),int M=TRust,float H=98){
@@ -759,7 +779,7 @@ struct FMapBuilder {
    int Kind=R.RandRange(0,5);if(Kind==Last)Kind=(Kind+1)%6;Last=Kind;const float Turn=R.FRandRange(-9,9);const FColor C=Worn(.55f);float Wide=60;
    if(Kind==0){Wide=126;Model(TEXT("sideboard"),FVector(X+Wide*.5f,14,0),180+Turn,1,C);Model(TEXT("crate_a"),FVector(X+Wide*.5f+R.FRandRange(-18,18),10,83),Turn*2,1,C);}
    else if(Kind==1){Wide=112;Model(TEXT("table"),FVector(X+Wide*.5f,34,37),Turn,1,C,FRotator(0,0,90));}
-   else if(Kind==2){Wide=58;Model(TEXT("drum_red"),FVector(X+Wide*.5f,10,0),R.FRandRange(0,360),1,Mix(C,.8f));Model(TEXT("tyre"),FVector(X+Wide*.5f,10,90),R.FRandRange(0,360),1,C,FRotator(0,0,90));}
+   else if(Kind==2){Wide=58;Model(TEXT("drum_blue"),FVector(X+Wide*.5f,10,0),R.FRandRange(0,360),1,Mix(C,.8f));Model(TEXT("tyre"),FVector(X+Wide*.5f,10,90),R.FRandRange(0,360),1,C,FRotator(0,0,90));}
    else if(Kind==3){Wide=88;for(int k=0;k<3;k++)Model(TEXT("crate_a"),FVector(X+Wide*.5f+R.FRandRange(-6,6),12+R.FRandRange(-5,5),k*35),Turn+R.FRandRange(-9,9),1,C);}
    else if(Kind==4){Wide=100;Model(TEXT("bed_iron"),FVector(X+Wide*.5f,40,96),Turn,1,C,FRotator(0,0,78));}
    else {Wide=64;Model(TEXT("cask_old"),FVector(X+Wide*.5f,10,0),R.FRandRange(0,360),1,C);}
@@ -793,11 +813,18 @@ struct FMapBuilder {
    default:for(int i=0;i<14;i++){const FVector P(R.FRandRange(-64,64),R.FRandRange(-64,64),.5f+i*.1f);const float A=R.FRandRange(0,6.28f),S=R.FRandRange(3,8);const FVector X(FMath::Cos(A)*S,FMath::Sin(A)*S,0),Y(-X.Y*.6f,X.X*.6f,R.FRandRange(0,3));Quad(TPlaster,P-X,P-Y,P+X,P+Y,Shade(FColor(82,58,34),.4f),60);}
   }
  }
- static UStaticMesh* Bake(UObject* Owner,const FBatch& G,UMaterialInterface* Look){
+ static UStaticMesh* Bake(UObject* Owner,const FBatch& G,UMaterialInterface* Look){if(GeoDumping())return nullptr;
   FMeshDescription D;FStaticMeshAttributes A(D);A.Register();const auto Group=D.CreatePolygonGroup();A.GetPolygonGroupMaterialSlotNames()[Group]=TEXT("Look");
   auto Spot=A.GetVertexPositions();auto Nor=A.GetVertexInstanceNormals();auto Tan=A.GetVertexInstanceTangents();auto Sgn=A.GetVertexInstanceBinormalSigns();auto Col=A.GetVertexInstanceColors();auto Uv=A.GetVertexInstanceUVs();
   TArray<FVertexInstanceID> Ids;Ids.Reserve(G.P.Num());
-  for(int i=0;i<G.P.Num();i++){const auto V=D.CreateVertex();Spot[V]=FVector3f(G.P[i]);const auto I=D.CreateVertexInstance(V);FVector X,Y;G.N[i].FindBestAxisVectors(X,Y);Nor[I]=FVector3f(G.N[i]);Tan[I]=FVector3f(X);Sgn[I]=1;Col[I]=FVector4f(FLinearColor(G.C[i]));Uv.Set(I,0,FVector2f(G.UV[i]));Ids.Add(I);}
+  // Tangents from how the texture lies, the same sum as FBatch::Draw: nothing below works them out again, and turned ones light the relief from the wrong side.
+  TArray<FVector> Tu,Tv;Tu.SetNumZeroed(G.P.Num());Tv.SetNumZeroed(G.P.Num());
+  static const bool Right=[]{int32 V=0;FParse::Value(FCommandLine::Get(),TEXT("Relief="),V);return V!=0;}(); // -Relief=1 until a pair of pictures proves it; without it the sums stay zero and everything is as it was
+  if(Right)for(int i=0;i+2<G.I.Num();i+=3){
+   const int a=G.I[i],b=G.I[i+1],c=G.I[i+2];const FVector p=G.P[b]-G.P[a],q=G.P[c]-G.P[a];const FVector2D u=G.UV[b]-G.UV[a],v=G.UV[c]-G.UV[a];const double Den=u.X*v.Y-u.Y*v.X;if(FMath::Abs(Den)<1.e-10)continue;
+   const FVector Along=((p*v.Y-q*u.Y)/Den).GetSafeNormal(),Across=((q*u.X-p*v.X)/Den).GetSafeNormal();for(int k:{a,b,c}){Tu[k]+=Along;Tv[k]+=Across;}
+  }
+  for(int i=0;i<G.P.Num();i++){const auto V=D.CreateVertex();Spot[V]=FVector3f(G.P[i]);const auto I=D.CreateVertexInstance(V);FVector X=Tu[i]-G.N[i]*(G.N[i]|Tu[i]),Y;if(!X.Normalize())G.N[i].FindBestAxisVectors(X,Y);Nor[I]=FVector3f(G.N[i]);Tan[I]=FVector3f(X);Sgn[I]=((G.N[i]^X)|Tv[i])<0?-1.f:1.f;Col[I]=FVector4f(FLinearColor(G.C[i]));Uv.Set(I,0,FVector2f(G.UV[i]));Ids.Add(I);}
   for(int i=0;i+2<G.I.Num();i+=3){const FVertexInstanceID T[3]={Ids[G.I[i]],Ids[G.I[i+1]],Ids[G.I[i+2]]};D.CreateTriangle(Group,MakeArrayView(T,3));}
   auto M=NewObject<UStaticMesh>(Owner);FStaticMaterial Slot(Look,TEXT("Look"));Slot.UVChannelData=FMeshUVChannelInfo(1.f);M->GetStaticMaterials().Add(Slot);
   UStaticMesh::FBuildMeshDescriptionsParams How;How.bFastBuild=true;How.bBuildSimpleCollision=false;How.bCommitMeshDescription=false;M->BuildFromMeshDescriptions({&D},How);return M;
@@ -817,7 +844,7 @@ struct FMapBuilder {
    Litters[Kind].RemoveAll([this](const FTransform& T){return Far(T.GetLocation());});if(Litters[Kind].IsEmpty())continue;TMap<int32,FBatch> Loose;Into=&Loose;DrawLitter(Kind);Into=nullptr;Count+=Litters[Kind].Num();
    for(auto& Pair:Loose){
     auto H=NewObject<UHierarchicalInstancedStaticMeshComponent>(Field);H->SetupAttachment(Root);H->SetStaticMesh(Bake(Field,Pair.Value,Paint(Pair.Key)));H->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    H->SetCullDistances(Kind==LRubble?3600:2300,Kind==LRubble?4600:3100);H->SetCastShadow(false);H->RegisterComponent();H->AddInstances(Litters[Kind],false);
+    H->SetCullDistances(Kind==LRubble?3600:2300,Kind==LRubble?4600:3100);H->SetCastShadow(false);H->ComponentTags.Add(TEXT("Litter"));H->RegisterComponent();H->AddInstances(Litters[Kind],false);
    }
   }
   F=Old;UE_LOG(LogTemp,Display,TEXT("MAP litter %d pieces, %d had no floor under them"),Count,Gone);
@@ -839,12 +866,16 @@ struct FMapBuilder {
   Stain(GDrag,FVector(-20,90,.6),110,220,8,Gore);Entry(FVector(0,-180,-Deep));Entry(FVector(0,130,0));Noise(FAtmosphere::Drip,FVector(0,-60,-Deep));
  }
  // ---- surfaces and drawing ------------------------------------------------------
- static int Layer(int M){static const int Layers[TOWN_SURFACES]={8,8,8,8,12,12,8,11,6,12,6,2,0,6,8,8,8,12,12,8,1,9,12,8,2,2,8,6,12};return Layers[M];}
+ static int Layer(int M){static const int Layers[TOWN_SURFACES]={8,8,8,8,12,12,8,11,6,12,6,2,0,6,8,8,8,12,12,8,1,9,12,8,2,2,8,6,12,9,9,8,8,8,11,6,8,8,8,1,8,1,8,8,12,6};return Layers[M];}
+ // Oil paint over old plaster, made for the camera at arm's length: pub and dispatch booth. In no build without it.
+ static UMaterialInterface* OldPlaster(){return LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Night/Surface/M_OldPlaster.M_OldPlaster"),nullptr,LOAD_NoWarn);}
  UMaterialInterface* Paint(int M) const{
   static const TCHAR* Paths[TOWN_SURFACES]={TEXT("Town/M_Brick.M_Brick"),TEXT("Town/M_Plaster.M_Plaster"),TEXT("Town/M_Siding.M_Siding"),TEXT("Town/M_Shingle.M_Shingle"),TEXT("Town/M_Cobble.M_Cobble"),TEXT("Town/M_Yard.M_Yard"),TEXT("Render/M_Concrete.M_Concrete"),TEXT("NextIteration/M_weathered_planks.M_weathered_planks"),TEXT("Render/M_Metal.M_Metal"),TEXT("Blackwood/M_Asphalt.M_Asphalt"),TEXT("Town/M_Glass.M_Glass"),TEXT("Town/M_Lit.M_Lit"),TEXT("M_Base.M_Base"),
-   TEXT("Maps/M_Rust.M_Rust"),TEXT("Maps/M_Peel.M_Peel"),TEXT("Maps/M_Tile.M_Tile"),TEXT("Maps/M_Rock.M_Rock"),TEXT("Maps/M_Snow.M_Snow"),TEXT("Maps/M_Ash.M_Ash"),TEXT("Maps/M_Char.M_Char"),TEXT("Maps/M_Water.M_Water"),TEXT("Maps/M_Cloth.M_Cloth"),TEXT("NextIteration/M_forrest_ground_03.M_forrest_ground_03"),TEXT("Props/M_BurntBark.M_BurntBark"),TEXT("Maps/M_Grime.M_Grime"),TEXT(""),TEXT("Metro/M_SubwayTile.M_SubwayTile"),TEXT("Metro/M_TrainSteel.M_TrainSteel"),TEXT("Metro/M_Ballast.M_Ballast")};
+   TEXT("Maps/M_Rust.M_Rust"),TEXT("Maps/M_Peel.M_Peel"),TEXT("Maps/M_Tile.M_Tile"),TEXT("Maps/M_Rock.M_Rock"),TEXT("Maps/M_Snow.M_Snow"),TEXT("Maps/M_Ash.M_Ash"),TEXT("Maps/M_Char.M_Char"),TEXT("Maps/M_Water.M_Water"),TEXT("Maps/M_Cloth.M_Cloth"),TEXT("NextIteration/M_forrest_ground_03.M_forrest_ground_03"),TEXT("Props/M_BurntBark.M_BurntBark"),TEXT("Maps/M_Grime.M_Grime"),TEXT(""),TEXT("Metro/M_SubwayTile.M_SubwayTile"),TEXT("Metro/M_TrainSteel.M_TrainSteel"),TEXT("Metro/M_Ballast.M_Ballast"),
+   TEXT("Hotel/M_Carpet.M_Carpet"),TEXT("Hotel/M_CarpetPlain.M_CarpetPlain"),TEXT("Hotel/M_Wallpaper.M_Wallpaper"),TEXT("Hotel/M_Marble.M_Marble"),TEXT("Hotel/M_MarbleInlay.M_MarbleInlay"),TEXT("Hotel/M_Panel.M_Panel"),TEXT("Hotel/M_Brass.M_Brass"),TEXT("Hotel/M_Terracotta.M_Terracotta"),TEXT("Hotel/M_CityBrick.M_CityBrick"),TEXT("Hotel/M_CityWindows.M_CityWindows"),TEXT("Hotel/M_Pane.M_Pane"),TEXT("Hotel/M_PoolTile.M_PoolTile"),TEXT("Hotel/M_PoolWater.M_PoolWater"),TEXT("Hotel/M_CeilingTile.M_CeilingTile"),TEXT("Hotel/M_PlasterFine.M_PlasterFine"),TEXT("Hotel/M_Lino.M_Lino"),TEXT("Hotel/M_SteelBrushed.M_SteelBrushed")};
   if(M==TGlow)return Night::Finish(2);
-  if(M>=TSubway){if(auto Own=LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Night/"))+Paths[M]),nullptr,LOAD_NoWarn))return Own;return Paint(M==TSubway?TTile:M==TSteel?TMetal:TYard);}
+  if(M==TFine&&Field->District!=8)if(auto Old=OldPlaster())return Old;
+  if(M>=TSubway){if(auto Own=LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Night/"))+Paths[M]),nullptr,LOAD_NoWarn))return Own;static const int Else[]={TTile,TMetal,TYard,TCloth,TCloth,TPlaster,TConcrete,TConcrete,TWood,TMetal,TConcrete,TBrick,TBrick,TGlass,TTile,TWater,TPlaster,TPlaster,TConcrete,TMetal};return Paint(Else[M-TSubway]);}
   const TCHAR* Wild=M==TSnow?TEXT("M_SnowDeep"):M==TAsh?TEXT("M_AshGround"):M==TRock?(Field->District==3?TEXT("M_CliffIce"):Field->District==5?TEXT("M_CliffAsh"):TEXT("M_Cliff")):M==TForest&&Field->District==6?TEXT("M_ForestGround"):nullptr;
   if(Wild)if(auto L=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Night/Props/%s.%s"),Wild,Wild),nullptr,LOAD_NoWarn))return L;
   return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Night/"))+Paths[M]),nullptr,LOAD_NoWarn);
@@ -958,15 +989,16 @@ struct FMapBuilder {
   if(Rails){for(int s:{-1,1})Box(TRust,FVector(L*.5f,s*34,5),FVector(L,5,8),FColor(92,72,56));for(float X=20;X<L;X+=66)Box(TWood,FVector(X,0,1),FVector(16,110,4),Shade(FColor(82,66,50)));}
  }
  float s_(float Wide){return (R.FRand()<.5f?-1:1)*Wide*.3f;}
- void Finish(){
+ void Finish(){RedBarrels();
   if(FParse::Param(FCommandLine::Get(),TEXT("MapPlan"))){ // every collider, for drawing a plan
-   FString Out;TArray<UBoxComponent*> All;Field->GetComponents(All);for(auto B:All){const FVector P=B->GetComponentLocation(),S=B->GetUnscaledBoxExtent();const FRotator Q=B->GetComponentRotation();Out+=FString::Printf(TEXT("%.0f %.0f %.0f %.0f %.0f %.0f %.1f %.1f %d\n"),P.X,P.Y,P.Z,S.X,S.Y,S.Z,Q.Yaw,Q.Pitch,B->ComponentHasTag(TEXT("Floor"))?1:0);}
+   FString Out;TArray<UBoxComponent*> All;Field->GetComponents(All);for(auto B:All){const FVector P=B->GetComponentLocation(),S=B->GetUnscaledBoxExtent();const FRotator Q=B->GetComponentRotation();Out+=FString::Printf(TEXT("%.1f %.1f %.1f %.1f %.1f %.1f %.3f %.3f %d %d\n"),P.X,P.Y,P.Z,S.X,S.Y,S.Z,Q.Yaw,Q.Pitch,B->ComponentHasTag(TEXT("Floor"))?1:0,B->ComponentHasTag(TEXT("Low"))||B->ComponentHasTag(TEXT("Gate"))?1:0);}
+   for(const auto& P:Field->Checks)Out+=FString::Printf(TEXT("check %.0f %.0f %.0f\n"),P.X,P.Y,P.Z);for(const auto& P:Field->Entries)Out+=FString::Printf(TEXT("entry %.0f %.0f %.0f\n"),P.X,P.Y,P.Z);for(const auto& H:Field->Hops)Out+=FString::Printf(TEXT("hop %.0f %.0f %.0f %.0f %.0f %.0f %d\n"),H.A.X,H.A.Y,H.A.Z,H.B.X,H.B.Y,H.B.Z,H.Both?1:0);
    for(const auto& S:Field->Stashes)Out+=FString::Printf(TEXT("stash %.0f %.0f %.0f\n"),S.P.X,S.P.Y,S.P.Z);FFileHelper::SaveStringToFile(Out,*(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Plan%d.txt"),Field->District)));
   }
-  int Pieces=0,Solids=0;
+  GeoDumpBatches(Field,Batches);if(GeoDumping())Field->GetWorldTimerManager().SetTimerForNextTick([S=TWeakObjectPtr<AField>(Field)]{if(S.IsValid())GeoDumpThings(S.Get());});int Pieces=0,Solids=0;
   int Turn=0;for(auto& Pair:Batches){
    if(!(Turn++&7)&&Field->Cut<=0)ULitUI::Step(Field,.50f+.32f*Turn/Batches.Num(),TEXT("Raising the buildings"));
-   const int M=Pair.Key/1024,Tier=Pair.Key/256%4;const FString Name=FString::Printf(TEXT("SM_%d"),Pair.Key);
+   const int M=Pair.Key%65536/1024,Tier=Pair.Key/256%4;const FString Name=FString::Printf(TEXT("SM_%d"),Pair.Key);
    if(!Baking()&&Tier!=2&&Pair.Value.P.Num())Night::NoteSkin(Field,M,Pair.Value.P,Pair.Value.N,Pair.Value.I); // what a bullet hits here, see GunFX.cpp
    auto Look=Paint(M);if(!Look)Look=Night::Finish(Layer(M));if(Baking()){Bakery(Field->District).Add(Name,Pair.Value,Look,M);continue;}
    UPrimitiveComponent* C=nullptr;
@@ -975,7 +1007,7 @@ struct FMapBuilder {
     // Same lighting as the drawn version. The place never moves, so its shadows can stay cached.
     const int Kind=Layer(M);Still->SetCastShadow(Kind!=2&&Kind!=5&&Kind!=1&&Kind!=14);Still->bAffectDistanceFieldLighting=false;Still->ShadowCacheInvalidationBehavior=EShadowCacheInvalidationBehavior::Static;Still->RegisterComponent();C=Still;Solids++;
    }else C=Pair.Value.Draw(Root,Layer(M),FVector::ZeroVector,0,false,Paint(M));
-   if(!C)continue;Pieces++;
+   if(!C)continue;Pieces++;C->ComponentTags.Add(FName(TEXT("Bin"),Pair.Key+1));if(Pair.Key>=65536)C->ComponentTags.Add(StoreyTag(Pair.Key/65536));
    if(Tier==1)C->SetCullDistance(6200);if(Tier==2){C->SetCullDistance(6800);C->SetTranslucentSortPriority(1);}if(Tier==3)C->SetCastShadow(false);
   }
   Stashes();if(Baking()){Bakery(Field->District).Save();return;}

@@ -43,7 +43,7 @@ FCallout NowCallout();
 // The cinematic moments: achievements and medals share one queue, so they never overlap. Called every frame by ULitUI::Announce.
 // Size 1 is a short strip above the fight. 2 is an achievement: a card at the side in a fight, the middle of the screen in a quiet
 // moment. 3 takes the whole screen, and only when nothing is close; in a fight it shows its card first and the rest after the wave.
-struct FMoment {int32 Size=1;FString Over,Name,Line;FName Icon;int32 Plate=4;const TCHAR* Sting=TEXT("");int32 Feat=-1;uint8 Kind=255;double At=0;};
+struct FMoment {int32 Size=1;FString Over,Name,Line;FName Icon;int32 Plate=4;const TCHAR* Sting=TEXT("");int32 Feat=-1;uint8 Kind=255;double At=0;bool Late=false;}; // Late: it waited behind a scene and is shown in the order it came
 // Whether a sound may play now. The riff plays once at a time and takes over from the cut; the cut waits for the riff to end, and 12 seconds after the last cut.
 struct FVoiceRule {
  double RiffEnds=-1e9,CutAt=-1e9;static constexpr double Gap=12;
@@ -52,5 +52,7 @@ struct FVoiceRule {
 };
 bool TakeMoment(FMoment& Out);          // medals, oldest first
 void StageStep(ULitUI* U,ARunner* P,AField* S,float D,TArray<int32>& Waiting);
+// While a scene plays nothing pops up (SceneQuiet.inl).
+bool SceneHold(const ARunner* P,const AField* S);void HudHold(ARunner* P);bool HudRelease(ARunner* P,bool Title,TArray<FString>& Levels);
 bool StageUp();                         // something is on: the layer above the match is drawn
 }

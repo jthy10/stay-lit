@@ -2,7 +2,7 @@
 
 # STAY LIT
 
-**BLACKRIDGE / KILL. EARN. SURVIVE.**
+**ROCKLEDGE / KILL. EARN. SURVIVE.**
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD_FOR_WINDOWS-FF963E?style=for-the-badge&logo=github&logoColor=181818)](https://github.com/jthy10/stay-lit/releases/latest/download/Stay-Lit-Pine-Setup.exe)
 [![Release notes](https://img.shields.io/badge/RELEASE_NOTES-213A43?style=for-the-badge)](https://github.com/jthy10/stay-lit/releases/latest)
@@ -13,9 +13,32 @@
 
 Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a fast wave survival shooter: kill the infected, earn cash, buy better guns and upgrades from the supply crate, and see how long you last.
 
-## Blackridge first · v0.32.2
+## The campaign · v0.33.0
 
-- **Transit starts in Blackridge** and goes on to Harrow Street, Pinewood and Skybreak, then all the way back. The last stand on wave 21 is in Blackridge too.
+One night, five chapters, twelve floors up to your families. Alan Fields and George Tompkins are in a pub in Rockledge when the first one comes through the door.
+
+- **A story from start to end,** alone with a partner the game plays, or with a friend. Rockledge, Harrow Street, Pinewood, Skybreak, and then a place nobody has seen yet: **The Meridian**, a fifteen floor hotel.
+- **Scenes with faces.** Twenty-five of them, with voices, moving lips and music, and nearly all of them lead straight back into your own eyes. The voices are stand-ins for now.
+- **Find your guns.** The shotgun, the rifle and the ray gun wait along the way, each with its own reason.
+- **Get them out.** Bring both families up to the roof, and hold it until the helicopter lands.
+- **Your place is saved** as you go, and everything you carry comes with you.
+
+And for every mode:
+
+- **Accounts and leaderboards.** Keep your level, stats and achievements on the server. Everything you have earned so far comes along. Log in on your own PC first, with the game open only once.
+- **The game updates itself** while the splash is up. Press Esc there to play first.
+- **Patient Zero now hunts on all fours:** she searches, freezes when she sees you, and comes at a gallop.
+- **Bosses no longer get stuck,** and standing on a roof no longer keeps you safe from them.
+- **Infected climb ladders** hand over hand, and step over the edge at the top.
+- **Red barrels explode:** a bullet sets one alight, a second or a shotgun blast sets it off, and barrels close by follow. They hurt you too, unless something solid is in between.
+- **Hands that hold.** Every gun sits in the hands the way it should, for you and for your teammates, and shoulders no longer snap when a teammate sprints.
+- **You are warned** when something attacks you while a shop or a menu is open.
+- **The buzzing is gone.**
+- **Team mates are no longer lit from behind** by a lamp of their own, so their clothes keep their color.
+
+## Rockledge first · v0.32.2
+
+- **Transit starts in Rockledge** and goes on to Harrow Street, Pinewood and Skybreak, then all the way back. The last stand on wave 21 is in Rockledge too.
 - **A calmer Motorman.** He marks one spot for each player and never more than three at once, always apart from each other. His other attacks come at most three in a row, with more warning and longer pauses, and he hits less hard.
 - **Buy-backs.** When a teammate goes down in the middle of a wave, run to the supply depot and press V to pay for their return. It works in every wave, even when the depot is shut.
 - **Bleeding out no longer ends a private match** while someone is still standing.
@@ -40,17 +63,17 @@ Thunder cracks. The wave is coming, and all you have is a pistol. STAY LIT is a 
 - **Thirty seconds to board.** Everyone gets the countdown, with bells and an arrow to the nearest door.
 - **New boss fights.** The Operator is a dead soldier with a machine gun and a laser that shows where he will shoot. Patient Zero hunts you, and gets faster the longer she sees you. Bosses you meet again have learned something new, and later a second one can join in.
 - **Achievements that hit.** An emblem slams together to a guitar riff, and the biggest ones take the whole screen when it is quiet. In a fight they stay at the side. There are 110 now.
-- **Shops at the far end of every map,** a fifth cheaper and always open. Blackridge has an armory at one end and a clinic at the other. The other maps have one of the two, by chance.
+- **Shops at the far end of every map,** a fifth cheaper and always open. Rockledge has an armory at one end and a clinic at the other. The other maps have one of the two, by chance.
 - **Bullet marks** that match what you hit: wood, stone, metal, snow, and the train too.
 - **A new quarry in Pinewood,** rugged and round, with a real haul road. You can no longer see through the ground above the mine.
 - **Darkness on your hands.** Your gun and gloves are as dark as the place you stand in.
 
 ## Transit · v0.30.0
 
-- **A new mode: Transit.** You start at Harrow Street. Beat three rounds, the third with a boss, and the conductor calls the night train. Run for the station, get aboard before the doors close, and ride to the next town: Blackridge, Pinewood, Skybreak and all the way back, for as long as you last.
+- **A new mode: Transit.** You start at Harrow Street. Beat three rounds, the third with a boss, and the conductor calls the night train. Run for the station, get aboard before the doors close, and ride to the next town: Rockledge, Pinewood, Skybreak and all the way back, for as long as you last.
 - **A train that really drives.** Three connected cars you can walk through, with working doors, brakes that scream, a horn, bends that lean and lamps that keep dying in the tunnel.
 - **They run for it too.** A pack chases the train out of the station and the fastest ones grab on. Shoot them off through the windows. More come at you out of the tunnel as you pull in. They belong to no round, so they are just extra kills.
-- **Every town sells something else.** Harrow Street has the shotgun, Blackridge the pistols and the rifle, Pinewood the modifications, Skybreak the ray gun. Each town can also rebuild one kind of gun, stronger and dearer every time.
+- **Every town sells something else.** Harrow Street has the shotgun, Rockledge the pistols and the rifle, Pinewood the modifications, Skybreak the ray gun. Each town can also rebuild one kind of gun, stronger and dearer every time.
 - **A station in every town,** each with the old line map on its wall.
 - **A new icon and a loading picture** the moment you start the game, so you can see that it is on its way.
 - **Steadier light on Low and High.** The lighting on these settings could not see the buildings, so walls brightened and dimmed as you looked around. Now it sees the big walls, floors and roofs, and on newer graphics cards the lamps closest to you cast real shadows (v0.30.1).
@@ -114,7 +137,7 @@ A fourth map: an abandoned subway terminal, with a train standing at the platfor
 
 Every fifth wave belongs to a boss, the infected have new tricks, and the nights you survive now count for good.
 
-- **Three bosses.** Patient Zero in Blackridge spits acid and calls the others. The Foreman in Pinewood is still burning: get out of his sight when he glows or hurt him enough to put him out, run from the fire that follows you, and find the gap in his wall of flame. The Operator in Skybreak screams hard enough to knock you back. One comes every fifth wave, each has a second phase at half health, and everyone gets $3000 or more when it falls.
+- **Three bosses.** Patient Zero in Rockledge spits acid and calls the others. The Foreman in Pinewood is still burning: get out of his sight when he glows or hurt him enough to put him out, run from the fire that follows you, and find the gap in his wall of flame. The Operator in Skybreak screams hard enough to knock you back. One comes every fifth wave, each has a second phase at half health, and everyone gets $3000 or more when it falls.
 - **Three special infected.** Spitters hit you from a distance and leave acid on the ground. Screamers call more in unless you stop them first. Bloaters burst beside you, or beside their friends if you shoot them early.
 - **Five new perks.** Quick feet, Second wind, Field medic, Scavenger and Deep pockets, on a second page of the supply crate.
 - **An upgrade for every gun.** The pistol goes fully automatic, the shotgun sets infected alight, the rifle shoots through heavies and the ray gun arcs from body to body.
@@ -138,7 +161,7 @@ New guns, real hands, a map in your corner and a lot more to earn.
 - **Minimap and named areas.** A round map turns with you and shows the crate, the depot, your goal and your teammates. Every part of every district now has a name.
 - **78 achievements.** Multi-kills, combos, collaterals, long shots, waves cleared, and challenges such as five waves with only the pistol or three without being hurt. Four tiers, a few secrets, and a survivor title that grows with your score. The tablet shows which challenges this match can still earn.
 - **Real weather.** Rain, wind, thunder and the blizzard are new recordings, far quieter than before, and walls and roofs muffle them. The Weather slider now starts from a sensible middle.
-- **Blackridge is closed in.** The gaps behind the outer buildings now end in yards and a wooded bank instead of nothing.
+- **Rockledge is closed in.** The gaps behind the outer buildings now end in yards and a wooded bank instead of nothing.
 - **Pinewood's sawmill stairs** no longer have planks hanging in the air.
 - **Upgrades cost a little more:** damage from $2500, fast hands $3500, body armor $5000.
 
@@ -180,19 +203,19 @@ All three maps are finished, with real models in place of plain shapes and a rea
 - **A real escape.** Extraction on Skybreak and Pinewood now ends with a run: throw the lever, then reach the cable car or the crew bus before the clock runs out.
 - **Skybreak Relay** has wind-carved drifts, pipe runs and buried machines to cross between, a new arctic sky, and a blizzard that calms, warns you, then closes in.
 - **Pinewood** shows where the fire went: charcoal and embers to the west, green pines to the east, and a mine that shifts over your head.
-- **Blackridge** gives each part of town its own light, landmark and trades. Signposts name the nearest ones, the hospital keeps losing power, and storm water rises in the sewers.
+- **Rockledge** gives each part of town its own light, landmark and trades. Signposts name the nearest ones, the hospital keeps losing power, and storm water rises in the sewers.
 
 ## New graphics · v0.21.0
 
 Every surface, light and sky has been reworked.
 
 - **Real surfaces.** Brick, boards, snow, ash, rust and mud have their own relief, roughness and shaded hollows.
-- **Blackridge is wet.** Dark mud and puddles replace the pale ground, rain runs down the walls, and drops ring in standing water.
-- **A sky for each district.** Storm clouds over Blackridge, wildfire smoke over Pinewood and a polar night over Skybreak, all in high dynamic range.
+- **Rockledge is wet.** Dark mud and puddles replace the pale ground, rain runs down the walls, and drops ring in standing water.
+- **A sky for each district.** Storm clouds over Rockledge, wildfire smoke over Pinewood and a polar night over Skybreak, all in high dynamic range.
 - **Softer shadows and thicker light.** Shadows blur with distance, and lamps and your torch cut visible beams through the air.
 - **Light passes through things.** Snow, leaves, cloth and infected skin glow when lit from behind.
 - **Mist, dust, smoke and embers** drift through every district, and bullets throw chips, splashes and dust.
-- **Motion blur and a colour grade for each district.** Blackridge is cold blue and lamp gold, Pinewood smoulders, Skybreak freezes.
+- **Motion blur and a colour grade for each district.** Rockledge is cold blue and lamp gold, Pinewood smoulders, Skybreak freezes.
 
 ## Waves and the supply crate · v0.20.0
 
@@ -208,7 +231,7 @@ The game is now all about killing infected. The generator, torches, barricades a
 
 All three districts are rebuilt from the ground up, with basements, upper floors, rooftops and ways between them.
 
-- **Blackridge** is a drowned town. A quarantined hospital stands over it, 87 buildings are open, planks bridge the rooftops and a ring of sewers runs below the streets.
+- **Rockledge** is a drowned town. A quarantined hospital stands over it, 87 buildings are open, planks bridge the rooftops and a ring of sewers runs below the streets.
 - **Pinewood** is a logging camp the fire went through. Ash falls on a burnt lodge, a sawmill, a fire lookout you can climb and a quarry camp, and an old mine joins them all.
 - **Skybreak Relay** is a listening station lost in a blizzard. Climb into the great radar dish, circle down a missile silo, or follow the service tunnels past a room that is still recording.
 
@@ -216,7 +239,7 @@ Climb ladders, vault through broken windows, drop through holes in the floor. In
 
 ## Multiplayer lobbies · v0.18.0
 
-![The Blackridge lobby counting down](media/lobby.png)
+![The Rockledge lobby counting down](media/lobby.png)
 
 Select **Multiplayer**, pick a map and you are in its lobby with everyone else who picked it. Press **Ready**. Once at least two players are there and all of them are ready, a ten second countdown starts the match. If a match is already running, you join it straight away. No invitations, no hosting, nothing to set up.
 
@@ -230,13 +253,13 @@ The pistol, shotgun and rifle have recorded shots with indoor and outdoor tails,
 
 ## Cinematic lighting · v0.16.0
 
-![Blackridge lit by the new night sky](media/cinematic-town.png)
+![Rockledge lit by the new night sky](media/cinematic-town.png)
 
 Every district is now lit by one high dynamic range night sky. It drives the ambient light, the reflections and the color of the distance, and its moon sits where the moonlight comes from. Guns, infected, clothing, concrete, painted metal and glass have proper normal, roughness and metal maps. Contact shadows seat small objects on the ground, and mist lies low in the streets. Bloom, tone mapping and motion blur are retuned, and motion blur follows real movement. Turn **Motion blur** on or off in Graphics settings.
 
 ## Body camera · v0.15.0
 
-![Rain-soaked Blackridge at night](media/bodycam-town.png)
+![Rain-soaked Rockledge at night](media/bodycam-town.png)
 
 STAY LIT now looks and moves like body camera footage. Brick, cobbles, asphalt and siding are rebuilt at real-world scale with depth and rain-wet surfaces. On Melt My GPU and Cinematic every nearby lamp casts real shadows. Exposure adjusts as you move between dark and light, and the picture has a wide lens and sensor noise. Your weapon leads and the camera follows, with weight in every step, sprint, landing and shot.
 
@@ -246,11 +269,11 @@ Prefer a steadier or cleaner picture? Set **Body motion** to REDUCED and turn of
 
 The game now tells you what to do, how to do it and where. The top-right panel gives each step with its key. **How to play** is on the title and pause menus and opens on first launch.
 
-## Blackridge Town · v0.14.0
+## Rockledge Town · v0.14.0
 
-![Founders Square, Blackridge](media/blackridge-square.png)
+![Founders Square, Rockledge](media/blackridge-square.png)
 
-Blackridge is now a complete town. 152 shops and 106 homes fill the county from the old woodland to the blockaded county line, along with Founders Square and its stone well, the town hall and stopped clock, a covered market, a church and graveyard, and the Blackridge timber mill. You can walk into 49 of the buildings, most with a way out the back. Rain now falls across the whole county and stops when you step under a roof.
+Rockledge is now a complete town. 152 shops and 106 homes fill the county from the old woodland to the blockaded county line, along with Founders Square and its stone well, the town hall and stopped clock, a covered market, a church and graveyard, and the Rockledge timber mill. You can walk into 49 of the buildings, most with a way out the back. Rain now falls across the whole county and stops when you step under a roof.
 
 Infected route through the streets, alleys and open doors to reach you, and rise out of sight nearby. The main menu has a new orchestral horror theme and louder interface sounds.
 
@@ -258,7 +281,7 @@ Infected route through the streets, alleys and open doors to reach you, and rise
 |---|---|
 | ![Market Street](media/blackridge-street.png) | ![The church](media/blackridge-church.png) |
 
-The objective panel indicates the current task, target distance and turn direction. An in-world diamond marks the target when it comes into view. Infected use different movement speeds, clothing appearances, postures and gaits. In Blackridge they follow real routes around buildings to the nearest survivor.
+The objective panel indicates the current task, target distance and turn direction. An in-world diamond marks the target when it comes into view. Infected use different movement speeds, clothing appearances, postures and gaits. In Rockledge they follow real routes around buildings to the nearest survivor.
 
 ## Districts
 
@@ -266,10 +289,12 @@ The objective panel indicates the current task, target distance and turn directi
 | --- | --- | --- |
 | 1 | Skybreak Relay | Extraction, Endless |
 | 2 | Pinewood | Extraction, Endless |
-| 3 | Blackridge | Endless |
+| 3 | Rockledge | Endless |
 | 4 | Harrow Street | Extraction, Endless |
 
 Hover each district to see a real in-game preview, its setting and available modes.
+
+The story ends in a fifth place: **The Meridian**, a fifteen floor hotel in the rain, from the subway platform to the helipad on the roof.
 
 ## How to survive
 

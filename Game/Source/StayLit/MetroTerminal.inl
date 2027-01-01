@@ -3,7 +3,7 @@
 // X runs along the tracks and the trains came from +X. Platform floors are at z 0, track beds at
 // -120, the mezzanine at 500. Each part of the terminal has a file of its own, a layer on top of
 // the one before; Make() at the bottom puts them together. Sizes that two parts share live here.
-struct FMetroBase:FShopKit {
+struct FMetroBase:FStorySets {
  // Heights: track bed, top of the rails, platform ceiling, mezzanine floor and ceiling, concourse
  // ceiling, and the ceiling and roof of a train car.
  static constexpr float Bed=-120,RailTop=-106,Lid=460,Mezz=500,MezzLid=820,HallLid=700,CarIn=225,CarTop=255;
@@ -33,7 +33,7 @@ struct FMetroBuilder:FMetroDress {
  void Make(){
   SnowOn=0;WetOn=.35f;Rusted=.45f;Grubby=.55f;
   R.Initialize(401);Shell();R.Initialize(402);Train();R.Initialize(403);Tunnels();
-  R.Initialize(404);Vault();R.Initialize(405);Halls();R.Initialize(406);Dressing();Finish();
+  R.Initialize(404);Vault();R.Initialize(405);Halls();R.Initialize(406);Dressing();DispatchBooth();TrainShut();PowerSwitch();BoothMarks();Finish();
  }
 };
 static void BuildMetro(AField* Field){const double Start=FPlatformTime::Seconds();FMetroBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();B.Make();UE_LOG(LogTemp,Display,TEXT("HARROW STREET built in %.2fs"),FPlatformTime::Seconds()-Start);}

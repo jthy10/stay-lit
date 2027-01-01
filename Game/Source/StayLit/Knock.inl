@@ -1,6 +1,9 @@
 // Things that move when they are shot: cabinet doors swing on their hinges and in the end come off, and small
 // things on floors, tables and walls are knocked away. All of it is for show. Nothing here has a collider,
 // stops a bullet or crosses the network, so each machine moves its own. Included by Ward.cpp.
+#ifdef BREAK_LINKED
+static void BreakLook(AField* S,const FVector& From,uint8 Weapon,const TArray<FShotMark>& Marks);static void BreakThing(AField* S,AField::FLoose& L,const FVector& Way,const FVector& At,int32 Weapon); // Breakage.inl
+#endif
 static bool Crosses(const FVector& A,const FVector& B,const FVector& Mid,const FQuat& Q,const FVector& Half,FVector& At){
  if(FMath::PointDistToSegmentSquared(Mid,A,B)>Half.SizeSquared())return false;
  const FVector P=Q.UnrotateVector(A-Mid),E=Q.UnrotateVector(B-Mid);FVector N;float T;FVector H;
@@ -19,13 +22,20 @@ void AField::Shove(FLoose& L,const FVector& Way,const FVector& At,float Force){
  L.Live=true;L.Settling=false;L.Age=0;L.Bounces=0;if(L.Kind==3&&L.Hiss<=0)L.Hiss=2.6f;
  if(F)F->At(F->Vary(L.Kind==2?TEXT("HitWood"):TEXT("HitMetal"),2),At,.9f,FMath::FRandRange(.9f,1.15f));
 }
-void AField::Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Marks){
- auto F=AGunFX::Get(this);if(F)F->Aim(From,Weapon);if(!Loose.Num()&&!Swings.Num())return;const float Force=Weapon==3?250:Weapon==5?230:Weapon==0?190:200;TArray<int32,TInlineAllocator<8>> Moved;
- for(int32 m=0;m<Marks.Num();m++){
-  const FVector Way=(FVector(Marks[m].Point)-From).GetSafeNormal(),End=FVector(Marks[m].Point)+Way*7;FVector At;
-  for(int32 i=0;i<Loose.Num();i++)if(!Moved.Contains(i)&&Crosses(From,End,Loose[i].P,Loose[i].Q,Loose[i].Size*.5+FVector(1),At)){
+void AField::Knock(const FVector& From,uint8 Weapon,const TArray<FShotMark>& Dents){
+ auto F=AGunFX::Get(this);if(F)F->Aim(From,Weapon);
+#ifdef BREAK_LINKED
+ BreakLook(this,From,Weapon,Dents);
+#endif
+ if(!Loose.Num()&&!Swings.Num())return;const float Force=Weapon==3?250:Weapon==5?230:Weapon==0?190:200;TArray<int32,TInlineAllocator<8>> Moved;
+ for(int32 m=0;m<Dents.Num();m++){
+  const FVector Way=(FVector(Dents[m].Point)-From).GetSafeNormal(),End=FVector(Dents[m].Point)+Way*7;FVector At;
+  for(int32 i=0;i<Loose.Num();i++)if(Loose[i].Kind!=255&&!Moved.Contains(i)&&Crosses(From,End,Loose[i].P,Loose[i].Q,Loose[i].Size*.5+FVector(1),At)){
    Moved.Add(i);auto& L=Loose[i];const FQuat Q=L.Q;const FVector P=Q.UnrotateVector(At-L.P)/L.Size.ComponentMax(FVector(1)); // the side it went in by
    const int32 Side=FMath::Abs(P.X)>FMath::Abs(P.Y)?(FMath::Abs(P.X)>FMath::Abs(P.Z)?0:2):FMath::Abs(P.Y)>FMath::Abs(P.Z)?1:2;FVector N=FVector::ZeroVector;N[Side]=P[Side]<0?-1:1;const double Cap=FMath::Min(L.Size[(Side+1)%3],L.Size[(Side+2)%3])*.45;
+#ifdef BREAK_LINKED
+   if(L.Kind>=5){BreakThing(this,L,Way,At,Weapon);continue;}
+#endif
    Shove(L,Way,At,Force);if(F&&L.Body.IsValid()){L.Body->SetWorldTransform(FTransform(L.Q,L.P-L.Q.RotateVector(L.Mid),FVector(L.Scale)));F->Stick(L.Body.Get(),At,Q.RotateVector(N),L.Kind==2?ESurface::Wood:ESurface::Metal,float(L.Size[Side]),float(Cap));}}
   if(Weapon!=3&&m)continue; // one bullet through several bodies still pushes a door once
   for(int32 i=Swings.Num()-1;i>=0;i--){

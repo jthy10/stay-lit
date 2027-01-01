@@ -36,7 +36,7 @@ struct FTownNav {
   TArray<FSpan> Raw;Raw.Reserve(1<<20);
   static const FName FloorTag(TEXT("Floor"));
   for(auto B:Boxes){
-   if(B->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block||B->ComponentHasTag(TEXT("Low")))continue;
+   if(B->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block||B->ComponentHasTag(TEXT("Low"))||B->ComponentHasTag(TEXT("Gate")))continue;
    const bool Floor=B->ComponentHasTag(FloorTag);
    const FTransform T=B->GetComponentTransform();const FVector P=T.GetLocation(),H=B->GetUnscaledBoxExtent();
    const FVector X=T.GetUnitAxis(EAxis::X),Y=T.GetUnitAxis(EAxis::Y),Up=T.GetUnitAxis(EAxis::Z);

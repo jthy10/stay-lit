@@ -5,7 +5,7 @@
  struct FPropSet {TArray<FTransform> At;TArray<FLinearColor> Tint;};
  TMap<FString,FPropSet> Props;
  float SnowOn=0,SootOn=0,WetOn=0,Grubby=.35f,Rusted=.5f; // what the weather does to anything left outside
- static FVector PropSize(const TCHAR* Name){const auto S=PropSizes().Find(Name);checkf(S,TEXT("No such prop %s"),Name);return *S;}
+ static FVector PropSize(const TCHAR* Name){auto S=PropSizes().Find(Name);if(!S)S=HotelSizes().Find(Name);checkf(S,TEXT("No such prop %s"),Name);return *S;}
  // Decoration draws its own numbers from where it stands, so changing it never moves the map.
  struct FOwn {
   FMapBuilder& B;FRandomStream Old;
@@ -14,7 +14,7 @@
  };
  void Model(const TCHAR* Name,FVector P,float Yaw=0,float Scale=1,FColor T=FColor::White,FRotator Lean=FRotator::ZeroRotator){
   if(Blind||Baking()||Far(F.TransformPosition(P)))return;check(!Into);
-  auto& S=Props.FindOrAdd(Name);S.At.Add(FTransform((FRotator(0,Yaw,0).Quaternion()*Lean.Quaternion()),P,FVector(Scale))*F);S.Tint.Add(FLinearColor(T));
+  auto& S=Props.FindOrAdd(Storey?FString::Printf(TEXT("%s#%d"),Name,Storey):FString(Name));S.At.Add(FTransform((FRotator(0,Yaw,0).Quaternion()*Lean.Quaternion()),P,FVector(Scale))*F);S.Tint.Add(FLinearColor(T));
  }
  // The hose cabinet with its door as a part of its own, left ajar, which swings when it is shot.
  void HoseBox(FVector P,float Yaw,FColor C){Model(TEXT("fire_hose"),P,Yaw,1,C);FTurn T(*this,P,Yaw);Model(TEXT("fire_hose_door"),FVector(-37,10.5f,0),0,1,C);}
@@ -49,9 +49,9 @@
   auto L=Part<UTextRenderComponent>(Root,F.TransformPosition(P));L->SetRelativeRotation(F.GetRotation()*FRotator(0,Yaw-90,0).Quaternion());
   if(auto M=LoadObject<UMaterialInterface>(nullptr,Look==SLit?TEXT("/Game/Night/Props/M_LetteringLit.M_LetteringLit"):TEXT("/Game/Night/Props/M_Lettering.M_Lettering"),nullptr,LOAD_NoWarn)){
    if(Look==SFresh){auto D=UMaterialInstanceDynamic::Create(M,Field);D->SetScalarParameterValue(TEXT("Age"),.18f);M=D;}L->SetTextMaterial(M);}
-  L->SetHorizontalAlignment(EHTA_Center);L->SetVerticalAlignment(EVRTA_TextCenter);L->SetWorldSize(Size);L->SetTextRenderColor(C);L->SetText(FText::FromString(Text));L->SetCullDistance(5200);L->SetCastShadow(false);
+  L->SetHorizontalAlignment(EHTA_Center);L->SetVerticalAlignment(EVRTA_TextCenter);L->SetWorldSize(Size);L->SetTextRenderColor(C);L->SetText(FText::FromString(Text));L->SetCullDistance(5200);L->SetCastShadow(false);if(Storey)L->ComponentTags.Add(StoreyTag(Storey));
  }
- static float WordWidth(const FString& Text,float Size){return Text.Len()*Size*.56f;}
+ static float WordWidth(const FString& Text,float Size){return (Text.Len()+(Text.Contains(TEXT("ROCKLEDGE"))?1:0))*Size*.56f;} // its boards were baked one letter wider
  // A board on a wall (y=0, facing -Y): frame, bolts, painted letters and rust running from it.
  void Board(FVector P,const FString& Text,float Size,FColor Ink,FColor Back,int M=TWood,const FString& Under=FString(),int Look=SPaint){
   FTurn T(*this,P,0);const float W=FMath::Max(WordWidth(Text,Size),WordWidth(Under,Size*.55f))+Size*1.1f,H=Size*(Under.IsEmpty()?1.6f:2.3f);
@@ -78,7 +78,7 @@
   if(Hard)Solid(FVector(0,0,S*.44f),FVector(S,S,S*.88f),0,TEXT("Wood"));
  }
  void Barrel(FVector P,bool Hard=true){
-  FOwn Own(*this,P);static const TCHAR* Kinds[]={TEXT("drum_red"),TEXT("drum_blue"),TEXT("drum_red"),TEXT("drum_plastic")};const TCHAR* Name=Any(Kinds);
+  FOwn Own(*this,P);static const TCHAR* Kinds[]={TEXT("drum_blue"),TEXT("drum_blue"),TEXT("drum_blue"),TEXT("drum_plastic")};const TCHAR* Name=Any(Kinds);
   Model(Name,P,R.FRandRange(0,360),Fit(Name,FVector(58,58,90)),Worn(.6f));if(Hard)Solid(P+FVector(0,0,44),FVector(52,52,88),0,TEXT("Metal"));
  }
  void Bench(FVector P,float Yaw){FTurn T(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);Model(TEXT("bench_red"),FVector(0,4,0),0,1.25f,Worn());Solid(FVector(0,4,30),FVector(144,60,60),0,TEXT("Wood"));}
@@ -119,7 +119,7 @@
  void BurnBarrel(FVector P,bool Alight){
   Model(TEXT("drum_fire"),P,0,1.03f);Solid(P+FVector(0,0,44),FVector(52,52,88),0,TEXT("Metal"));Stain(GSoot,P,190,190,0,FColor(12,11,10));
   if(!Alight)return;if(!Blind)if(auto Fire=TorchFlame(Root,At(P+FVector(0,0,46)))){Fire->SetCullDistance(6000);FireColumn(Root,At(P+FVector(0,0,88)));}
-  Light(P+FVector(0,0,130),FColor(255,140,58),900,5200,1.1f,4);Noise(FAtmosphere::Fire,P+FVector(0,0,90));
+  if(auto Glow=Light(P+FVector(0,0,130),FColor(255,140,58),900,5200,1.1f,4))Glow->ComponentTags.AddUnique(TEXT("Vessel"));Noise(FAtmosphere::Fire,P+FVector(0,0,90)); // Looks.inl: no hard ring from its own barrel
  }
  void Sandbags(FVector P,float Yaw,float L){
   FTurn T(*this,P,Yaw);FOwn Own(*this,FVector::ZeroVector);for(int Row=0;Row<4;Row++){const int N=int(L/50)-(Row%2);for(int i=0;i<N;i++)Soft(TCloth,FVector((i-(N-1)*.5f)*50,R.FRandRange(-2,2),Row*20-1),FVector(55,34,25),Shade(FColor(112,98,70),.7f),FRotator(R.FRandRange(-3,3),R.FRandRange(-5,5),0),.55f,.12f);}
@@ -213,7 +213,7 @@
  // A place worth searching. Kind 0 ammunition, 1 cash, 2 healing; Tier 0 to 2, better where it is worse to be.
  void Cache(FVector P,int Kind=-1,int Tier=-1){Field->Caches.Add(At(P));Field->Stashes.Add({At(P),int8(Kind),int8(Tier)});}
  UStaticMeshComponent* Stand(USceneComponent* On,const TCHAR* Name,FVector P,float Yaw=0,float Scale=1,FColor T=FColor::White){
-  auto M=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/Props/P_%s.P_%s"),Name,Name),nullptr,LOAD_NoWarn);if(!M)return nullptr;
+  auto M=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Night/%s/P_%s.P_%s"),HotelSizes().Contains(Name)?TEXT("Hotel"):TEXT("Props"),Name,Name),nullptr,LOAD_NoWarn);if(!M)return nullptr;
   auto C=Part<UStaticMeshComponent>(On,P);C->SetStaticMesh(M);C->SetRelativeRotation(FRotator(0,Yaw,0));C->SetRelativeScale3D(FVector(Scale));C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCullDistance(4200);const FLinearColor K(T);for(int i=0;i<3;i++)C->SetCustomPrimitiveDataFloat(i,(&K.R)[i]);return C;
  }
  void Stashes(){
@@ -290,9 +290,10 @@
   if(Blind||Baking())return;auto World=Field->GetWorld();const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);TMap<FString,UMaterialInstanceDynamic*> Looks;int Count=0,Kinds=0;
   auto Look=[&](UMaterialInterface* M,bool Out)->UMaterialInterface*{if(!M)return M;auto& D=Looks.FindOrAdd(M->GetPathName()+(Out?TEXT("^"):TEXT("_")));if(!D){D=UMaterialInstanceDynamic::Create(M,Field);D->SetScalarParameterValue(TEXT("Snow"),Out?SnowOn:0);D->SetScalarParameterValue(TEXT("Soot"),SootOn*(Out?1.f:.6f));D->SetScalarParameterValue(TEXT("Wet"),Out?WetOn:0);D->SetScalarParameterValue(TEXT("Dirt"),Grubby);D->SetScalarParameterValue(TEXT("Rust"),Rusted);}return D;};
   for(auto& Pair:Props){
-   const FString Path=FString::Printf(TEXT("/Game/Night/Props/P_%s.P_%s"),*Pair.Key,*Pair.Key);auto Mesh=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);if(!Mesh){UE_LOG(LogTemp,Error,TEXT("PROP missing %s"),*Pair.Key);continue;}
-   const FVector S=PropSize(*Pair.Key);const double Big=S.GetMax();const int32 Moves=LooseKind(Pair.Key);
-   if(Pair.Key.EndsWith(TEXT("_door"))){
+   FString Key=Pair.Key,Level;int Of=0;if(Pair.Key.Split(TEXT("#"),&Key,&Level))Of=FCString::Atoi(*Level); // "sofa#4": the ones on the hotel's fourth storey
+   const FString Path=FString::Printf(TEXT("/Game/Night/%s/P_%s.P_%s"),HotelSizes().Contains(Key)?TEXT("Hotel"):TEXT("Props"),*Key,*Key);auto Mesh=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);if(!Mesh){UE_LOG(LogTemp,Error,TEXT("PROP missing %s"),*Key);continue;}
+   const FVector S=PropSize(*Key);const double Big=S.GetMax();const int32 Moves=LooseKind(Key);
+   if(Key.EndsWith(TEXT("_door"))&&Key!=TEXT("h_door")){
     for(int i=0;i<Pair.Value.At.Num();i++){
      AField::FSwing D;D.Hinge=Pair.Value.At[i]*Root->GetComponentTransform();D.Size=S;const FVector At=D.Hinge.GetLocation();D.Angle=.28f+.5f*FMath::Frac(float(FMath::Abs(At.X)*.013+FMath::Abs(At.Y)*.031));
      auto C=SingleProp(Field,Mesh,Pair.Value.Tint[i],[&](int32 k){return Look(Mesh->GetMaterial(k),false);});C->SetCullDistances(3500,4200);C->SetWorldTransform(FTransform(FQuat(FVector::UpVector,D.Angle))*D.Hinge);D.Door=C;Field->Swings.Add(D);Count++;}
@@ -302,7 +303,7 @@
     const FTransform& T=Pair.Value.At[i];FHitResult H;const FVector Top=T.TransformPosition(FVector(0,0,S.Z))+FVector(0,0,14);
     const int Out=Top.Z>-120&&!World->LineTraceSingleByObjectType(H,Top,Top+FVector(0,0,1500),Fixed);auto& C=Sets[Out];
     if(!C){C=NewObject<UInstancedStaticMeshComponent>(Field);C->SetupAttachment(Root);C->SetMobility(EComponentMobility::Movable);C->SetStaticMesh(Mesh);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->NumCustomDataFloats=3;C->ShadowCacheInvalidationBehavior=EShadowCacheInvalidationBehavior::Static;C->bAffectDistanceFieldLighting=false;
-     for(int k=0;k<Mesh->GetStaticMaterials().Num();k++)C->SetMaterial(k,Look(Mesh->GetMaterial(k),Out!=0));if(Big<340){const int32 Far=Big<60?2600:Big<130?4200:6800;C->SetCullDistances(int32(Far*.85f),Far);}C->RegisterComponent();Kinds++;}
+     for(int k=0;k<Mesh->GetStaticMaterials().Num();k++)C->SetMaterial(k,Look(Mesh->GetMaterial(k),Out!=0));if(Big<340){const int32 Far=Big<60?2600:Big<130?4200:6800;C->SetCullDistances(int32(Far*.85f),Far);}C->RegisterComponent();Kinds++;if(Of)C->ComponentTags.Add(StoreyTag(Of));}
     const int32 Id=C->AddInstance(T);const FLinearColor& K=Pair.Value.Tint[i];const float Data[3]={K.R,K.G,K.B};C->SetCustomData(Id,MakeArrayView(Data,3),false);Count++;
     if(Moves>=0){const FTransform W=T*Root->GetComponentTransform();AField::FLoose L;L.Set=C;L.Id=Id;L.Scale=float(W.GetScale3D().X);L.Size=S*L.Scale;L.Mid=FVector(0,0,S.Z*.5)*L.Scale;L.Q=W.GetRotation();L.P=W.GetLocation()+L.Q.RotateVector(L.Mid);L.Tint=K;L.Kind=uint8(Moves);Field->Loose.Add(L);}
    }

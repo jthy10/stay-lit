@@ -132,7 +132,7 @@ struct FSkybreakBuilder:FSkyStop {
  }
  void Barracks(FVector P,int Seed){
   FTurn T(*this,P,90);R.Initialize(Seed);FBuild B;B.W=960;B.D=600;B.Levels=2;B.Hand=Seed%2?1:-1;Snowed(B);B.S.Out=TRust;B.S.To=Seed%2?FColor(104,128,136):FColor(140,106,84);B.Rooms[0]=RBunk;B.Rooms[1]=Seed%2?RMess:RCamp;B.Ways[0][0].Add({float(-B.Hand*80),178,0,226,WayDoor});B.Ways[2][0].Add({float(-B.Hand*354),174,0,226,WayBreach});B.Ways[B.Hand>0?1:3][0].Add({float(-B.Hand*110),174,0,226,WayDoor});B.Ways[0][1].Add({float(B.Hand*250),150,45,238,WayBroken});Structure(B);Drifts(B);
-  FTurn Front(*this,FVector(0,-B.D*.5,0),0);Slab({B.Hand*250.-190,-180,B.Hand*250.+190,-1},300+Lift,{},TMetal,Steel,TMetal,Mix(Steel,.6f),10);Rail(FVector(B.Hand*250-186,-176,300+Lift),FVector(B.Hand*250+20,-176,300+Lift),Steel);Ladder(FVector(B.Hand*250+110,-184,0),0,300+Lift);for(float X:{-180.f,180.f})Tube(TRust,FVector(B.Hand*250+X,-170,0),FVector(B.Hand*250+X,-170,292),6,6,6,Steel,false);Words(FVector(-B.Hand*300,-34,286),Seed%2?TEXT("BARRACKS A"):TEXT("BARRACKS B"),30,FColor(210,216,216));
+  FTurn Front(*this,FVector(0,-B.D*.5,0),0);Slab({B.Hand*250.-190,-180,B.Hand*250.+190,-1},300+Lift,{},TMetal,Steel,TMetal,Mix(Steel,.6f),10);const bool Aside=Seed==8;Rail(FVector(B.Hand*250-186,-176,300+Lift),FVector(B.Hand*250+(Aside?186:20),-176,300+Lift),Steel); /* in front of barracks B the roof over the ramp is too near for a climber: its ladder stands at the side */ if(Aside)Ladder(FVector(B.Hand*250+194,-90,0),90,300+Lift);else Ladder(FVector(B.Hand*250+110,-184,0),0,300+Lift);for(float X:{-180.f,180.f})Tube(TRust,FVector(B.Hand*250+X,-170,0),FVector(B.Hand*250+X,-170,292),6,6,6,Steel,false);Words(FVector(-B.Hand*300,-34,286),Seed%2?TEXT("BARRACKS A"):TEXT("BARRACKS B"),30,FColor(210,216,216));
  }
  // What the wind piled up across the ways between buildings: heaps you can run over or crouch behind, none of them in line.
  template<int N> void Heaps(const double (&All)[N][4]){for(const auto& H:All)Dune(FVector(H[0],H[1],0),float(37+FMath::Fmod(H[0]*.37+H[1]*.21,26.)),float(H[2]),float(H[3]),TSnow,FColor(206,216,226));}
@@ -248,7 +248,7 @@ struct FSkybreakBuilder:FSkyStop {
   Hoist(FVector(-1750,-1720,0),32,Worn());for(const FVector& P:{FVector(-980,-1420,0),FVector(880,-1240,0),FVector(1740,560,0)})Clutter(P,R.FRandRange(0,360));
   // Where people made a stand, and how far they got.
   {FTurn T(*this,FVector(360,1080,0),18);Sandbags(FVector(0,-60,0),0,300);Sandbags(FVector(-170,60,0),80,200);Prop(TEXT("searchlight"),FVector(60,30,0),30,2.2f);Prop(TEXT("crate_army"),FVector(-60,40,0),12,1,Worn());for(int i=0;i<3;i++)Shroud(FVector(130+i*76,120,0),R.FRandRange(-8,8));Drop(LBone,FVector(-30,-190,1));Cache(FVector(40,90,0),0,1);}
-  {FTurn T(*this,FVector(2520,-1980,0),-30);for(int i=0;i<4;i++)Model(TEXT("drum_red"),FVector(i*66-90,R.FRandRange(-12,12),i==2?26:0),R.FRandRange(0,360),1,Worn(),i==2?FRotator(0,0,90):FRotator::ZeroRotator);Solid(FVector(0,0,44),FVector(270,60,88),0,TEXT("Metal"));Stain(GPuddle,FVector(30,-90,0),260,190,20,FColor(14,12,9));}
+  {FTurn T(*this,FVector(2520,-1980,0),-30);for(int i=0;i<4;i++)Model(TEXT("drum_blue"),FVector(i*66-90,R.FRandRange(-12,12),i==2?26:0),R.FRandRange(0,360),1,Worn(),i==2?FRotator(0,0,90):FRotator::ZeroRotator);Solid(FVector(0,0,44),FVector(270,60,88),0,TEXT("Metal"));Stain(GPuddle,FVector(30,-90,0),260,190,20,FColor(14,12,9));}
   Depot(FVector(3180,-1560,0),-90,TEXT("SILO ROAD"));
   const FVector Dp=Field->Depot,Di(2700,2300,0),Ca(0,-2500,0),St(-2700,2100,0),Si(2700,-2300,0),Ra(2700,-300,0);
   Pointer(FVector(-470,-250,0),Dp,TEXT("DEPOT  SILO"));Pointer(FVector(-480,-262,0),Ca,TEXT("CABLE HOUSE"),FColor(214,206,184),FColor(96,44,34),182);Pointer(FVector(-560,560,0),Di,TEXT("DISH"));Pointer(FVector(-572,568,0),St,TEXT("STATION"),FColor(214,206,184),FColor(96,44,34),182);
@@ -280,7 +280,7 @@ struct FSkybreakBuilder:FSkyStop {
   SnowOn=.8f;WetOn=.15f;Rusted=.35f;Grubby=.25f;
   Field->Entries.Append({FVector(-4200,3900,0),FVector(4250,3900,0),FVector(4200,-4100,0),FVector(-4200,-4000,0),FVector(0,-4300,0),FVector(0,4300,0)});
   R.Initialize(41);{FTurn T(*this,FVector(-2700,2700,0),0);Station();}R.Initialize(42);{FTurn T(*this,FVector(0,-2950,0),0);CableHouse();}R.Initialize(43);Dish(FVector(2700,2750,0));R.Initialize(44);Silo(FVector(2700,-2950,0));R.Initialize(45);Radome(FVector(2700,250,0));
-  Barracks(FVector(-3100,-600,0),7);Barracks(FVector(-3100,-1800,0),8);R.Initialize(46);Tunnels();Decline(FVector(-1900,-2260,0),-90,240,Deep,TSnow,FColor(196,206,216));Grounds();SkyBuild();Outpost();Land();Rim(Edge,TRock,FColor(150,158,168),980,TSnow,FColor(206,216,226));Finish();
+  Barracks(FVector(-3100,-600,0),7);Barracks(FVector(-3100,-1800,0),8);R.Initialize(46);Tunnels();Decline(FVector(-1900,-2260,0),-90,240,Deep,TSnow,FColor(196,206,216));Grounds();SkyBuild();Outpost();Land();Rim(Edge,TRock,FColor(150,158,168),980,TSnow,FColor(206,216,226));RelayHut();RelayMarks();Finish();
  }
 };
 static void BuildSkybreak(AField* Field){const double Start=FPlatformTime::Seconds();FSkybreakBuilder B;B.Field=Field;B.Root=Field->GetRootComponent();B.Air=Field->Air;TownRooms.Reset();B.Make();UE_LOG(LogTemp,Display,TEXT("SKYBREAK station built in %.2fs"),FPlatformTime::Seconds()-Start);}

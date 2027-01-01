@@ -1,0 +1,15 @@
+Explosions, what falls down after them, and the lid of the barrel. 48 kHz, 16 bit, mono. sounds.py cuts and layers them; nothing is synthesised.
+Every one is Creative Commons 0 (public domain) from Freesound, checked on its page; the MP3s are Freesound's own previews.
+251759  BOOMING PUNCHY EXPLOSION - close, big SCHOEPS MK41, by misosound (a ball of fuel on a film set)   https://freesound.org/s/251759/  BlastNear, BlastIn, BlastFar2
+674910  S16-23 Violent explosion and debris, by craigsmith (USC film archive)                             https://freesound.org/s/674910/  BlastNear0-2, BlastIn0, BlastFar1
+438522  G33-16 Explosion with Metallic Debris, by craigsmith (USC film archive)                           https://freesound.org/s/438522/  BlastIn0-1
+132929  Explosion and Rubble/Debris, by a former member                                                   https://freesound.org/s/132929/  BlastNear2, BlastIn1, BlastRain0-1
+840508  Illegal Explosion, by qubodup                                                                     https://freesound.org/s/840508/  BlastNear0-1, BlastFar0-1
+840512  Howling Massive Explosion, by qubodup                                                             https://freesound.org/s/840512/  BlastNear1, BlastFar2
+734094  Explosion Pine Forest 200m, by modusmogulus                                                       https://freesound.org/s/734094/  echoes
+324277  distant explosion, by Kostrava                                                                    https://freesound.org/s/324277/  BlastFar0, BlastFar2
+703247  Big falling debris (crash) and 703248 Fall debris (crash), by xkeril                              https://freesound.org/s/703247/  BlastRain0-1
+734669  Stone - Throwing pebbles, by Vrymaa                                                               https://freesound.org/s/734669/  BlastRain0-1
+167917  Hard steel chain plate drop, by ani_music                                                         https://freesound.org/s/167917/  BlastLid0-1
+587442  Dropping sheet metal, by SamsterBirdies                                                           https://freesound.org/s/587442/  BlastLid1
+Models: the burst drum and its lid are cut out of Barrel 01 by Poly Haven, CC0 (https://polyhaven.com/a/Barrel_01); the small pieces are made in bits.py.

@@ -66,7 +66,7 @@ struct FBakery {
 #endif
 };
 #if WITH_EDITOR
-// One-off: -game -NullRHI -Arena=6 -TrimMachines cuts the old generator and receiver out of the older Blackridge meshes.
+// One-off: -game -NullRHI -Arena=6 -TrimMachines cuts the old generator and receiver out of the older Rockledge meshes.
 static void TrimMachines(){
  int32 Bad=0;TArray<FString> Paths;for(int32 L:{0,6,8,11,12,16,18,19,20,21,22})Paths.Add(FString::Printf(TEXT("/Game/Night/Blackwood/Meshes/SM_Layer%02d"),L));
  for(const auto Name:{TEXT("Original"),TEXT("weathered_peeling_timber"),TEXT("weathered_planks"),TEXT("wood_planks")})Paths.Add(FString(TEXT("/Game/Night/NextIteration/Meshes/SM_"))+Name);

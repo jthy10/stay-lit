@@ -52,7 +52,8 @@ void AField::Report(float D){
 // Anyone who bled out during a horde is back on their feet once it is beaten.
 void AField::ReturnFallen(){
  for(TActorIterator<ARunner> R(GetWorld());R;++R)if(R->Life<=0&&R->GetController()){
-  R->SetActorLocation(SpawnSpot(GetWorld(),*R),false,nullptr,ETeleportType::TeleportPhysics);R->Stand(65,4);
+  if(!InStory())R->SetActorLocation(SpawnSpot(GetWorld(),*R),false,nullptr,ETeleportType::TeleportPhysics); // in the story they get up where they lie, not at the other end of the town
+  R->Stand(65,4);
  }
 }
 // With no host in the match, more than half of those standing have to want the next horde.

@@ -1,0 +1,146 @@
+// The credits after the last scene. "# " is a heading, "a | b" a name and what it stands for, "! " big words. Full licences are in CREDITS.txt.
+# CREATED AND DIRECTED BY
+! JAKE THYGESON
+Creator   ·   Game Director   ·   Lead Developer   ·   Executive Producer
+
+# STORY BY
+! NOAH BUR
+Lead Writer   ·   Narrative Director   ·   Head of Playtesting   ·   Executive Producer
+
+
+# THE PEOPLE OF THIS NIGHT
+Alan Fields | off duty
+George Tompkins | off duty
+Claire Fields | room 1204
+Mia Fields | who kept the light on
+Ruth Tompkins | room 1204
+Danny Tompkins | room 1204
+S. Segal | pilot
+
+# THE ONES WHO WERE THERE BEFORE
+Patient Zero | Rockledge
+The Motorman | Harrow Street
+The Foreman | Pinewood
+The Operator | Skybreak Relay
+
+# MUSIC BY
+! SCOTT BUCKLEY
+www.scottbuckley.com.au
+Nightfall   ·   Red   ·   Hour Of The Witch   ·   Goliath   ·   Juggernaut
+The Long Dark   ·   Echoes   ·   Fading   ·   The Weight of Air - Anabasis I
+From Monomyth:   The Spaces Between   ·   The Encounter   ·   The Fury
+The Restoration   ·   The Things That Keep Us Here
+The Vision   ·   The Exodus   ·   The Rise
+Released under CC BY 4.0, creativecommons.org/licenses/by/4.0. Cut, faded and levelled for this game.
+
+# IN THE PUB
+I'll Take You Home Again, Kathleen | Thomas P. Westendorf
+Sung by | William Thomas, about 1912
+
+# WEAPONS
+DJMaesen | rifle, gloves, hands and their motion
+Johan Pindeville | shotgun
+Michael Kelly | ray gun
+matousekfoto | pistol scan
+The Alkemist 3 | rifle scan
+Michael Egorov | SIG P320
+ELIZION | Marksman
+raimeiyonke | Snap
+h1ggs | Night Watch
+Pedro Silva | silencer
+
+# CHARACTERS AND MOVEMENT
+Microsoft Rocketbox | bodies, faces and clothes
+MetaHuman by Epic Games | heads of the campaign
+Grab3D | the survivors
+Ian Mason, Sebastian Starke, Taku Komura | 100STYLE motion
+CMU Graphics Lab | motion capture
+ACCAD, The Ohio State University | motion capture
+Filmic Worlds | faces in motion
+
+# MODELS AND SURFACES
+Poly Haven, and its artists
+Amal Kumar   ·   Amin   ·   Aron Łyczek   ·   Benny Weimer
+Blemonade   ·   Brian Speight   ·   Charlotte Baglioni
+colormass   ·   DanKit   ·   Dario Barresi   ·   Dennis Halbeck
+Dimitrios Savva   ·   Dylan Guzman   ·   Elijah Cragg
+Ethan Place   ·   Fernando Quinn   ·   Fran Calvente
+Gabriel Radić   ·   Garreth Dean   ·   Georgii Gorbunov
+Gonçalo Felício   ·   Greg Zaal   ·   GurJas Studios
+Harsh Vardhan Singh   ·   Jack Mavar   ·   Jake Mobley
+James Ray Cock   ·   Jarod Guest   ·   Jenelle van Heerden
+Joe Seabuhr   ·   John Hutcheson   ·   Jorge Camacho
+Josh Dean   ·   Jule Bielitz   ·   Jurita Burger
+Kirill Sannikov   ·   Kless Gyzen   ·   Kosan Aziz
+Kuutti Siitonen   ·   Luca B   ·   Mateusz Sadek
+Maximilian Schuster   ·   Michał Wiśniewski
+Miroslav Turura   ·   Monsta3D   ·   MP   ·   Mutanzom3D
+Pacific Penguin   ·   PierreB3D   ·   Prabhjinder Singh
+Rahul Chaudhary   ·   Raunox   ·   Rico Cilliers
+Rob Tuytel   ·   Savva Zakharov   ·   Sean Buckley
+Serhii Khromov   ·   Slinc   ·   Stuart Attenborrow
+Thomas Paul Mouilleron   ·   Timothy3D   ·   Tina
+Ulan Cabanilla   ·   UM JOORIN   ·   Vibrant Nordic
+Yann Kervran
+ambientCG
+
+# PICTURES IN THE HOTEL
+Canaletto | Piazza San Marco
+Vincent van Gogh | Cypresses
+The Metropolitan Museum of Art | Open Access
+
+# SOUND RECORDINGS
+Sonniss GameAudioGDC, and its recordists
+2496 Sound Effects   ·   Apple Hill Studios
+Articulated Sounds   ·   Audiobeast   ·   Borys Peter
+Coll Anderson   ·   Fascinated Sound   ·   GainWalkers
+Gamemaster Audio   ·   Glitchedtones   ·   Hzandbits
+Ivo Vicic   ·   Levan Nadashvili   ·   Olivier Girardot
+PMSFX   ·   Pole Position Production   ·   SculpTunes
+Sound Ex Machina   ·   Soundopolis   ·   Soundrangers
+Stuart Duffield   ·   TS Sound   ·   Wav Junction
+
+Freesound, and the people who share there
+_stubb   ·   actioncircus   ·   AderuMoro   ·   ani_music
+Anthousai   ·   be_a_hero_not_a_patriot   ·   Bini_trns
+Breviceps   ·   C-V   ·   carroll27   ·   CHallSmith
+chungus43A   ·   cognito perceptu   ·   craigsmith
+crcavol   ·   cribbler   ·   dalexgray   ·   danielthebanana4
+DanJFilms   ·   DrNI   ·   DylanTheFish   ·   ekfink   ·   Fenodyrie
+Fission9   ·   Flem0527   ·   FreqMan   ·   Fupicat
+GiovanniProvenzale   ·   GreekIrish   ·   greenlinker
+HECKFRICKER   ·   IENBA   ·   Joao_Janz   ·   JotrainG
+jukkako   ·   Kneeling   ·   Kostrava
+Kristoffer_Andersson   ·   kyles   ·   lartti
+loganzsound   ·   lyd4tuna   ·   Lydmakeren
+MalikArsYasakani   ·   mcmikai   ·   melokacool
+misosound   ·   modusmogulus   ·   moneybags-anon
+NachtmahrTV   ·   Nakhas   ·   neilraouf   ·   nicotep
+nomentero   ·   Nox_Sound   ·   padpad   ·   pawsound
+pbharri   ·   peridactyloptrix   ·   perspektywa_tn
+Pixel_Stick   ·   quantumriver   ·   qubodup   ·   Qvantor
+ralph.whitehead   ·   ReadeOnly   ·   rebeat   ·   Reitanna
+Rudmer_Rotteveel   ·   RutgerMuller   ·   Ryding
+rydra_wong   ·   SamsterBirdies   ·   serøutōnin//deprivəd
+sfneumar   ·   silencyo   ·   SMuntsinger
+Soundscape_Leuphana   ·   SpliceSound   ·   squareal
+Steph_Nii   ·   SukritSen   ·   sunflora
+theoneandtruelybitch   ·   TheSoundcatcher   ·   thet00nedl00n
+thomashill1   ·   Tim_Verberne   ·   toddcircle
+totalcult   ·   Trainscough5407   ·   TRP   ·   tt_runscript
+Vrymaa   ·   WalliumVA   ·   xkeril   ·   Yoyodaman234
+
+# BUILT WITH
+Unreal Engine by Epic Games
+Barlow, a typeface by Jeremy Tribby
+Placeholder voices made for this game. Every voice is invented
+
+Every work and every licence is listed in CREDITS.txt in the game folder.
+STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark
+of Epic Games, Inc. in the United States of America and elsewhere.
+
+# THANK YOU FOR PLAYING
+
+
+
+! STAY LIT

@@ -12,7 +12,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
   if(Shelter.Num()&&Eye.Z<300){int Dry=0;for(int i=0;i<5;i++)if(Shelter.Contains(Square(Eye.X+(i==1?150:i==2?-150:0),Eye.Y+(i==3?150:i==4?-150:0)))){Dry++;Roof|=!i;}Hits=FMath::Max(Hits,Dry);}
   CoverGoal=Below?1:Hits/5.f;
   if(Falling.IsValid()){
-   const bool Rain=Map==6;Falling->SetVisibility(!(Roof&&Hits>2)&&!Below,true);
+   const bool Rain=Rainy(Map);Falling->SetVisibility(!(Roof&&Hits>2)&&!Below,true);
    Falling->SetWorldLocation(Rain?FVector(FMath::GridSnap(Eye.X,400.),FMath::GridSnap(Eye.Y,400.),Feet.Z>140?Feet.Z+2:2.8):FVector(Eye.X,Eye.Y,Feet.Z-60));
   }
   const auto Near=[&](const FVector& P,double R){return FVector::DistSquared(P,Eye)<R*R;};
@@ -32,7 +32,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
    if(Map==4&&(Field->Transit||(Field->Train&&Field->Train->Run)))Pool={MapHas(TEXT("MetalGroan0"),TEXT("Creak0")),MapHas(TEXT("MetalGroan2"),TEXT("Creak2"))}; // the old loudspeakers keep quiet where trains are announced
    else if(Map==4)Pool={MapHas(TEXT("MetalGroan0"),TEXT("Creak0")),MapHas(TEXT("MetalGroan1"),TEXT("Creak1")),MapHas(TEXT("MetalGroan2"),TEXT("Creak2")),MapHas(TEXT("RailScreech1"),TEXT("Ping0")),MapHas(TEXT("PAVoice0"),TEXT("Radio0")),MapHas(TEXT("PAVoice1"),TEXT("Radio1")),MapHas(TEXT("PAChime"),TEXT("Ping1")),MapHas(TEXT("DoorHiss"),TEXT("Drip2"))};
    else if(CoverGoal>.7f)Pool={TEXT("Creak0"),TEXT("Creak1"),TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),Below?TEXT("Drip2"):TEXT("Creak2")};
-   else if(Map==6)Pool={TEXT("Siren"),TEXT("Creak1"),TEXT("Wood1"),TEXT("Bell")};else if(Map==5)Pool={TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),TEXT("Creak0")};else Pool={TEXT("Ping0"),TEXT("Ping1"),TEXT("Creak0"),TEXT("Creak2"),TEXT("Radio1")};
+   else if(Rainy(Map))Pool={TEXT("Siren"),TEXT("Creak1"),TEXT("Wood1"),TEXT("Bell")};else if(Map==5)Pool={TEXT("Wood0"),TEXT("Wood1"),TEXT("Wood2"),TEXT("Creak0")};else Pool={TEXT("Ping0"),TEXT("Ping1"),TEXT("Creak0"),TEXT("Creak2"),TEXT("Radio1")};
    const float A=FMath::FRandRange(0.f,2*PI),R=Map==4?1500:CoverGoal>.7f?700:2600;if(auto Wave=MapSound(Pool[FMath::RandHelper(Pool.Num())]))UGameplayStatics::SpawnSoundAtLocation(Field,Wave,Eye+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,CoverGoal>.7f?180:300),FRotator::ZeroRotator,.5f*FMath::Min(Loud,1.5f),FMath::FRandRange(.86f,1.04f),0,Spatial(Field,5200));
   }
  }
@@ -51,7 +51,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  for(int32 i=0;i<Field->Stashes.Num();i++)if(auto C=Field->Stashes[i].Full.Get()){const bool Show=!(Field->Looted&(1ull<<i));if(C->GetVisibleFlag()!=Show)C->SetVisibility(Show,true);}
  // Open sky stops at the door: indoors is lit by lamps, windows and your own torch.
  if(Fill.IsValid())Fill->SetIntensity(FillPower*FMath::Lerp(1.f,Below?.13f:.40f,Cover));
- if(Map==6)Thunderstorm(Field,Eye,D,Loud);
+ if(Rainy(Map))Thunderstorm(Field,Eye,D,Loud);
  if(Scatter.IsValid()){
   Flash=FMath::Max(0.f,Flash-D*2.3f);const float Bolt=Flash>.72f||(Flash>.3f&&Flash<.5f)?Flash:0;
   Scatter->SetIntensity(ScatterPower*(1-(Below?1.f:.8f)*Cover)+Bolt*(Below?0.f:FMath::Lerp(5.5f,.8f,Cover)));
@@ -120,7 +120,7 @@ void FAtmosphere::Tick(AField* Field,APawn* Viewer,float D){
  const float Gust=FMath::Clamp(.5f+1.1f*FMath::PerlinNoise1D(Clock*.17f)+.5f*FMath::PerlinNoise1D(Clock*.43f+31),0.f,1.f);
  if(Map==4){ // air moving through miles of tunnel, and the hum of what is still live
   Bed(Outside,MapHas(TEXT("TunnelWind"),TEXT("Wind")),Loud*(.12f+.13f*Gust));Bed(Under,MapHas(TEXT("TunnelDrip"),TEXT("Below")),Loud*.26f);
- }else if(Map==6){
+ }else if(Rainy(Map)){
   const float Out=Below?.05f:FMath::Lerp(1.f,.40f,In);
   Layer(TEXT("RainFar"),.19f*Out,Through);Layer(TEXT("RainNear"),(.24f+.09f*Gust)*Out,Through);
   Layer(TEXT("RainRoof"),(Below?.04f:.24f)*In);Layer(TEXT("WindTown"),(.08f+.26f*Gust*Gust)*(Below?.1f:FMath::Lerp(1.f,.6f,In)),Through);

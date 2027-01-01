@@ -13,7 +13,9 @@ def custom(mat, prop, code, kind, pins, y):
     a = node(mat, u.MaterialExpressionCustom, -370, y); a.set_editor_property('code', code); a.set_editor_property('output_type', kind); data = []
     for name, _ in pins: b = u.CustomInput(); b.set_editor_property('input_name', name); data.append(b)
     a.set_editor_property('inputs', data)
-    for name, n in pins: assert m.connect_material_expressions(n, '', a, name), name
+    for name, n in pins:
+        n, out = n if isinstance(n, tuple) else (n, '')  # (node, output) picks one output; a vertex colour's first one is RGB without alpha
+        assert m.connect_material_expressions(n, out, a, name), name
     assert m.connect_material_property(a, '', getattr(u.MaterialProperty, 'MP_' + prop)), prop
 F1, F3 = u.CustomMaterialOutputType.CMOT_FLOAT1, u.CustomMaterialOutputType.CMOT_FLOAT3
 
@@ -22,11 +24,18 @@ mat.set_editor_property('translucency_lighting_mode', u.TranslucencyLightingMode
 vc = node(mat, u.MaterialExpressionVertexColor, -920, 140); tm = node(mat, u.MaterialExpressionTime, -920, -115); uv = node(mat, u.MaterialExpressionTextureCoordinate, -920, 380); dp = node(mat, u.MaterialExpressionPixelDepth, -920, 520)
 flash = scalar(mat, 'Flash', 0, -920, 640); near = scalar(mat, 'Near', 60, -920, 740); thick = scalar(mat, 'Thick', .5, -920, 840); glow = scalar(mat, 'Glow', .012, -920, 940); gust = scalar(mat, 'Gust', 1, -920, 1040)
 # Blue below .1 is a ring on the ground, above it a falling streak.
-custom(mat, 'WORLD_POSITION_OFFSET', """if(Drop.b<.1)return float3(0,0,0);
-float t=frac(TickSeconds*(1.05+Drop.g*.5)+Drop.r)-.5;return t*float3(392,170,-1400);""", F3, [('Drop', vc), ('TickSeconds', tm)], 350)
+# A streak thinner than a pixel breaks into dots on a small picture. Pixel is the width of one at 1 cm from the eye (0: leave them alone, as the
+# two upper presets do): such a streak is drawn a pixel wide and as much fainter. Its side is in the normal, half its width (cm x 100) in alpha.
+pixel = scalar(mat, 'Pixel', 0, -920, 1140); side = node(mat, u.MaterialExpressionVertexNormalWS, -920, 1240)
+here = node(mat, u.MaterialExpressionWorldPosition, -920, 1330); here.set_editor_property('world_position_shader_offset', u.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)
+FALL = 'float t=frac(TickSeconds*(1.05+Drop.g*.5)+Drop.r)-.5;float3 Fall=t*float3(392,170,-1400);'
+THIN = 'float3 V=At+Fall;float Far=length(V);float3 S=normalize(cross(float3(-.268,-.116,.956),V/Far));float Is=Half*2.55*abs(dot(Side,S)),Want=Pixel*Far;'
+custom(mat, 'WORLD_POSITION_OFFSET', 'if(Drop.b<.1)return float3(0,0,0);' + FALL + 'if(Pixel<=0)return Fall;' + THIN + 'return Fall+S*(dot(Side,S)<0?-1:1)*(Coords.x*2-1)*max(0,Want-Is);', F3,
+       [('Drop', vc), ('TickSeconds', tm), ('Coords', uv), ('Pixel', pixel), ('Side', side), ('Half', (vc, 'A')), ('At', here)], 350)
 custom(mat, 'OPACITY', """if(Drop.b<.1){float t=frac(TickSeconds*(1.5+Drop.g)+Drop.r);return max(0,1-abs(Coords.y-t)*6)*(1-t)*.42*smoothstep(60,200,Depth)*(1-smoothstep(1500,2300,Depth));}
-float s=saturate(1-abs(Coords.x*2-1)),h=saturate(1-abs(Coords.y*2-1));
-return saturate((.35+.65*Drop.b)*s*sqrt(h)*Thick*smoothstep(Near,Near*4,Depth));""", F1, [('Drop', vc), ('TickSeconds', tm), ('Coords', uv), ('Depth', dp), ('Near', near), ('Thick', thick)], 60)
+float s=saturate(1-abs(Coords.x*2-1)),h=saturate(1-abs(Coords.y*2-1)),Share=1;
+if(Pixel>0){""" + FALL + THIN + """Share=Is/max(max(Is,Want),.0001);}
+return saturate((.35+.65*Drop.b)*s*sqrt(h)*Thick*Share*smoothstep(Near,Near*4,Depth));""", F1, [('Pixel', pixel), ('Side', side), ('Half', (vc, 'A')), ('At', here), ('Drop', vc), ('TickSeconds', tm), ('Coords', uv), ('Depth', dp), ('Near', near), ('Thick', thick)], 60)
 custom(mat, 'BASE_COLOR', "return float3(.72,.80,.90);", F3, [('Drop', vc)], -260)
 custom(mat, 'EMISSIVE_COLOR', "return float3(.60,.72,.95)*(Glow+Flash);", F3, [('Glow', glow), ('Flash', flash)], -75)
 lib.save_loaded_asset(mat)

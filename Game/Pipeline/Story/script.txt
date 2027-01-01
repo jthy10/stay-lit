@@ -1,0 +1,236 @@
+# STAY LIT campaign: every spoken line. One per row: id | who | text | how it is said
+# The voice, the subtitles and the mouths all come from this file. Text is what the subtitle shows, word for word what is said.
+# Who: fields tompkins claire mia ruth danny segal barman anchor operator_pa dispatch crowd
+# Rows starting with "@" name the scene that the rows below belong to. BARK rows are said in play, not in a cutscene.
+
+@ s01_lastcall            Rockledge. The pub, rain outside, two friends at the bar.
+s01_01 | tompkins | One vacation. One. And it rains sideways the whole week. | tired, amused
+s01_02 | fields | The kids love that hotel pool. Claire's got a book. Nobody's complaining but you, George. | dry, warm
+s01_03 | tompkins | I'm not complaining. I'm drinking. | deadpan
+s01_04 | anchor | ...hospitals on the north side are asking people to stay away. Police have not said what they believe is causing the attacks... | television, distant
+s01_05 | fields | You hear that? | quiet
+s01_06 | tompkins | Turn it up, would you? | to the barman
+s01_07 | barman | Been like that all night. Some kind of riot up by the hospital. | shrugging
+s01_08 | fields | That's no riot. Look at the street. | very still
+s01_09 | tompkins | Alan... that man's eating her. | horrified, low
+s01_10 | barman | Get away from the glass! | shout
+s01_11 | fields | Back! Everybody get back! | shout, command
+s01_12 | tompkins | They don't stop! I put two in him and he doesn't stop! | shout, scared
+s01_13 | fields | The head, George! Aim for the head! | shout
+s01_14 | tompkins | The hotel. Ruth and Danny are at the hotel. | breathless
+s01_15 | fields | So are Claire and Mia. Other side of the city. So we walk. | breathless, decided
+s01_16 | tompkins | And if they're all like this? | low
+s01_17 | fields | Then we don't stop either. | hard
+
+@ s03_patient             Patient Zero walks out of the smoke.
+s03_01 | tompkins | Hospital scrubs. That's the one from the news. | whisper
+s03_02 | fields | That's where it started. | whisper
+s03_03 | tompkins | Then that's where it ends. | grim
+
+@ s04_down                Patient Zero is dead. The subway stairs.
+s04_01 | tompkins | Is she staying down? | out of breath
+s04_02 | fields | She's down. Listen. | hush
+s04_03 | tompkins | Is that... a train? | disbelief
+s04_04 | fields | Harrow Street. If one line's still running, it goes under all of this. | thinking fast
+s04_05 | tompkins | Down into the dark. Sure. Why not. | dry
+s04_06 | fields | Stay close. Stay lit. | flat, a small smile
+
+@ s05_platform            Harrow Street. The last train stands dead at the platform.
+s05_01 | tompkins | There she is. Doors shut, no driver. | hopeful, then not
+s05_02 | fields | Dispatch booth controls the line. Lights are on in there. | pointing
+s05_03 | tompkins | Then who's that walking the tracks? | low
+s05_04 | fields | Somebody who used to work here. | grim
+
+@ s06_motorman
+s06_01 | operator_pa | Stand clear... of the platform edge. | broken loudspeaker
+s06_02 | tompkins | He's got the whole third rail in him! | shout
+s06_03 | fields | Keep moving! Don't let him touch you! | shout
+
+@ s07_shotgun             The booth. A shotgun in the emergency locker.
+s07_01 | tompkins | Transit police locker. Oh, hello, beautiful. | delighted, quiet
+s07_02 | fields | Leave it to you to flirt with a shotgun. | dry
+s07_03 | tompkins | She's the first good thing to happen today. | warm
+
+@ s08_phone               The landline. One shot: the hand, the receiver, then we see him.
+s08_01 | fields | Come on. Come on. Dial tone... I've got a dial tone! | whisper to joy
+s08_02 | tompkins | Call them. Alan, call them! | urgent
+s08_03 | fields | Room twelve-oh-four. Please. Pick up. Pick up. | praying
+s08_04 | claire | ...Hello? | frightened, tiny, telephone
+s08_05 | fields | Claire. It's me. | breaking
+s08_06 | claire | Alan! Oh my God. Oh my God, you're alive. | crying, telephone
+s08_07 | fields | Is Mia with you? | afraid to ask
+s08_08 | claire | She's right here. Ruth and Danny too. We're on the twelfth floor. We pushed the beds against the door. | holding on, telephone
+s08_09 | tompkins | Ruth's there? She's okay? Danny's okay? | cracking
+s08_10 | claire | Tell George they're okay. But Alan, they're in the hallway. They don't get tired. They just keep knocking. | whisper, telephone
+s08_11 | mia | Daddy? Are you coming to get us? | small, brave, telephone
+s08_12 | fields | Yeah, baby. I'm coming. Me and Uncle George. You keep that door shut, and you keep a light on. | holding it together
+s08_13 | mia | We've got my flashlight. | proud, telephone
+s08_14 | fields | That's my girl. Stay lit, okay? | soft
+s08_15 | claire | Alan, the lights are going. If you can't get here... | telephone, breaking up
+s08_16 | fields | Claire? Claire! | the line is dead
+s08_17 | tompkins | Twelfth floor. They're on the twelfth floor. | quiet
+s08_18 | fields | Every road into the city's gone. We'd need to come in from above. | reading the wall map
+s08_19 | tompkins | Look at this on the board. Pinewood logging camp. Guns, a whole arsenal of them. And a private helicopter. | reading a pinned notice
+s08_20 | fields | That's a rumor on a piece of paper. | doubtful
+s08_21 | tompkins | It's a rumor with a helicopter, Alan. | firm
+s08_22 | fields | Next stop, Pinewood. | throws the switch
+
+@ s09_departure           The train pulls out.
+s09_01 | dispatch | This is the last train. This train does not stop at Harrow Street. | recorded announcement
+s09_02 | tompkins | You ever think about how we were just going to have two beers? | quiet
+s09_03 | fields | Every minute. | quiet
+
+@ s10_pinewood            Pinewood, on the mountain.
+s10_01 | tompkins | Smell that? Smoke. Somebody's burning something. | sniffing
+s10_02 | fields | Camp's up ahead. Find the arsenal, find the pilot, and we're in the air by midnight. | brisk
+s10_03 | tompkins | It's never that easy. | under his breath
+
+@ s11_foreman
+s11_01 | tompkins | That's a big man with a fire inside him. | awed
+s11_02 | fields | And the key to the arsenal around his neck. | noticing
+s11_03 | tompkins | Of course it is. | resigned
+
+@ s12_key                 A hand takes the key from the ash.
+s12_01 | fields | Still hot. | wince
+s12_02 | tompkins | So are we. Door's this way. | dry
+
+@ s13_arsenal             Inside. Rifles on the wall, and a note where the pilot should be.
+s13_01 | tompkins | Now that is a rumor I can get behind. | delighted
+s13_02 | fields | Take the rifle. Take all the ammunition you can carry. | focused
+s13_03 | fields | There's a note. "Flew the bird up to Skybreak Relay. Too many of them down here. It's twenty below up there. Nothing dead walks in that cold. S. Segal, pilot." | reading aloud
+s13_04 | tompkins | So we climb. | sigh
+s13_05 | fields | If he's right, the cold's holding them off. | wants to believe
+s13_06 | tompkins | And if he's wrong? | beat
+s13_07 | fields | Then we've got rifles. | racks it
+
+@ s14_skybreak            Skybreak Relay, in the snow. Shapes stand up out of the drifts.
+s14_01 | tompkins | It's quiet. I think he was right. I think the cold actually... | hopeful, breath smoking
+s14_02 | fields | George. The snow's moving. | very low
+s14_03 | tompkins | He was wrong. He was so wrong. | flat panic
+
+@ s15_radio               A voice on a handheld.
+s15_01 | segal | Anybody on this channel? This is Segal. I'm locked in the relay hut, and something out here has a gun. | keeps his voice down, a little out of breath, radio
+s15_02 | fields | Segal, we're coming to you. Can your helicopter still fly? | radio
+s15_03 | segal | She flies. It's the walking to her I'm having trouble with. | wry, quick, radio
+
+@ s16_operator
+s16_01 | segal | That's him. He ran this station. He still thinks he does. | radio, very low
+s16_02 | tompkins | Since when do they shoot back? | shout
+
+@ s17_deal                The hut. Segal, the blueprint, the promise.
+s17_01 | segal | All the years I've been flying, I've never been so glad to see two ugly strangers. | warm, tired, laughing at himself
+s17_02 | fields | Our families are in the hotel downtown. Twelfth floor. | straight to it
+s17_03 | segal | Downtown's gone. I'm sorry. | quiet, hates having to say it
+s17_04 | tompkins | They're alive. We talked to them. | fierce
+s17_05 | segal | Then here's how it works. I can't land in the street, and I can't wait. You bring them to the roof, and I'll put her down on it. | deciding
+s17_06 | fields | You'll come. | needs it to be true
+s17_07 | segal | You came up here for me, didn't you? | plain
+s17_08 | segal | One more thing. Take this. | unrolls paper
+s17_09 | tompkins | What am I looking at? | squinting
+s17_10 | segal | Fella at the hotel was building it. Engineer. Called it the Zappp. Three p's. He was very particular about that. | deadpan
+s17_11 | fields | A gun? | doubtful
+s17_12 | segal | Something past a gun. He hid it in three pieces. Second floor, fifth floor, fourteenth. | tapping the sheet
+s17_13 | tompkins | We've got room in our schedule for a ray gun, right? | hopeful
+s17_14 | fields | If it's on the way. | almost smiles
+s17_15 | segal | The old line still runs under the hotel. Go get your people. | warm, sending them off
+
+@ s18_ride                The train into the city.
+s18_01 | tompkins | What do you say to them? After all this. | quiet
+s18_02 | fields | Sorry I'm late. | quiet
+s18_03 | tompkins | Yeah. That's good. I'm going to use that. | small laugh
+
+@ s19_hotel               Up from the subway into the rain. The tower.
+s19_01 | tompkins | Fifteen floors. | looking up
+s19_02 | fields | There. Twelfth floor. There's a light. | catches it
+s19_03 | tompkins | That's Mia's flashlight. | choked
+s19_04 | fields | She kept it on. | whisper
+
+@ s20_lobby               The lobby, broken, lights failing.
+s20_01 | tompkins | I had breakfast right there this morning. | numb
+s20_02 | fields | Elevators are dead. We take the stairs. | flat
+s20_03 | tompkins | Twelve floors of stairs. I knew I should have skipped the waffles. | trying
+
+@ s21_zappp               The three pieces come together.
+s21_01 | tompkins | Coil goes in the... no. Yes. There. | fiddling
+s21_02 | fields | It's humming. | leaning away
+s21_03 | tompkins | It's not humming, Alan. It's singing. | reverent
+
+@ s22_reunion             Twelfth floor. A door with a child's light under it.
+s22_01 | fields | Claire! It's Alan! Open the door! | knocking
+s22_02 | ruth | How do we know it's you? | fierce, through the door
+s22_03 | tompkins | Because you told me not to go out tonight, Ruthie, and you were right, and I'll never hear the end of it. | breaking
+s22_04 | ruth | George! | sob
+s22_05 | mia | I kept it lit, Daddy. | small
+s22_06 | fields | I saw it. I saw it all the way from the street. | on his knees
+s22_07 | claire | You came. | barely
+s22_08 | fields | Sorry I'm late. | soft
+s22_09 | danny | Dad, are there a lot of them out there? | trying to be brave
+s22_10 | tompkins | There were. | hand on his shoulder
+s22_11 | fields | There's a helicopter coming to the roof. Three more floors. Stay between us, and do not stop. | command, gentle
+s22_12 | ruth | Then what are we standing here for? | wiping her eyes
+
+@ s23_roof                The roof, the storm, the radio.
+s23_01 | fields | Segal, we're on the roof. We have them. We have all of them. | radio
+s23_02 | segal | Knew you would. I'm fighting a headwind that wants me dead. Give me ten minutes. | radio, engine noise
+s23_03 | tompkins | Ten minutes? Listen to that stairwell! | incredulous
+s23_04 | fields | Claire, get everyone behind the machine house and keep down. | command
+s23_05 | claire | Alan. Don't you be a hero. | fierce
+s23_06 | fields | Ten minutes. That's all. | gentle lie
+
+@ s24_segal               The helicopter comes out of the rain.
+s24_01 | segal | Somebody call a cab? | radio, grin
+s24_02 | fields | Go! Go, go, go! Danny, take Mia's hand! | shout
+s24_03 | segal | I can take four! Four and she still flies! | shout over rotors
+s24_04 | ruth | Then two of us wait! | shout
+s24_05 | tompkins | No, honey. | soft under the noise
+s24_06 | claire | Alan, get in. Alan! Get in! | realizing
+s24_07 | fields | Keep the light on for me. | to Mia, gives the flashlight back
+s24_08 | mia | Daddy! | scream
+s24_09 | tompkins | Take them up, Segal! | shout, final
+
+@ s25_lastlight           The helicopter lifts. Two men, one roof.
+s25_01 | tompkins | How many rounds you got? | calm
+s25_02 | fields | Enough. | calm
+s25_03 | tompkins | Liar. | fond
+s25_04 | fields | You ever think about how we were just going to have two beers? | small smile
+s25_05 | tompkins | You're buying. | cocks the gun
+s25_06 | fields | Stay lit, George. | last words
+s25_07 | tompkins | Stay lit. | last words
+
+@ BARK                    Said in play. Never two at once; the game picks.
+b_f_reload | fields | Reloading! | shout
+b_t_reload | tompkins | Loading, cover me! | shout
+b_f_down | fields | I'm down! George! | pain
+b_t_down | tompkins | Alan! I'm hit bad! | pain
+b_f_revive | fields | Up you get. Not today. | strain
+b_t_revive | tompkins | On your feet, partner. | strain
+b_f_close | fields | Behind you! | shout
+b_t_close | tompkins | Watch your back! | shout
+b_f_clear | fields | That's all of them. Catch your breath. | exhale
+b_t_clear | tompkins | Quiet again. I hate quiet. | exhale
+b_f_shop | fields | Stock up while we can. | low
+b_t_shop | tompkins | Crate's open. Buy something loud. | wry
+b_f_barrel | fields | Red barrels. Shoot the red ones. | call
+b_t_barrel | tompkins | See the red barrel? Make friends with it. | wry
+b_f_more | fields | More coming! | shout
+b_t_more | tompkins | Here they come again! | shout
+b_f_low | fields | You're bleeding. Stay behind me. | concerned
+b_t_low | tompkins | You look terrible. Get behind me. | concerned
+b_f_part | fields | That's one of the pieces. | pleased
+b_t_part | tompkins | A piece of the Zappp. With three p's. | delighted
+b_f_stairs | fields | Stairs are blocked. We cross the floor. | brisk
+b_t_stairs | tompkins | Blocked. Other side it is. | grumble
+b_f_floor3 | fields | They're thicker up here. Slow down. | wary
+b_t_floor8 | tompkins | It's thinning out. We're past the worst. | relief
+b_f_eight | fields | Eight minutes, Segal says! | shout
+b_t_five | tompkins | Halfway! We're halfway! | shout
+b_f_two | fields | Two minutes! Hold them! | shout
+b_t_one | tompkins | I hear it! I hear the rotors! | shout
+b_claire_go | claire | Mia, stay by me! | scared
+b_ruth_go | ruth | Move, Danny, move! | scared
+b_mia_door | mia | They're at the door! | scream
+b_danny_go | danny | Dad, on the left! | shout
+b_claire_help | claire | Alan! They're on us! | scream
+b_ruth_help | ruth | George! Over here, hurry! | scream
+b_segal_1 | segal | I see smoke and I see lights. Hold that roof. | radio
+b_segal_2 | segal | Wind's bad. Not as bad as you've got it. Hang on. | radio

@@ -128,7 +128,18 @@ static void UpgradeTest(ARunner* P,AField* S,float D){
   FActorSpawnParameters How;How.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;auto R=P->GetWorld()->SpawnActor<ARunner>(P->GetActorLocation()+Lane.Vector()*110,FRotator::ZeroRotator,How);auto C=P->GetWorld()->SpawnActor<AController>(LoadClass<AController>(nullptr,TEXT("/Script/AIModule.AIController")));
   if(R&&C){C->Possess(R);R->Life=0;R->Bleed=25;R->Aid=0;Fallen=R;P->Helping=true;}Ok(TEXT("someone is down"),R&&C&&R->GetController()==C);Wait=1.6f;break;}
  case 8:{
-  auto R=Fallen.Get();Check(TEXT("field medic revives in half the time, to full health"),R?R->Life:-1,100);P->Helping=false;if(R){auto C=R->GetController();R->Destroy();if(C)C->Destroy();}
+  auto R=Fallen.Get();Check(TEXT("field medic revives in half the time, to full health"),R?R->Life:-1,100);P->Helping=false;
+  // The same one bleeds out, and P pays at the depot to have them back: not with too little money, not from afar, then for the exact price and close by.
+  if(R&&!S->Depot.IsZero()){
+   const FVector Here=P->GetActorLocation();const int32 Price=BackPrice(S);S->Phase=1;R->Life=0;R->Bleed=0;R->Aid=0;P->Cash=Price+50;P->Use(BuyBackAct,FRotator::ZeroRotator);
+   Check(TEXT("no buy-back away from the depot"),R->Life+P->Cash,AtDepotDoor(P,S)?-1:Price+50);
+   P->SetActorLocation(S->Depot+(Here-S->Depot).GetSafeNormal2D()*180+FVector(0,0,92),false,nullptr,ETeleportType::TeleportPhysics);Ok(TEXT("stands at the depot"),AtDepotDoor(P,S));
+   P->Cash=Price-1;P->Use(BuyBackAct,FRotator::ZeroRotator);Check(TEXT("no buy-back without the money"),R->Life+P->Cash,Price-1);
+   P->Cash=Price+50;P->Use(BuyBackAct,FRotator::ZeroRotator);Check(TEXT("the depot brings a teammate back to full health"),R->Life,MostLife(R));Check(TEXT("a buy-back costs its price"),P->Cash,50);
+   Check(TEXT("whoever was bought back stands beside the buyer (cm too far)"),FMath::Max(0.,FVector::Dist2D(R->GetActorLocation(),P->GetActorLocation())-400),0);
+   P->Use(BuyBackAct,FRotator::ZeroRotator);Check(TEXT("nobody down, nothing paid"),P->Cash,50);P->SetActorLocation(Here,false,nullptr,ETeleportType::TeleportPhysics);
+  }
+  if(R){auto C=R->GetController();R->Destroy();if(C)C->Destroy();}
   P->Cash=Was.Cash;P->Perks=Was.Perks;P->Mods=Was.Mods;P->Owned=Was.Owned;P->Rank=Was.Rank;P->Life=Was.Life;P->Tool=Was.Tool;P->Clip=Was.Clip;P->Shells=Was.Shells;P->Carbine=Was.Carbine;P->Cells=Was.Cells;P->Rounds=Was.Rounds;P->ReloadTime=P->Heat=P->Burnt=0;P->Immunity=0;P->ApplyGait(0);
   ClearDrops(S);S->Bonus=Was.Bonus;S->Fury=Was.Fury;S->Phase=Was.Phase;S->Clock=Was.Clock;S->DropsLeft=0;Step=-1;UE_LOG(LogTemp,Display,TEXT("UPGRADE TEST done, %d checks, %d failed"),Count,Bad);break;}
  }
@@ -183,13 +194,19 @@ static void CoopTest(ARunner* P,AField* S,float D){
 // Steps for -LitRun in a district, alone: "open" looks the clearest way, "pose kind distance [boss move]" puts an infected there,
 // "give perks mods cash", "gun slot", "drop kind distance", "fury seconds" and "clear".
 struct FStage {static void Set(AHollow* Z,ARunner* P,int32 Move){Z->Prey=P;Z->TrickCool=.1f;Z->NextMove=Move;}};
+#ifdef BREAK_LINKED
+static bool BreakCue(ARunner* P,AField* S,const FString& Verb,const FString& Value);
+#endif
 static bool StageCue(ARunner* P,AField* S,const FString& Verb,const FString& Value){
  if(!P->HasAuthority()||P->GetNetMode()!=NM_Standalone||S->District<0)return false;
  TArray<FString> V;Value.ParseIntoArrayWS(V);const auto N=[&](int32 i){return V.IsValidIndex(i)?FCString::Atoi(*V[i]):0;};const FVector Eyes=P->Eye->GetComponentLocation();
  const auto Ahead=[&](double Far){FVector Q=P->GetActorLocation()+FRotator(0,P->GetControlRotation().Yaw,0).Vector()*Far;FHitResult H;if(P->GetWorld()->LineTraceSingleByObjectType(H,Q+FVector(0,0,120),Q-FVector(0,0,500),FCollisionObjectQueryParams(ECC_WorldStatic)))Q=H.ImpactPoint;return Q;};
  static bool Ours=false;P->Immunity=600;if(Verb==TEXT("clock"))Ours=true;if(!Ours)S->Clock=600; // once a step has set the clock, it runs
+#ifdef BREAK_LINKED
+ if(BreakCue(P,S,Verb,Value))return true;
+#endif
  if(Verb==TEXT("open")){double Best=0,Yaw=0;for(int32 i=0;i<36;i++){FHitResult H;const FVector To=Eyes-FVector(0,0,40)+FRotator(0,i*10.,0).Vector()*2200;const double G=P->GetWorld()->SweepSingleByObjectType(H,Eyes-FVector(0,0,40),To,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(35))?H.Distance:2200;if(G>Best){Best=G;Yaw=i*10.;}}P->GetController()->SetControlRotation(FRotator(-4,Yaw,0));UE_LOG(LogTemp,Display,TEXT("STAGE open %.0f at %.0f"),Best,Yaw);return true;}
- if(Verb==TEXT("pose")){auto Z=S->Spawn(Ahead(N(1)),N(0),Hunting,true);if(Z){FStage::Set(Z,P,N(2));Z->SetActorRotation((P->GetActorLocation()-Z->GetActorLocation()).GetSafeNormal2D().Rotation());if(N(0)==Titan){Z->Full=Z->Health=8800;S->Chief=Z;S->Wave=5;S->Phase=1;}}return true;}
+ if(Verb==TEXT("pose")){auto Z=S->Spawn(Ahead(N(1)),N(0),Hunting,true);if(Z){FStage::Set(Z,P,N(2));Z->SetActorRotation((P->GetActorLocation()-Z->GetActorLocation()).GetSafeNormal2D().Rotation());if(N(0)==Titan){if(N(3)>0){Z->Variation=int32(N(3));Z->Make();}Z->Full=Z->Health=8800;S->Chief=Z;S->Wave=5;S->Phase=1;}}return true;}
  if(Verb==TEXT("give")){P->Perks=N(0);P->Mods=N(1);P->Cash=N(2);P->ApplyGait(P->GaitMode);return true;}
  if(Verb==TEXT("gun")){P->Owned|=61;P->Shells=P->Carbine=P->Cells=200;P->Tool=N(0);P->Clip=P->Rounds[N(0)]=P->Holds(N(0));P->ReloadTime=0;return true;}
  if(Verb==TEXT("drop")){LeaveDrop(S,Ahead(N(1))+FVector(0,0,40),N(0));return true;}

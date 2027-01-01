@@ -4,8 +4,9 @@
 #include "Animation/AnimInstance.h"
 #include "Engine/NetSerialization.h"
 #include "LongNight.h"
+#include "Holding.h"
 #include "Infected.generated.h"
-class USkeletalMeshComponent;class UCapsuleComponent;class ARunner;class AField;
+class USkeletalMeshComponent;class UCapsuleComponent;class ARunner;class AField;namespace Night {struct FBeastPose;struct FClimber;}
 
 // Everything the pose needs for one frame. Written on the game thread, read by the worker.
 struct FInfectedPose {
@@ -20,7 +21,10 @@ struct FInfectedPose {
  // Survivors: Veer turns the legs further than the hips (degrees), Stretch lengthens the stride, Loose (0 to 1) is a slide: no foot
  // stays where it is and an ankle may lie on its side, Grip is how far a planted foot may be from where the body wants it.
  float Veer=0,Stretch=1,Loose=0,Grip=18;
+ uint8 Hands=3; // which of the two: 1 the left, 2 the right
  bool Hold=false;FVector Hand[2]={FVector::ZeroVector,FVector::ZeroVector};FQuat Palm[2]={FQuat::Identity,FQuat::Identity};
+ Night::FHolding Grips; // which fingers close round what: nothing until somebody fills it
+ TSharedPtr<Night::FBeastPose,ESPMode::ThreadSafe> Beast; // Patient Zero on all fours, laid over everything else (Beast.h)
 };
 UCLASS(Transient,NotBlueprintable)
 class UInfectedAnim : public UAnimInstance {
@@ -37,7 +41,10 @@ struct FWoundMark {
  UPROPERTY() FVector_NetQuantize10 Point=FVector::ZeroVector;
  UPROPERTY() uint8 Size=0;
 };
+class ARunner;
 namespace Night {
+// TAP TO FIGHT FREE, for every boss that gets hold of somebody: BossKit.inl. Every press of the jump key counts, not every hop.
+constexpr int32 TapAct=208;void TapStart(const ARunner* R);void Tapped(const ARunner* R);int32 Taps(const ARunner* R);bool TapFree(const ARunner* R,float First,float Fall);void TapWatch(ARunner* R);void Pinned(const ARunner* R);bool IsPinned(const ARunner* R);
 enum EMood:uint8 {Lying,Waiting,Feeding,Roaming,Alert,Searching,Hunting,Striking,Staggered,Rising,Moods};
 enum EKind:int32 {Shambler,Limper,Walker,Jogger,Brute,Sprinter,Crawler,Screamer,Bloater,Titan,KindCount};
 // What a special one is doing right now. Replicated, so every machine can show the wind-up.
@@ -94,7 +101,8 @@ public:
  void Hear(const FVector& Point,float Loudness);
  void Rouse(const FVector& Point,bool Known);
  void Become(uint8 Next,float Hold=0);
- void Shove(const FVector& By){Push+=By;} TWeakObjectPtr<ARunner>& Killer(){return Bane;} bool Active() const {return Health>0&&Mood>=Night::Alert;}
+ static void ClimbDrill(UWorld* W,float D);static void ClimbShots(UWorld* W,class APlayerController* PC,AHollow* Z,int32 Part); // -ClimbTest
+ void Shove(const FVector& By){Push+=By;} TWeakObjectPtr<ARunner>& Killer(){return Bane;} bool Active() const {return Health>0&&Mood>=Night::Alert;} AActor* Hunts() const {return Prey.Get();}
  FVector Chest() const;
  FVector SkullPoint() const;
  bool Horde=false,Rendered=false;float Age=0,Down=0;
@@ -117,6 +125,10 @@ private:
  void Think(float D,AField* S);
  void Act(float D,AField* S);
  void Scale(float D);
+ // One behind the other on a ladder. Room: how far above this one the next is on the same way up; Queued: how long it has waited for that already; Await: stands at the foot until then.
+ double Room_(const FVector& To,double Top,float* Pace_=nullptr) const;float Queued=0,Await=0;
+ // The climb as one sees it: hand over hand on the rungs (ClimbHollow.inl, ClimbLook.h). Rungs: this body is climbing now.
+ TSharedPtr<Night::FClimber> Climber;bool Rungs(float D,float Lift);void Scaled(float D);void ClimbMeasure(float D);void ClimbTold();
  // Notices when this one is getting nowhere and frees it. Closest is the shortest route to the prey so far.
  void Watch(float D,AField* S);bool Hop(AField* S);void Settle();
  FVector Anchor=FVector::ZeroVector,PreyAt=FVector::ZeroVector,Caught=FVector::ZeroVector;float Idle=0,Laps=0,Watched=0,Retry=0;uint16 Closest=MAX_uint16;uint8 Rung=0;bool Noted=false;

@@ -1,5 +1,11 @@
 STAY LIT    /    AFTER DARK    /    v0.11.0
 
+CREATED AND DIRECTED BY JAKE THYGESON
+Creator, Game Director, Lead Developer, Executive Producer
+
+STORY BY NOAH BUR
+Lead Writer, Narrative Director, Head of Playtesting, Executive Producer
+
 Character geometry adapted from the MetaHuman Character plugin in Unreal
 Engine 5.9 by Epic Games. Head and forearm meshes have been reprojected to
 the game's patient textures. The game uses its own eleven-joint character
@@ -75,7 +81,7 @@ Pine Ridge uses adapted MetaHuman hand geometry, original procedural foliage and
 
 Blackwood presentation pass: Asphalt 01, 4K diffuse, DirectX normal, AO/roughness/metallic maps. Charlotte Baglioni and Dario Barresi, Poly Haven CC0. https://polyhaven.com/a/asphalt_01
 
-Blackwood recordings from Sonniss GameAudioGDC bundles (2015, 2016, 2019, 2020), licensed for use in interactive media. Contributors: Coll Anderson, Glitchedtones, Levan Nadashvili, Wav Junction, Olivier Girardot, Pole Position Production, Articulated Sounds and Apple Hill Studios. Original filenames and mirror paths recorded in Pipeline/Blackwood/Audio/sources.json. Processed for mono spatial playback and edited into one-shots. Blackridge combat variants are derived from the same licensed recordings, with discrete rifle shots, filtered tails and additional vocal excerpts. https://sonniss.com/gameaudiogdc/
+Blackwood recordings from Sonniss GameAudioGDC bundles (2015, 2016, 2019, 2020), licensed for use in interactive media. Contributors: Coll Anderson, Glitchedtones, Levan Nadashvili, Wav Junction, Olivier Girardot, Pole Position Production, Articulated Sounds and Apple Hill Studios. Original filenames and mirror paths recorded in Pipeline/Blackwood/Audio/sources.json. Processed for mono spatial playback and edited into one-shots. Rockledge combat variants are derived from the same licensed recordings, with discrete rifle shots, filtered tails and additional vocal excerpts. https://sonniss.com/gameaudiogdc/
 
 STAY LIT uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
@@ -83,7 +89,7 @@ Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
 Blackwood Cinema vegetation and materials: Pine Tree 01, Weathered Planks, Weathered Peeling Timber, Wood Planks, Pine Bark, Forest Ground 03 and Worn Asphalt, Poly Haven CC0. https://polyhaven.com/a/pine_tree_01 and https://polyhaven.com/license
 Pines adapted using LOD2 geometry, original mapped textures, masked needles and Nanite instances. Pine collision is retained in the woodland and cleared from new urban lots.
 
-Blackridge Town main menu theme and interaction sounds are original compositions and synthesis for STAY LIT.
+Rockledge Town main menu theme and interaction sounds are original compositions and synthesis for STAY LIT.
 
 Cinematic lighting pass: night HDRI and the added normal, roughness, occlusion and metalness maps are derived from the game's existing artwork and the credited gun scans.
 
@@ -364,3 +370,162 @@ Real recordings from Freesound, both Creative Commons 0:
 Male coughing by WalliumVA, https://freesound.org/people/WalliumVA/sounds/790712/
 four coughs by Reitanna, https://freesound.org/people/Reitanna/sounds/343986/
 Changes: cut into single coughs, evened out in loudness, low rumble removed.
+
+THE CAMPAIGN    /    v0.33.0
+
+Created and directed by Jake Thygeson. Story by Noah Bur.
+
+Music by Scott Buckley, www.scottbuckley.com.au, released under Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
+Changes: one or more stretches cut out of each, faded, loops closed, brought to one loudness.
+Nightfall    https://www.scottbuckley.com.au/library/nightfall/
+Red    https://www.scottbuckley.com.au/library/red/
+Hour Of The Witch    https://www.scottbuckley.com.au/library/hour-of-the-witch/
+Goliath    https://www.scottbuckley.com.au/library/goliath/
+Juggernaut    https://www.scottbuckley.com.au/library/juggernaut/
+Monomyth - The Spaces Between    https://www.scottbuckley.com.au/library/the-spaces-between/
+The Long Dark    https://www.scottbuckley.com.au/library/the-long-dark/
+The Weight of Air - Anabasis I    https://www.scottbuckley.com.au/library/anabasis-i/
+Monomyth - The Encounter    https://www.scottbuckley.com.au/library/the-encounter/
+Monomyth - The Fury    https://www.scottbuckley.com.au/library/the-fury/
+Monomyth - The Restoration    https://www.scottbuckley.com.au/library/the-restoration/
+Monomyth - The Things That Keep Us Here    https://www.scottbuckley.com.au/library/the-things-that-keep-us-here/
+Monomyth - The Vision    https://www.scottbuckley.com.au/library/the-vision/
+Monomyth - The Exodus    https://www.scottbuckley.com.au/library/the-exodus/
+Monomyth - The Rise    https://www.scottbuckley.com.au/library/the-rise/
+Echoes    https://www.scottbuckley.com.au/library/echoes/
+Fading    https://www.scottbuckley.com.au/library/fading/
+
+In the pub: "I'll Take You Home Again, Kathleen" by Thomas P. Westendorf, sung by William Thomas, about 1912.
+Library of Congress, National Jukebox, public domain. https://www.loc.gov/item/jukebox-747960/
+Changes: the first 110 seconds, filtered as by a small speaker, faded and levelled.
+
+Scene sounds from Freesound, all Creative Commons 0. https://creativecommons.org/publicdomain/zero/1.0/
+Changes: cut, faded, made one channel, levelled, loops closed. The dial tone is original.
+glass jar_set on table_2.wav by ekfink    https://freesound.org/s/235498/
+Glass Clink.wav by Trainscough5407    https://freesound.org/s/404477/
+Wooden Chair Dragged Across Floor 3_3 by Joao_Janz    https://freesound.org/s/485145/
+Ambulance Siren Passing By by Qvantor    https://freesound.org/s/882918/
+CRT TV Switches Off by Fission9    https://freesound.org/s/693861/
+Window Smack by greenlinker    https://freesound.org/s/757520/
+hit - glass - window 01.wav by Anthousai    https://freesound.org/s/406261/
+Hard Glass Impact by deleted_user_3656686    https://freesound.org/s/418194/
+break-window.mp3 by Kneeling    https://freesound.org/s/448004/
+20131202_chair falling on the ground_ZoomH4nXY.wav by Soundscape_Leuphana    https://freesound.org/s/210443/
+Person Locking Deadbolt.wav by Steph_Nii    https://freesound.org/s/217607/
+Crowd in panic by IENBA    https://freesound.org/s/491405/
+S41-32 Medium distance panic crowd screams as it escapes danger; interior.wav by craigsmith    https://freesound.org/s/675052/
+Body fall.wav by DylanTheFish    https://freesound.org/s/417994/
+Wooden door open-close by Ryding    https://freesound.org/s/125958/
+01-14 Footsteps, Tile, Male Barefoot, Scuffs.wav by SpliceSound    https://freesound.org/s/197404/
+Scraping Plastic-Metal Chair over Concrete in Large Basement.aif by RutgerMuller    https://freesound.org/s/104348/
+Steam.wav by SukritSen    https://freesound.org/s/398077/
+Footsteps Walking On Gravel Stones Slow Pace.wav by ralph.whitehead    https://freesound.org/s/565717/
+Walkie_Talkie_Static.aif by crcavol    https://freesound.org/s/154654/
+opening Padlock by NachtmahrTV    https://freesound.org/s/553258/
+squeaky metal locker open close.wav by toddcircle    https://freesound.org/s/442370/
+SVT40 (Handling) by moneybags-anon    https://freesound.org/s/620936/
+Keys_pickup_3.wav by cribbler    https://freesound.org/s/440440/
+opening_note by dalexgray    https://freesound.org/s/711853/
+Unfold a map by Breviceps    https://freesound.org/s/447931/
+Radio tuning-static-interference by quantumriver    https://freesound.org/s/552160/
+End radio transmission by ReadeOnly    https://freesound.org/s/47646/
+Banging On Door by danielthebanana4    https://freesound.org/s/550427/
+Simple Sizzle .m4a by thomashill1    https://freesound.org/s/478800/
+Heavy steel door opening and closing.mp3 by actioncircus    https://freesound.org/s/385192/
+opening and closing wooden door.wav by lartti    https://freesound.org/s/527582/
+cracking_ice.mp3 by sunflora    https://freesound.org/s/665084/
+Foley_Object_Flashlight_Small_SingleButton_Mono.wav by Nox_Sound    https://freesound.org/s/557509/
+Cup.wav by pbharri    https://freesound.org/s/426364/
+Tapping a finger on the table by Pixel_Stick    https://freesound.org/s/838083/
+Knocking on Wood Door (1) by Flem0527    https://freesound.org/s/629987/
+Bed frame dragging by sfneumar    https://freesound.org/s/735684/
+Airsoft 1911 Mag Insert by loganzsound    https://freesound.org/s/880839/
+Industrial Hydraulic Elevator Door Open / Close by DanJFilms    https://freesound.org/s/845142/
+Door Knock - with urgency.wav by FreqMan    https://freesound.org/s/144510/
+Metal Door Open and Close 01 (OLD) by MalikArsYasakani    https://freesound.org/s/880543/
+setting down cups.wav by Fenodyrie    https://freesound.org/s/565917/
+elevator button 3a by Yoyodaman234    https://freesound.org/s/331212/
+Helicopter appraoching from distance (48kHz/24Bit) by neilraouf    https://freesound.org/s/437148/
+Helicopter Taking off.WAV by TheSoundcatcher    https://freesound.org/s/330655/
+Heavy Phone Up and Down_near_mono.wav by _stubb    https://freesound.org/s/406233/
+Small_Flashlight_Click_on_Fast.wav by Rudmer_Rotteveel    https://freesound.org/s/502506/
+old-ringback-us-with-correct-cadence.wav by tt_runscript    https://freesound.org/s/337658/
+getting hung up on three beeps.wav by lyd4tuna    https://freesound.org/s/453267/
+Pick up and Drop.aif by rebeat    https://freesound.org/s/128277/
+Silencyo_CC_Rain on Window_Reverberant room_Medium Perspective .aif by silencyo    https://freesound.org/s/81819/
+General Chatter In Bar by squareal    https://freesound.org/s/237398/
+BPSN electrical hum 1 by chungus43A    https://freesound.org/s/721812/
+subway sub way ambience.wav by pawsound    https://freesound.org/s/154853/
+GAVDOS_Dry_Wind_Pine_Trees_DPA4060 by nicotep    https://freesound.org/s/843927/
+Fire Large Roar And Hiss With Crackles.mp3 by theoneandtruelybitch    https://freesound.org/s/698209/
+Fire in the stove by mcmikai    https://freesound.org/s/532191/
+Rising electric hum.aif by jukkako    https://freesound.org/s/616084/
+helicopter Bell maybe on board or nearby flying or hovering nice blades.flac by kyles    https://freesound.org/s/454051/
+Helicopter_Hover -  - Output - Stereo Out.wav by Lydmakeren    https://freesound.org/s/541482/
+room tone, big hall, heavy ventilation hum, extremely sparse people.wav by be_a_hero_not_a_patriot    https://freesound.org/s/509477/
+FireAlarm 1 by melokacool    https://freesound.org/s/613650/
+City Traffic, Rainy Night by HECKFRICKER    https://freesound.org/s/723695/
+
+Patient Zero's voice and hands, from Freesound, all Creative Commons 0. Changes: cut, faded, made one channel, levelled.
+Horror shrieks woman by AderuMoro    https://freesound.org/s/320740/
+Weird Throat Clicking by Fupicat    https://freesound.org/s/688417/
+Fast Wet Footsteps in Small Shower Cabin.wav by RutgerMuller    https://freesound.org/s/51148/
+Claws animal (foley) by Nakhas    https://freesound.org/s/569255/
+Stone scratching over rock (close up), H6.wav by Bini_trns    https://freesound.org/s/354094/
+heavy_breathing_female by perspektywa_tn    https://freesound.org/s/844097/
+Sniffing by padpad    https://freesound.org/s/516473/
+Multiple Bones Cracking by rydra_wong    https://freesound.org/s/621977/
+Knuckles Cracking.wav by SMuntsinger    https://freesound.org/s/449608/
+
+The end of the phone call, receiver click from Freesound, Creative Commons 0. Changes: cut, band-limited, levelled.
+fetap-hangup.wav by DrNI    https://freesound.org/s/164035/
+
+Explosions and red barrels: recordings from Freesound, all Creative Commons 0, by misosound, craigsmith, qubodup,
+modusmogulus, Kostrava, xkeril, Vrymaa, ani_music, SamsterBirdies and others. Changes: cut and layered.
+Every source is listed in Pipeline/Break/sources.txt. The burst drum is cut out of Barrel 01, credited above.
+
+People: bodies, clothes and skin from the Microsoft Rocketbox Avatar Library, MIT License, Copyright (c) 2020 Microsoft.
+https://github.com/microsoft/Microsoft-Rocketbox
+Heads and how the faces move are adapted from the MetaHuman Character plugin in Unreal Engine 5.9 by Epic Games.
+https://www.metahuman.com/license
+Changes: every head shaped anew, skin retouched, clothes recoloured. Hair and beards are original work.
+
+Movement in the scenes: CMU Graphics Lab Motion Capture Database and the 100STYLE dataset by Ian Mason, Sebastian
+Starke and Taku Komura (CC BY 4.0, https://zenodo.org/records/8127870). The data used in this project was obtained
+from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Changes: cut, looped, turned and fitted to one skeleton. Every take is listed in Pipeline/Cinema and Pipeline/Folk.
+
+Voices: placeholder voices made for this game.
+All voices are invented; no real person was recorded or imitated.
+
+The Meridian hotel and the places of the story: models and surfaces from Poly Haven, CC0. https://polyhaven.com/license
+Changes: fitted, thinned and dyed.
+American Walnut Veneer by Jenelle van Heerden    https://polyhaven.com/a/american_walnut_veneer
+Antique Ceramic Vase 01 by James Ray Cock    https://polyhaven.com/a/antique_ceramic_vase_01
+Brass Vase 01 by Rico Cilliers    https://polyhaven.com/a/brass_vase_01
+Brown Leather by Rob Tuytel    https://polyhaven.com/a/brown_leather
+Dining Chair 02 by James Ray Cock    https://polyhaven.com/a/dining_chair_02
+Fancy Picture Frame 01 by Rob Tuytel and Rico Cilliers    https://polyhaven.com/a/fancy_picture_frame_01
+Fancy Picture Frame 02 by Rob Tuytel and Rico Cilliers    https://polyhaven.com/a/fancy_picture_frame_02
+Floral Jacquard by colormass and Rico Cilliers    https://polyhaven.com/a/floral_jacquard
+Hanging Picture Frame 02 by James Ray Cock    https://polyhaven.com/a/hanging_picture_frame_02
+Hessian 380 by colormass and Rico Cilliers    https://polyhaven.com/a/hessian_380
+Modern Arm Chair 01 by Vibrant Nordic    https://polyhaven.com/a/modern_arm_chair_01
+Modern Coffee Table 01 by Amin    https://polyhaven.com/a/modern_coffee_table_01
+Oak Veneer 01 by Jenelle van Heerden    https://polyhaven.com/a/oak_veneer_01
+Potted Plant 01 by Rico Cilliers    https://polyhaven.com/a/potted_plant_01
+Potted Plant 02 by Rico Cilliers    https://polyhaven.com/a/potted_plant_02
+Rosewood Veneer1 by Jenelle van Heerden    https://polyhaven.com/a/rosewood_veneer1
+Rough Linen by colormass and Rico Cilliers    https://polyhaven.com/a/rough_linen
+Side Table 01 by James Ray Cock    https://polyhaven.com/a/side_table_01
+Sofa 02 by Kirill Sannikov    https://polyhaven.com/a/sofa_02
+Stretch Poplin by colormass and Rico Cilliers    https://polyhaven.com/a/stretch_poplin
+Terry Cloth by colormass and Rico Cilliers    https://polyhaven.com/a/terry_cloth
+Velour Velvet by colormass and Rico Cilliers    https://polyhaven.com/a/velour_velvet
+Walnut Veneer 02 by Jenelle van Heerden    https://polyhaven.com/a/walnut_veneer_02
+Weathered Planks by Dario Barresi and Dimitrios Savva    https://polyhaven.com/a/weathered_planks
+Carpet012, GlazedTerracotta001, Marble012, Marble014, Marble016, Metal007, Metal009, Metal012 and PaintedPlaster017
+from ambientCG, CC0. https://ambientcg.com
+Pictures from The Metropolitan Museum of Art, Open Access, public domain: Canaletto, Piazza San Marco;
+Vincent van Gogh, Cypresses. All other rooms, furniture, signs, notes and the helicopter are original work.

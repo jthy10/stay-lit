@@ -54,8 +54,14 @@ The sixth map is a separate district. After the earlier generation passes run th
 The CZ and Marksman reloads use separate support hand, magazine and action sections with the server reload timer driving playback. Other weapons retain their original animation. The rifle uses a rebuilt center section, rail and optic alongside the remaining scan. The six interiors share a modular layout with different furnishings. The local two-instance test selects Pine Ridge.
 
 
+## Updates at the splash v0.33.0
+
+StayLit.exe in the root (Launcher/launcher.cpp) shows the splash and lets Tools/StayUpdate.exe (Update/main.go) look for a newer release before the game starts: four seconds at the most, then, without net or answer, the game that is there starts. Stay-Lit-Update.json in a release is signed like everything else and names the parts to load (each under 2 GB) and every file with size and hash; parts whose files are all there already are not loaded. The download goes to .update in the game's folder and continues where it was cut off. It is checked, unpacked and flushed there, then the files change places by renaming, from a list (journal.json) that the next start finishes or undoes after a power cut. StayLit/Saved is never part of it. Two failed tries for a version, then only UPDATE GAME tries it again; .update/note.txt is the line the menu shows, .update/update.log the story.
+It does nothing with any -Lit argument, -Arena, -userdir, -abslog, -unattended, -NullRHI, -RenderOffscreen, -LobbyServer or -nosplash, nor in a copy without StayUpdate.exe. Never leave StayUpdate.exe in a test copy. updates.json in the root of this repository may name other places to load from, {"sources":["https://..."]} with the same paths as GitHub's releases; GitHub stays the fallback, and the signature decides whoever sends it.
+The installer lays the new version down in .update/new and lets the same program swap it in, so the UPDATE GAME button of v0.32.2 and older cannot leave half a game behind either. go test in Update cuts the power at every step of the swap. -LitLaunchLog=<file> writes what the launcher does.
+
 ## Windows releases
-Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, Ward.cpp, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer and the ZIP with sign.ps1 using their absolute paths and the matching v-prefixed release tag (build-release.ps1 does all of this, including building the updater again, and stops if the package holds an old helper or the version numbers disagree). Publish both with their .sig files: players update from the installer, and the lobby server only installs a signed ZIP. Adapt release_test.go version fixtures for each new tag. Keep the source and raw assets private.
+Keep access to this Windows user profile. Update/sign.ps1 uses its persistent non-exportable StayLit-Release-v1 key. Bump the version in Update/main.go, both PLAY.txt, Config/DefaultGame.ini and Update/blackwood-cinema.nsi together. From Update, run go build -trimpath -ldflags="-s -w -H windowsgui" -o ../Tools/StayUpdate.exe main.go before Package.cmd. Compile blackwood-cinema.nsi with NSIS and sign the resulting installer and the ZIP with sign.ps1 using their absolute paths and the matching v-prefixed release tag (build-release.ps1 does all of this, including building the updater again, and stops if the package holds an old helper or the version numbers disagree). Publish both with their .sig files: players update from the installer, and the lobby server only installs a signed ZIP. build-release.ps1 also makes and signs Stay-Lit-Update.json: without it no game finds the release at the splash. Keep the source and raw assets private.
 
 Blackwood Map6 is generated using Pipeline/Field/blackwood.cjs with the source
 Ward directory containing Map5.bin. The packaged Windows build also supports
@@ -232,6 +238,18 @@ Every step is logged as STUCK or UNSTUCK and added to Saved/Stuck/<district>.csv
 ## Achievements v0.23.0
 
 Feats.inl holds the list and the rules, UI/LitFeats.h what the screens may read, and UI/FeatScreens.inl and UI/FeatHud.inl the page, the pop-up and the callouts. The server tells each player what happened; the player's own game counts it and saves to Saved/Achievements.txt. Never rename an Id: it is the key in that file.
+
+## Accounts v0.33.0
+
+Account.h is all the pages need: who is logged in, create, log in, play offline, and the leaderboards. Account.cpp talks to the lobby server on a thread of its own (WinHTTP, encrypted only) and never keeps the game waiting. AccountBooks.inl reads and replaces the career, lifetime numbers, achievements and campaign as one set of plain numbers.
+
+Without an account the files in Saved count, as before. The first log in takes them over once: every save file is copied to Saved/BeforeAccount-<date> first, then sent, and only when the server has confirmed at least the same XP, kills and achievements do its numbers count. After that the files in Saved are only a copy, and what is earned goes to the server as increases. Without net they wait and are sent later. An empty, broken or lower answer never replaces anything.
+
+Everything that waits is one list in order, and every piece has a number the server counts only once. When the files in a folder hold more than the account knows (a second copy of the game, an older version played in between, a crash), they are copied aside first and then the server takes the higher of both, never the sum. Saved/Account.mark says whose numbers a folder holds. Numbers that do not fit together are not added, and the account page says so.
+
+%LOCALAPPDATA%\StayLit holds account.dat (who is logged in; updates leave it alone, the uninstaller deletes it) and progress.dat (the confirmed numbers and what is still to be sent), and more-*.dat when the game was open twice (the next start takes it in; a second copy never does the first takeover), all sealed for this Windows user. The password is never stored on the PC.
+
+Tests, bots, hosted matches and copies without the updater have no account. To test: -LitAccount=<empty folder> -LitServer=ws://127.0.0.1:<port> -LitAccountDo="2:create Name Password|9:play 30 900|12:send|15:dump|20:quit". Only a server on the same PC is taken. All lines in the log begin with ACCOUNT.
 
 ## Experience
 

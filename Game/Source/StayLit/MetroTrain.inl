@@ -192,7 +192,8 @@ struct FMetroTrain:FMetroShell {
     Light(FVector(-300,0,196),Cool,820,2000,.7f,1);Light(FVector(180,0,196),Cool,820,1900,.7f,0);Light(FVector(600,0,196),FColor(255,176,96),620,1500,.7f,2);
     Cache(FVector(655,100,0),-1,1);Bag(TEXT("extinguisher"),FVector(-590,-122,0),40);Bag(TEXT("toolbox"),FVector(600,118,0),14);Stain(GDrag,FVector(-420,-20,.8f),110,300,84,Gore);Noise(FAtmosphere::Radio,FVector(-690,84,90));break;
    case CCommuter: // left in a hurry, still lit: the car everyone sees first
-    Light(FVector(-540,0,196),Cool,800,2500,.6f,0);Light(FVector(-90,0,196),Cool,800,2600,.6f,1);Light(FVector(260,0,196),Cool,760,2300,.6f,0);Light(FVector(630,0,196),Cool,700,2000,.6f,2);
+    // In the campaign it is shut and all but dark (TrainShut in StorySetsBooth.inl). Same calls, so the same numbers follow and the baked car fits both.
+    {const float On=Tale()?.05f:1.f;Light(FVector(-540,0,196),Cool,800,Tale()?900:2500,.6f,0);Light(FVector(-90,0,196),Cool,800,2600*On,.6f,1);Light(FVector(260,0,196),Cool,760,2300*On,.6f,0);Light(FVector(630,0,196),Cool,700,2000*On,.6f,2);}
     Bag(TEXT("suitcase"),FVector(650,-112,0),8);Bag(TEXT("suitcase_b"),FVector(706,-108,0),84,.9f);Bag(TEXT("suitcase_b"),FVector(-250,-118,47),8,.7f);Bag(TEXT("wheelchair"),FVector(612,-104,0),160,.9f);
     for(int i=0;i<4;i++){Drop(LPaper,FVector(-300+i*170,(i%2?-1:1)*112,48),.8f);}Soft(TCloth,FVector(330,116,46),FVector(54,34,13),FColor(66,58,76),FRotator(0,16,0));Noise(FAtmosphere::Buzz,FVector(0,0,210));break;
    case CRefuge:{ // people lived here for a while

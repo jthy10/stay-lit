@@ -14,7 +14,7 @@ static UInstancedStaticMeshComponent* EchoBoxes(AActor* Owner,USceneComponent* T
 static void EchoTown(AField* S){
  if(!Echoed()||Hosting()||!FApp::CanEverRender())return;const FTransform Home=S->GetRootComponent()->GetComponentTransform();
  // The biggest walls, floors and roofs only. Trim and furniture hardly matter to the light, and all ten thousand boxes
- // of Blackridge halve the frame rate of an older card; this many cost it two or three milliseconds.
+ // of Rockledge halve the frame rate of an older card; this many cost it two or three milliseconds.
  int32 Most=1300;FParse::Value(FCommandLine::Get(),TEXT("EchoMost="),Most);
  TArray<TPair<double,UBoxComponent*>> Pick;TInlineComponentArray<UBoxComponent*> All(S);for(auto B:All){
   const FVector E=B->GetUnscaledBoxExtent();if(!B->ComponentHasTag(TEXT("DistrictBuilding"))||B->ComponentHasTag(TEXT("Thin"))||B->ComponentHasTag(TEXT("Low"))||E.Z>620||E.GetMin()<=0)continue; // light goes through railings, and the tall ones are the edge of the map

@@ -67,11 +67,11 @@ struct FNightCar:FMetroTunnels {
   Box(TMetal,FVector(X,-1,-1.6f),FVector(DoorHalf*2,32,5),Mix(St,.75f),60);for(int i=0;i<5;i++)Box(TMetal,FVector(X,-12+i*5,1.2f),FVector(DoorHalf*2-6,1.6f,.8f),Mix(St,.5f),60);Box(TPlaster,FVector(X,19,.4f),FVector(DoorHalf*2,7,.8f),Shade(Tactile,.75f,.95f),90);
   FTurn T(*this,FVector(X,11.4f,213),180);Strip();
  }
- // The line above every door: four stops and nothing else running.
+ // The line above every door: four stops, in the story five, and nothing else running.
  void Strip(){
   Box(TPlaster,FVector(0,-.6f,0),FVector(130,1,20),FColor(196,192,176),80);Box(TPlaster,FVector(0,-1.3f,-2),FVector(108,.6f,3),Oxblood,60);
-  static const TCHAR* const N[]={TEXT("BLACKRIDGE"),TEXT("HARROW ST"),TEXT("PINEWOOD"),TEXT("SKYBREAK")};
-  for(int i=0;i<4;i++){const float X=-52+i*34.7f;Tube(TPlaster,FVector(X,-1.4f,-2),FVector(X,-2.2f,-2),3.6f,3.6f,12,FColor(20,20,20));Tube(TPlaster,FVector(X,-2.2f,-2),FVector(X,-2.5f,-2),2.2f,2.2f,12,FColor(230,226,208));Words(FVector(X,-2.4f,5),N[i],4.2f,FColor(30,30,30),0,SFresh);}
+  static const TCHAR* const N[]={TEXT("ROCKLEDGE"),TEXT("HARROW ST"),TEXT("PINEWOOD"),TEXT("SKYBREAK"),TEXT("MERIDIAN")};const int Calls=Field->Chapter>=0||FParse::Param(FCommandLine::Get(),TEXT("StorySets"))?5:4;
+  for(int i=0;i<Calls;i++){const float X=-52+i*104.1f/(Calls-1);Tube(TPlaster,FVector(X,-1.4f,-2),FVector(X,-2.2f,-2),3.6f,3.6f,12,FColor(20,20,20));Tube(TPlaster,FVector(X,-2.2f,-2),FVector(X,-2.5f,-2),2.2f,2.2f,12,FColor(230,226,208));Words(FVector(X,-2.4f,5),N[i],Calls>4?3.7f:4.2f,FColor(30,30,30),0,SFresh);}
   if(R.FRand()<.5f)Grime(GStreak,R.FRandRange(-30,30),0,60,20,Streak,2.7f);
  }
  void Body(int i){
@@ -157,7 +157,7 @@ bool ATrain::Inside(const FVector& P,float Spare)const{
 }
 void ATrain::Go(ERun Next_){
  if(!HasAuthority())return;const auto S=GetWorld()->GetGameState<AField>();
- if(Next_==ERun::Leaving){To=uint8(LineOrder[LineNext(From,S?S->Towns:0)]);Way=int8(LineWay(From,To));}
+ if(Next_==ERun::Leaving){To=uint8(S&&S->InStory()?Story::MapOf(FMath::Min(S->Chapter+1,Story::Chapters-1)):LineOrder[LineNext(From,S?S->Towns:0)]);Way=int8(LineWay(From,To));} // the story does not stop at every station
  if(Next_==ERun::Tunnel)Wait=34;if(Next_==ERun::Away)Riders.Reset();
  Run=uint8(Next_);Since=Late=GetWorld()->GetTimeSeconds();ForceNetUpdate();UE_LOG(LogTemp,Display,TEXT("TRAIN part %d at %.1f, from %d to %d way %d, %d aboard, district %d"),Run,Since,From,To,Way,Riders.Num(),S?S->District:-1);
 }
@@ -177,7 +177,7 @@ void ATrain::Tick(float D){
  // The server's clock arrives in jumps; run towards it a little faster or slower instead of jumping along.
  if(HasAuthority())Late=W->GetTimeSeconds();else{const double Now=S->GetServerWorldTimeSeconds();Late+=D;const double Off=Now-Late;if(!Synced||FMath::Abs(Off)>.7){Late=Now;Synced=true;}else Late+=FMath::Clamp(Off,-double(D)*.08,double(D)*.08);}
  for(TActorIterator<ARunner> R(W);R;++R)if(!L.Known.Contains(*R)){L.Known.Add(*R);auto M=R->GetCharacterMovement();M->bFastAttachedMove=true;M->bImpartBaseVelocityX=M->bImpartBaseVelocityY=M->bImpartBaseVelocityZ=false;M->PrimaryComponentTick.AddPrerequisite(this,PrimaryActorTick);}
- const float A=Age();const FTrainPlace P=TrainPlace(this);const bool There=Run!=0;const auto Mine=[&](ARunner* R){return HasAuthority()||R->IsLocallyControlled();};
+ const float A=Age();const FTrainPlace P=TrainPlace(this);const bool There=Run!=0;const auto Mine=[&](ARunner* R){return HasAuthority()||R->Ours();};
  // ---- doors, gates and what they stop
  const int32 Here=Run==5||!Run?0:Run==1?To:From;const auto& Stop=StopOf(Here?Here:S->District>2?S->District:4);
  const float Want=Run==2&&A>.7f?1:Run==3?FMath::Clamp(1-(A-1.f)/1.1f,0.f,1.f):0;L.Door=Run==3?Want:FMath::FInterpConstantTo(L.Door,Want,D,.95f);
@@ -200,7 +200,7 @@ void ATrain::Tick(float D){
    const float Turn=FRotator::NormalizeAxis(New.Rotator().Yaw-Old.Rotator().Yaw);
    for(auto& C:Carry){auto M=Cast<URunnerMove>(C.R->GetCharacterMovement());
     if(Jump){C.R->SetActorLocation(New.TransformPosition(C.P),false,nullptr,ETeleportType::TeleportPhysics);M->Velocity=FRotator(0,Turn,0).RotateVector(M->Velocity);
-     if(FMath::Abs(Turn)>.1f){FRotator Q=C.R->GetActorRotation();Q.Yaw+=Turn;C.R->SetActorRotation(Q);if(auto PC=C.R->GetController();PC&&C.R->IsLocallyControlled()){FRotator V=PC->GetControlRotation();V.Yaw+=Turn;PC->SetControlRotation(V);}}
+     if(FMath::Abs(Turn)>.1f){FRotator Q=C.R->GetActorRotation();Q.Yaw+=Turn;C.R->SetActorRotation(Q);if(auto PC=C.R->GetController();PC&&C.R->Ours()){FRotator V=PC->GetControlRotation();V.Yaw+=Turn;PC->SetControlRotation(V);}}
      M->MaybeSaveBaseLocation();}
     else if(C.Loose)C.R->SetActorLocation(New.TransformPosition(C.P),false,nullptr,ETeleportType::TeleportPhysics);} // in the air the train still takes you along
    if(Jump||First)for(auto C:Car){TArray<USceneComponent*> All;C->GetChildrenComponents(true,All);for(auto Q:All)if(auto V=Cast<UPrimitiveComponent>(Q))V->ResetSceneVelocity();}
@@ -209,7 +209,7 @@ void ATrain::Tick(float D){
  }
  // ---- people: who rides, who is in the way
  if(HasAuthority()&&There){
-  for(TActorIterator<ARunner> R(W);R;++R)if(R->GetController()&&!R->IsLocallyControlled()){auto M=R->GetCharacterMovement();const bool Free=Riders.Contains(*R)&&Moving();M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=Free;}
+  for(TActorIterator<ARunner> R(W);R;++R)if(R->GetController()&&!R->Ours()){auto M=R->GetCharacterMovement();const bool Free=Riders.Contains(*R)&&Moving();M->bIgnoreClientMovementErrorChecksAndCorrection=M->bServerAcceptClientAuthoritativePosition=Free;}
   if(Run>=4||(Run==1&&Riders.Num()))for(auto& Q:Riders)if(auto R=Q.Get()){float& Lost=L.Astray.FindOrAdd(R);if(Inside(R->GetActorLocation(),45))Lost=0;else if((Lost+=D)>.6f){Lost=0;UE_LOG(LogTemp,Display,TEXT("TRAIN put %s back inside from %s"),*R->DisplayName,*R->GetActorLocation().ToCompactString());Seat(R);}}
   if(Run!=5&&FMath::Abs(P.Speed)>60){const float Reach_=TrainHalf+FMath::Abs(P.Speed)*.12f;
    const auto Hit=[&](const FVector& Q,FVector& V){V=New.InverseTransformPosition(Q);return FMath::Abs(V.X)<Reach_&&FMath::Abs(V.Y)<196&&V.Z<70&&V.Z>-160;};FVector V;
@@ -236,7 +236,7 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  auto& L=*Look;const auto W=GetWorld();const auto PC=W->GetFirstPlayerController();const auto Me=PC?Cast<ARunner>(PC->GetPawn()):nullptr;
  if(!L.Dressed){
   if(S->District<3||S->Constructed!=S->District)return;const double Start=FPlatformTime::Seconds();L.Dressed=true;FNightCar B;
-  if(S->Transit){
+  if(S->Transit||S->InStory()){
    for(int32 i=0;i<Cars;i++){B.Start(S,Shell[i]);B.Body(i);B.Floor_(this,i);B.Hang(this,&L.Glows);
     for(float X:{-500.f,0.f,500.f}){auto G=Bulb(Shell[i],FVector(X,0,188),FColor(214,232,220),760,2300);G->SetVolumetricScatteringIntensity(.35f);G->SetSourceLength(90);G->SetLightingChannels(true,false,true);L.Lamps.Add(G);L.Full.Add(2300);}
     for(float X:{-420.f,420.f}){auto G=Bulb(Shell[i],FVector(X,0,205),FColor(222,208,178),950,0);G->SetLightingChannels(false,false,true);G->SetSourceRadius(60);G->SetVolumetricScatteringIntensity(0);G->SetIndirectLightingIntensity(0);G->SetVisibility(false);L.Spill.Add(G);}} // stands in for what comes in through the windows
@@ -256,7 +256,7 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  if(Run==2&&Ahead.Num()){Ahead.Reset();}
  const auto Once=[&](float T){return L.WasRun==Run?L.Was<T&&A>=T:A>=T&&T<1.2f;};const float Loud=Me?FMath::Clamp(Me->RainLevel*.02f+.4f,.4f,1.4f):1;
  // One announcement at a time, with a breath between. A new one waits for the last to finish; only the closing doors cut it short.
- const auto Say=[&](const FString& Name,float V=1,bool Now=false){L.Queued=Name;L.Volume=V;L.Waited=0;if(Now&&L.VoiceLeft>0){if(auto Q=L.Voice.Get())Q->FadeOut(.2f,0);L.VoiceLeft=0;L.Hush=.3f;}};
+ const auto Say=[&](const FString& Name,float V=1,bool Now=false){if(StoryShown(S))return;L.Queued=Name;L.Volume=V;L.Waited=0;if(Now&&L.VoiceLeft>0){if(auto Q=L.Voice.Get())Q->FadeOut(.2f,0);L.VoiceLeft=0;L.Hush=.3f;}};
  L.VoiceLeft-=D;L.Hush-=D;if(!L.Queued.IsEmpty()&&(L.Waited+=D)>12)L.Queued.Empty();
  if(!L.Queued.IsEmpty()&&L.VoiceLeft<=0&&L.Hush<=0){if(auto Q=LineSound(L.Queued)){auto C=UGameplayStatics::CreateSound2D(this,Q,L.Volume);if(C){C->bIsUISound=false;C->bAutoDestroy=true;C->Play();}L.Voice=C; // not a menu sound: it stops while the game is paused, like the rest of the train
  L.VoiceLeft=Q->GetDuration()+.35f;UE_LOG(LogTemp,Display,TEXT("TRAIN says %s for %.1f s, waited %.1f"),*L.Queued,Q->GetDuration(),L.Waited);}L.Queued.Empty();}
@@ -297,7 +297,7 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  // ---- the roller gates
  L.Gate=FMath::FInterpConstantTo(L.Gate,(Run==1&&(From!=To||A>LineLead-3))||Run==4||Run==5?1.f:0.f,D,.42f);if(Run==5)L.Gate=1;
  for(int e=0;e<2;e++)if(auto C=L.Shutter[e].Get()){const auto& T=StopOf(S->District>2?S->District:4);const float X=e?T.Ahead:-T.Back;C->SetVisibility(X!=0,true);C->SetWorldTransform(FTransform(FVector(X+(e?14:-14),0,-120+L.Gate*446))*StopFrame(S->District>2?S->District:4));}
- if(!S->Transit)return;
+ if(!S->Transit&&!S->InStory())return;
  // ---- lamps: they sag with the load, die at the joints between the worlds and stutter in between
  L.Dip=FMath::Max(0.f,L.Dip-D);if((L.Next-=D)<0&&Run>=4){L.Dip=FMath::FRandRange(.25f,1.1f);L.Next=L.Dip+FMath::FRandRange(.8f,3.f);L.Weak=FMath::RandHelper(Cars);if(In)Ring(TEXT("LampDie"),.4f,FMath::FRandRange(.9f,1.1f),L.Weak,3000);}
  const float Gone_=HaulTime(From,Way>0?1:-1)+1;bool Dark=false;if(Run==4)Dark=A>Gone_-.7f;if(Run==5)Dark=A<.45f||(A>8.4f&&A<10.6f)||S->Constructed!=S->District||A>Wait-.55f;if(Run==1&&From!=To)Dark=A<.45f;
@@ -340,7 +340,7 @@ void ATrain::Dress(AField* S,float D,float A,float Speed,int32 Here){
  }
  if(Run==2){
   if(Once(.6f))Ring(TEXT("DoorOpen"),1.2f);
-  if(From==To&&!Rest()){if(Once(1.6f))Say(FString::Printf(TEXT("Board_%d"),From),1.2f);if(Once(Wait-15))Say(FString::Printf(TEXT("Last_%d"),From),1.2f);if(Once(Wait-3))Ring(TEXT("DoorBell"),1.3f);}
+  if(From==To&&!Rest()){if(Once(1.6f))Say(FString::Printf(TEXT("Board_%d"),From),1.2f);const float Go_=S&&S->InStory()?100:Wait;if(Once(Go_-15))Say(FString::Printf(TEXT("Last_%d"),From),1.2f);if(Once(Go_-3))Ring(TEXT("DoorBell"),1.3f);}
  }
  if(Run==3){if(Once(.02f))Ring(TEXT("DoorBell"),1.2f);if(Once(.1f)&&In)Say(TEXT("Shut"),1,true);if(Once(1.f))Ring(TEXT("DoorClose"),1.3f);if(Once(2.4f))Ring(TEXT("Air1"),1);}
  if(Run==4){if(!Rest()&&!Aboard&&Once(2.5f))Say(TEXT("Lost"),1.1f);if(Once(.05f))Ring(TEXT("HornLong"),1.4f,1,Way>0?2:0,16000);if(Once(1.f)){Ring(TEXT("Lurch1"),1);Jolt(.4f);}if(Once(Gone_*.55f))Ring(TEXT("Whoosh1"),1);}

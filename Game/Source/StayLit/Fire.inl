@@ -45,7 +45,8 @@ struct FFires {
  }
  int32 Pick(int32 Look) const{const auto& K=Kinds[FMath::Clamp(Look,0,Looks-1)];return K[FMath::RandHelper(K.Num())];}
  void Own(AGunFX* F){if(Owner.Get()==F)return;Owner=F;Mesh=nullptr;Shown=-1;Patches.Reset();Loose.Reset();Held.Reset();Flakes.Reset();Scorches.Reset();for(auto& C:Crackle)C=nullptr;for(auto& C:Hot)C=nullptr;}
- void Hush(){Patches.Reset();Loose.Reset();Held.Reset();Flakes.Reset();for(auto& S:Scorches){S.Live=false;if(auto D=S.D.Get())D->SetVisibility(false);}}
+ void Hush(){Patches.Reset();Loose.Reset();Held.Reset();Flakes.Reset();for(auto& S:Scorches){S.Live=false;if(auto D=S.D.Get())D->SetVisibility(false);}
+  for(int32 i=0;i<2;i++)if(auto C=Crackle[i].Get();C&&!Ending[i]){Ending[i]=true;C->FadeOut(.35f,0);}} // nothing steps the fires behind a loading screen, so nobody else would end their sound
  static int32 Level(const UWorld* W){const auto PC=W->GetFirstPlayerController();const auto P=PC?Cast<ARunner>(PC->GetPawn()):nullptr;return P?P->GraphicsPreset:2;}
  // Never the same twice, and never a pulse: three speeds of noise. Calm keeps only a slow breath.
  static float Flicker(double T,float Seed){if(Lit::Calm())return 1+.07f*FMath::PerlinNoise1D(float(T*1.1+Seed));return 1+.26f*FMath::PerlinNoise1D(float(T*2.6+Seed))+.20f*FMath::PerlinNoise1D(float(T*6.7+Seed*3))+.12f*FMath::PerlinNoise1D(float(T*14.3+Seed*7));}

@@ -17,6 +17,8 @@ static FString Line(const TFunctionRef<void(FJsonObject&)>& Fill){
 ULobbyLink* ULobbyLink::Get(const UObject* Owner){
  const UWorld* World=Owner?Owner->GetWorld():nullptr;auto Game=World?World->GetGameInstance():nullptr;return Game?Game->GetSubsystem<ULobbyLink>():nullptr;
 }
+namespace Lit {bool TestCopy();}
+bool Lit::TestCopy(){static const bool On=!FPaths::FileExists(FPaths::ConvertRelativePathToFull(FPlatformProcess::BaseDir()/FString(TEXT("Tools/StayUpdate.exe"))));return On;}
 void ULobbyLink::Initialize(FSubsystemCollectionBase& Collection){
  Super::Initialize(Collection);FString Plan;TArray<FString> Steps;if(!FParse::Value(FCommandLine::Get(),TEXT("LitRun="),Plan,false))return;
  Plan.TrimQuotes().ParseIntoArray(Steps,TEXT("|"));for(const FString& Step:Steps){FString At,What;if(Step.Split(TEXT(":"),&At,&What))Script.Emplace(FCString::Atof(*At),What);}
@@ -35,12 +37,16 @@ void ULobbyLink::Forget(){
 void ULobbyLink::Open(const FString& DisplayName){
  if(Active())return;
  Forget();Failure.Reset();Pending.Reset();
- FString Version,Server;GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),TEXT("ProjectVersion"),Version,GGameIni);
+
+ FString Version,Server;
+ // The public server only takes the released version, so a test copy does not ask. Private rooms have their own way (ARunner::StartRoom).
+ if(Lit::TestCopy()&&!FParse::Value(FCommandLine::Get(),TEXT("LitServer="),Server)){Failure=TEXT("Public lobbies are closed in this test copy. Playing with a friend by invite works.");return;}
+ GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),TEXT("ProjectVersion"),Version,GGameIni);
  const FString Exe=FPaths::ConvertRelativePathToFull(FPlatformProcess::BaseDir()/FString(TEXT("Tools/StayRelay.exe")));
  FString Args=TEXT("-mode lobby");if(FParse::Value(FCommandLine::Get(),TEXT("LitServer="),Server))Args+=FString::Printf(TEXT(" -server \"%s\""),*Server);
  if(!FPlatformProcess::CreatePipe(ReadEnd,ChildWrite)||!FPlatformProcess::CreatePipe(ChildRead,WriteEnd,true)){Close();Failure=TEXT("Could not start multiplayer.");return;}
  Process=FPlatformProcess::CreateProc(*Exe,*Args,false,true,true,nullptr,0,nullptr,ChildWrite,ChildRead);
- if(!Process.IsValid()){Close();Failure=TEXT("Multiplayer is missing from this copy. Select Update game.");return;}
+ if(!Process.IsValid()){Close();Failure=Lit::TestCopy()?TEXT("Multiplayer is missing from this copy."):TEXT("Multiplayer is missing from this copy. Select Update game.");return;}
  // The child holds its own copies. Keeping ours open would hide its exit from the pipes.
  FPlatformProcess::ClosePipe(ChildRead,ChildWrite);ChildRead=ChildWrite=nullptr;
  Ticker=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this,&ULobbyLink::Pump),.05f);

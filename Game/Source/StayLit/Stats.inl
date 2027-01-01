@@ -15,7 +15,7 @@ struct FStatBook {
  void Save(){
   if(!Dirty)return;Dirty=false;if(!Paper)return;
   // Two games can be open on one computer. The higher number stands.
-  const bool Sound=Read(Path,V);FString Out=FString(Head())+LINE_TERMINATOR;V.KeySort([](const FString& A,const FString& B){return A<B;});for(const auto& P:V)Out+=FString::Printf(TEXT("%s %lld"),*P.Key,P.Value)+LINE_TERMINATOR;
+  TMap<FString,int64> Unread;const bool Sound=Read(Path,AccountHolds()?Unread:V);FString Out=FString(Head())+LINE_TERMINATOR;V.KeySort([](const FString& A,const FString& B){return A<B;});for(const auto& P:V)Out+=FString::Printf(TEXT("%s %lld"),*P.Key,P.Value)+LINE_TERMINATOR;
   const FString Temp=Path+FString::Printf(TEXT(".%u.tmp"),FPlatformProcess::GetCurrentProcessId());auto& Files=IFileManager::Get();
   if(!FFileHelper::SaveStringToFile(Out,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){UE_LOG(LogTemp,Warning,TEXT("STATS could not be saved"));Touch(15);return;}
   if(Sound)Files.Copy(*(Path+TEXT(".bak")),*Path,true);
@@ -62,8 +62,9 @@ static void StatStep(const ARunner* P,const AField* S,float D){
  // The numbers go back to nothing when the same match is played again.
  if(P->Shots<M.Shots||P->Personal<M.Score){const auto Who=M.Who;M=FStatMatch();M.Who=Who;M.Life=P->Life;}
  if(S->Phase==1&&M.Phase!=1){M.WaveKills=0;M.WaveScore=P->Personal;}
- // It counts as a match once a wave has been met.
- if(S->Phase==1&&P->Life>0){if(!M.Counted){M.Counted=true;B.Add(TEXT("matches"),1);B.Add(FString::Printf(TEXT("map%d.matches"),S->District),1);}B.Best(TEXT("best.wave"),S->Wave);B.Best(FString::Printf(TEXT("map%d.wave"),S->District),S->Wave);}
+ // It counts as a match once a wave has been met. The story numbers its waves by how hard they are, so they are no record.
+ if(S->Phase==1&&P->Life>0){if(!M.Counted){M.Counted=true;B.Add(TEXT("matches"),1);B.Add(FString::Printf(TEXT("map%d.matches"),S->District),1);}if(S->Chapter<0){B.Best(TEXT("best.wave"),S->Wave);B.Best(FString::Printf(TEXT("map%d.wave"),S->District),S->Wave);}}
+ if(S->Transit&&S->Phase==1&&M.Phase!=1&&P->Life>0){if(S->Wave<=1)B.Add(TEXT("transit.matches"),1);B.Best(TEXT("transit.wave"),S->Wave);} // for the leaderboard of the night line
  B.Add(TEXT("shots"),P->Shots-M.Shots);B.Add(TEXT("hits"),P->Hits-M.Hits);if(P->Personal>M.Score){B.Add(TEXT("score"),P->Personal-M.Score);B.Best(TEXT("best.score"),P->Personal);if(S->Phase==1)B.Best(TEXT("best.wavescore"),P->Personal-M.WaveScore);}
  M.Shots=P->Shots;M.Hits=P->Hits;M.Score=P->Personal;
  if(M.Life>0&&P->Life<=0){B.Add(TEXT("deaths"),1);B.Touch(1);}M.Life=P->Life;
@@ -71,4 +72,4 @@ static void StatStep(const ARunner* P,const AField* S,float D){
  if(S->Phase>=3&&M.Phase<3)B.Touch(0);M.Phase=S->Phase;
 }
 }
-static void StatSave(const ARunner* P){if(P->IsLocallyControlled()&&!Hosting())Lit::Stats().Save();}
+static void StatSave(const ARunner* P){if(P->Ours()&&!Hosting())Lit::Stats().Save();}

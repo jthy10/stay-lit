@@ -1,6 +1,7 @@
 // The body other players see: one of four survivors on the captured skeleton. Legs follow the way they move, the chest
 // and the gun follow the way they look, and both hands are placed on the gun. Included by Ward.cpp.
 // Holds are measured from the chest: forward, right, up.
+#include "Grip.h"
 static FTransform AimHold(int32 Tool,bool Small){
  const double Near=Small?.80:1;
  if(Tool==0)return FTransform(FRotationMatrix::MakeFromXZ(FVector(1,.25,-.1),FVector(.30,-.50,.81)).ToQuat(),FVector(31*Near,3,-7));
@@ -11,6 +12,8 @@ static FTransform LowHold(int32 Tool,bool Small){
  const double Near=Small?.84:1;if(Tool==0)return AimHold(0,Small);
  return Tool==2||Tool==4?FTransform(FRotator(-38,-16,0),FVector(27*Near,4,-18*Near)):FTransform(FRotator(-25,-42,8),FVector(Small?14:18,Small?11:13,Small?-13:-15));
 }
+// In play; the title screen still uses the two above.
+static FTransform Carried(int32 Tool,bool Small,bool Low){return Tool&&Night::NewGrips()?Night::Carriage(Tool,Low?Night::StanceRun:Night::StanceAim,Small):Low?LowHold(Tool,Small):AimHold(Tool,Small);}
 // Puts the hands on a gun held at Hold. Load, 0 to 1, takes the left hand off to Aside, which is measured from the chest.
 static void TakeHold(FInfectedPose& W,const FTransform& Hold,int32 Tool,float Load=0,const FVector& Aside=FVector::ZeroVector){
  W.Hold=true;
@@ -30,9 +33,14 @@ static FTransform InHand(const FInfectedPose& W,const FRig& R,const FTransform& 
 }
 void ARunner::SetFigure_Implementation(uint8 Which){Figure=FMath::Min<uint8>(Which,LookCount-1);ForceNetUpdate();}
 void ARunner::Embody(float D){
- if(Hosting())return;auto& G=Guise;const bool Mine=IsLocallyControlled(),Up=Life>0;
+#ifdef CINEMA_READY
+ if(ACinema::Hides(this))return; // a scene has its own body for them
+#endif
+ if(Hosting())return;auto& G=Guise;const bool Mine=Ours(),Up=Life>0&&!LiesUnder(this);
  if(Mine&&GetController()&&(G.Ask-=D)<=0){G.Ask=1;if(Figure!=Lit::Prefs().Look)SetFigure(uint8(Lit::Prefs().Look));}
- const int32 Want=Figure<LookCount?int32(Figure):GetGameTimeSinceCreation()>3?0:-1;
+ // The light for the gun in one's own hands hangs behind every runner's shoulder, at full strength on the others: it turned a grey jacket white.
+ static const float Mates=Tune(TEXT("MateLamp="),0);if(WeaponFill&&!Mine)WeaponFill->SetIntensity(3360*Mates); // nothing at all leaves the scene; the own one is set by LightHands. -MateLamp=1 shows how it was
+ const int32 Want=Who?LookCount+int32(Who)-1:Figure<LookCount?int32(Figure):GetGameTimeSinceCreation()>3?0:-1;
  if(Want>=0&&G.Shown!=Want){
   G.Shown=Want;if(!Suit){Suit=Part<USkeletalMeshComponent>(Body);Suit->AddTickPrerequisiteActor(this);}
   if(!MakeSurvivor(Suit,Want)){UE_LOG(LogTemp,Error,TEXT("SURVIVOR %d is missing"),Want);return;}
@@ -40,8 +48,8 @@ void ARunner::Embody(float D){
  }
  const auto Rig=Suit?FRig::For(Suit->GetSkeletalMeshAsset()):nullptr;auto Anim=Suit?Cast<UInfectedAnim>(Suit->GetAnimInstance()):nullptr;if(!Rig||!Anim)return;
  static const int32 Walk=ClipNamed(TEXT("Soldier_Walk")),Run=ClipNamed(TEXT("Soldier_Run")),Sprint=ClipNamed(TEXT("Soldier_Sprint")),Rear=ClipNamed(TEXT("Soldier_Back")),Sneak=ClipNamed(TEXT("Soldier_Crouch")),Creep=ClipNamed(TEXT("Soldier_Creep")),
-  Skids=ClipNamed(TEXT("Soldier_Slide")),Ready=ClipNamed(TEXT("Soldier_Ready")),Fallen=ClipNamed(TEXT("Soldier_Down"));if(FMath::Min3(FMath::Min3(Walk,Run,Sprint),FMath::Min3(Rear,Sneak,Creep),FMath::Min3(Skids,Ready,Fallen))<0)return;
- auto& W=Anim->Want;const auto& All=Clips();const auto Move=GetCharacterMovement();const bool Small=G.Shown>1,Air=Up&&(Move->MovementMode==MOVE_Falling||Move->MovementMode==MOVE_Flying),Down=Up&&Sliding();
+  Skids=ClipNamed(TEXT("Soldier_Slide")),Ready=ClipNamed(TEXT("Soldier_Ready")),Fallen=ClipNamed(TEXT("Soldier_Down")),Heels=ClipNamed(TEXT("Civil_Heels"));if(FMath::Min3(FMath::Min3(Walk,Run,Sprint),FMath::Min3(Rear,Sneak,Creep),FMath::Min3(Skids,Ready,Fallen))<0)return;
+ auto& W=Anim->Want;const auto& All=Clips();const auto Move=GetCharacterMovement();const bool Small=G.Shown==2||G.Shown==3,Air=Up&&(Move->MovementMode==MOVE_Falling||Move->MovementMode==MOVE_Flying),Down=Up&&Sliding();
  // What arrives over the network comes in steps. The body follows evened out copies of it, and the feet follow the ground that really goes by.
  const FVector Told=GetVelocity(),Seen=GetMesh()->GetComponentLocation();const float Yaw=GetMesh()->GetComponentRotation().Yaw,Pitch=FMath::Clamp(float(FRotator::NormalizeAxis(GetBaseAimRotation().Pitch)),-58.f,62.f);
  if(!G.Set){G.Set=true;G.Hip=Yaw;G.V=Told;G.At=Seen;G.Look=Pitch;G.Pace=float(Told.Size2D());W.Clip=Ready;W.Fade=1;G.Low=0;}
@@ -55,12 +63,12 @@ void ARunner::Embody(float D){
  }else{G.Back=false;if(FMath::Abs(Off)>48||G.Moved)G.Turning=true;else if(FMath::Abs(Off)<5)G.Turning=false;if(G.Turning||!Up)Goal=0;}G.Moved=Going;
  Off=FMath::Clamp(FMath::FInterpTo(Off,Goal,D,Going?10.f:7.f),-88.f,88.f);G.Hip=Yaw+Off;W.Veer=FMath::FInterpTo(W.Veer,Going?FMath::Clamp(Way-Goal,-46.f,46.f):0.f,D,10);
  const bool Fast=Speed>(W.Clip==Sprint?525:575),Slow=Speed<(W.Clip==Walk?325:285);
- const int32 Act=!Up?Fallen:Down?Skids:Air?(Fast&&!G.Back?Sprint:Run):!Going?Ready:bIsCrouched?(G.Back?Creep:Sneak):G.Back?Rear:Fast?Sprint:Slow?Walk:Run;
+ const int32 Act=!Up?Fallen:Down?Skids:Air?(Fast&&!G.Back?Sprint:Run):!Going?(Rest==4&&Heels>=0?Heels:Ready):bIsCrouched?(G.Back?Creep:Sneak):G.Back?Rear:Fast?Sprint:Slow?Walk:Run;
  if(Act!=W.Clip){
   const bool Match=All[Act].Distance>0&&All[W.Clip].Distance>0;const float Phase=(W.Frame-All[W.Clip].Onset)/All[W.Clip].Frames;
   W.Old=W.Clip;W.OldFrame=W.Frame;W.Fade=0;W.Clip=Act;W.Frame=Match?All[Act].Onset+Phase*All[Act].Frames:All[Act].Onset;
  }
- W.Fade=FMath::Min(1.f,W.Fade+D/(Act==Fallen||W.Old==Fallen?.45f:Act==Skids?.18f:W.Old==Skids?.26f:W.Old==Ready?.14f:.22f));
+ W.Fade=FMath::Min(1.f,W.Fade+D/(Act==Fallen||W.Old==Fallen?.45f:Act==Heels||W.Old==Heels?.6f:Act==Skids?.18f:W.Old==Skids?.26f:W.Old==Ready?.14f:.22f));
  W.Stretch=FMath::FInterpTo(W.Stretch,1,D,8);
  if(All[Act].Distance>0){
   // The speed the clip was fitted to. Faster or slower is shared between longer steps and quicker ones, as people do it.
@@ -70,7 +78,7 @@ void ARunner::Embody(float D){
  }else if(Act==Skids)W.Frame=FMath::Clamp((620-Speed)/300,0.f,1.f);
  if(Air){G.Flew=true;G.Fall=FMath::Max(G.Fall,-float(Told.Z));}else if(G.Flew){G.Flew=false;G.Dip=FMath::Clamp(G.Fall/7000,.02f,.17f);G.Fall=0;}G.Dip*=FMath::Exp(-6.5f*D); // knees give on landing
  G.Skid=FMath::FInterpTo(G.Skid,Down?1.f:0.f,D,Down?16.f:9.f);W.Loose=G.Skid<.01f?0:G.Skid;W.Grip=FMath::GetMappedRangeValueClamped(FVector2f(430,700),FVector2f(18,7),Speed);
- const bool Posed=Act==Sneak||Act==Creep||Act==Skids;W.Plant=Up&&!Air;G.Drop=FMath::FInterpTo(G.Drop,!Up||Posed?0.f:bIsCrouched?Rig->Leg*.345f:Going?0.f:Rig->Leg*.02f,D,11);W.Drop=Up?G.Drop+(Air?0:G.Dip*Rig->Leg):0;
+ const bool Posed=Act==Sneak||Act==Creep||Act==Skids||Act==Heels;W.Plant=Up&&!Air;G.Drop=FMath::FInterpTo(G.Drop,!Up||Posed?0.f:bIsCrouched?Rig->Leg*.345f:Going?0.f:Rig->Leg*.02f,D,11);W.Drop=Up?G.Drop+(Air?0:G.Dip*Rig->Leg):0;
  // ---- the whole body leans into a start, a stop and a turn, and lies along the ground it slides on
  {const FVector Push=D>.001f?FRotator(0,-Yaw,0).RotateVector(G.V-Was)/D:FVector::ZeroVector;FVector2D Bow(Push.X,Push.Y);Bow=Up&&!Air&&!Down?Bow*(Going?.0065:.003):FVector2D::ZeroVector;if(Bow.SizeSquared()>49)Bow=Bow.GetSafeNormal()*7;
   float Grade=0;
@@ -92,10 +100,11 @@ void ARunner::Embody(float D){
   if(CoughAt>=0){float Nod=0;for(const float Hack:{.38f,.72f,1.04f})if(CoughAt>Hack)Nod+=FMath::Exp(-(CoughAt-Hack)*9)*FMath::Min(1.f,(CoughAt-Hack)*25);W.Skull=FQuat4f(FRotator3f(-11*Nod,0,0))*W.Skull;} // the head goes down with every cough
  }else{W.Torso=FQuat4f(FRotator3f(Breath*1.4f,0,0));W.Skull=FQuat4f(FRotator3f(Breath*1.5f,8*FMath::Sin(G.Life*.6f),0));}
  W.Upper=Ready;W.UpperFrame=0;W.UpperWeight=FMath::FInterpTo(W.UpperWeight,!Up?0.f:Down?.12f:Posed?.6f:Going?FMath::Lerp(.62f,.38f,G.Low):.86f,D,9);W.Jaw=0;
- FTransform Hold=AimHold(Tool,Small);{const auto Low=LowHold(Tool,Small);Hold.SetLocation(FMath::Lerp(Hold.GetLocation(),Low.GetLocation(),double(G.Low)));Hold.SetRotation(FQuat::Slerp(Hold.GetRotation(),Low.GetRotation(),G.Low));}
+ W.Grips.Sunk=FMath::FInterpTo(W.Grips.Sunk,G.Low,D,10); // raising a gun starts softly
+ const float Sinks=Night::NewGrips()?W.Grips.Sunk:G.Low;FTransform Hold=Carried(Tool,Small,false);{const auto Low=Carried(Tool,Small,true);Hold.SetLocation(FMath::Lerp(Hold.GetLocation(),Low.GetLocation(),double(Sinks)));Hold.SetRotation(FQuat::Slerp(Hold.GetRotation(),Low.GetRotation(),Sinks));}
  // Coughing: the gun sinks and the left hand goes to the mouth.
  const float Fit=CoughAt<0?0.f:FMath::SmoothStep(0.f,.3f,CoughAt)-FMath::SmoothStep(1.22f,1.56f,CoughAt);
- if(Fit>0){const auto Sunk=LowHold(Tool,Small);Hold.SetLocation(FMath::Lerp(Hold.GetLocation(),Sunk.GetLocation(),double(Fit)));Hold.SetRotation(FQuat::Slerp(Hold.GetRotation(),Sunk.GetRotation(),Fit));}
+ if(Fit>0){const auto Sunk=Carried(Tool,Small,true);Hold.SetLocation(FMath::Lerp(Hold.GetLocation(),Sunk.GetLocation(),double(Fit)));Hold.SetRotation(FQuat::Slerp(Hold.GetRotation(),Sunk.GetRotation(),Fit));}
  // Loading: the gun comes in and rolls over, and the left hand goes to a pouch and back.
  Hold.SetLocation(Hold.GetLocation()+FVector(-3.4*G.Kick-3*G.Load,-2*G.Load,Breath*.25-4*G.Load));Hold.SetRotation(FQuat(FRotator(2.6*G.Kick+14*G.Load,0,-24*G.Load))*Hold.GetRotation());
  if(All[Act].Distance>0&&!Air){ // the arms carry the gun, so it answers every step
@@ -108,11 +117,15 @@ void ARunner::Embody(float D){
   const FVector Pouch(13,-11,-27),Well=Hold.TransformPosition(Tool==3?FVector(9,-4,-9):FVector(Tool==5?6:-1,-4,-15));Away=Ease(T,Out-.16f,Out)*(1-Ease(T,In+.05f,Bolt+.12f));
   const float Low_=Ease(T,Out,FMath::Lerp(Out,In,.42f))*(1-Ease(T,FMath::Lerp(Out,In,.58f),In));Aside=FMath::Lerp(Well,Pouch,double(Low_));
  }
- W.Steady=true;W.Aim=Plumb*FQuat(FRotator(Tilt,0,0));TakeHold(W,Hold,Tool,Away,Aside);W.Hold=Up;
+#ifdef FOLK_READY
+ Night::Leisure(this,W,Hold,D);
+#endif
+ W.Steady=true;W.Aim=Plumb*FQuat(FRotator(Tilt,0,0));
+ if(Night::NewGrips()&&Night::GripOf(GunLook(),1,*Rig)){Night::TakeGun(W,*Rig,Hold,GunLook(),Away,Aside);W.Grips.Pull=G.Fired<.5f?1.f:0.f;}else{const float Keep=W.Grips.Sunk;W.Grips=Night::FHolding();W.Grips.Sunk=Keep;TakeHold(W,Hold,Tool,Away,Aside);}W.Hold=Up;
  if(Fit>0&&Up){
   const FVector Fingers=FVector(.1,.86,.5).GetSafeNormal();FVector Flat(-1,0,0);Flat=(Flat-Fingers*(Flat|Fingers)).GetSafeNormal();
   const auto Joint=[&](int32 b){return Suit->GetBoneLocation(Suit->GetBoneName(Rig->Bone[b]),EBoneSpaces::ComponentSpace);};
-  const FVector Mouth=(Rig->Face*W.Aim).UnrotateVector(Joint(SHead)-Joint(SSpine2))+FVector(12,0,Figure<2?-2.5:1.5);
+  const FVector Mouth=(Rig->Face*W.Aim).UnrotateVector(Joint(SHead)-Joint(SSpine2))+FVector(12,0,Who||Figure<2?-2.5:1.5);
   W.Hand[0]=FMath::Lerp(W.Hand[0],Mouth-Fingers*8.2-Flat*3.4,double(Fit));W.Palm[0]=FQuat::Slerp(W.Palm[0],FRotationMatrix::MakeFromYZ(-Fingers,-Flat).ToQuat(),Fit);
  }
  // ---- the player's own legs in a slide: the same body with only the leg that is out in front, a little ahead, to the left of the gun and tipped up, where a level look can find it
@@ -137,5 +150,5 @@ void ARunner::Embody(float D){
   for(auto Child:Pieces)if(auto Prim=Cast<UPrimitiveComponent>(Child))Prim->SetOwnerNoSee(true);
   UE_LOG(LogTemp,Display,TEXT("Partner gear %d parts %d"),Tool,Pieces.Num());
  }
- if(Carry){Carry->SetRelativeTransform(InHand(W,*Rig,Hold));Carry->SetVisibility(Up,true);}
+ if(Carry){Carry->SetRelativeTransform(Night::NewGrips()?Night::GunInHand(*Rig,GunLook(),InHand(W,*Rig,Hold)):InHand(W,*Rig,Hold));Carry->SetVisibility(Up&&!W.Beast.IsValid(),true);}
 }

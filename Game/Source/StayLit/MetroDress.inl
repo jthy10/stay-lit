@@ -110,7 +110,7 @@ struct FMetroDress:FMetroHalls {
   const auto Way=[&](std::initializer_list<FVector2D> V,FColor C,const std::initializer_list<const TCHAR*> Stops){const FVector2D* A=V.begin();const auto S=Stops.begin();const int N=int(V.size());for(int i=0;i<N;i++){const FVector Q(A[i].X,-7,A[i].Y);if(i+1<N)Tube(TPlaster,Q,FVector(A[i+1].X,-7,A[i+1].Y),2.3f,2.3f,6,C,false);Tube(TPlaster,FVector(Q.X,-7,Q.Z),FVector(Q.X,-9.4f,Q.Z),4,4,12,Ink);Tube(TPlaster,FVector(Q.X,-7,Q.Z),FVector(Q.X,-9.5f,Q.Z),2.5f,2.5f,10,FColor(236,232,218));if(i<int(Stops.size()))Words(FVector(Q.X+(Q.X>20?-13:13),-8,Q.Z+5),S[i],4.2f,Ink);}};
   Way({{-50,-46},{-30,-34},{0,-10},{30,-2},{50,20}},Harbor().C,{TEXT("GULL ISLAND"),TEXT("FISH MARKET"),TEXT("HARROW ST"),TEXT("CUSTOMS"),TEXT("NAVY YARD")});
   Way({{-52,8},{-26,2},{0,-10},{28,-30},{46,-56}},Cross().C,{TEXT("GASWORKS"),TEXT("OPERA"),TEXT(""),TEXT("TANNERY"),TEXT("PARADE")});
-  Way({{0,-10},{4,14},{-8,36},{-30,50}},NorthL().C,{TEXT(""),TEXT("COURT"),TEXT("RESERVOIR"),TEXT("BLACKRIDGE")});
+  Way({{0,-10},{4,14},{-8,36},{-30,50}},NorthL().C,{TEXT(""),TEXT("COURT"),TEXT("RESERVOIR"),TEXT("ROCKLEDGE")});
   for(int k=0;k<14;k+=2){const float A=k*2*PI/14,B=(k+1)*2*PI/14;Tube(TPlaster,FVector(FMath::Cos(A)*17,-7,-10+FMath::Sin(A)*13),FVector(FMath::Cos(B)*17,-7,-10+FMath::Sin(B)*13),1,1,4,Buff,false);}
   Tube(TPlaster,FVector(0,-7,-10),FVector(0,-9.4f,-10),5,5,14,Ink);Words(FVector(0,-7.4f,68),TEXT("YOU ARE HERE"),8,FColor(150,40,34));
   Grime(GCrack,14,10,110,120,FColor(60,56,48),9.6f);Grime(GStreak,-10,14,110,120,Streak,9.9f);Grime(GBlood,-24,-30,60,80,Gore,10.2f); // the glass went long ago
@@ -127,7 +127,7 @@ struct FMetroDress:FMetroHalls {
  // Split-flap board over the middle of the island. Every line says the same thing, except one.
  void Departures(FVector P,float Yaw){
   TGuardValue<int> G(Band,1);FTurn T(*this,P,Yaw);const float W=330,H=108;for(int e:{-1,1})Tube(TMetal,FVector(e*130,0,H*.5f-4),FVector(e*130,0,Lid-P.Z),2.4f,2.4f,7,Enamel,false);Box(TMetal,FVector::ZeroVector,FVector(W,24,H),FColor(28,32,32),200);
-  static const TCHAR* Rows[][3]={{TEXT("11:42"),TEXT("GULL ISLAND"),TEXT("CANCELLED")},{TEXT("11:50"),TEXT("PARADE"),TEXT("CANCELLED")},{TEXT("11:56"),TEXT("BLACKRIDGE"),TEXT("CANCELLED")},{TEXT("12:07"),TEXT("NOT IN SERVICE"),TEXT("BOARDING")}};
+  static const TCHAR* Rows[][3]={{TEXT("11:42"),TEXT("GULL ISLAND"),TEXT("CANCELLED")},{TEXT("11:50"),TEXT("PARADE"),TEXT("CANCELLED")},{TEXT("11:56"),TEXT("ROCKLEDGE"),TEXT("CANCELLED")},{TEXT("12:07"),TEXT("NOT IN SERVICE"),TEXT("BOARDING")}};
   for(int s:{-1,1}){FTurn Q(*this,FVector(0,s*12.2f,0),s<0?0:180);Words(FVector(0,-.6f,42),TEXT("HARROW STREET   DEPARTURES"),12,FColor(236,190,90),0,SLit);
    for(int r=0;r<4;r++){const float Z=22-r*20;Box(TDark,FVector(0,-.4f,Z),FVector(W-16,1,16),FColor(12,13,13),160);const FColor C=r==3?FColor(255,96,60):FColor(214,196,140);for(int c=0;c<3;c++)Words(FVector(c==0?-126:c==1?-22:106,-1.4f,Z-.6f),Rows[r][c],12,C,0,r==3?SLit:SPaint);for(int k=0;k<18;k++)Box(TDark,FVector(-148+k*17.4f,-1,Z),FVector(.7f,.6f,16),FColor(30,32,32),60);}}
  }
@@ -247,7 +247,7 @@ struct FMetroDress:FMetroHalls {
  }
  void Four(){ // platform 4, North Line
   const float W=North;
-  Hang(FVector(-2900,1900,338),90,TEXT("PLATFORM 4"),TEXT("BLACKRIDGE  VIA RESERVOIR"),{NorthL()});Hang(FVector(-820,1800,336),90,TEXT("TICKETS UPSTAIRS"),TEXT("PLATFORMS 1, 2 AND 3"),{Harbor(),Cross()});Hang(FVector(560,1900,338),90,TEXT("PLATFORM 4"),TEXT("BLACKRIDGE  VIA RESERVOIR"),{NorthL()},12);Hang(FVector(1700,1900,338),90,TEXT("PLATFORM 4"),TEXT("BLACKRIDGE  VIA RESERVOIR"),{NorthL()});
+  Hang(FVector(-2900,1900,338),90,TEXT("PLATFORM 4"),TEXT("ROCKLEDGE  VIA RESERVOIR"),{NorthL()});Hang(FVector(-820,1800,336),90,TEXT("TICKETS UPSTAIRS"),TEXT("PLATFORMS 1, 2 AND 3"),{Harbor(),Cross()});Hang(FVector(560,1900,338),90,TEXT("PLATFORM 4"),TEXT("ROCKLEDGE  VIA RESERVOIR"),{NorthL()},12);Hang(FVector(1700,1900,338),90,TEXT("PLATFORM 4"),TEXT("ROCKLEDGE  VIA RESERVOIR"),{NorthL()});
   int K=0;for(float X:{-3180.f,-3035.f,-2055.f,-298.f,-155.f,700.f,844.f,1836.f,2200.f,2343.f}){Poster(FVector(X,W-1,152),0,(K*5+2)%8+(K%3==1?8:0));K++;}
   for(float X:{-2680.f,-650.f,350.f,1350.f,2850.f}){FTurn T(*this,FVector(X,W,0),0);FOwn Own(*this,FVector::ZeroVector);Tablet(0,172,Navy,TEXT("HARROW ST"));}
   Routes(FVector(-10,W-1,150),0);Routes(FVector(1697,W-1,150),0);Missing(FVector(-1790,W-1,190),0,4);
@@ -305,7 +305,7 @@ struct FMetroDress:FMetroHalls {
  void NightLine(){
   const auto Case=[&](FVector P,float Yaw){FTurn T(*this,P,Yaw);Solid(FVector(0,0,148),FVector(500,30,296),0,TEXT("Metal"));};Case(FVector(0,-150,0),180);Case(FVector(1395,South+16,0),180);Case(FVector(-590,North-16,0),0);
   FOwn Own(*this,FVector(9,955,0));const TCHAR *Name=TEXT("NIGHT LINE"),*To=TEXT("PLATFORM 3");
-  LineMap(FVector(0,-136,166),180,0);LineMap(FVector(1395,South+30,166),180,0,false);LineMap(FVector(-590,North-30,166),0,0,false);
+  LineMap(FVector(0,-136,166),180,1);LineMap(FVector(1395,South+30,166),180,1,false);LineMap(FVector(-590,North-30,166),0,1,false);
   {FTurn T(*this,FVector(0,-165,0),0);Box(TWood,FVector(0,-2,166),FVector(496,5,270),FColor(66,54,42),190);Quad(TWood,FVector(-240,28.2f,40),FVector(240,28.2f,40),FVector(240,28.2f,292),FVector(-240,28.2f,292),FColor(66,54,42),190);for(int e:{-1,0,1})Box(TRust,FVector(e*236,2,150),FVector(12,16,300),FColor(58,78,68),150);Words(FVector(0,-5.5f,190),Name,38,FColor(206,160,52),0,SPaint);Words(FVector(0,-5.5f,140),TEXT("THIS PLATFORM  OTHER SIDE"),15,FColor(214,206,184),0,SPaint);}
   // Hung across the platform: the arrow points at the track from either side.
   for(float X:{-2840.f,-960.f,560.f,1960.f})HangSign(FVector(X,210,316),90,Name,To,Lid-316,1);

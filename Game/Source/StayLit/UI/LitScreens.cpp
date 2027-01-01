@@ -7,12 +7,18 @@
 #include "LitParts.h"
 #include "MenuStage.h"
 #include "../Ward.h"
+#include "../Campaign.h"
+#include "../Cinema.h"
 #include "../LobbyLink.h"
+#include "../Account.h"
+namespace Lit {bool TestCopy();} // a copy handed to friends to try: no updater, no public lobbies (LobbyLink.cpp)
 #include "../GunFX.h"
 #include "Brushes/SlateImageBrush.h"
 #include "Brushes/SlateNoResource.h"
 #include "Components/AudioComponent.h"
 #include "Engine/Texture2D.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerState.h"
@@ -20,6 +26,7 @@
 #include "ImageUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
@@ -85,8 +92,9 @@ public:
   // Shade only where words sit, and let the scene show everywhere else.
   float Whole=0,LeftSide=0,Bottom=0,Top=Title?.75f:0,Bite=.55f,Smoke=.10f;
   switch(Scr){
-  case E::Main:LeftSide=.55f;Bottom=.62f;break;case E::Survivor:LeftSide=.85f;Top=.75f;Bottom=.3f;break;case E::Loadout:LeftSide=.55f;Bottom=.4f;Whole=.10f;break;
-  case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:case E::Awards:case E::Career:case E::Statistics:Whole=Scr==E::Awards||Scr==E::Career||Scr==E::Statistics?.68f:.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
+  case E::Main:LeftSide=.55f;Bottom=.62f;break;case E::Pause:LeftSide=1;Whole=.35f;Smoke=0;break; // only over a scene, otherwise it is on the tablet
+  case E::Signup:LeftSide=1;Top=.5f;Bottom=.5f;Whole=.25f;break;case E::Tale:LeftSide=.92f;Top=.8f;Bottom=.85f;break;case E::Credit:Smoke=Top=Bite=0;break;case E::Survivor:LeftSide=.85f;Top=.75f;Bottom=.3f;break;case E::Loadout:LeftSide=.55f;Bottom=.4f;Whole=.10f;break;
+  case E::MapSelect:case E::Online:Whole=.38f;Bottom=.8f;break;case E::Settings:case E::Guide:case E::Awards:case E::Career:case E::Statistics:case E::Ranks:Whole=Scr==E::Awards||Scr==E::Career||Scr==E::Statistics||Scr==E::Ranks?.68f:.52f;LeftSide=.65f;Bottom=.4f;Top=.75f;break;
   case E::Crew:case E::Room:Bottom=.72f;LeftSide=Scr==E::Room?.75f:.30f;break;
   case E::CrateShop:Bottom=1;Whole=LineOf(Me()).On?.36f:.10f;Bite=.2f;break;
   case E::Results:{const float K=FMath::Clamp(Since()/.8f,0.f,1.f);Whole=.66f*K;LeftSide=.5f*K;break;}default:Smoke=0;}
@@ -109,7 +117,7 @@ private:
 };
 TSharedRef<SWidget> Backdrop(){
  return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
- +OS[SNew(SBackgroundBlur).BlurStrength_Lambda([]{auto U=UI();const auto S=U?U->Screen:ULitUI::None;return S==ULitUI::Settings||S==ULitUI::Guide||S==ULitUI::Awards||S==ULitUI::Career||S==ULitUI::Statistics?9.f:S==ULitUI::Results?FMath::Min(6.f,Since()*6):S==ULitUI::MapSelect||S==ULitUI::Online?5.f:0.f;})]
+ +OS[SNew(SBackgroundBlur).BlurStrength_Lambda([]{auto U=UI();const auto S=U?U->Screen:ULitUI::None;return S==ULitUI::Settings||S==ULitUI::Guide||S==ULitUI::Awards||S==ULitUI::Career||S==ULitUI::Statistics||S==ULitUI::Ranks?9.f:S==ULitUI::Results?FMath::Min(6.f,Since()*6):S==ULitUI::MapSelect||S==ULitUI::Online?5.f:0.f;})]
  +OS[SNew(SLitAir)];
 }
 TSharedRef<SWidget> Sparks(){return SNew(SLitAir).Front(true);}
@@ -125,19 +133,22 @@ static TSharedRef<SWidget> Logo(float H){
  +OS.Padding(-40,-26)[SNew(SImage).Image(Brush().Glow).ColorAndOpacity(Hue([]{return Fade(Ember(),.17f*Flicker(0));}))]
  +OS[SNew(SBox).WidthOverride(H*P.X/P.Y).HeightOverride(H)[SNew(SLitPicture).Image(B).Cover(false).Tint(TAttribute<FLinearColor>::CreateLambda([]{const float K=.72f+.28f*Flicker(0);return FLinearColor(K,K,K,1);}))]];
 }
+static TSharedRef<SWidget> NameTag(ELook Look,float Size,FMargin Pad); // AccountScreens.inl
+static TSharedRef<SWidget> AccountPart();
 static void Turn(int32 Menu){if(auto P=Me())Leave(P,Menu);}
 static TSharedRef<SWidget> TopBar(){
- const auto Tab=[](const TCHAR* Name,int32 Menu,TFunction<bool()> Here){return Button(0,T(Name),ELook::Tab,30,FMargin(20,12,20,14),[Menu]{Turn(Menu);},true,FText_(),When(Here));};
+ const auto Tab=[](const TCHAR* Name,int32 Menu,TFunction<bool()> Here){return Button(0,T(Name),ELook::Tab,27,FMargin(13,12,13,14),[Menu]{Turn(Menu);},true,FText_(),When(Here));};
  const auto At=[](ULitUI::EScreen S){return [S]{return UI()->Screen==S;};};
  auto Tabs=HB
  +HS[Tab(TEXT("PLAY"),0,[]{return UI()->Screen==ULitUI::Main||UI()->Screen==ULitUI::MapSelect||UI()->Screen==ULitUI::Online;})]
- +HS.Padding(6,0,0,0)[Tab(TEXT("SURVIVOR"),13,At(ULitUI::Survivor))]+HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("CAREER"),12,At(ULitUI::Career))]+HS.Padding(6,0,0,0)[Tab(TEXT("STATS"),14,At(ULitUI::Statistics))]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
- auto Name=Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Quiet,24,FMargin(14,10),nullptr,true,FText_(),false,TEXT("player"));
+ +HS.Padding(6,0,0,0)[Tab(TEXT("SURVIVOR"),13,At(ULitUI::Survivor))]+HS.Padding(6,0)[Tab(TEXT("LOADOUT"),10,At(ULitUI::Loadout))]+HS[Tab(TEXT("HOW TO PLAY"),8,At(ULitUI::Guide))]+HS.Padding(6,0)[Tab(TEXT("ACHIEVEMENTS"),11,At(ULitUI::Awards))]+HS[Tab(TEXT("CAREER"),12,At(ULitUI::Career))]+HS.Padding(6,0,0,0)[Tab(TEXT("STATS"),14,At(ULitUI::Statistics))]+HS[SNew(SBox).Padding(FMargin(6,0,0,0)).Visibility(Seen([]{return Account().State!=EAccount::Closed;}))[Tab(TEXT("LEADERBOARDS"),BoardsMenu,At(ULitUI::Ranks))]]+HS.Padding(6,0)[Tab(TEXT("SETTINGS"),4,At(ULitUI::Settings))];
+ auto Name=NameTag(ELook::Quiet,24,FMargin(14,10));
  return SNew(SBox).VAlign(VAlign_Top).Padding(72,34,60,0)[HB
   +HS.VAlign(VAlign_Center)[Logo(62)]
   +HS.VAlign(VAlign_Center).Padding(48,6,0,0)[Tabs]
   +SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]
-  +HS.VAlign(VAlign_Center)[Name]];
+  // a name of twenty letters gets smaller instead of running into SETTINGS
+  +HS.VAlign(VAlign_Center)[SNew(SBox).MaxDesiredWidth(216)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)[Name]]]];
 }
 // Version, update and quit: there when wanted, never in the way.
 static TSharedRef<SWidget> Footer(){
@@ -146,8 +157,8 @@ static TSharedRef<SWidget> Footer(){
    +HS.VAlign(VAlign_Center).Padding(0,0,8,0)[Image(Icon(TEXT("update")),FVector2D(16,16),FSlateColor(Ember()))]
    +HS[Text(Live([]{return FString::Printf(TEXT("VERSION %s IS OUT"),*UI()->NewVersion);}),EFace::Bold,17,FSlateColor(Ember()),40)]]]
   +VS.HAlign(HAlign_Right)[HB
-   +HS.VAlign(VAlign_Center).Padding(0,0,10,0)[Text(T(FString(TEXT("v"))+Version()),EFace::Body,17,FSlateColor(Dim()))]
-   +HS[Button(70,T(TEXT("UPDATE GAME")),ELook::Quiet,18,FMargin(14,8))]
+   +HS.VAlign(VAlign_Center).Padding(0,0,10,0)[Text(T((Lit::TestCopy()?TEXT("TEST COPY "):TEXT("v"))+Version()),EFace::Body,17,FSlateColor(Dim()))]
+   +HS[SNew(SBox).Visibility(Lit::TestCopy()?EVisibility::Collapsed:EVisibility::SelfHitTestInvisible)[Button(70,T(TEXT("UPDATE GAME")),ELook::Quiet,18,FMargin(14,8))]]
    +HS[Button(0,T(TEXT("QUIT")),ELook::Quiet,18,FMargin(14,8),[]{ConfirmQuit();})]]];
 }
 // What the game last had to say, such as "Connecting...".
@@ -224,13 +235,14 @@ static TSharedRef<SWidget> Door(int32 Id,const TCHAR* Name,const TCHAR* Line,FTe
 }
 static TSharedRef<SWidget> MainPage(){
  const auto Last=Live([]{return FString::Printf(TEXT("SELECTED: %s, %s"),*Place(Prefs().Map),*DifficultyName(Field()->Difficulty).ToUpper());});
+ const auto& Tale=Story::Saved();const FText_ Solo_=Tale.Any?FText_(T(FString::Printf(TEXT("YOUR CAMPAIGN: CHAPTER %d, %s"),Tale.Chapter+1,*TaleTitle(Tale.Chapter)))):FText_(T(TEXT("THE CAMPAIGN, TRANSIT AND ALL FOUR DISTRICTS")));
  // The doors come before the tabs, so the first press of an arrow key lands on them.
  return SNew(SOverlay)
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[VB
   +VS.Padding(2,0,0,16)[Reveal(Head(TEXT("HOW DO YOU WANT TO PLAY?"),46),.04f)]
   +VS[HB
-   +HS[Reveal(Door(1,TEXT("SINGLE PLAYER"),TEXT("On your own. The game pauses whenever you need it to."),Last,1),.09f,FVector2D(0,26))]
-   +HS.Padding(CardGap,0,0,0)[Reveal(Door(2,TEXT("MULTIPLAYER"),TEXT("Up to eight survivors. Drop in any time."),T(TEXT("PUBLIC LOBBIES, OR A PRIVATE ONE FOR TWO")),4),.15f,FVector2D(0,26))]]]
+   +HS[Reveal(Door(1,TEXT("SINGLE PLAYER"),TEXT("On your own. The game pauses whenever you need it to."),Solo_,1),.09f,FVector2D(0,26))]
+   +HS.Padding(CardGap,0,0,0)[Reveal(Door(2,TEXT("MULTIPLAYER"),TEXT("Up to eight survivors. Drop in any time."),T(TEXT("PUBLIC LOBBIES, OR THE CAMPAIGN FOR TWO")),4),.15f,FVector2D(0,26))]]]
  +OS[TopBar()]+OS[Footer()]+OS[Notice(400)];
 }
 
@@ -262,18 +274,16 @@ static TSharedRef<SWidget> MapCard(int32 Choice,bool Online){
 // Transit takes in all four, so it lies across the top of them.
 static TSharedRef<SWidget> LineBanner(bool Online){
  const auto Room=RoomOf(Night::TransitMap);const auto Count=CountOf(Night::TransitMap);const auto State=StateOf(Night::TransitMap,Online);
- return LineCard(1776,200,[]{return WholeLine(MapAt(Me()->PreviewChoice));},[=](TFunction<float()> Heat)->TSharedRef<SWidget>{return SNew(SOverlay)
-  +OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(30,0,0,0)[VB
-   +VS[HB+HS.VAlign(VAlign_Center)[NewTag(20)]+HS.VAlign(VAlign_Center).Padding(14,0,0,0)[Text(T(TEXT("THE NIGHT LINE")),EFace::Bold,19,FSlateColor(Soft()),80)]]
-   +VS.Padding(0,-4,0,-2)[Text(T(TEXT("TRANSIT")),EFace::Head,86,FSlateColor(Cream()),30)]
-   +VS[Words(T(MapStory(Night::TransitMap)),21,560,Cream())]]
-  +OS.HAlign(HAlign_Right).VAlign(VAlign_Fill)[SNew(SLitDraw).Size(FVector2D(1140,200)).Paint([Heat](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){DrawRoute(G,O,L,A,FVector2D(100,74),870,1,Heat());})]
-  +OS.HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0,0,26,16)[HB
-   +HS.VAlign(VAlign_Center)[SNew(SBox).Visibility(Seen([State]{return !State().IsEmpty();}))[Words(Live(State),18)]]
-   +HS.VAlign(VAlign_Center).Padding(24,0,0,0)[Text(T(TEXT("ALL FOUR DISTRICTS, ENDLESS")),EFace::Bold,17,FSlateColor(Cream()),50)]
-   +HS.VAlign(VAlign_Center)[SNew(SBox).Padding(FMargin(24,0,0,0)).Visibility(Seen([Online]{return Online;}))[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]]];});
+ return LineCard(656,200,[]{return WholeLine(MapAt(Me()->PreviewChoice));},[=](TFunction<float()> Heat)->TSharedRef<SWidget>{return SNew(SOverlay)
+  +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24,14,0,0)[VB
+   +VS[Text(T(TEXT("THE NIGHT LINE, ALL FOUR DISTRICTS")),EFace::Bold,17,FSlateColor(Soft()),60)]
+   +VS.Padding(0,-2,0,-2)[Text(T(TEXT("TRANSIT")),EFace::Head,58,FSlateColor(Cream()),30)]
+   +VS[Words(Live([State]{const FString Now_=State();return Now_.IsEmpty()?MapStory(Night::TransitMap):Now_;}),19,600,Cream())]]
+  +OS[SNew(SLitDraw).Size(FVector2D(656,200)).Paint([Heat](const FGeometry& G,FSlateWindowElementList& O,int32 L,float A){const FVector2D S(G.GetLocalSize());DrawRoute(G,O,L,A,FVector2D(78,S.Y-46),S.X-156,.68f,Heat());})]
+  +OS.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0,16,58,0)[SNew(SBox).Visibility(Seen([Online]{return Online;}))[Text(Live(Count),EFace::Bold,17,Hue([Room]{const auto R=Room();return R&&R->Players?Teal():Dim();}),50)]];});
 }
-static TSharedRef<SWidget> Cards(bool Online){auto Row=HB;for(int32 i=0;i<Districts;i++)Row->AddSlot().AutoWidth().Padding(i?CardGap:0,0,0,0)[Reveal(MapCard(i,Online),.08f+.06f*i,FVector2D(0,40))];return VB+VS[Reveal(LineBanner(Online),.02f,FVector2D(0,30))]+VS.Padding(0,CardGap,0,0)[Row];}
+static TSharedRef<SWidget> StoryBanner(float W,float H,bool Coop);
+static TSharedRef<SWidget> Cards(bool Online){auto Row=HB;for(int32 i=0;i<Districts;i++)Row->AddSlot().AutoWidth().Padding(i?CardGap:0,0,0,0)[Reveal(MapCard(i,Online),.08f+.06f*i,FVector2D(0,40))];return VB+VS[HB+HS[Reveal(StoryBanner(1100,200,Online),.02f,FVector2D(0,30))]+HS.Padding(CardGap,0,0,0)[Reveal(LineBanner(Online),.05f,FVector2D(0,30))]]+VS.Padding(0,CardGap,0,0)[Row];}
 static TSharedRef<SWidget> MapPage(){
  auto Hard=HB;for(int32 i=0;i<4;i++)Hard->AddSlot().AutoWidth().Padding(i?8:0,0,0,0)[Button(0,T(DifficultyName(i)),ELook::Plain,25,FMargin(20,11),[i]{if(auto S=Field()){S->Difficulty=i;S->ForceNetUpdate();SaveMatchRules(Me());}},true,FText_(),When([i]{return Field()->Difficulty==i;}))];
  const auto Only=[]{return EndlessOnly(MapAt(Me()->PreviewChoice));};const auto All=[Only]{return Me()->Endless||Only();};
@@ -296,13 +306,13 @@ static TSharedRef<SWidget> OnlinePage(){
  const auto Up=[]{const auto L=Link();return L&&L->Online;};const auto Full=[]{const auto L=Link();const auto R=L?L->Room(MapAt(Me()->PreviewChoice)):nullptr;return R&&R->Players>=L->Max;};
  const auto Gone=[]{const auto L=Link();return L&&L->Rooms.Num()&&!L->Room(MapAt(Me()->PreviewChoice));}; // a server older than the district
  return SNew(SOverlay)+OS[TopBar()]+OS.HAlign(HAlign_Center).Padding(0,146,0,0)[VB
-  +VS.Padding(2,0,0,16)[HB+HS[Head(TEXT("MULTIPLAYER"),46)]+HS.VAlign(VAlign_Center).Padding(22,6,0,0)[Text(Live([Up]{const auto L=Link();return Up()?FString(TEXT("Pick a district and join its lobby.")):L&&L->Active()?FString(TEXT("Finding the server...")):L&&!L->Failure.IsEmpty()?L->Failure:FString(TEXT("The server cannot be reached."));}),EFace::Body,22,Hue([Up]{return Up()?Soft():Ember();}))]]
+  +VS.Padding(2,0,0,16)[HB+HS[Head(TEXT("MULTIPLAYER"),46)]+HS.VAlign(VAlign_Center).Padding(22,6,0,0)[Text(Live([Up]{const auto L=Link();return Up()?FString(TEXT("Pick a district and join its lobby.")):L&&L->Active()?FString(TEXT("Finding the server...")):L&&!L->Failure.IsEmpty()?L->Failure:FString(TEXT("The server cannot be reached."));}),EFace::Body,22,Hue([Up]{return Up()||Lit::TestCopy()?Soft():Ember();}))]]
   +VS[Cards(true)]
   +VS.Padding(0,26,0,0)[Reveal(HB
    +HS[Button(76,T(TEXT("PRIVATE LOBBY")),ELook::Plain,30,FMargin(26,18))]
    +HS.Padding(14,0)[Button(0,T(TEXT("JOIN WITH INVITE")),ELook::Plain,30,FMargin(26,18),[]{AskInvite();})]
    +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(14,0)[Words(T(TEXT("A private lobby is for you and one friend, by invite only.")),19,520)]
-   +HS[SNew(SBox).Visibility(Seen([]{const auto L=Link();return L&&!L->Active();}))[Button(82,T(TEXT("TRY AGAIN")),ELook::Plain,30,FMargin(26,18))]]
+   +HS[SNew(SBox).Visibility(Seen([]{const auto L=Link();return L&&!L->Active()&&!Lit::TestCopy();}))[Button(82,T(TEXT("TRY AGAIN")),ELook::Plain,30,FMargin(26,18))]]
    +HS.Padding(14,0,0,0)[Button(9,T(TEXT("BACK")),ELook::Plain,30,FMargin(30,18))]
    +HS.Padding(14,0,0,0)[SNew(SBox).WidthOverride(330)[Button(0,Live([Full,Gone]{return FString(Gone()?TEXT("NOT HERE YET"):Full()?TEXT("LOBBY FULL"):TEXT("JOIN LOBBY"));}),ELook::Primary,46,FMargin(0,10),[]{if(auto P=Me())UI()->Click(P->PreviewChoice+1);},When([=]{return Up()&&!Full()&&!Gone();}),FText_(),false,nullptr,HAlign_Center)]],.24f,FVector2D(0,26))]]
  +OS[Notice(14)];
@@ -349,7 +359,9 @@ static TSharedRef<SWidget> StepLine(int32 N,FText_ Head_,FText_ Line,TFunction<b
    if(Ok)Box(O,L+2,G,Icon(TEXT("check")),FVector2D(12,12),FVector2D(22,22),Fade(Ink(),A));else{const auto F=Font(EFace::Head,30);const FString S=FString::FromInt(N);const auto M=Measure(S,F);Write(O,L+2,G,S,F,FVector2D(23-M.X*.5,22-M.Y*.5),Fade(Cream(),A));}})]
  +HS.Padding(18,0,0,0)[VB+VS[Text(Head_,EFace::Head,30,FSlateColor(Cream()),20)]+VS[Text(Line,EFace::Body,19,FSlateColor(Soft()),0,430)]];
 }
+static TSharedRef<SWidget> TaleRoomPage();
 static TSharedRef<SWidget> RoomPage(){
+ if(Field()->StoryRoom>=0)return TaleRoomPage();
  const bool Guest=Me()->GetNetMode()==NM_Client;const auto Two=[]{return Field()->PlayerArray.Num()>=2;};const auto Code=[]{return !Me()->Invite.IsEmpty();};
  auto Left=VB+VS[Label(TEXT("PRIVATE LOBBY"))]+VS.Padding(0,0,0,24)[Head(Guest?TEXT("YOU ARE IN"):TEXT("BRING A FRIEND"),60)];
  if(Guest)Left->AddSlot().AutoHeight()[Words(T(TEXT("The host picks the district and starts the match. You both go in together.")),22,480)];
@@ -374,7 +386,7 @@ static TSharedRef<SWidget> RoomPage(){
    if(All.IsValidIndex(i)){P.Taken=P.Ready=true;P.You=All[i]==Me();P.Name=P.You?Me()->LocalDisplayName:All[i]->DisplayName;P.State=FString::Printf(TEXT("%s, LEVEL %d"),P.You?TEXT("YOU"):TEXT("HERE"),P.You?CareerLevel():All[i]->Level);}else P.State=TEXT("WAITING FOR A FRIEND");return P;})]
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(72,110)[Reveal(Left,0)]
  +OS.HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0,0,72,56)[Reveal(Rules,.1f,FVector2D(28,0))]
- +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[VB+VS.HAlign(HAlign_Left).Padding(0,0,0,12)[SurvivorButton(25)]+VS[HB+HS[Button(9,T(Guest?TEXT("LEAVE LOBBY"):TEXT("CLOSE LOBBY")),ELook::Danger,28,FMargin(26,16))]+HS.Padding(14,0,0,0)[Button(74,Live([]{return Me()->LocalDisplayName;}),ELook::Plain,28,FMargin(24,16),nullptr,true,FText_(),false,TEXT("player"))]]]
+ +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,56)[VB+VS.HAlign(HAlign_Left).Padding(0,0,0,12)[SurvivorButton(25)]+VS[HB+HS[Button(9,T(Guest?TEXT("LEAVE LOBBY"):TEXT("CLOSE LOBBY")),ELook::Danger,28,FMargin(26,16))]+HS.Padding(14,0,0,0)[NameTag(ELook::Plain,28,FMargin(24,16))]]]
  +OS[Notice()];
 }
 
@@ -423,13 +435,15 @@ static TSharedRef<SWidget> LoadoutPage(){
 }
 
 // ---- how to play
+static TSharedRef<SWidget> TaleGuide();
 static TSharedRef<SWidget> GuidePage(){
+ const bool Story_=UI()->Tab==1;const auto Leaf=[](int32 i,const TCHAR* Name){return Button(0,T(Name),ELook::Tab,28,FMargin(18,10,18,13),[i]{if(UI()->Tab!=i){UI()->Tab=i;UI()->Rebuild();}},true,FText_(),When([i]{return UI()->Tab==i;}));};
  const auto Part=[](const FString& H,const FString& B){return SNew(SBox).WidthOverride(500)[VB+VS[HB+HS.VAlign(VAlign_Center).Padding(0,0,14,0)[Rule(5,30,Ember())]+HS[Text(T(H),EFace::Head,36,FSlateColor(Cream()),20)]]+VS.Padding(19,6,0,0)[Words(T(B),21,480)]];};
  const auto Keys=[](std::initializer_list<TPair<FString,FString>> L){auto V=VB;for(auto& K:L)V->AddSlot().AutoHeight().Padding(0,0,0,11)[Prompt(K.Key,K.Value,20)];return V;};
  const auto K=[](EAct A){return KeyName(A);};const FString Move=K(Forward)+TEXT(" ")+K(StepLeft)+TEXT(" ")+K(Backward)+TEXT(" ")+K(StepRight);
  auto Body=VB
-  +VS.Padding(0,0,0,26)[Head(TEXT("HOW TO PLAY"),64)]
-  +VS[HB
+  +VS.Padding(0,0,0,26)[HB+HS[Head(TEXT("HOW TO PLAY"),64)]+HS.VAlign(VAlign_Center).Padding(34,6,0,0)[Leaf(0,TEXT("SURVIVAL"))]+HS.VAlign(VAlign_Center).Padding(8,6,0,0)[Leaf(1,TEXT("CAMPAIGN"))]]
+  +VS[Story_?TaleGuide():StaticCastSharedRef<SWidget>(HB
    +HS[Reveal(VB+VS[Part(TEXT("CLEAR THE WAVE"),TEXT("Kill every infected, take the cash, buy something better and go again. Endless waves keep growing. In Extraction you clear five, then have 60 seconds to throw the lever and reach the exit."))]
      +VS.Padding(0,28,0,0)[Part(TEXT("GET PAID"),TEXT("A hit pays $10, a kill $60, a head shot kill $80 and a heavy $300. Clearing a wave pays everyone a bonus. Stashes marked by small lights hold cash, ammo and first aid. Some kills leave a glowing drop for the whole team: full ammo, double damage, double cash or a nuke. It is gone in 25 seconds. Hits also earn XP: 10 each, 30 for a head shot, and 50 more for killing two or more with one bullet."))],.04f)]
    +HS.Padding(48,0)[Reveal(VB+VS[Part(TEXT("SPEND IT AT THE CRATE"),TEXT("You start with a pistol. The supply crate sells guns, ammo, armor and healing, even mid-wave. Its second page has perks, and an upgrade for each gun that changes how it fires. Save up for the ray gun, but let it cool before it burns your hand. The depot deep in the map opens every other wave and charges a quarter less."))]
@@ -437,8 +451,9 @@ static TSharedRef<SWidget> GuidePage(){
    +HS[Reveal(VB+VS[HB+HS[Text(T(TEXT("CONTROLS")),EFace::Head,36,FSlateColor(Cream()),20)]]+VS.Padding(0,14,0,0)[HB
      +HS[Keys({{Move,TEXT("Move")},{K(Sprint),TEXT("Sprint")},{K(Crouching),TEXT("Crouch")},{K(Gliding),TEXT("Slide, from a sprint")},{K(Jumping),TEXT("Jump")},{K(Fire),TEXT("Fire")},{K(Aiming),TEXT("Aim")},{K(Reload),TEXT("Reload")}})]
      +HS.Padding(34,0,0,0)[Keys({{K(Crate),TEXT("Crate or stash")},{K(Revive),TEXT("Hold to revive")},{K(CallWave),TEXT("Start the wave")},{K(Torch),TEXT("Flashlight")},{K(Slot1)+TEXT(" - ")+K(Slot5),TEXT("Weapons")},{TEXT("ESC"),TEXT("Tablet")}})]]
-     +VS.Padding(0,24,0,0)[Part(TEXT("RIDE THE NIGHT LINE"),TEXT("Transit takes in all four districts. Clear three waves at a stop, the third with a boss, then get down to the station and into the train before the doors shut. Every town's crate sells something else, and rebuilds one gun to hit harder each time you pass."))],.16f)]]
+     +VS.Padding(0,24,0,0)[Part(TEXT("RIDE THE NIGHT LINE"),TEXT("Transit takes in all four districts. Clear three waves at a stop, the third with a boss, then get down to the station and into the train before the doors shut. Every town's crate sells something else, and rebuilds one gun to hit harder each time you pass."))],.16f)])]
   +VS.Padding(0,40,0,0)[HB+HS[Button(9,T(TEXT("GOT IT")),ELook::Primary,40,FMargin(54,12))]
+   +HS.VAlign(VAlign_Center).Padding(14,0,0,0)[SNew(SBox).Visibility(Seen([]{return !Playing();}))[Button(0,T(TEXT("CREDITS")),ELook::Plain,30,FMargin(28,16),[]{if(auto P=Me()){SeenGuide();P->Status.Reset();P->Menu=CreditsMenu;}})]]
    +HS.VAlign(VAlign_Center).Padding(26,0)[SNew(SBox).Visibility(Seen([]{return Playing();}))[Text(Live([]{return FString(Solo(Me())?TEXT("The game is paused."):TEXT("The match keeps running while you read."));}),EFace::Bold,20,FSlateColor(Ember()))]]];
  auto O=SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(72,70,0,0)[Body];if(!Playing())O->AddSlot()[TopBar()];return O;
 }
@@ -483,22 +498,24 @@ static TArray<TSharedRef<SWidget>> SettingRows(int32 Tab){
   R.Add(SNew(SLitSlider).Name(TEXT("Weather")).Note(TEXT("Rain, wind, thunder and other sounds of the place.")).Get(Own(&ARunner::RainLevel)).Set(Keep(&ARunner::RainLevel)).Show(Percent));break;
  default:
   R.Add(SNew(SLitSlider).Name(TEXT("Text size")).Note(TEXT("Size of descriptions and labels in the menus and during a match.")).Low(90).High(130).Step(10).Get(Pref(&FPrefs::TextSize)).Set([](int32 V){Put([=]{Prefs().TextSize=V;});UI()->Rebuild();}).Show(Percent));
+  R.Add(SNew(SLitToggle).Name(TEXT("Subtitles")).Note(TEXT("Shows what is said in the campaign, with the name of who says it. The text size above applies to them.")).Get([]{return Prefs().Subtitles;}).Set([](bool V){Put([=]{Prefs().Subtitles=V;});}));
   R.Add(SNew(SLitPick).Name(TEXT("Colorblind colors")).Note(TEXT("Changes the colors for focus, ready and danger so they stay easy to tell apart.")).Options({TEXT("Off"),TEXT("Red and green"),TEXT("Blue and yellow")}).Get(Pref(&FPrefs::Colors)).Set([](int32 V){Put([=]{Prefs().Colors=V;});UI()->Rebuild();}));
   R.Add(SNew(SLitToggle).Name(TEXT("Reduced motion")).Note(TEXT("Stops drifting smoke, sparks, flicker and sliding panels in the menus, and calms the body camera.")).Get([]{return Prefs().Calm;}).Set([W](bool V){Put([=]{Prefs().Calm=V;});if(auto Q=W.Get()){Q->FullMotion=!V;Commit(Q);}UI()->Rebuild();}));
+  R.Add(SNew(SLitToggle).Name(TEXT("Close stations when hit")).Note(TEXT("A blow closes the supply crate, station or menu you have open during a match. Off, you are warned and close it yourself.")).Get([]{return Prefs().AutoShut;}).Set([](bool V){Put([=]{Prefs().AutoShut=V;});}));
  }
  return R;
 }
 static TSharedRef<SWidget> SettingsPage(){
- static const TCHAR* Names[]={TEXT("GAMEPLAY"),TEXT("CONTROLS"),TEXT("GRAPHICS"),TEXT("AUDIO"),TEXT("ACCESSIBILITY")};const int32 Tab=UI()->Tab;
- auto Tabs=HB;for(int32 i=0;i<5;i++)Tabs->AddSlot().AutoWidth().Padding(i?6:0,0,0,0)[Button(0,T(Names[i]),ELook::Tab,30,FMargin(18,10,18,13),[i]{UI()->Tab=i;if(auto P=Me())P->Menu=4;UI()->Rebuild();},true,FText_(),When([i]{return UI()->Tab==i;}))];
+ static const TCHAR* Names[]={TEXT("GAMEPLAY"),TEXT("CONTROLS"),TEXT("GRAPHICS"),TEXT("AUDIO"),TEXT("ACCESSIBILITY"),TEXT("ACCOUNT")};const int32 Tab=UI()->Tab;
+ auto Tabs=HB;for(int32 i=0;i<(Account().State==EAccount::Closed?5:6);i++)Tabs->AddSlot().AutoWidth().Padding(i?6:0,0,0,0)[Button(0,T(Names[i]),ELook::Tab,30,FMargin(18,10,18,13),[i]{UI()->Tab=i;if(auto P=Me())P->Menu=4;UI()->Rebuild();},true,FText_(),When([i]{return UI()->Tab==i;}))];
  const auto Rows=SettingRows(Tab);const bool Two=Rows.Num()>11;auto Left=VB,Right=VB;const int32 Half=(Rows.Num()+1)/2;
  for(int32 i=0;i<Rows.Num();i++)(Two&&i>=Half?Right:Left)->AddSlot().AutoHeight()[SNew(SBox).WidthOverride(Two?700:980)[Rows[i]]];
  auto Note=Text(Live([]{const auto H=UI()->Focus().Pin();return H?H->Note:FString();}),EFace::Body,23,FSlateColor(Soft()),0,Two?1400:560);
- auto Body=HB+HS[Left];if(Two)Body->AddSlot().AutoWidth().Padding(44,0,0,0)[Right];else Body->AddSlot().AutoWidth().Padding(60,14,0,0)[Note];
+ auto Body=HB+HS[Tab==5?AccountPart():StaticCastSharedRef<SWidget>(Left)];if(Two)Body->AddSlot().AutoWidth().Padding(44,0,0,0)[Right];else Body->AddSlot().AutoWidth().Padding(60,14,0,0)[Note];
  auto O=SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(72,Playing()?70:156,0,0)[VB+VS.Padding(-18,0,0,20)[Tabs]+VS[Reveal(Body,0,FVector2D(-18,0))]+VS.Padding(20,18,0,0)[Two?Note:StaticCastSharedRef<SWidget>(SNew(SBox))]]
  +OS.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(72,0,0,48)[HB
   +HS[Button(9,T(TEXT("DONE")),ELook::Primary,36,FMargin(48,11))]
-  +HS.Padding(14,0)[Button(0,T(Tab==1?TEXT("RESET KEYS"):TEXT("RESET ALL")),ELook::Plain,28,FMargin(24,15),[Tab]{if(Tab!=1){ConfirmReset();return;}Prefs().ResetKeys();Prefs().Save();UI()->Rebuild();})]
+  +HS.Padding(14,0)[Tab==5?StaticCastSharedRef<SWidget>(SNew(SBox)):Button(0,T(Tab==1?TEXT("RESET KEYS"):TEXT("RESET ALL")),ELook::Plain,28,FMargin(24,15),[Tab]{if(Tab!=1){ConfirmReset();return;}Prefs().ResetKeys();Prefs().Save();UI()->Rebuild();})]
   +HS.VAlign(VAlign_Center).Padding(14,0)[SNew(SBox).Visibility(Seen([]{return Playing();}))[Text(Live([]{return FString(Solo(Me())?TEXT("The game is paused."):TEXT("The match keeps running."));}),EFace::Bold,20,FSlateColor(Ember()))]]];
  if(!Playing())O->AddSlot()[TopBar()];return O;
 }
@@ -662,7 +679,10 @@ static float Rise(float Start,float Length=.8f){if(Calm())return 1;const float K
 #include "CareerScreens.inl"
 #include "StatsScreen.inl"
 #include "SurvivorScreen.inl"
+#include "AccountScreens.inl"
+#include "StoryScreens.inl"
 static TSharedRef<SWidget> PausePage(){
+ if(ACampaign::Of(Me()))return TalePause();
  const auto Half=[](TSharedRef<SWidget> B){return SNew(SBox).WidthOverride(255)[B];};
  const auto Stat=[](const TCHAR* Name,TFunction<FString()> V,TFunction<FLinearColor()> C){return SNew(SBox).WidthOverride(168)[VB+VS[Label(Name)]+VS[Text(Live(V),EFace::Head,40,Hue(C))]];};const auto Plain=[]{return Cream();};
  return SNew(SOverlay)+OS.HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(84,46,0,0)[VB
@@ -773,6 +793,7 @@ static TSharedRef<SWidget> ResultsPage(){
 
 // ---- loading
 static TSharedRef<SWidget> LoadingPage(){
+ if(UI()->LoadChapter>=0)return TaleLoading(UI()->LoadChapter);
  const FString Tips[]={TEXT("Head shots pay $80 a kill. Body shots pay $60."),TEXT("The supply crate stays open during a wave, but the wave does not wait for you."),FString::Printf(TEXT("Hold %s next to a fallen teammate to get them back up."),*KeyName(Revive)),TEXT("Health comes back after six seconds without a hit. Break away and let it."),TEXT("Only the pistol never runs out of ammo. Keep it for when you are broke."),TEXT("A leg shot cripples one that is faster than you."),FString::Printf(TEXT("Press %s between waves to start the next one early."),*KeyName(CallWave)),TEXT("Shine your light straight at them and they will notice you."),TEXT("The shotgun loads one shell at a time. Fire whenever you need to."),TEXT("Small lights mark stashes: orange is ammo, green is cash, blue is first aid."),TEXT("The supply depot opens on every other wave and charges a quarter less.")};
  const FString Tip=Tips[UI()->TipIndex%UE_ARRAY_COUNT(Tips)];const int32 Map=UI()->LoadMap;
  return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
@@ -816,7 +837,7 @@ void AskInvite(){
 TSharedRef<SWidget> Build(ULitUI::EScreen S){
  switch(S){
  case ULitUI::Main:return MainPage();case ULitUI::MapSelect:return MapPage();case ULitUI::Loadout:return LoadoutPage();case ULitUI::Guide:return GuidePage();case ULitUI::Settings:return SettingsPage();
- case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();case ULitUI::Career:return CareerPage();case ULitUI::Statistics:return StatsPage();case ULitUI::Survivor:return SurvivorPage();default:return SNew(SBox);
+ case ULitUI::Online:return OnlinePage();case ULitUI::Crew:return CrewPage();case ULitUI::Room:return RoomPage();case ULitUI::Pause:return PausePage();case ULitUI::CrateShop:return CratePage();case ULitUI::Results:return ResultsPage();case ULitUI::Loading:return LoadingPage();case ULitUI::Awards:return AwardsPage();case ULitUI::Career:return CareerPage();case ULitUI::Statistics:return StatsPage();case ULitUI::Survivor:return SurvivorPage();case ULitUI::Tale:return TalePage();case ULitUI::Credit:return CreditsPage();case ULitUI::Signup:return AccountPage();case ULitUI::Ranks:return BoardsPage();default:return SNew(SBox);
  }
 }
 }

@@ -130,7 +130,7 @@ struct FUpgradeNews {int32 Kind=-1;double At=-99;};
 static FUpgradeNews& News(){static FUpgradeNews N;return N;}
 namespace Lit {static void NightNote(ARunner* P,uint8 Kind,int32 A);}
 void ARunner::Note_Implementation(uint8 Kind,int32 A){
- if(!IsLocallyControlled()||Hosting())return;if(Kind>=NoteLuck){Lit::NightNote(this,Kind,A);return;}News()={Kind==NoteDragged?int32(DropCount)+1:Kind==NoteWind?int32(DropCount):FMath::Clamp(A,0,DropCount-1),FPlatformTime::Seconds()};if(Kind==NoteDragged){Trauma=.6f;return;}
+ if(!Ours()||Hosting())return;if(Kind>=NoteLuck){Lit::NightNote(this,Kind,A);return;}News()={Kind==NoteDragged?int32(DropCount)+1:Kind==NoteWind?int32(DropCount):FMath::Clamp(A,0,DropCount-1),FPlatformTime::Seconds()};if(Kind==NoteDragged){Trauma=.6f;return;}
  if(auto F=AGunFX::Get(this)){F->Cue(TEXT("Draw"),1.1f,Kind==NoteWind?.7f:1.25f);F->Cue(TEXT("RayCell"),.8f,Kind==NoteWind?.6f:1.3f);}
  if(Kind==NoteWind)Trauma=1;
 }

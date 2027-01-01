@@ -33,12 +33,12 @@ void FBossKit::EliteDress(AHollow* Z){
   {FGear G;G.Block(FVector(16.4,0,8.4),FVector(.8,13.5,2),Lit);Add(1,G.Hang(Z,SHead,Glow,FVector(0,0,8)));}break;}
  case EliteCharged:{
   FGear G;for(int32 i=0;i<6;i++)G.Block(FVector(-14.5,0,-16+i*6.4),FVector(4,3.2,2.6),Lit);for(const int32 s:{-1,1}){G.Block(FVector(13.6,s*6.5,6),FVector(1,2.4,8),Lit);G.Block(FVector(0,s*19,12.5),FVector(5,5,2.4),Lit);}Add(1,G.Hang(Z,SSpine2,Glow,FVector::ZeroVector));
-  FGear E;for(const int32 s:{-1,1})E.Block(FVector(10.5,s*3.2,8.2),FVector(1,1.7,1.2),Lit);Add(1,E.Hang(Z,SHead,Glow,FVector(0,0,8)));break;}
+  EyesOn(Z,Lit);break;}
  case EliteLeech:{
   FGear G;for(int32 i=0;i<9;i++){const float A=R.FRandRange(-2.2f,2.2f),H=R.FRandRange(-14,12);const FVector Out(FMath::Cos(A),FMath::Sin(A),0);Sac(G,FVector(Out.X*12.5,Out.Y*15,H),Out,R.FRandRange(3,6.2f));}Sac(G,FVector(-12,-6,8),FVector(-.9,-.2,.3).GetSafeNormal(),9);Sac(G,FVector(-12,7,0),FVector(-.9,.3,.1).GetSafeNormal(),7.5f);Add(1,G.Hang(Z,SSpine2,Glow,FVector::ZeroVector));
-  FGear E;for(const int32 s:{-1,1})E.Block(FVector(10.5,s*3.2,8.2),FVector(1,1.7,1.2),Lit);Add(1,E.Hang(Z,SHead,Glow,FVector(0,0,8)));break;}
+  EyesOn(Z,Lit);break;}
  case EliteBlazing:{
-  FGear E;for(const int32 s:{-1,1})E.Block(FVector(10.5,s*3.2,8.2),FVector(1,1.9,1.3),Lit);Add(1,E.Hang(Z,SHead,Glow,FVector(0,0,8)));break;}
+  EyesOn(Z,Lit);break;}
  }
  const FLinearColor Flesh=Z->Elite==EliteBlazing?FLinearColor(.10f,.055f,.04f):Z->Elite==EliteCharged?FLinearColor(.46f,.58f,.80f):Z->Elite==EliteLeech?FLinearColor(.62f,.44f,.74f):FLinearColor(.70f,.72f,.74f),Cloth=Z->Elite==EliteBlazing?FLinearColor(.05f,.04f,.035f):Z->Elite==EliteCharged?FLinearColor(.12f,.18f,.30f):Z->Elite==EliteLeech?FLinearColor(.18f,.10f,.22f):FLinearColor(.24f,.25f,.26f);
  for(auto K:Z->Skins){K->SetVectorParameterValue(TEXT("Flesh"),Flesh);K->SetVectorParameterValue(TEXT("Cloth"),Cloth);}
@@ -69,15 +69,19 @@ void FBossKit::EliteTick(AHollow* Z,float D,AField* S){
   if(Z->Elite==EliteCharged){
    if(Is)F->At(Night::BossSound(TEXT("MotorMark"),3,TEXT("MotorCharge")),Chest_,1.f,1.9f,1);
    else if(Z->Mood!=Staggered&&Z->Mood!=Rising){F->At(Night::BossSound(TEXT("MotorArc"),2,TEXT("RailArc")),Chest_,1.3f,1.2f,1);ARunner* First=nullptr;for(int32 i=0;i<7;i++)F->Jolt(Chest_,Chest_+FVector(Any(-1,1),Any(-1,1),Any(-.5f,.4f)).GetSafeNormal()*Any(90,210));F->Glimmer(Chest_,T,9000,700);
-    for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(R->Life>0&&FVector::Dist(R->GetActorLocation(),Pos)<ShockWide+20&&Z->Clear(R->GetActorLocation())){First=*R;for(int32 i=0;i<3;i++)F->Jolt(Chest_,R->GetActorLocation()+FMath::VRand()*18);if(R->IsLocallyControlled()&&!Z->HasAuthority()&&R->Immunity<=0)R->Shaken=FMath::Max(R->Shaken,.8f);}
-    if(First)for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(*R!=First&&R->Life>0&&FVector::Dist(R->GetActorLocation(),First->GetActorLocation())<ShockHop){F->Jolt(First->GetActorLocation(),R->GetActorLocation());if(R->IsLocallyControlled()&&!Z->HasAuthority()&&R->Immunity<=0)R->Shaken=FMath::Max(R->Shaken,.8f);}}}
+    for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(R->Life>0&&FVector::Dist(R->GetActorLocation(),Pos)<ShockWide+20&&Z->Clear(R->GetActorLocation())){First=*R;for(int32 i=0;i<3;i++)F->Jolt(Chest_,R->GetActorLocation()+FMath::VRand()*18);if(R->Ours()&&!Z->HasAuthority()&&R->Immunity<=0)R->Shaken=FMath::Max(R->Shaken,.8f);}
+    if(First)for(TActorIterator<ARunner> R(Z->GetWorld());R;++R)if(*R!=First&&R->Life>0&&FVector::Dist(R->GetActorLocation(),First->GetActorLocation())<ShockHop){F->Jolt(First->GetActorLocation(),R->GetActorLocation());if(R->Ours()&&!Z->HasAuthority()&&R->Immunity<=0)R->Shaken=FMath::Max(R->Shaken,.8f);}}}
  }
  // Each can be told by ear before it is seen.
  if((M.Sound-=D)<=0&&Far<2600)switch(Z->Elite){
   case ElitePlated:M.Sound=Any(.8f,1.3f);if(Z->LastTravel>20)F->At(F->Vary(TEXT("StepMetal"),2),Z->Feet(),1.1f,Any(.6f,.72f),1);break;
   case EliteBlazing:M.Sound=Any(1.1f,1.5f);if(FireReady()){M.Sound=Any(2.2f,3.6f);F->At(BossSound(TEXT("FirePuff"),3,TEXT("RayBurn")),Chest_,.3f,Any(1.05f,1.3f),1);break;}F->At(TEXT("RayBurn"),Chest_,.55f,Any(.42f,.5f),1);break; // the crackle itself comes with the flames
-  case EliteCharged:M.Sound=Any(.7f,1.5f);F->At(TEXT("Buzz"),Chest_,.8f,Any(1.1f,1.4f),1);break;
+  case EliteCharged:{ // one hum that it carries about, and that ends with it. Once it was a new one every second: the recording is endless, so they all stayed and hummed like a hive
+   M.Sound=Any(.06f,.4f);if(Z->Health<=0)break;auto H=M.Hum.Get();
+   if(!H||!H->IsPlaying()){const auto W=F->Sound(TEXT("Buzz"));H=W?UGameplayStatics::SpawnSoundAttached(W,Z->GetRootComponent(),NAME_None,FVector(0,0,30),EAttachLocation::KeepRelativeOffset,true,.8f,Any(1.1f,1.4f),Any(0,1),F->Reaches[1]):nullptr;M.Hum=H;}
+   if(H)H->AdjustVolume(.03f,Z->Stance?Any(.9f,1.3f):FMath::FRand()<.3f?Any(.9f,1.1f):Any(.3f,.65f));break;} // it spits and crackles instead of droning
   case EliteLeech:M.Sound=1.15f;F->At(TEXT("Heart0"),Chest_,1.4f,.62f,1);F->At(F->Vary(TEXT("Feed"),3),Chest_,.45f,.5f,1);break;}
+ if(Far>3000)if(auto H=M.Hum.Get()){H->FadeOut(.4f,0);M.Hum=nullptr;}
  if(Z->Elite==EliteBlazing&&FireReady()){FireBody(Z,F,1,Low?.8f:1.f);return;} // in every frame, so that the flames stay on the body
  if(Far>4500||(M.Next-=D)>0)return;M.Next=Far>2200?.09f:.05f;const float H=Low?25:95;
  switch(Z->Elite){
@@ -96,4 +100,4 @@ void FBossKit::EliteEnd(AHollow* Z,AField* S){
  S->Points+=2*Z->Worth;Z->Worth*=3;if(auto Who=Z->Bane.Get())if(Who->GetController())Who->Medal(MedalElite,Z->Elite);
  if(Z->Elite==EliteBlazing){const FVector F=Z->Feet();AField::FAcid A;A.P=F;A.Left=5;A.Radius=115;A.Harm=FMath::Max(1,FMath::RoundToInt(5*TitanHarm[FMath::Clamp(S->Difficulty,0,3)]));S->Acids.Add(A);S->Effect(FxFire,F,F+FVector(0,0,5),115);}
 }
-void FBossKit::EliteOut(AHollow* Z){FMind& M=Of(Z);const int32 Glows=Z->Elite==ElitePlated?0:1;if(Glows)for(auto& P:M.Parts[1])if(auto C=P.Get())C->SetVisibility(false);if(auto F=AGunFX::Get(Z);F&&Z->Elite==EliteCharged)for(int32 i=0;i<8;i++)F->Jolt(Z->GetActorLocation(),Z->GetActorLocation()+FMath::VRand()*Any(60,150));}
+void FBossKit::EliteOut(AHollow* Z){FMind& M=Of(Z);if(auto H=M.Hum.Get())H->FadeOut(.15f,0);M.Hum=nullptr;const int32 Glows=Z->Elite==ElitePlated?0:1;if(Glows)for(auto& P:M.Parts[1])if(auto C=P.Get())C->SetVisibility(false);if(auto F=AGunFX::Get(Z);F&&Z->Elite==EliteCharged)for(int32 i=0;i<8;i++)F->Jolt(Z->GetActorLocation(),Z->GetActorLocation()+FMath::VRand()*Any(60,150));}
